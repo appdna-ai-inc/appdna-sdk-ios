@@ -950,6 +950,10 @@ public final class AppDNA: @unchecked Sendable {
             Task {
                 await AppDNA.billing.refreshEntitlementCache()
             }
+            // this user's existing StoreKit purchases reach the server (once per user per session).
+            Task {
+                await AppDNA.billing.claimExistingPurchasesIfNeeded()
+            }
 
             // Trigger (iii): a purchase queued for this user (or deferred to them as
             // its owner) is emitted / delivered now.
@@ -2144,6 +2148,11 @@ public final class AppDNA: @unchecked Sendable {
         Task {
             await PurchaseDeliveryQueue.shared.activate(session: epoch)
             await PurchaseDeliveryQueue.shared.drain()
+        }
+        // at launch, the purchases this device already owns reach the server (once per identity per session),
+        // so a subscriber who bought before the app shipped AppDNA is known without a new purchase or a restore.
+        Task {
+            await AppDNA.billing.claimExistingPurchasesIfNeeded()
         }
 
         // 5. Initialize push token manager (v0.2 + v0.4: backend registration)

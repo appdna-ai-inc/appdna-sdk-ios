@@ -127,6 +127,22 @@ extension AppDNA {
             stateLock.unlock()
         }
 
+        /// claim the purchases this device already owns (bought before the app shipped AppDNA, or under
+        /// another provider) on the server, silently, ONCE per identity per app session: at launch for the identity
+        /// the app starts with, and on `identify` of a user not claimed yet this session. `storeKit2` only — a
+        /// provider-owned setup reports through its provider. See `ExistingPurchaseClaim`.
+        @discardableResult
+        internal func claimExistingPurchasesIfNeeded() async -> [String] {
+            let state = snapshot()
+            guard state.configured, state.policy.ownsTransactions, let bridge = state.bridge as? StoreKit2Bridge else { return [] }
+            let userId = AppDNA.identityManagerRef?.currentIdentity.userId
+            guard await ExistingPurchaseClaim.shared.begin(appUserId: userId) else { return [] }
+            return await bridge.claimExistingEntitlements(
+                appAccountToken: AppAccountTokenResolver.tokenForCurrentUser(),
+                appUserId: userId
+            )
+        }
+
         /// Released by `AppDNA.shutdown()`. Nothing else may call this.
         internal func teardown() {
             stateLock.lock()
@@ -136,6 +152,8 @@ extension AppDNA {
             _eventTracker = nil
             stateLock.unlock()
             cancelExpiryCheck()
+            // the next `configure` is a new session and claims existing purchases once again.
+            Task { await ExistingPurchaseClaim.shared.reset() }
             // A read still running belongs to the session that ended: the next session starts its own.
             entitlementHandlerLock.lock()
             inFlightServerRead = nil

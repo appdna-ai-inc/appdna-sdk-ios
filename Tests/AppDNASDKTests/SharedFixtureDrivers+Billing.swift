@@ -44,10 +44,59 @@ extension SharedFixtureTests {
         case "rebuy_already_owned":         await runRebuyAlreadyOwned(f, h)
         case "delivery_queue":              await runDeliveryQueue(f, h)
         case "decode_verify_reply":         runDecodeVerifyReply(f, h)
+        case "existing_purchase_claim":     await runExistingPurchaseClaim(f, h)
+        case "existing_purchase_claim_select": runExistingPurchaseClaimSelect(f, h)
         default:
             return false
         }
         return true
+    }
+
+    // MARK: - existing_purchase_claim
+
+    /// REAL: `ExistingPurchaseClaim.begin(appUserId:)` — the gate `claimExistingPurchasesIfNeeded` asks at launch and
+    /// on identify — on a fresh actor per session (`new_session` = a new `configure` after `shutdown`, `reset()`).
+    private func runExistingPurchaseClaim(_ f: Fixture, _ h: Harness) async {
+        guard let triggers = f.action.raw["triggers"]?.arrayValue else {
+            return XCTFail("[\(f.id)] existing_purchase_claim needs action.triggers")
+        }
+        let gate = ExistingPurchaseClaim()
+        var passes: [Any] = []
+        for t in triggers {
+            let trigger = t.objectValue?["trigger"]?.stringValue ?? ""
+            let userId = t.objectValue?["user_id"]?.stringValue
+            if trigger == "new_session" {
+                await gate.reset()
+                passes.append(false)
+                continue
+            }
+            passes.append(await gate.begin(appUserId: userId))
+        }
+        h.state["passes"] = passes
+        h.state["claimed"] = Array(await gate.claimed()).sorted()
+    }
+
+    /// REAL: `ExistingPurchaseClaimPolicy.selected` with tokens from `AppAccountTokenResolver.token(forUserId:)`.
+    private func runExistingPurchaseClaimSelect(_ f: Fixture, _ h: Harness) {
+        guard let entitlements = f.action.raw["entitlements"]?.arrayValue, let cases = f.action.raw["cases"]?.arrayValue else {
+            return XCTFail("[\(f.id)] existing_purchase_claim_select needs action.entitlements and action.cases")
+        }
+        let candidates = entitlements.map { e -> ClaimCandidate in
+            let tagged = e.objectValue?["tagged_for"]?.stringValue
+            return ClaimCandidate(
+                transactionId: e.objectValue?["id"]?.stringValue ?? "",
+                appAccountToken: tagged.flatMap { AppAccountTokenResolver.token(forUserId: $0) }
+            )
+        }
+        h.state["sent"] = cases.map { c -> Any in
+            let current = c.objectValue?["current_user_id"]?.stringValue
+            let first = c.objectValue?["first_identified_user_id"]?.stringValue
+            return ExistingPurchaseClaimPolicy.selected(
+                candidates: candidates,
+                expectedToken: current.flatMap { AppAccountTokenResolver.token(forUserId: $0) },
+                firstIdentifiedToken: first.flatMap { AppAccountTokenResolver.token(forUserId: $0) }
+            )
+        }
     }
 
     // MARK: - billing_ownership
