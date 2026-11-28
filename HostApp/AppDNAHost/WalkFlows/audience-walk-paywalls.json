@@ -1,0 +1,164 @@
+{
+ "paywalls": {
+  "pw_a_everyone": {
+   "id": "pw_a_everyone",
+   "name": "Catch-all paywall",
+   "placement": "upgrade",
+   "audience_rules": null,
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "Catch-all paywall",
+       "subtitle": "Synthetic audience-targeting walk paywall."
+      }
+     },
+     {
+      "id": "plans",
+      "type": "plans",
+      "zone": "bottom",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "product_id": "premium_monthly",
+         "label": "Monthly",
+         "price_display": "$1.11",
+         "is_default": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue"
+   },
+   "dismiss": {
+    "type": "x_button"
+   }
+  },
+  "pw_b_free": {
+   "id": "pw_b_free",
+   "name": "Free-plan paywall",
+   "placement": "upgrade",
+   "audience_rules": {
+    "priority": 10,
+    "match_mode": "all",
+    "conditions": [
+     {
+      "trait": "plan",
+      "operator": "eq",
+      "value": "free"
+     }
+    ]
+   },
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "Free-plan paywall",
+       "subtitle": "Synthetic audience-targeting walk paywall."
+      }
+     },
+     {
+      "id": "plans",
+      "type": "plans",
+      "zone": "bottom",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "product_id": "premium_monthly",
+         "label": "Monthly",
+         "price_display": "$1.11",
+         "is_default": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue"
+   },
+   "dismiss": {
+    "type": "x_button"
+   }
+  },
+  "pw_c_pro": {
+   "id": "pw_c_pro",
+   "name": "Team paywall",
+   "placement": "upgrade",
+   "audience_rules": {
+    "priority": 20,
+    "match_mode": "any",
+    "conditions": [
+     {
+      "trait": "plan",
+      "operator": "eq",
+      "value": "pro"
+     },
+     {
+      "trait": "seat_count",
+      "operator": "gte",
+      "value": 10
+     }
+    ]
+   },
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "Team paywall",
+       "subtitle": "Synthetic audience-targeting walk paywall."
+      }
+     },
+     {
+      "id": "plans",
+      "type": "plans",
+      "zone": "bottom",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "product_id": "premium_monthly",
+         "label": "Monthly",
+         "price_display": "$1.11",
+         "is_default": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue"
+   },
+   "dismiss": {
+    "type": "x_button"
+   }
+  }
+ }
+}
