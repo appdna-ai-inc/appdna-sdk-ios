@@ -829,6 +829,21 @@ extension TwoScreenLayoutRenderTests {
         }
     }
 
+    /// #2363: a survey's background fills the trailing safe area too (the side status bar of the outer display and of
+    /// the inner display in landscape), where it used to leave a black band. Read off a render: the pixel in the middle of
+    /// the trailing inset is the survey's own colour, and the control is that the content stays out of the inset.
+    func testASurveyBackgroundFillsTheSideSafeArea() throws {
+        let json = ##"{"id":"s","name":"s","survey_type":"nps","questions":[{"id":"q1","type":"nps","text":"How likely?","required":true}],"appearance":{"presentation":"fullscreen","theme":{"background_color":"#00FF00"}}}"##
+        let config = try JSONDecoder().decode(SurveyConfig.self, from: Data(json.utf8))
+        for g in [Self.outerPortrait, Self.innerLandscape] {
+            let h = Host(AnyView(SurveyContainerView(config: config, completion: { _ in })), g)
+            defer { h.close() }
+            guard let box = h.colourBox("#00FF00") else { XCTFail("[\(g.name)] the survey background was not drawn"); continue }
+            XCTAssertGreaterThanOrEqual(box.maxX, g.size.width - 1, "[\(g.name)] the background \(box) reaches the trailing edge, under the side safe area")
+            XCTAssertLessThanOrEqual(h.button("10").map(h.frame)?.maxX ?? .infinity, g.usableWidth + 0.5, "[\(g.name)] the answers stay clear of the inset")
+        }
+    }
+
     func testAFoldMovesASurveyOffTheCrease() throws {
         try withFold([Self.landscapeCrease]) {
             let h = Host(try survey(), Self.innerLandscape)

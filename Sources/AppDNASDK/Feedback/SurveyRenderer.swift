@@ -343,9 +343,15 @@ struct SurveyContainerView: View {
             .appdnaSurfaceColumn()
             // Extend the survey background into the BOTTOM safe area (home-indicator
             // strip) so a bottom-sheet survey has no uncolored gap below the content.
-            // Only the bottom is extended — the top stays contained so a gradient
-            // never bleeds under the status bar (see backgroundView note above).
-            .background(backgroundView.ignoresSafeArea(.container, edges: .bottom))
+            // The top stays contained so a gradient never bleeds under the status bar
+            // (see backgroundView note above).
+            //
+            // 🔴 And into the SIDE safe areas (#2363). The outer display of a two-screen iPhone,
+            // and its inner display in landscape, keep the status bar and camera on the trailing
+            // edge, so a full-screen survey drew a black band down that side: the hosting view is
+            // clear and a full-screen presentation leaves nothing behind it. A landscape phone's
+            // notch side had the same gap. The content still stays inside the safe area.
+            .background(backgroundView.ignoresSafeArea(.container, edges: [.bottom, .horizontal]))
             .applyBlurBackdrop(theme?.blur_backdrop)
             .tint(accentColor)
             .onAppear {

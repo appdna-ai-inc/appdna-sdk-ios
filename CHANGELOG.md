@@ -12,6 +12,11 @@ the project uses [Semantic Versioning](https://semver.org/).
   of the crease, and a two-pane surface puts one pane on each side of it. Typed answers, the selected plan and the
   scroll position are kept. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 
+### Fixed
+- A full-screen survey's background now fills the side safe areas. On a two-screen iPhone, whose status bar sits on
+  the trailing edge, and beside a landscape phone's notch, that edge used to show a black band. See
+  [Surveys](https://docs.appdna.ai/sdks/ios/surveys).
+
 ## [1.0.93] — 2026-11-27
 
 ### Fixed
