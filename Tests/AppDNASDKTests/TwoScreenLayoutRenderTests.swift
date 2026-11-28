@@ -705,3 +705,137 @@ final class TwoScreenLayoutRenderTests: XCTestCase {
         return "\(v)"
     }
 }
+
+// MARK: - A half-open fold (#1720)
+//
+// A partially open two-screen phone reports its crease as an active `division` reserved region. A
+// package test cannot fold a device, so the region is supplied through `SurfaceFoldReader.
+// testWindowFrames` (window points) and everything downstream — the probe, the column modifier,
+// the split stack, the modal card — is the production code. Each surface is asserted to keep its
+// buttons off the crease; the first test is the negative control that this harness can SEE a
+// button on the crease when no fold is reported.
+extension TwoScreenLayoutRenderTests {
+
+    /// A vertical crease 30pt wide, left of centre on the inner display in portrait (669 wide):
+    /// the right side (339) is wider than the left (300).
+    static let portraitCrease = CGRect(x: 300, y: 0, width: 30, height: 951)
+    /// A vertical crease on the inner display in landscape (911 usable), at its centre.
+    static let landscapeCrease = CGRect(x: 440, y: 0, width: 30, height: 669)
+
+    private func withFold<T>(_ frames: [CGRect]?, _ body: () throws -> T) rethrows -> T {
+        SurfaceFoldReader.testWindowFrames = frames
+        defer { SurfaceFoldReader.testWindowFrames = nil }
+        return try body()
+    }
+
+    private func assertOffCrease(_ f: CGRect?, _ crease: CGRect, _ what: String) {
+        guard let f else { return XCTFail("\(what): not found") }
+        XCTAssertFalse(f.insetBy(dx: 0.5, dy: 0.5).intersects(crease), "\(what) \(f) is off the crease \(crease)")
+    }
+
+    func testFoldRuleReadsOnlyAVerticalCreaseInsideTheBounds() {
+        let b = CGRect(x: 0, y: 0, width: 669, height: 951)
+        XCTAssertEqual(SurfaceFoldReader.fold(from: [Self.portraitCrease], bounds: b), SurfaceFold(minX: 300, maxX: 330))
+        XCTAssertNil(SurfaceFoldReader.fold(from: [CGRect(x: 0, y: 460, width: 669, height: 30)], bounds: b), "a horizontal (laptop) crease is left alone")
+        XCTAssertNil(SurfaceFoldReader.fold(from: [CGRect(x: -10, y: 0, width: 30, height: 951)], bounds: b), "a region on the edge is not a crease across the surface")
+        XCTAssertNil(SurfaceFoldReader.fold(from: [], bounds: b))
+        XCTAssertEqual(SurfaceFoldPlacement.padding(width: 669, fold: SurfaceFold(minX: 300, maxX: 330)).leading, 330, "the wider right side")
+        XCTAssertEqual(SurfaceFoldPlacement.padding(width: 669, fold: SurfaceFold(minX: 360, maxX: 390)).trailing, 309, "the wider left side")
+        XCTAssertEqual(SurfaceFoldPlacement.padding(width: 600, fold: SurfaceFold(minX: 285, maxX: 315)).leading, 315, "a tie goes trailing")
+        XCTAssertTrue(SurfaceFoldPlacement.padding(width: 669, fold: nil) == (0, 0))
+    }
+
+    /// Negative control: with no fold reported, the inner-portrait column runs straight across x 300–330,
+    /// so the assertions below would fail against a renderer that ignored the fold.
+    func testControlWithoutAFoldTheColumnCrossesTheCrease() throws {
+        try withFold(nil) {
+            let h = Host(try onboarding(onboardingFlow()), Self.innerPortrait)
+            defer { h.close() }
+            let f = h.button("Continue").map(h.frame)
+            XCTAssertNotNil(f)
+            XCTAssertTrue(f?.intersects(Self.portraitCrease) ?? false, "control: the CTA \(String(describing: f)) crosses the crease without a fold")
+        }
+    }
+
+    func testAFoldMovesAnOnboardingColumnOffTheCreaseAndKeepsTheAnswer() throws {
+        let h = Host(try onboarding(onboardingFlow()), Self.innerPortrait)
+        defer { h.close() }
+        h.type("Grace Hopper")
+        let field = h.textField()
+        withFold([Self.portraitCrease]) {
+            h.apply(Self.innerPortrait)
+            let cta = h.button("Continue").map(h.frame)
+            assertOffCrease(cta, Self.portraitCrease, "pinned CTA")
+            XCTAssertGreaterThanOrEqual(cta?.minX ?? 0, Self.portraitCrease.maxX, "on the wider (right) side")
+            assertOnScreen(cta ?? .zero, Self.innerPortrait, "pinned CTA")
+            assertOffCrease(h.textField().map(h.frame), Self.portraitCrease, "the text input")
+            XCTAssertTrue(h.textField() === field, "the same field across the fold")
+            XCTAssertEqual(h.textField()?.text, "Grace Hopper", "the typed answer survives the fold")
+        }
+        // Unfolded flat again: back in the centred column.
+        h.apply(Self.innerPortrait)
+        let back = h.button("Continue").map(h.frame) ?? .zero
+        XCTAssertEqual(back.midX, Self.innerPortrait.usableWidth / 2, accuracy: 3, "flat again, the column is centred")
+        XCTAssertEqual(h.textField()?.text, "Grace Hopper")
+    }
+
+    /// An OFF-centre crease, so a split that ignored the fold (its gap at the centre) would put the trailing pane on it.
+    static let offCentreCrease = CGRect(x: 520, y: 0, width: 30, height: 669)
+
+    func testAFoldPutsASplitOnboardingStepEitherSideOfTheCrease() throws {
+        let crease = Self.offCentreCrease
+        try withFold([crease]) {
+            let h = Host(try onboarding(onboardingFlow(hero: true)), Self.innerLandscape)
+            defer { h.close() }
+            let cta = h.button("Continue").map(h.frame)
+            assertOffCrease(cta, crease, "pinned CTA")
+            XCTAssertGreaterThanOrEqual(cta?.minX ?? 0, crease.maxX, "the CTA is in the trailing pane")
+            assertOffCrease(h.textField().map(h.frame), crease, "the text input")
+            guard let hero = h.colourBox("#FF00FF") else { return XCTFail("the hero was not drawn") }
+            XCTAssertLessThanOrEqual(hero.maxX, crease.minX + 1, "the hero \(hero) is left of the crease")
+        }
+    }
+
+    func testAFoldKeepsAPaywallCtaAndPlansOffTheCreaseAndTheSelection() throws {
+        let h = Host(try paywall(pinnedPlans: true), Self.innerLandscape)
+        defer { h.close() }
+        let bravo = h.elements().first { ($0.accessibilityLabel ?? "").contains("Bravo") && $0.accessibilityTraits.contains(.button) }
+            ?? h.element(containing: "Bravo")
+        XCTAssertTrue(h.tap(bravo), "Bravo selected")
+        XCTAssertNotNil(h.button("Start Bravo"))
+        withFold([Self.landscapeCrease]) {
+            h.apply(Self.innerLandscape)
+            assertOffCrease(ctaBox(h), Self.landscapeCrease, "paywall CTA")
+            XCTAssertGreaterThanOrEqual(ctaBox(h)?.minX ?? 0, Self.landscapeCrease.maxX, "the CTA is in the trailing pane")
+            assertOffCrease(h.element(containing: "Bravo").map(h.frame), Self.landscapeCrease, "the Bravo plan row")
+            XCTAssertNotNil(h.button("Start Bravo"), "the selected plan survives the fold; labels: \(h.labels())")
+        }
+        // A column paywall (portrait) across a crease moves to the wider side.
+        withFold([Self.portraitCrease]) {
+            h.apply(Self.innerPortrait)
+            assertOffCrease(ctaBox(h), Self.portraitCrease, "paywall CTA (column)")
+            XCTAssertNotNil(h.button("Start Bravo"), "still Bravo in portrait")
+        }
+    }
+
+    func testAFoldMovesAModalMessageAndAFullscreenMessageOffTheCrease() throws {
+        try withFold([Self.landscapeCrease]) {
+            for (type, hero) in [("modal", false), ("fullscreen", false), ("fullscreen", true)] {
+                let h = Host(try message(type, hero: hero), Self.innerLandscape)
+                defer { h.close() }
+                assertOffCrease(h.button("Got it").map(h.frame), Self.landscapeCrease, "\(type)\(hero ? " with hero" : "") CTA")
+                assertOffCrease(h.element(containing: "A synthetic message").map(h.frame), Self.landscapeCrease, "\(type) title")
+            }
+        }
+    }
+
+    func testAFoldMovesASurveyOffTheCrease() throws {
+        try withFold([Self.landscapeCrease]) {
+            let h = Host(try survey(), Self.innerLandscape)
+            defer { h.close() }
+            for label in ["0", "5", "10", "Next"] {
+                assertOffCrease(h.button(label).map(h.frame), Self.landscapeCrease, "survey \(label)")
+            }
+        }
+    }
+}

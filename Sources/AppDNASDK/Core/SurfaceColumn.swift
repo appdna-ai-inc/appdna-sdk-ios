@@ -179,23 +179,40 @@ struct SurfaceSplitsKey: PreferenceKey {
 struct SurfaceColumnModifier: ViewModifier {
     @State private var available: CGSize = .zero
     @State private var contentSplits = false
+    /// An active vertical fold of a half-open folding phone (#1720), in this surface's space.
+    @State private var fold: SurfaceFold?
     @SwiftUI.Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     func body(content: Content) -> some View {
         let mode = SurfaceLayout.mode(
             width: available.width, height: available.height, regular: horizontalSizeClass == .regular
         )
-        let container = SurfaceLayout.containerWidth(available: available.width, splits: mode == .split && contentSplits)
+        let splitting = mode == .split && contentSplits
+        /*
+         A fold across the surface: a split puts its panes either side of it (the whole width is the
+         container, and the split stack places the gap on the crease); a column moves to the wider
+         side, so its buttons and pinned CTA are off the crease. Padding, never a branch.
+         */
+        let pad = splitting ? (leading: CGFloat(0), trailing: CGFloat(0))
+            : SurfaceFoldPlacement.padding(width: available.width, fold: fold)
+        let room = available.width - pad.leading - pad.trailing
+        let container = splitting && fold != nil
+            ? available.width
+            : SurfaceLayout.containerWidth(available: room, splits: splitting)
         content
             .environment(\.appdnaSurfaceSize, CGSize(width: container, height: available.height))
             .environment(\.appdnaSurfaceMode, mode)
             .environment(\.appdnaSurfaceAvailable, available)
+            .environment(\.appdnaSurfaceFold, splitting ? fold : nil)
             .onPreferenceChange(SurfaceSplitsKey.self) { splits in Self.unanimated { contentSplits = splits } }
             .frame(maxWidth: container > 0 ? container : .infinity)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.leading, pad.leading)
+            .padding(.trailing, pad.trailing)
             .background(
                 GeometryReader { geo in
-                    Color.clear
+                    SurfaceFoldProbe { new in fold = new }
+                        .allowsHitTesting(false)
                         .onAppear { Self.unanimated { available = geo.size } }
                         .onChange(of: geo.size) { size in Self.unanimated { available = size } }
                 }
@@ -255,20 +272,29 @@ struct SurfaceSplitStack<Lead: View, Main: View>: View {
     @ViewBuilder let main: (_ splits: Bool) -> Main
     @SwiftUI.Environment(\.appdnaSurfaceSize) private var surface
     @SwiftUI.Environment(\.appdnaSurfaceMode) private var mode
+    /// Set by the column modifier only while splitting across an active fold (#1720).
+    @SwiftUI.Environment(\.appdnaSurfaceFold) private var fold
 
     var body: some View {
         let splits = canSplit && mode == .split
-        let pane = splits ? surface.width / 2 : surface.width
+        // Either side of a fold, the gap on the crease; else two equal halves.
+        let foldSplit = splits ? fold.flatMap { f in f.minX > 0 && f.maxX < surface.width ? f : nil } : nil
+        let leadPane = foldSplit?.minX ?? (splits ? surface.width / 2 : surface.width)
+        let pane = foldSplit.map { surface.width - $0.maxX } ?? leadPane
+        let cap = SurfaceLayout.splitMaxWidth / 2
         HStack(spacing: 0) {
             if splits {
                 lead()
-                    .environment(\.appdnaSurfaceSize, CGSize(width: pane, height: surface.height))
-                    .frame(width: pane > 0 ? pane : nil)
+                    .environment(\.appdnaSurfaceSize, CGSize(width: min(leadPane, cap), height: surface.height))
+                    .frame(width: leadPane > 0 ? min(leadPane, cap) : nil)
                     .frame(maxHeight: .infinity)
+                    .frame(width: leadPane > 0 ? leadPane : nil)
+                    .padding(.trailing, foldSplit?.width ?? 0)
             }
             main(splits)
-                .environment(\.appdnaSurfaceSize, CGSize(width: pane, height: surface.height))
-                .frame(maxWidth: splits && pane > 0 ? pane : .infinity)
+                .environment(\.appdnaSurfaceSize, CGSize(width: min(pane, foldSplit == nil ? pane : cap), height: surface.height))
+                .frame(maxWidth: splits && pane > 0 ? min(pane, foldSplit == nil ? pane : cap) : .infinity)
+                .frame(maxWidth: foldSplit != nil && pane > 0 ? pane : nil)
         }
         .preference(key: SurfaceSplitsKey.self, value: splits)
     }

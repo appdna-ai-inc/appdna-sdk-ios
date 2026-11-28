@@ -6,6 +6,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- On a two-screen iPhone held half open (the book pose, iOS 27.1 or later), onboarding steps, paywalls, surveys,
+  modal cards and full-screen messages keep their buttons off the fold. A one-column surface moves to the wider side
+  of the crease, and a two-pane surface puts one pane on each side of it. Typed answers, the selected plan and the
+  scroll position are kept. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
 ## [1.0.93] — 2026-11-27
 
 ### Fixed
