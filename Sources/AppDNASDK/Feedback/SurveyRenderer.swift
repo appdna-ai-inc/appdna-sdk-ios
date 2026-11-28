@@ -346,7 +346,7 @@ struct SurveyContainerView: View {
             // The top stays contained so a gradient never bleeds under the status bar
             // (see backgroundView note above).
             //
-            // 🔴 And into the SIDE safe areas (#2363). The outer display of a two-screen iPhone,
+            // 🔴 And into the SIDE safe areas. The outer display of a two-screen iPhone,
             // and its inner display in landscape, keep the status bar and camera on the trailing
             // edge, so a full-screen survey drew a black band down that side: the hosting view is
             // clear and a full-screen presentation leaves nothing behind it. A landscape phone's

@@ -706,7 +706,7 @@ final class TwoScreenLayoutRenderTests: XCTestCase {
     }
 }
 
-// MARK: - A half-open fold (#1720)
+// MARK: - A half-open fold
 //
 // A partially open two-screen phone reports its crease as an active `division` reserved region. A
 // package test cannot fold a device, so the region is supplied through `SurfaceFoldReader.
@@ -829,7 +829,7 @@ extension TwoScreenLayoutRenderTests {
         }
     }
 
-    /// #2363: a survey's background fills the trailing safe area too (the side status bar of the outer display and of
+    /// A survey's background fills the trailing safe area too (the side status bar of the outer display and of
     /// the inner display in landscape), where it used to leave a black band. Read off a render: the pixel in the middle of
     /// the trailing inset is the survey's own colour, and the control is that the content stays out of the inset.
     func testASurveyBackgroundFillsTheSideSafeArea() throws {

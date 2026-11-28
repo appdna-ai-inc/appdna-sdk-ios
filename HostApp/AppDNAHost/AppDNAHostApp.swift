@@ -205,7 +205,7 @@ enum Launch {
         NSLog("AppDNA-E2E seeded the paywall cache from \(name).json")
     }
 
-    /// The same for surveys and in-app messages (#1716): `-appdnaSeedSurveys <name>` writes `WalkFlows/<name>.json`
+    /// The same for surveys and in-app messages: `-appdnaSeedSurveys <name>` writes `WalkFlows/<name>.json`
     /// (`{"surveys": {<id>: <survey>}}`) and `-appdnaSeedMessages <name>` writes `{"messages": {<id>: <message>}}` into
     /// the SDK's caches before `configure`. A seeded message is shown by tracking its trigger event. Debug-only and opt-in.
     static func seedSurveyAndMessageCachesIfAsked() {
@@ -223,7 +223,7 @@ enum Launch {
     }
 
     /*
-     WHAT A FOLDING PHONE REPORTS, IN THE SYSTEM LOG (#1720): `-appdnaProbeFold` logs the key window's size and its
+     WHAT A FOLDING PHONE REPORTS, IN THE SYSTEM LOG: `-appdnaProbeFold` logs the key window's size and its
      reserved regions (`division` = the fold, `occlusion` = a camera), active or not, once a second, as
      `AppDNA-E2E fold …`, so a walk can read the crease the SDK is avoiding. Read through the Objective-C
      runtime, like the SDK, so the host still builds with an SDK older than iOS 27.1. Debug-only and opt-in.

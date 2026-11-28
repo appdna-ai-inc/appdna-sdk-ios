@@ -179,7 +179,7 @@ struct SurfaceSplitsKey: PreferenceKey {
 struct SurfaceColumnModifier: ViewModifier {
     @State private var available: CGSize = .zero
     @State private var contentSplits = false
-    /// An active vertical fold of a half-open folding phone (#1720), in this surface's space.
+    /// An active vertical fold of a half-open folding phone, in this surface's space.
     @State private var fold: SurfaceFold?
     @SwiftUI.Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -272,7 +272,7 @@ struct SurfaceSplitStack<Lead: View, Main: View>: View {
     @ViewBuilder let main: (_ splits: Bool) -> Main
     @SwiftUI.Environment(\.appdnaSurfaceSize) private var surface
     @SwiftUI.Environment(\.appdnaSurfaceMode) private var mode
-    /// Set by the column modifier only while splitting across an active fold (#1720).
+    /// Set by the column modifier only while splitting across an active fold.
     @SwiftUI.Environment(\.appdnaSurfaceFold) private var fold
 
     var body: some View {

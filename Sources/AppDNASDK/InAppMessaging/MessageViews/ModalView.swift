@@ -171,7 +171,7 @@ struct ModalView: View {
             // A card, not a stretched sheet, on a wide window (`SurfaceColumn`).
             .frame(maxWidth: SurfaceColumn.maxWidth)
             .padding(.horizontal, 32)
-            // Off the crease of a half-open folding phone (#1720).
+            // Off the crease of a half-open folding phone.
             .appdnaFoldAvoiding()
 
             // Confetti overlay

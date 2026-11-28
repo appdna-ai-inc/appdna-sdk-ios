@@ -1,6 +1,6 @@
 // SurfaceFold.swift
 //
-// KEEP BUTTONS OUT OF THE CREASE OF A HALF-OPEN FOLDING PHONE (#1720, SPEC-531 §5.6).
+// KEEP BUTTONS OUT OF THE CREASE OF A HALF-OPEN FOLDING PHONE.
 //
 // A two-screen iPhone that is partially open (the "book" pose) reports its fold as a reserved
 // region of kind `division`. Apple's guidance is to keep interactive elements out of it; scrollable
