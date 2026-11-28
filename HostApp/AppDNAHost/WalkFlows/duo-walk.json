@@ -1,0 +1,143 @@
+{
+ "flows": {
+  "duo_walk_flow": {
+   "id": "duo_walk_flow",
+   "name": "Two-screen walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": true
+   },
+   "steps": [
+    {
+     "id": "hero",
+     "name": "Hero",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#FFFFFF"
+      },
+      "content_blocks": [
+       {
+        "id": "h_img",
+        "type": "image",
+        "image_url": "appdna-assets/duo-hero.png",
+        "element_height": "240",
+        "image_fit": "contain",
+        "alt": "Illustration: a synthetic hero"
+       },
+       {
+        "id": "h_head",
+        "type": "heading",
+        "level": 1,
+        "text": "A synthetic welcome"
+       },
+       {
+        "id": "h_text",
+        "type": "text",
+        "text": "Two short lines of synthetic copy beside the hero on a wide window."
+       },
+       {
+        "id": "h_name",
+        "type": "input_text",
+        "field_id": "name",
+        "field_label": "Your name",
+        "field_placeholder": "Type a name"
+       },
+       {
+        "id": "h_next",
+        "type": "button",
+        "text": "Continue",
+        "action": "next",
+        "zone": "bottom"
+       }
+      ]
+     }
+    },
+    {
+     "id": "pick",
+     "name": "Pick",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#FFFFFF"
+      },
+      "content_blocks": [
+       {
+        "id": "p_head",
+        "type": "heading",
+        "level": 2,
+        "text": "Pick a pace"
+       },
+       {
+        "id": "p_sel",
+        "type": "input_segmented",
+        "field_id": "pace",
+        "field_required": true,
+        "field_options": [
+         {
+          "id": "o1",
+          "label": "Pace one",
+          "value": "one"
+         },
+         {
+          "id": "o2",
+          "label": "Pace two",
+          "value": "two"
+         },
+         {
+          "id": "o3",
+          "label": "Pace three",
+          "value": "three"
+         }
+        ],
+        "field_label": "Pace"
+       },
+       {
+        "id": "p_next",
+        "type": "button",
+        "text": "Next",
+        "action": "next",
+        "zone": "bottom"
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#FFFFFF"
+      },
+      "content_blocks": [
+       {
+        "id": "d_head",
+        "type": "heading",
+        "level": 2,
+        "text": "Walk finished"
+       },
+       {
+        "id": "d_text",
+        "type": "text",
+        "text": "Name {{responses.hero.name}} pace {{responses.pick.pace}}"
+       },
+       {
+        "id": "d_btn",
+        "type": "button",
+        "text": "Finish",
+        "action": "next",
+        "zone": "bottom"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

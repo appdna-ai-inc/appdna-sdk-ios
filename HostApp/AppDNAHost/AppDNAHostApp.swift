@@ -122,7 +122,9 @@ enum Launch {
         armRootSwapIfAsked()
         seedOnboardingCacheIfAsked()
         seedPaywallCacheIfAsked()
+        seedSurveyAndMessageCachesIfAsked()
         probeWidgetsIfAsked()
+        probeFoldIfAsked()
         #endif
 
         if let lvl = arg("appdnaLogLevel") {
@@ -201,6 +203,58 @@ enum Launch {
               let data = try? Data(contentsOf: url) else { return }
         UserDefaults(suiteName: "ai.appdna.sdk.config")?.set(data, forKey: "paywalls")
         NSLog("AppDNA-E2E seeded the paywall cache from \(name).json")
+    }
+
+    /// The same for surveys and in-app messages (#1716): `-appdnaSeedSurveys <name>` writes `WalkFlows/<name>.json`
+    /// (`{"surveys": {<id>: <survey>}}`) and `-appdnaSeedMessages <name>` writes `{"messages": {<id>: <message>}}` into
+    /// the SDK's caches before `configure`. A seeded message is shown by tracking its trigger event. Debug-only and opt-in.
+    static func seedSurveyAndMessageCachesIfAsked() {
+        for (argName, key) in [("appdnaSeedSurveys", "surveys"), ("appdnaSeedMessages", "messages")] {
+            guard let name = arg(argName),
+                  let url = Bundle.main.url(forResource: name, withExtension: "json"),
+                  let data = try? Data(contentsOf: url) else { continue }
+            let suite = UserDefaults(suiteName: "ai.appdna.sdk.config")
+            suite?.set(data, forKey: key)
+            // A cache with no fetch time holds event triggers until the first fetch, which a serverless walk
+            // never makes; a real fetch stamps it (`ConfigCache.markFetched`).
+            if suite?.object(forKey: "fetchedAt") == nil { suite?.set(Date(), forKey: "fetchedAt") }
+            NSLog("AppDNA-E2E seeded the \(key) cache from \(name).json")
+        }
+    }
+
+    /*
+     WHAT A FOLDING PHONE REPORTS, IN THE SYSTEM LOG (#1720): `-appdnaProbeFold` logs the key window's size and its
+     reserved regions (`division` = the fold, `occlusion` = a camera), active or not, once a second, as
+     `AppDNA-E2E fold …`, so a walk can read the crease the SDK is avoiding. Read through the Objective-C
+     runtime, like the SDK, so the host still builds with an SDK older than iOS 27.1. Debug-only and opt-in.
+    */
+    private static var foldTimer: Timer?
+    static func probeFoldIfAsked() {
+        guard arg("appdnaProbeFold") != nil, foldTimer == nil else { return }
+        let regions = NSSelectorFromString("reservedRegionsOfKind:options:")
+        var last = ""
+        foldTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .flatMap(\.windows).first(where: \.isKeyWindow) else { return }
+            var parts = ["window=\(Int(window.bounds.width))x\(Int(window.bounds.height))"]
+            if let kindClass = NSClassFromString("UIViewReservedRegionKind") as AnyObject?, window.responds(to: regions) {
+                for name in ["divisionRegionKind", "occlusionRegionKind"] {
+                    let sel = NSSelectorFromString(name)
+                    guard kindClass.responds(to: sel), let kind = kindClass.perform(sel)?.takeUnretainedValue() else { continue }
+                    typealias Query = @convention(c) (AnyObject, Selector, AnyObject, UInt) -> NSArray
+                    let query = unsafeBitCast(window.method(for: regions), to: Query.self)
+                    for case let r as NSObject in query(window, regions, kind, 1) {
+                        let f = (r.value(forKey: "frame") as? NSValue)?.cgRectValue ?? .zero
+                        let active = (r.value(forKey: "active") as? Bool) ?? false
+                        parts.append("\(name.replacingOccurrences(of: "RegionKind", with: ""))=\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))\(active ? " active" : " inactive")")
+                    }
+                }
+            } else {
+                parts.append("no reserved-region API")
+            }
+            let line = parts.joined(separator: " ")
+            if line != last { NSLog("AppDNA-E2E fold \(line)"); last = line }
+        }
     }
 
     /*

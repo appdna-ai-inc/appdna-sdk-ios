@@ -1,0 +1,45 @@
+{
+ "messages": {
+  "duo_walk_modal": {
+   "name": "duo_walk_modal",
+   "message_type": "modal",
+   "priority": 1,
+   "content": {
+    "title": "A synthetic modal",
+    "body": "Two short lines of synthetic copy in a card.",
+    "cta_text": "Got it",
+    "cta_action": {
+     "type": "dismiss"
+    },
+    "dismiss_text": "Not now",
+    "background_color": "#FFFFFF",
+    "button_color": "#6D28D9"
+   },
+   "trigger_rules": {
+    "event": "duo_walk_modal",
+    "frequency": "every_time"
+   }
+  },
+  "duo_walk_full": {
+   "name": "duo_walk_full",
+   "message_type": "fullscreen",
+   "priority": 1,
+   "content": {
+    "title": "A synthetic full-screen message",
+    "body": "Hero on the left, copy and buttons on the right when wide.",
+    "image_url": "appdna-assets/duo-hero.png",
+    "cta_text": "Sounds good",
+    "cta_action": {
+     "type": "dismiss"
+    },
+    "dismiss_text": "Close",
+    "background_color": "#FFFFFF",
+    "button_color": "#6D28D9"
+   },
+   "trigger_rules": {
+    "event": "duo_walk_full",
+    "frequency": "every_time"
+   }
+  }
+ }
+}

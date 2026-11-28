@@ -16,6 +16,7 @@
 //   {"tap": "Label"} / {"tapContains": "La"} tap the first on-screen element whose label equals / contains it
 //                                            (`"nth": 2` taps the third, for options that repeat across groups)
 //   {"tapXY": [0.5, 0.9]}                    tap a normalised point of the window
+//   {"tapField": 0}                          tap the nth text field (its placeholder is not a label)
 //   {"swipe": "up"|"down"|"left"|"right"}    swipe the window
 //   {"type": "words"}                        type into the focused field
 //   {"wait": 2.5}                            sleep
@@ -27,6 +28,9 @@
 //                                                   `"exact": true` matches the whole label
 //   {"springboardExpect": "Label", "timeout": 20}   log PASS / FAIL for an element in SpringBoard
 //   {"background": true} / {"activate": true}       send the host to the home screen / bring it back
+//   {"signal": "name"} / {"waitForFile": "name"}     raise <dir>/signal-<name> for a device driver outside the test (a
+//                                                   fold), then wait for its <dir>/go-<name> answer
+//   {"frame": "Label"}                               log the element's frame and the window size, in points
 import XCTest
 
 final class WalkScriptUITests: XCTestCase {
@@ -92,6 +96,10 @@ final class WalkScriptUITests: XCTestCase {
                     if hit == nil { Thread.sleep(forTimeInterval: 0.5) }
                 }
                 if let hit { hit.tap(); log("\(n) tap OK \"\(label)\"") } else { log("\(n) tap MISSING \"\(label)\"") }
+            } else if let index = step["tapField"] as? Int {
+                // A text field by position: a SwiftUI field's placeholder is not its label, so `tap` cannot name it.
+                let field = app.textFields.element(boundBy: index)
+                if field.waitForExistence(timeout: timeout) { field.tap(); log("\(n) tapField OK \(index)") } else { log("\(n) tapField MISSING \(index)") }
             } else if let xy = step["tapXY"] as? [Double], xy.count == 2 {
                 app.coordinate(withNormalizedOffset: CGVector(dx: xy[0], dy: xy[1])).tap()
                 log("\(n) tapXY \(xy)")
@@ -136,6 +144,28 @@ final class WalkScriptUITests: XCTestCase {
             } else if let label = step["springboardExpect"] as? String {
                 let e = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
                 log("\(n) springboard expect \(e.waitForExistence(timeout: timeout) ? "PASS" : "FAIL") \"\(label)\"")
+            } else if let name = step["signal"] as? String {
+                // A hand-off to whatever drives the DEVICE around the test (a fold, a rotation): the driver
+                // watches for this file, acts, and answers with `go-<name>` (`waitForFile`).
+                let ok = FileManager.default.createFile(atPath: "\(dir)/signal-\(name)", contents: Data())
+                log("\(n) signal \(name) \(ok ? "raised" : "NOT RAISED")")
+            } else if let name = step["waitForFile"] as? String {
+                let deadline = Date().addingTimeInterval(timeout)
+                var found = false
+                while !found && Date() < deadline {
+                    found = FileManager.default.fileExists(atPath: "\(dir)/go-\(name)")
+                    if !found { Thread.sleep(forTimeInterval: 0.5) }
+                }
+                log("\(n) waitForFile \(found ? "FOUND" : "MISSING") go-\(name)")
+            } else if let label = step["frame"] as? String {
+                // Where an element is, in window points, so a walk can check it against a region (a fold's crease).
+                let w = app.windows.firstMatch.frame
+                if let e = element(app, label: label, contains: (step["exact"] as? Bool) != true) {
+                    let f = e.frame
+                    log("\(n) frame \"\(label)\" x=\(Int(f.minX))…\(Int(f.maxX)) y=\(Int(f.minY))…\(Int(f.maxY)) window=\(Int(w.width))x\(Int(w.height))")
+                } else {
+                    log("\(n) frame MISSING \"\(label)\" window=\(Int(w.width))x\(Int(w.height))")
+                }
             } else if step["background"] != nil {
                 XCUIDevice.shared.press(.home)
                 log("\(n) background")

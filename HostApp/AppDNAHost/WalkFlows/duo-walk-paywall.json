@@ -1,0 +1,73 @@
+{
+ "paywalls": {
+  "duo_walk_pw": {
+   "id": "duo_walk_pw",
+   "name": "Two-screen walk paywall",
+   "placement": "duo_walk_pw",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "A synthetic plan picker",
+       "subtitle": "Pitch on the left, plans on the right when wide."
+      }
+     },
+     {
+      "id": "feat",
+      "type": "features",
+      "config": {
+       "features": [
+        "Feature one",
+        "Feature two",
+        "Feature three"
+       ]
+      }
+     },
+     {
+      "id": "plans",
+      "type": "plans",
+      "zone": "bottom",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "product_id": "premium_monthly",
+         "label": "Alpha",
+         "price_display": "$1.11",
+         "is_default": true,
+         "cta_text": "Start Alpha"
+        },
+        {
+         "product_id": "premium_annual",
+         "label": "Bravo",
+         "price_display": "$2.22",
+         "is_default": false,
+         "cta_text": "Start Bravo"
+        }
+       ]
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "config": {}
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "bg_color": "#6D28D9"
+   },
+   "dismiss": {
+    "type": "x_button"
+   }
+  }
+ }
+}

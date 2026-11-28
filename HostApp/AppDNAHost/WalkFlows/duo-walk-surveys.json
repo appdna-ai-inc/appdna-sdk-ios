@@ -1,0 +1,46 @@
+{
+ "surveys": {
+  "duo_walk_survey": {
+   "id": "duo_walk_survey",
+   "name": "duo_walk_survey",
+   "survey_type": "custom",
+   "questions": [
+    {
+     "id": "q_nps",
+     "type": "nps",
+     "text": "How likely are you to recommend this synthetic app?",
+     "required": true
+    },
+    {
+     "id": "q_pick",
+     "type": "single_choice",
+     "text": "Which synthetic option fits?",
+     "required": true,
+     "choice_config": {
+      "options": [
+       {
+        "id": "c1",
+        "text": "Choice one"
+       },
+       {
+        "id": "c2",
+        "text": "Choice two"
+       },
+       {
+        "id": "c3",
+        "text": "Choice three"
+       }
+      ]
+     }
+    }
+   ],
+   "trigger_rules": {
+    "event": "duo_walk_survey",
+    "frequency": "every_time"
+   },
+   "appearance": {
+    "presentation": "fullscreen"
+   }
+  }
+ }
+}
