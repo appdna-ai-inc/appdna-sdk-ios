@@ -480,10 +480,7 @@ struct PlanCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 // The period rides WITH the price on both layouts, baseline-aligned so a
                 // small "/month" sits on the price's baseline rather than centred against it.
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    currentPriceView
-                    periodView
-                }
+                priceAndPeriodView
                 if plan.original_price_display?.isEmpty == false || plan.price_total_display?.isEmpty == false {
                     HStack(spacing: strikeGap) {
                         if let original = plan.original_price_display, !original.isEmpty {
@@ -504,10 +501,33 @@ struct PlanCard: View {
                 if let original = plan.original_price_display, !original.isEmpty {
                     struckPriceView(original)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    currentPriceView
-                    periodView
-                }
+                priceAndPeriodView
+            }
+        }
+    }
+
+    /**
+     The price and its period, which may wrap BETWEEN each other and never inside the number.
+
+     🔴 #2388. They were a bare `HStack`, so when the store's price was longer than the authored one
+     ("$14.99" for "$3,99") in a narrow side-by-side card, SwiftUI compressed both texts and the
+     price wrapped mid-number: "$14.9 /month" with a stray "9" on the line below — a wrong price,
+     on the line a buyer reads before paying.
+
+     Now: side by side when both fit at their natural width (byte-identical to before, which is
+     every paywall whose price already fitted). Otherwise the period drops BELOW the price as a
+     unit, and the price stays on ONE line, shrinking to fit only if it alone is too wide.
+     */
+    @ViewBuilder
+    private var priceAndPeriodView: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                currentPriceView.fixedSize(horizontal: true, vertical: false)
+                periodView.fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                currentPriceView.lineLimit(1).minimumScaleFactor(0.5)
+                periodView.lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }

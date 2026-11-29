@@ -13,6 +13,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   scroll position are kept. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 
 ### Fixed
+- A plan card's price no longer breaks inside the number. When the store's price is longer than the
+  authored one in a narrow side-by-side card, the card used to draw "$14.9 /month" with the last digit on
+  the next line. The price now stays on one line, and the period moves below it as a unit when the two
+  do not fit side by side (#2388). Prices that already fitted are drawn exactly as before.
 - A full-screen survey's background now fills the side safe areas. On a two-screen iPhone, whose status bar sits on
   the trailing edge, and beside a landscape phone's notch, that edge used to show a black band. See
   [Surveys](https://docs.appdna.ai/sdks/ios/surveys).
