@@ -65,6 +65,10 @@ public enum RenderDefaults {
     static let surfaceCloseDisc: CGFloat = 30
     /// Close glyph size.
     static let surfaceCloseGlyph: CGFloat = 14
+    /// Close glyph colour when the close sits over a hero image (on a black 40% disc).
+    static let surfaceCloseGlyphOverHero: String = "#FFFFFF"
+    /// Opacity (percent, of black) of the close disc over a hero image.
+    static let surfaceCloseDiscOverHeroPct: CGFloat = 40
     /// Disabled CTA opacity, percent (read /100).
     static let surfaceDisabledOpacityPct: CGFloat = 40
     /// Survey choice card minimum height.
