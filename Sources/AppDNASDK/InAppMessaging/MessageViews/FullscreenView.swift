@@ -124,6 +124,12 @@ struct FullscreenView: View {
                         .padding(.horizontal, 32)
                 }
 
+                // Content blocks: feature rows, badges, images, side-by-side buttons, a legal line.
+                if let blocks = content.content_blocks, !blocks.isEmpty {
+                    MessageBlocksView(blocks: blocks, onCTATap: onCTATap, onDismiss: onDismiss)
+                        .padding(.horizontal, 24)
+                }
+
                 Spacer()
 
                 // CTA, anchored to the bottom safe area: ctaHeight tall, button_corner_radius

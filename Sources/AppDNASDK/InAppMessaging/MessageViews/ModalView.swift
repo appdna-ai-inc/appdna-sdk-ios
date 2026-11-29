@@ -115,6 +115,11 @@ struct ModalView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                // Content blocks: feature rows, badges, images, side-by-side buttons, a legal line.
+                if let blocks = content.content_blocks, !blocks.isEmpty {
+                    MessageBlocksView(blocks: blocks, onCTATap: onCTATap, onDismiss: onDismiss)
+                }
+
                 VStack(spacing: 4) {
                     // CTA button: ctaHeight tall, button_corner_radius (default 14), 17pt semibold.
                     if let ctaText = content.cta_text {

@@ -58,6 +58,7 @@ extension SharedFixtureTests {
         case "resolve_survey_question_subtitle": runSurveyQuestionSubtitle(f, h)
         case "resolve_inline_rich_text": runInlineRichText(f, h)
         case "resolve_surface_presentation": runSurfacePresentation(f, h)
+        case "resolve_message_content_blocks": runMessageContentBlocks(f, h)
         case "resolve_button_label_colour": runButtonLabelColour(f, h)
         case "resolve_onboarding_celebration": runOnboardingCelebration(f, h)
         case "resolve_block_collapse": runBlockCollapse(f, h)
@@ -527,6 +528,28 @@ extension SharedFixtureTests {
                 return "decode-failed"
             }
             return "\(cfg.resolvedLowLabel ?? "-")|\(cfg.resolvedHighLabel ?? "-")"
+        }
+    }
+
+    // MARK: resolve_message_content_blocks
+
+    /// A message's content blocks through the REAL `MessageContent` decode, and a block action through the REAL
+    /// `MessageBlockAction.resolve` the message's block view routes with.
+    private func runMessageContentBlocks(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_message_content_blocks needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let obj = c.objectValue
+            if let action = obj?["action"]?.foundation as? String { return MessageBlockAction.resolve(action).rawValue }
+            guard let raw = obj?["content"]?.foundation as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: raw),
+                  let content = try? JSONDecoder().decode(MessageContent.self, from: data) else {
+                XCTFail("[\(f.id)] a content case did not decode")
+                return ""
+            }
+            return (content.content_blocks ?? []).map { $0.id ?? "" }.joined(separator: ",")
         }
     }
 
