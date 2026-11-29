@@ -278,10 +278,10 @@ final class InteractionResultTests: XCTestCase {
         var seq = 0
         let c = InteractionCoordinator(stepId: "s", presentation: 1, isCurrentPresentation: { true },
                                        seqSource: { seq += 1; return seq }, schedule: clock.schedule)
-        var cont: CheckedContinuation<ElementInteractionResult?, Never>?
+        let cont = Locked<CheckedContinuation<ElementInteractionResult?, Never>?>(nil)
         var replies = 0
         let outcome = c.start(blockId: "more", action: "refresh", value: "v", pending: false, hasDelegate: true,
-                              call: { await withCheckedContinuation { cont = $0 } }, onReply: { _, _ in replies += 1 })
+                              call: { await withCheckedContinuation { cont.value = $0 } }, onReply: { _, _ in replies += 1 })
         XCTAssertEqual(outcome, .started(seq: 1))
         XCTAssertEqual(c.loadingBlockId, "more")
         XCTAssertFalse(c.isTappable(blockId: "more", pending: false))
@@ -292,7 +292,7 @@ final class InteractionResultTests: XCTestCase {
         XCTAssertFalse(c.inFlight, "the 8 s deadline ends the call")
         XCTAssertNil(c.loadingBlockId)
         XCTAssertTrue(c.isTappable(blockId: "more", pending: false))
-        cont?.resume(returning: ElementInteractionResult(dataContext: ["k": "late"]))
+        cont.value?.resume(returning: ElementInteractionResult(dataContext: ["k": "late"]))
         await settle()
         XCTAssertEqual(replies, 0, "a reply after the deadline is dropped")
     }
@@ -301,21 +301,21 @@ final class InteractionResultTests: XCTestCase {
         let clock = ManualClock()
         let c = InteractionCoordinator(stepId: "s", presentation: 1, isCurrentPresentation: { true },
                                        seqSource: { 1 }, schedule: clock.schedule)
-        var cont: CheckedContinuation<ElementInteractionResult?, Never>?
-        var got: Int?
+        let cont = Locked<CheckedContinuation<ElementInteractionResult?, Never>?>(nil)
+        let got = Locked<Int?>(nil)
         c.start(blockId: "otp", action: "otp_entered", value: "1234", pending: false, hasDelegate: true,
-                call: { await withCheckedContinuation { cont = $0 } }, onReply: { _, s in got = s })
+                call: { await withCheckedContinuation { cont.value = $0 } }, onReply: { _, s in got.value = s })
         XCTAssertNil(c.loadingBlockId, "only the tapped refresh button shows a spinner")
         XCTAssertFalse(c.isTappable(blockId: "more", pending: false), "refresh is locked while ANY interaction is in flight")
         XCTAssertEqual(c.start(blockId: "more", action: "refresh", value: nil, pending: false, hasDelegate: true,
                                call: { nil }, onReply: { _, _ in }), .refusedInFlight)
-        await waitFor { cont != nil }                    // the call has reached the host
+        await waitFor { cont.value != nil }                    // the call has reached the host
         clock.advance(60_000)
         XCTAssertTrue(c.inFlight, "no SDK timeout for a non-refresh interaction")
-        XCTAssertNotNil(cont, "the call never reached the host")
-        cont?.resume(returning: ElementInteractionResult(advance: false))
-        await waitFor { got != nil }
-        XCTAssertEqual(got, 1)
+        XCTAssertNotNil(cont.value, "the call never reached the host")
+        cont.value?.resume(returning: ElementInteractionResult(advance: false))
+        await waitFor { got.value != nil }
+        XCTAssertEqual(got.value, 1)
         XCTAssertFalse(c.inFlight)
     }
 
@@ -346,15 +346,15 @@ final class InteractionResultTests: XCTestCase {
         var current = true
         let c = InteractionCoordinator(stepId: "s", presentation: 1, isCurrentPresentation: { current },
                                        seqSource: { 1 }, schedule: { _, _ in {} })
-        var cont: CheckedContinuation<ElementInteractionResult?, Never>?
+        let cont = Locked<CheckedContinuation<ElementInteractionResult?, Never>?>(nil)
         var replies = 0
         c.start(blockId: "hold", action: "confirmed", value: nil, pending: false, hasDelegate: true,
-                call: { await withCheckedContinuation { cont = $0 } }, onReply: { _, _ in replies += 1 })
+                call: { await withCheckedContinuation { cont.value = $0 } }, onReply: { _, _ in replies += 1 })
         await settle()
         current = false
         c.presentationEnded()
         XCTAssertFalse(c.inFlight, "presentation end releases the lock")
-        cont?.resume(returning: ElementInteractionResult(advance: true))
+        cont.value?.resume(returning: ElementInteractionResult(advance: true))
         await settle()
         XCTAssertEqual(replies, 0, "a late advance never runs")
     }
@@ -445,5 +445,21 @@ final class InteractionResultTests: XCTestCase {
         XCTAssertTrue(providerN(), "serial N's provider is unchanged — its own serial is bound, not the live one")
         // `applies` is captured: a non-applying step is never pending, whatever the serial.
         XCTAssertFalse(OnboardingFlowHost.pendingProvider(coordinator: c, serial: 1, applies: false)())
+    }
+}
+
+/// A value handed between the coordinator's call task and the test, read and written under a lock.
+///
+/// 🔴 A bare captured `var` was written by the call's task while the test read it. On Xcode 27.2 / iOS 27.2
+/// that read crashed the test process: SIGSEGV in `swift_dynamicCast`, under `XCTAssertNotNil` printing the
+/// half-written continuation in `testNonRefreshHasNoDeadlineAndLocksRefreshButtons`, after which the runner
+/// restarted and the suite failed.
+private final class Locked<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: T
+    init(_ value: T) { held = value }
+    var value: T {
+        get { lock.lock(); defer { lock.unlock() }; return held }
+        set { lock.lock(); held = newValue; lock.unlock() }
     }
 }
