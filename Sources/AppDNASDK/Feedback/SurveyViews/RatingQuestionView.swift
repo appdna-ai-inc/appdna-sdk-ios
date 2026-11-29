@@ -42,7 +42,7 @@ struct RatingQuestionView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
 
             HStack(spacing: 8) {
                 ForEach(1...maxRating, id: \.self) { rating in

@@ -27,7 +27,7 @@ struct EmojiScaleView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
 
             HStack(spacing: 4) {
                 ForEach(emojis, id: \.self) { emoji in

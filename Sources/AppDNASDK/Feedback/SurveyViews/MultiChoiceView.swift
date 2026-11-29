@@ -22,7 +22,7 @@ struct MultiChoiceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RenderDefaults.surveyOptionGap) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
                 .padding(.bottom, 4)
 
             ForEach(question.options ?? [], id: \.id) { option in

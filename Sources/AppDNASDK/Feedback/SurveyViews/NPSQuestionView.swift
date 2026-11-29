@@ -19,7 +19,7 @@ struct NPSQuestionView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
 
             // 0-10 number scale
             HStack(spacing: 4) {

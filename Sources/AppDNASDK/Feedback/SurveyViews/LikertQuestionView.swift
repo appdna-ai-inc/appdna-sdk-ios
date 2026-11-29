@@ -37,7 +37,7 @@ struct LikertQuestionView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
 
             HStack(spacing: 8) {
                 ForEach(Array(bounds), id: \.self) { score in

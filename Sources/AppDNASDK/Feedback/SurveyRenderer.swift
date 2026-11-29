@@ -135,7 +135,10 @@ struct SurveyContainerView: View {
                                             size: theme?.question_font_size ?? Double(RenderDefaults.surveyQuestionFontSize),
                                             weight: themeWeight ?? 600),
             questionAlignment: themeTextAlignment,
-            requiredMarker: theme?.requiredMarker ?? .none)
+            requiredMarker: theme?.requiredMarker ?? .none,
+            subtitleFont: FontResolver.font(family: theme?.font_family,
+                                            size: theme?.resolvedSubtitleFontSize ?? 15, weight: 400),
+            subtitleColor: theme?.subtitle_color.map { Color(hex: $0) })
     }
 
     /// The primary CTA (Next / Submit): `ctaHeight` tall, radius 14, 17pt semibold, 40% when disabled.
@@ -508,7 +511,10 @@ struct SurveyContainerView: View {
                     low_label: lk.low_label.map { e.interpolate($0, context: ctx) },
                     high_label: lk.high_label.map { e.interpolate($0, context: ctx) }
                 )
-            }
+            },
+            // the subtitle is interpolated like the question text, and passed explicitly:
+            // the init defaults it to nil, which would drop it from every rendered question.
+            subtitle: question.subtitle.map { e.interpolate($0, context: ctx) }
         )
     }
 

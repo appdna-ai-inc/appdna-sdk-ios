@@ -39,6 +39,8 @@ public struct SurveyQuestion: Codable {
     public let id: String?
     public let type: String? // "nps", "csat", "rating", "single_choice", "multi_choice", "free_text", "yes_no", "emoji_scale"
     public let text: String?
+    /// optional helper line drawn under the question ("Select all that apply").
+    public let subtitle: String?
     public let required: Bool?
     public let show_if: ShowIfCondition?
 
@@ -76,6 +78,12 @@ public struct SurveyQuestion: Codable {
     /// Resolved options — prefer choice_config.options, fall back to flat options
     public var options: [SurveyQuestionOption]? { choice_config?.options ?? _options }
 
+    /// The subtitle to draw: trimmed, and nil when absent, null or blank (nothing is drawn).
+    public var displaySubtitle: String? {
+        guard let s = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
+        return s
+    }
+
     /// Resolved likert config — prefer the canonical `likert_config`, fall back to `scale_config`.
     public var resolvedLikertConfig: LikertConfig? { likert_config ?? scale_config }
 
@@ -85,9 +93,11 @@ public struct SurveyQuestion: Codable {
         show_if: ShowIfCondition?, nps_config: NPSConfig?, csat_config: CSATConfig?,
         rating_config: RatingConfig?, options: [SurveyQuestionOption]?,
         emoji_config: EmojiConfig?, free_text_config: FreeTextConfig?, image_url: String?,
-        likert_config: LikertConfig? = nil
+        likert_config: LikertConfig? = nil,
+        subtitle: String? = nil
     ) {
         self.id = id; self.type = type; self.text = text; self.required = required
+        self.subtitle = subtitle
         self.show_if = show_if; self.nps_config = nps_config; self.csat_config = csat_config
         self.rating_config = rating_config; self.choice_config = nil; self._options = options
         self.emoji_config = emoji_config; self.free_text_config = free_text_config
@@ -101,7 +111,7 @@ public struct SurveyQuestion: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, type, text, required, show_if
+        case id, type, text, subtitle, required, show_if
         case nps_config, csat_config, rating_config, choice_config
         case _options = "options"
         case emoji_config, free_text_config, image_url
@@ -284,6 +294,9 @@ public struct SurveyTheme: Codable, SparseMergeable {
     public let button_gradient: GradientConfig?
     public let text_align: String?          // "left" | "center" | "right"
     public let question_font_size: Double?
+    /// the question subtitle's size (default 15) and colour (default the derived INK-2).
+    public let subtitle_font_size: Double?
+    public let subtitle_color: String?
     public let font_weight: String?         // "normal" | "medium" | "semibold" | "bold"
     // chrome overrides. Unset, each derives from background / text / accent
     // (`SurfaceChrome.resolve`).
@@ -295,6 +308,12 @@ public struct SurveyTheme: Codable, SparseMergeable {
     /// "none" (default) | "label" | "dot". Read through `requiredMarker`.
     public let required_marker: String?
     public let cta_height: Double?
+
+    /// The question subtitle's point size: the authored size clamped to 10...24, else 15.
+    public var resolvedSubtitleFontSize: Double {
+        guard let v = subtitle_font_size, v.isFinite else { return 15 }
+        return Swift.min(24, Swift.max(10, v))
+    }
 
     /// The required-question marker; an unknown value is `none`. Never red.
     var requiredMarker: SurveyRequiredMarker { SurveyRequiredMarker(raw: required_marker) }
@@ -323,7 +342,9 @@ public struct SurveyTheme: Codable, SparseMergeable {
         progress_track_color: String? = nil,
         progress_fill_color: String? = nil,
         required_marker: String? = nil,
-        cta_height: Double? = nil
+        cta_height: Double? = nil,
+        subtitle_font_size: Double? = nil,
+        subtitle_color: String? = nil
     ) {
         self.background_color = background_color
         self.text_color = text_color
@@ -349,6 +370,8 @@ public struct SurveyTheme: Codable, SparseMergeable {
         self.progress_fill_color = progress_fill_color
         self.required_marker = required_marker
         self.cta_height = cta_height
+        self.subtitle_font_size = subtitle_font_size
+        self.subtitle_color = subtitle_color
     }
 
     /// Sparse-merge self (overrides) onto baseline. Any field
@@ -378,7 +401,9 @@ public struct SurveyTheme: Codable, SparseMergeable {
             progress_track_color: progress_track_color ?? baseline.progress_track_color,
             progress_fill_color: progress_fill_color ?? baseline.progress_fill_color,
             required_marker: required_marker ?? baseline.required_marker,
-            cta_height: cta_height ?? baseline.cta_height
+            cta_height: cta_height ?? baseline.cta_height,
+            subtitle_font_size: subtitle_font_size ?? baseline.subtitle_font_size,
+            subtitle_color: subtitle_color ?? baseline.subtitle_color
         )
     }
 }

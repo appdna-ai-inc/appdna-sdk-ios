@@ -55,6 +55,7 @@ extension SharedFixtureTests {
         case "parse_blocks_leniently": runLenientBlocks(f, h)
         case "resolve_survey_choice_options": runSurveyChoiceOptions(f, h)
         case "resolve_survey_emoji_labels": runSurveyEmojiLabels(f, h)
+        case "resolve_survey_question_subtitle": runSurveyQuestionSubtitle(f, h)
         case "resolve_button_label_colour": runButtonLabelColour(f, h)
         case "resolve_onboarding_celebration": runOnboardingCelebration(f, h)
         case "resolve_block_collapse": runBlockCollapse(f, h)
@@ -526,6 +527,35 @@ extension SharedFixtureTests {
             return "\(cfg.resolvedLowLabel ?? "-")|\(cfg.resolvedHighLabel ?? "-")"
         }
     }
+
+    // MARK: resolve_survey_question_subtitle
+
+    /**
+     A survey question's subtitle and its survey-wide style, through the REAL `SurveyQuestion` and
+     `SurveyTheme` decodes and the `displaySubtitle` / `resolvedSubtitleFontSize` the renderer draws from.
+     Each case resolves to `subtitle|size|colour`.
+     */
+    private func runSurveyQuestionSubtitle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_question_subtitle needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let obj = c.objectValue,
+                  let q = obj["question"]?.foundation, let t = obj["theme"]?.foundation,
+                  let qData = try? JSONSerialization.data(withJSONObject: q),
+                  let tData = try? JSONSerialization.data(withJSONObject: t),
+                  let question = try? JSONDecoder().decode(SurveyQuestion.self, from: qData),
+                  let theme = try? JSONDecoder().decode(SurveyTheme.self, from: tData) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return ""
+            }
+            let size = theme.resolvedSubtitleFontSize
+            let sizeText = size == size.rounded() ? String(Int(size)) : String(size)
+            return "\(question.displaySubtitle ?? "")|\(sizeText)|\(theme.subtitle_color ?? "")"
+        }
+    }
+
 
     // MARK: resolve_button_label_colour
 

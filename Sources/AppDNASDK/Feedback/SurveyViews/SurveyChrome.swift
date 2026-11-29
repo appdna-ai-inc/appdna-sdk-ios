@@ -15,6 +15,10 @@ struct SurveyChrome {
     var questionFont: Font
     var questionAlignment: TextAlignment
     var requiredMarker: SurveyRequiredMarker
+    /// the question subtitle: `subtitle_font_size` (default 15pt regular) in `subtitle_color`
+    /// (default the derived INK-2, so it reads quieter than the question on any surface).
+    var subtitleFont: Font = .system(size: 15)
+    var subtitleColor: Color? = nil
 
     static let fallback = SurveyChrome(
         tokens: SurfaceChrome.resolve(background: nil, text: nil, accent: nil),
@@ -50,6 +54,8 @@ extension EnvironmentValues {
 struct SurveyQuestionTitle: View {
     let text: String?
     let required: Bool
+    /// the helper line under the question; nil or blank draws nothing.
+    var subtitle: String? = nil
     @SwiftUI.Environment(\.surveyChrome) private var chrome
 
     var body: some View {
@@ -67,6 +73,14 @@ struct SurveyQuestionTitle: View {
                         .accessibilityLabel("Required")
                         .accessibilityIdentifier("survey.required.dot")
                 }
+            }
+            if let subtitle = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(chrome.subtitleFont)
+                    .foregroundColor(chrome.subtitleColor ?? chrome.tokens.ink2Color)
+                    .multilineTextAlignment(chrome.questionAlignment)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("survey.question.subtitle")
             }
             if required && chrome.requiredMarker == .label {
                 Text("Required")
