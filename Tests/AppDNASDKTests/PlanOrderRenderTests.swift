@@ -104,11 +104,8 @@ final class PlanOrderRenderTests: XCTestCase {
         window.makeKeyAndVisible()
         host.view.setNeedsLayout()
         host.view.layoutIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-
-        let image = UIGraphicsImageRenderer(size: size).image { ctx in
-            host.view.layer.render(in: ctx.cgContext)
-        }
+        // Drawn once it stops changing, not after a fixed pause (`SettledRender`).
+        let image = SettledRender.image(of: host.view, size: size, minimum: 0.8)
         return try XCTUnwrap(image.pngData())
     }
 

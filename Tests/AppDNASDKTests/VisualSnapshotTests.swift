@@ -43,6 +43,47 @@ final class VisualSnapshotTests: XCTestCase {
     }
 
     /**
+     ONE SET OF GOLDENS PER iOS MAJOR, BECAUSE THE SYSTEM DRAWS TEXT AND CONTROLS DIFFERENTLY ON EACH.
+
+     iOS 27 draws text and system controls a little differently: glyph edges, a radio ring's antialiasing, and a
+     text line about two thirds of a point taller, which makes each select option row that much taller. The SDK's
+     own layout, colours and content are the same. Each golden's iOS 27 twin was recorded only after its diff
+     against the iOS 26 one was reviewed side by side. CI renders on an older release and the release Mac on iOS 27,
+     so one directory cannot be green on both: anything below iOS 27 keeps the original
+     `__Snapshots__/VisualSnapshotTests/`, and iOS 27 and later read `__Snapshots__/ios<major>/VisualSnapshotTests/`.
+     A later major with no directory fails every golden,
+     which is the honest answer — it has never been reviewed.
+     */
+    private static var goldenDirectory: String? {
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        guard major >= 27 else { return nil }
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("__Snapshots__")
+            .appendingPathComponent("ios\(major)")
+            .appendingPathComponent("VisualSnapshotTests")
+            .path
+    }
+
+    /// Every golden in this class goes through here (a member, so it shadows the library's free
+    /// function at every call site), which is what points each one at its iOS major's directory.
+    private func assertSnapshot<Value, Format>(
+        of value: @autoclosure () throws -> Value,
+        as snapshotting: Snapshotting<Value, Format>,
+        named name: String? = nil,
+        file: StaticString = #filePath,
+        testName: String = #function,
+        line: UInt = #line
+    ) {
+        if let failure = verifySnapshot(
+            of: try value(), as: snapshotting, named: name,
+            snapshotDirectory: Self.goldenDirectory, file: file, testName: testName, line: line
+        ) {
+            XCTFail(failure, file: file, line: line)
+        }
+    }
+
+    /**
      A FILE, BECAUSE NO ENVIRONMENT VARIABLE SURVIVES THE TRIP INTO THE SIMULATOR.
 
      The comment above promised `TEST_RUNNER_RECORD_SNAPSHOTS` reaches the test process. It does

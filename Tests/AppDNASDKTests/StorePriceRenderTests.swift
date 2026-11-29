@@ -141,17 +141,15 @@ final class StorePriceRenderTests: XCTestCase {
         window.makeKeyAndVisible()
         host.view.setNeedsLayout()
         host.view.layoutIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-
-        let image = UIGraphicsImageRenderer(size: size).image { ctx in
-            host.view.layer.render(in: ctx.cgContext)
-        }
+        // Drawn once it stops changing, not after a fixed pause (`SettledRender`).
+        let image = SettledRender.image(of: host.view, size: size, minimum: 0.8)
         return try XCTUnwrap(image.pngData())
     }
 
     // MARK: - The claim
 
     func testThePriceDrawnIsTheStoresAndNotTheAuthoredOne() throws {
+        try HostlessStoreKitCatalogue.requireServed()
         let prices = lookup([productId])
         let storePrice = try XCTUnwrap(prices[productId], "the catalogue must serve \(productId)")
         XCTAssertTrue(storePrice.contains(storeAmount), "the store's price should be \(storeAmount), got \(storePrice)")
@@ -175,6 +173,7 @@ final class StorePriceRenderTests: XCTestCase {
     /// The author's opt-out, drawn: `use_store_price: false` keeps the typed price on screen even
     /// though the store answered.
     func testAnOptedOutPlanDrawsTheAuthoredPrice() throws {
+        try HostlessStoreKitCatalogue.requireServed()
         let prices = lookup([productId])
         XCTAssertNotNil(prices[productId], "the catalogue must serve \(productId)")
 

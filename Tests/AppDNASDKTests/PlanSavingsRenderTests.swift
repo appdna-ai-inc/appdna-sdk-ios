@@ -97,15 +97,14 @@ final class PlanSavingsRenderTests: XCTestCase {
         window.makeKeyAndVisible()
         host.view.setNeedsLayout()
         host.view.layoutIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-        let image = UIGraphicsImageRenderer(size: size).image { ctx in
-            host.view.layer.render(in: ctx.cgContext)
-        }
+        // Drawn once it stops changing, not after a fixed pause (`SettledRender`).
+        let image = SettledRender.image(of: host.view, size: size, minimum: 0.8)
         return try XCTUnwrap(image.pngData())
     }
 
     /// The store hands back a NUMBER beside the localized string, or there is nothing to compute on.
     func testTheStoreLookupCarriesTheNumericPrice() throws {
+        try HostlessStoreKitCatalogue.requireServed()
         let f = facts()
         XCTAssertEqual(try XCTUnwrap(f[annual]?.amount), 79.99, accuracy: 0.0001)
         XCTAssertEqual(try XCTUnwrap(f[monthly]?.amount), 9.99, accuracy: 0.0001)
@@ -113,6 +112,7 @@ final class PlanSavingsRenderTests: XCTestCase {
     }
 
     func testTheBadgeDrawnAgreesWithTheStorePricesDrawn() throws {
+        try HostlessStoreKitCatalogue.requireServed()
         let f = facts()
         XCTAssertNotNil(f[annual]?.price, "the catalogue must serve \(annual)")
         XCTAssertNotNil(f[monthly]?.price, "the catalogue must serve \(monthly)")

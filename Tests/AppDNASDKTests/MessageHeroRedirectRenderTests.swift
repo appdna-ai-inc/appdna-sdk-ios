@@ -8,54 +8,64 @@ import UIKit
 
  A generated hero is published as a stable console URL that answers 302 to a freshly signed storage URL: the signed
  URL itself expires after 7 days, while a config cached on a device lives longer. The modal draws
- `content.image_url` through `BundledAsyncPhaseImage` → `AsyncImage`, which loads with the shared URLSession — so the
- hero draws only if that load follows the redirect.
+ `content.image_url` through `BundledAsyncPhaseImage` → `AsyncImage` — so the hero draws only if that load follows
+ the redirect.
 
- A URLProtocol stub plays both hops: the stable URL → 302 → the signed URL → a real PNG. Live renders through the
- REAL `MessageRenderer`, counting pixels of the stub image's colour (red; nothing else on the modal is red):
+ A real HTTP server on the loopback interface plays both hops: the stable URL → 302 → the signed URL → a real PNG.
+ Live renders through the REAL `MessageRenderer`, counting pixels of the served image's colour (red; nothing else on
+ the modal is red):
    - THE CONTROL: the same stable URL answering 404 (an object no asset wrote) draws none, so the harness can tell a
      drawn hero from an empty one;
    - the redirecting URL draws the hero.
+
+ 🔴 A SERVER, NOT A `URLProtocol` STUB. The first version registered a `URLProtocol` class, which `AsyncImage` consulted
+ up to iOS 26. On iOS 27 it does not: measured on the 27.2 simulator, the stub saw no request at all (`requested: []`)
+ and both loads went to the real resolver ("A server with the specified hostname could not be found") — so the test
+ failed while the SDK did nothing wrong. A socket is what every loader on every release has to use, so the instrument
+ no longer depends on how `AsyncImage` builds its session.
 */
-final class HeroRedirectStubProtocol: URLProtocol {
-    static var mode = "redirect"
-    static var requested: [String] = []
+/// The two hops a published hero takes, served by `LoopbackHTTPServer` (`SDKHTTPCacheAndShutdownFlushTests.swift`).
+final class HeroRedirectServer: @unchecked Sendable {
+    enum Mode { case redirect, missing }
+
     static let png: Data = {
         let r = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40))
         return r.pngData { ctx in UIColor.systemRed.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 40, height: 40)) }
     }()
 
-    override class func canInit(with request: URLRequest) -> Bool {
-        request.url?.host == "hero-redirect.test"
-    }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    private let lock = NSLock()
+    private var _mode: Mode = .redirect
+    private var _since = 0
+    private var http: LoopbackHTTPServer!
 
-    override func startLoading() {
-        let url = request.url!
-        Self.requested.append(url.path)
-        if url.path.hasPrefix("/api/v1/public/message-hero/") {
-            if Self.mode == "redirect" {
-                let target = URL(string: "https://hero-redirect.test/signed/bucket/hero.png?X-Goog-Signature=fresh")!
-                let resp = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": target.absoluteString])!
-                client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: resp)
-                client?.urlProtocolDidFinishLoading(self)
-            } else {
-                let resp = HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: [:])!
-                client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
-                client?.urlProtocolDidFinishLoading(self)
-            }
-            return
-        }
-        if url.path.hasPrefix("/signed/") {
-            let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!
-            client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Self.png)
-            client?.urlProtocolDidFinishLoading(self)
-            return
-        }
-        client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+    var mode: Mode {
+        get { lock.lock(); defer { lock.unlock() }; return _mode }
+        set { let n = http.requests.count; lock.lock(); _mode = newValue; _since = n; lock.unlock() }
     }
-    override func stopLoading() {}
+    /// The paths requested since `mode` was last set.
+    var requested: [String] {
+        let since: Int = { lock.lock(); defer { lock.unlock() }; return _since }()
+        return http.requests.dropFirst(since).map { String($0.split(separator: " ").dropFirst().first ?? "") }
+    }
+    var port: UInt16 { http.port }
+
+    init() throws {
+        http = try XCTUnwrap(LoopbackHTTPServer { [unowned self] label in
+            let path = label.split(separator: " ").dropFirst().first.map(String.init) ?? ""
+            if path.hasPrefix("/api/v1/public/message-hero/") {
+                guard self.mode == .redirect else { return .init(status: 404, headers: [:], body: "") }
+                return .init(status: 302, headers: ["Location": self.url("/signed/bucket/hero.png?X-Goog-Signature=fresh"),
+                                                    "Cache-Control": "no-store"], body: "")
+            }
+            if path.hasPrefix("/signed/") {
+                return .init(status: 200, headers: ["Content-Type": "image/png", "Cache-Control": "no-store"], body: "", bodyData: Self.png)
+            }
+            return .init(status: 404, headers: [:], body: "")
+        }, "the loopback server did not start")
+    }
+
+    func stop() { http.stop() }
+    func url(_ path: String) -> String { "http://127.0.0.1:\(port)\(path)" }
 }
 
 @MainActor
@@ -63,13 +73,15 @@ final class MessageHeroRedirectRenderTests: XCTestCase {
 
     private let size = CGSize(width: 393, height: 852)
 
-    override func setUp() {
-        super.setUp()
-        URLProtocol.registerClass(HeroRedirectStubProtocol.self)
-        HeroRedirectStubProtocol.requested = []
+    private var server: HeroRedirectServer!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        server = try HeroRedirectServer()
+        XCTAssertNotEqual(server.port, 0, "the loopback server did not start")
     }
     override func tearDown() {
-        URLProtocol.unregisterClass(HeroRedirectStubProtocol.self)
+        server?.stop()
         super.tearDown()
     }
 
@@ -120,15 +132,15 @@ final class MessageHeroRedirectRenderTests: XCTestCase {
     }
 
     func testAGeneratedHeroDrawsThroughItsRedirectingStableURL() throws {
-        HeroRedirectStubProtocol.mode = "missing"
-        let missing = try frame(imageURL: "https://hero-redirect.test/api/v1/public/message-hero/bucket/missing-\(UUID().uuidString).png")
+        server.mode = .missing
+        let missing = try frame(imageURL: server.url("/api/v1/public/message-hero/bucket/missing-\(UUID().uuidString).png"))
+        XCTAssertFalse(server.requested.isEmpty, "control: the hero load reached the server")
         XCTAssertEqual(redPixels(missing), 0, "THE CONTROL: a stable URL that answers 404 must draw no hero pixels")
 
-        HeroRedirectStubProtocol.mode = "redirect"
-        HeroRedirectStubProtocol.requested = []
-        let drawn = try frame(imageURL: "https://hero-redirect.test/api/v1/public/message-hero/bucket/pending/t/message_hero/2026-10/\(UUID().uuidString).png")
-        XCTAssertTrue(HeroRedirectStubProtocol.requested.contains { $0.hasPrefix("/signed/") },
-                      "the load never followed the redirect: \(HeroRedirectStubProtocol.requested)")
+        server.mode = .redirect
+        let drawn = try frame(imageURL: server.url("/api/v1/public/message-hero/bucket/pending/t/message_hero/2026-10/\(UUID().uuidString).png"))
+        XCTAssertTrue(server.requested.contains { $0.hasPrefix("/signed/") },
+                      "the load never followed the redirect: \(server.requested)")
         XCTAssertGreaterThan(redPixels(drawn), 1000, "the redirecting stable URL drew no hero pixels")
     }
 }

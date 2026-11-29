@@ -85,11 +85,8 @@ final class PartialTextStyleRenderTests: XCTestCase {
         window.makeKeyAndVisible()
         host.view.setNeedsLayout()
         host.view.layoutIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-
-        return UIGraphicsImageRenderer(size: size).image { ctx in
-            host.view.layer.render(in: ctx.cgContext)
-        }
+        // Drawn once it stops changing, not after a fixed pause (`SettledRender`).
+        return SettledRender.image(of: host.view, size: size, minimum: 0.8)
     }
 
     private func renderPNG(_ config: PaywallConfig) throws -> Data {

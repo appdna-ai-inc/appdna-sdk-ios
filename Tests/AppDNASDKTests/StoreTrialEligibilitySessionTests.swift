@@ -46,6 +46,9 @@ final class StoreTrialEligibilitySessionTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
+
+        // iOS 27 serves the hostless target no catalogue (`HostlessStoreKitCatalogue`).
+        try HostlessStoreKitCatalogue.requireServed()
     }
 
     override func tearDown() {
