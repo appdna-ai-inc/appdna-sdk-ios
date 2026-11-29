@@ -1,6 +1,6 @@
 // PinnedZoneScrollInsetRenderTests.swift
 //
-// A STEP'S BODY CAN ALWAYS BE SCROLLED CLEAR OF ITS PINNED BOTTOM ZONE (#2396).
+// A STEP'S BODY CAN ALWAYS BE SCROLLED CLEAR OF ITS PINNED BOTTOM ZONE.
 //
 // The report: when an onboarding step's body was taller than the space above the pinned bottom zone
 // by LESS than the zone's own height, its last block sat under the pinned button and could not be
