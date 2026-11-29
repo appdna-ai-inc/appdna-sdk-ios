@@ -29,7 +29,56 @@ enum MarkdownLinks {
     /// inline syntax only, whitespace kept. The links a tap opens are the runs carrying `.link`.
     @available(iOS 15.0, *)
     static func parseLine(_ line: String) -> AttributedString? {
-        try? AttributedString(markdown: line, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        try? AttributedString(markdown: asciiHostsForPercentIDN(line), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+    }
+
+    /// An inline link whose host holds BOTH a non-ASCII letter and a `%` (`[a](https://ä%41.com/x)`)
+    /// has its host rewritten to the ASCII form `URL(string:)` gives it (`xn--%41-pla.com`) before the
+    /// markdown parser sees it.
+    ///
+    /// 🔴 iOS 27's markdown parser drops that link entirely, while iOS 26's parser, `URL(string:)` on
+    /// both releases, Android and the console preview all keep it with exactly that host — measured on
+    /// iOS 27.2 / macOS 27.2: `URL(string:)` → `https://xn--%41-pla.com/x`, the markdown run → no
+    /// `.link`. Only that shape is touched: every other international host (the refused joiners, the
+    /// soft hyphen, the leading hyphen) still reaches the parser unchanged, so its own verdict stands.
+    static func asciiHostsForPercentIDN(_ line: String) -> String {
+        guard line.contains("%"), line.unicodeScalars.contains(where: { !$0.isASCII }), line.contains("](") else { return line }
+        let chars = Array(line)
+        var out = ""
+        var i = 0
+        while i < chars.count {
+            out.append(chars[i])
+            guard chars[i] == "]", i + 1 < chars.count, chars[i + 1] == "(" else { i += 1; continue }
+            out.append("(")
+            i += 2
+            // The bare destination: up to whitespace or the `)` that balances the opening one.
+            var j = i, depth = 0, escaped = false
+            while j < chars.count {
+                let c = chars[j]
+                if c == "\\" { escaped = true; break }
+                if c == " " || c == "\t" || c == "\n" { break }
+                if c == "(" { depth += 1 } else if c == ")" { if depth == 0 { break }; depth -= 1 }
+                j += 1
+            }
+            let dest = String(chars[i..<j])
+            out.append(escaped ? dest : asciiHost(dest) ?? dest)
+            i = j
+        }
+        return out
+    }
+
+    private static func asciiHost(_ dest: String) -> String? {
+        guard !dest.hasPrefix("<"), let sep = dest.range(of: "://") else { return nil }
+        let rest = dest[sep.upperBound...]
+        let hostEnd = rest.firstIndex(where: { $0 == "/" || $0 == "?" || $0 == "#" }) ?? rest.endIndex
+        let host = rest[..<hostEnd]
+        guard host.contains("%"), !host.contains("@"), host.unicodeScalars.contains(where: { !$0.isASCII }),
+              let encoded = URL(string: String(dest[..<sep.upperBound]) + host)?.absoluteString,
+              encoded.unicodeScalars.allSatisfy(\.isASCII),
+              let encodedSep = encoded.range(of: "://") else { return nil }
+        let encodedHost = encoded[encodedSep.upperBound...].prefix { $0 != "/" && $0 != "?" && $0 != "#" }
+        guard !encodedHost.isEmpty else { return nil }
+        return String(dest[..<sep.upperBound]) + encodedHost + rest[hostEnd...]
     }
 
     private static let space: Set<UInt16> = [32, 9, 10, 13]

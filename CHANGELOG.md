@@ -16,6 +16,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A full-screen survey's background now fills the side safe areas. On a two-screen iPhone, whose status bar sits on
   the trailing edge, and beside a landscape phone's notch, that edge used to show a black band. See
   [Surveys](https://docs.appdna.ai/sdks/ios/surveys).
+- On iOS 27, a markdown link whose host mixes international letters with a percent escape
+  (`[a](https://ä%41.com/x)`) is a link again, with the same ASCII host Android and iOS 26 give it
+  (`xn--%41-pla.com`). iOS 27's markdown parser dropped the link and drew only its label.
 
 ## [1.0.93] — 2026-11-27
 

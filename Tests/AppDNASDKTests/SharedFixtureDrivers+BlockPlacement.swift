@@ -26,6 +26,22 @@ extension SharedFixtureTests {
                 content_blocks = try c.decodeLenientArray(ContentBlock.self, forKey: .content_blocks, in: "fixture")
             }
         }
+        // 🔴 The fixture's images live at `example.invalid`, a host that never resolves, so the image ends in its FAILURE
+        // placeholder. On iOS 27 an unreachable host never ends the load: measured on the 27.2 simulator, `AsyncImage`'s
+        // phase stayed `.empty` (the loading spinner) for 10 s for `example.invalid` and for a refused loopback port alike,
+        // while a 404 from a loopback server reached `.failure` in 0.14 s. So every `image|offset_only` case read `fill`
+        // instead of `leading` with the layout unchanged. The same path is answered 404 by `LoopbackHTTPServer` instead,
+        // which ends the load in failure on every release, as the unreachable host did on iOS 26.
+        let unreachable = LoopbackHTTPServer { _ in .init(status: 404, headers: [:], body: "") }
+        defer { unreachable?.stop() }
+        func failingLoads(_ value: Any) -> Any {
+            if let s = value as? String, let server = unreachable, s.hasPrefix("https://example.invalid/") {
+                return "http://127.0.0.1:\(server.port)" + s.dropFirst("https://example.invalid".count)
+            }
+            if let d = value as? [String: Any] { return d.mapValues(failingLoads) }
+            if let a = value as? [Any] { return a.map(failingLoads) }
+            return value
+        }
         var results: [Any] = []
         var controlsSeen = 0
         var asserted = 0
@@ -46,7 +62,7 @@ extension SharedFixtureTests {
                 }
             }
             guard let raw = o["content_blocks"]?.foundation,
-                  let data = try? JSONSerialization.data(withJSONObject: ["content_blocks": raw]),
+                  let data = try? JSONSerialization.data(withJSONObject: ["content_blocks": failingLoads(raw)]),
                   let blocks = (try? JSONDecoder().decode(Holder.self, from: data))?.content_blocks, !blocks.isEmpty else {
                 NSLog("[block-placement] r\(rules) \(name) undecodable")
                 check("undecodable", "")
@@ -65,7 +81,10 @@ extension SharedFixtureTests {
             window.rootViewController = host
             window.makeKeyAndVisible()
             host.view.layoutIfNeeded()
-            try? await Task.sleep(nanoseconds: 250_000_000)
+            // A case that loads from the loopback server waits for that load to END (measured 0.14 s; slack for a busy host).
+            let loads = (try? JSONSerialization.data(withJSONObject: failingLoads(raw))).flatMap { String(data: $0, encoding: .utf8) }?
+                .contains("127.0.0.1") == true
+            try? await Task.sleep(nanoseconds: loads ? 1_000_000_000 : 250_000_000)
             host.view.layoutIfNeeded()
             let image = UIGraphicsImageRenderer(size: size).image { ctx in host.view.layer.render(in: ctx.cgContext) }
             window.isHidden = true
