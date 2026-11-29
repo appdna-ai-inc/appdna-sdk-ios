@@ -297,8 +297,34 @@ final class PaywallManager {
                     delegate?.onPaywallAction(paywallId: id, action: action)
                 }
             )
-            let hostingController = UIHostingController(rootView: paywallView)
-            hostingController.modalPresentationStyle = UIModalPresentationStyle.fullScreen
+            /*
+             A paywall authored as a bottom sheet or a centred card is presented over the app on a transparent
+             controller, with its own backdrop; a backdrop tap or a swipe down closes it as the close button does.
+             Full screen (the default) is presented exactly as before.
+            */
+            let presentation = ResolvedSurfacePresentation.resolve(config.layout?.presentation,
+                                                                   dismissible: config.dismiss?.isAllowed ?? true)
+            let rootView = PresentedSurface(presentation: presentation, greedy: true,
+                                            fill: Color(hex: config.layout?.background?.color ?? "#FFFFFF"),
+                                            onDismiss: { [weak self] in
+                self?.eventTracker.track(event: "paywall_close", properties: ContentStamp.stamped([
+                    "paywall_id": id,
+                    "dismiss_reason": DismissReason.tappedOutside.rawValue,
+                ], contentStamp))
+                guard !dismissGuard.dispatched else { return }
+                dismissGuard.dispatched = true
+                PaywallDismissal.dismiss(paywall: self?.paywallController(id), presenter: viewController) {
+                    delegate?.onPaywallDismissed(paywallId: id)
+                }
+            }) { paywallView }
+            let hostingController = UIHostingController(rootView: rootView)
+            if presentation.isFullscreen {
+                hostingController.modalPresentationStyle = UIModalPresentationStyle.fullScreen
+            } else {
+                hostingController.modalPresentationStyle = .overFullScreen
+                hostingController.modalTransitionStyle = .crossDissolve
+                hostingController.view.backgroundColor = .clear
+            }
             let ref = PresentedPaywallRef(); ref.controller = hostingController
             self.presentedPaywalls[id] = ref
 

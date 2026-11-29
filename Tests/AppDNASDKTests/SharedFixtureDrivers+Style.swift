@@ -57,6 +57,7 @@ extension SharedFixtureTests {
         case "resolve_survey_emoji_labels": runSurveyEmojiLabels(f, h)
         case "resolve_survey_question_subtitle": runSurveyQuestionSubtitle(f, h)
         case "resolve_inline_rich_text": runInlineRichText(f, h)
+        case "resolve_surface_presentation": runSurfacePresentation(f, h)
         case "resolve_button_label_colour": runButtonLabelColour(f, h)
         case "resolve_onboarding_celebration": runOnboardingCelebration(f, h)
         case "resolve_block_collapse": runBlockCollapse(f, h)
@@ -526,6 +527,30 @@ extension SharedFixtureTests {
                 return "decode-failed"
             }
             return "\(cfg.resolvedLowLabel ?? "-")|\(cfg.resolvedHighLabel ?? "-")"
+        }
+    }
+
+    // MARK: resolve_surface_presentation
+
+    /// A paywall / modal message presentation, through the REAL `SurfacePresentationConfig` decode and
+    /// `ResolvedSurfacePresentation.resolve` both presenters call.
+    private func runSurfacePresentation(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_surface_presentation needs action.cases")
+            return
+        }
+        func num(_ d: Double) -> String { d == d.rounded() ? String(Int(d)) : String(d) }
+        h.state["results"] = cases.map { c -> Any in
+            let obj = c.objectValue
+            let dismissible = (obj?["dismissible"]?.foundation as? Bool) ?? true
+            var config: SurfacePresentationConfig?
+            if let raw = obj?["value"]?.foundation as? [String: Any],
+               let data = try? JSONSerialization.data(withJSONObject: raw) {
+                config = try? JSONDecoder().decode(SurfacePresentationConfig.self, from: data)
+            }
+            let r = ResolvedSurfacePresentation.resolve(config, dismissible: dismissible)
+            return [r.style.rawValue, r.height.rawValue, "\(r.blur)", r.backdropColor, num(r.backdropOpacity),
+                    num(r.cornerRadius), "\(r.grabHandle)", "\(r.dragToDismiss)", "\(r.tapBackdropToDismiss)"].joined(separator: "|")
         }
     }
 

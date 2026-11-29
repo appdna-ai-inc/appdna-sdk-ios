@@ -52,7 +52,8 @@ struct MessageRenderer: View {
             dismiss_delay: config.content?.dismiss_delay,
             dark: config.content?.dark,
             cta_height: config.content?.cta_height,
-            close_button_style: config.content?.close_button_style
+            close_button_style: config.content?.close_button_style,
+            presentation: config.content?.presentation
         )
     }
 

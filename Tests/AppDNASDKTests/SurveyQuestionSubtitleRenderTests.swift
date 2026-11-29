@@ -99,7 +99,7 @@ final class SurveyQuestionSubtitleRenderTests: XCTestCase {
             }
             return n
         }
-        let red = try survey(q("free_text", subtitle: "Your answer is anonymous"), theme: #", "subtitle_color": "#E11D48""#)
+        let red = try survey(q("free_text", subtitle: "Your answer is anonymous"), theme: ##", "subtitle_color": "#E11D48""##)
         defer { red.close() }
         XCTAssertGreaterThan(try reds(red), 10, "an authored red subtitle_color is visible")
         XCTAssertEqual(try reds(small), 0, "the default subtitle colour is the derived secondary ink, not red")

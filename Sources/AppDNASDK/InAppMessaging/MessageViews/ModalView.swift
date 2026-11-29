@@ -79,9 +79,97 @@ struct ModalView: View {
         }
     }
 
+    /// A non-default presentation (a sheet, or a card on an authored backdrop); nil keeps the classic modal.
+    private var presented: ResolvedSurfacePresentation? {
+        guard content.presentation?.style != nil else { return nil }
+        let p = ResolvedSurfacePresentation.resolve(content.presentation, dismissible: dismissPolicy.allowed)
+        return p.isFullscreen ? nil : p
+    }
+
+    /// The card itself: centred over the classic backdrop, or inside `PresentedSurface` as a sheet / card.
+    @ViewBuilder
+    private var card: some View {
+        VStack(spacing: 0) {
+            hero
+
+            VStack(spacing: 12) {
+                // Title: apply text_color
+                if let title = content.title {
+                    InlineRichText.text(title)
+                        .font(content.titleFont(default: .system(size: RenderDefaults.messageTitleFontSize, weight: .bold),
+                                                defaultSize: RenderDefaults.messageTitleFontSize))
+                        .foregroundColor(ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // Clear of the corner ✕ when there is no hero to carry it.
+                        .padding(.horizontal, hasHero ? 0 : 20)
+                }
+
+                // Body: apply text_color
+                if let body = content.body {
+                    InlineRichText.text(body)
+                        .font(content.bodyFont(default: .system(size: RenderDefaults.messageBodyFontSize),
+                                               defaultSize: RenderDefaults.messageBodyFontSize))
+                        .foregroundColor(content.text_color.map { Color(hex: $0).opacity(0.7) } ?? .secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                VStack(spacing: 4) {
+                    // CTA button: ctaHeight tall, button_corner_radius (default 14), 17pt semibold.
+                    if let ctaText = content.cta_text {
+                        Button {
+                            HapticEngine.triggerIfEnabled(content.haptic?.triggers?.on_button_tap, config: content.haptic)
+                            onCTATap()
+                        } label: {
+                            MessageCTALabel(content: content, text: ctaText, iconSize: 16)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    // Secondary CTA (Gap #18): a quiet text link, not a second filled button.
+                    if let secondaryText = content.secondary_cta_text {
+                        Button(action: { onDismiss() }) {
+                            MessageQuietLink(content: content, text: secondaryText, icon: content.secondary_cta_icon)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    // Dismiss text
+                    if let dismissText = content.dismiss_text {
+                        Button(action: onDismiss) {
+                            MessageQuietLink(content: content, text: dismissText, icon: nil)
+                        }
+                        .buttonStyle(.plain)
+                        .messageDismissControl(visible: dismissUnlocked)
+                    }
+                }
+                .padding(.top, 8)
+            }
+            .padding(RenderDefaults.messageModalPadding)
+            .padding(.top, hasHero ? 0 : 8)
+        }
+        .background(Color(hex: content.background_color ?? "#FFFFFF"))
+        .clipShape(RoundedRectangle(cornerRadius: CGFloat(content.corner_radius ?? 16), style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            SurfaceCloseButton(tokens: content.chrome, ink: ink, overHero: hasHero,
+                               plain: content.closeButtonIsPlain, action: onDismiss)
+                .padding(6)
+                .messageDismissControl(visible: dismissUnlocked)
+        }
+        .applyBlurBackdrop(content.blur_backdrop)
+    }
+
     @ViewBuilder
     private var messageBody: some View {
         ZStack {
+            if let presented {
+                // A bottom sheet, or a centred card on the authored backdrop.
+                PresentedSurface(presentation: presented, fill: Color(hex: content.background_color ?? "#FFFFFF"),
+                                 onDismiss: { if dismissUnlocked { onDismiss() } }) {
+                    card
+                }
+            } else {
             // Backdrop: blur backdrop support
             if let blurConfig = content.blur_backdrop {
                 Color.black.opacity(0.3)
@@ -98,80 +186,13 @@ struct ModalView: View {
             // Modal card: the hero edge-to-edge at the top under the card's own corner radius,
             // 24pt padding below it, and the ✕ overlaid on the card's top-right corner — over the hero when
             // there is one, so there is no empty band above the title.
-            VStack(spacing: 0) {
-                hero
-
-                VStack(spacing: 12) {
-                    // Title: apply text_color
-                    if let title = content.title {
-                        InlineRichText.text(title)
-                            .font(content.titleFont(default: .system(size: RenderDefaults.messageTitleFontSize, weight: .bold),
-                                                    defaultSize: RenderDefaults.messageTitleFontSize))
-                            .foregroundColor(ink)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            // Clear of the corner ✕ when there is no hero to carry it.
-                            .padding(.horizontal, hasHero ? 0 : 20)
-                    }
-
-                    // Body: apply text_color
-                    if let body = content.body {
-                        InlineRichText.text(body)
-                            .font(content.bodyFont(default: .system(size: RenderDefaults.messageBodyFontSize),
-                                                   defaultSize: RenderDefaults.messageBodyFontSize))
-                            .foregroundColor(content.text_color.map { Color(hex: $0).opacity(0.7) } ?? .secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    VStack(spacing: 4) {
-                        // CTA button: ctaHeight tall, button_corner_radius (default 14), 17pt semibold.
-                        if let ctaText = content.cta_text {
-                            Button {
-                                HapticEngine.triggerIfEnabled(content.haptic?.triggers?.on_button_tap, config: content.haptic)
-                                onCTATap()
-                            } label: {
-                                MessageCTALabel(content: content, text: ctaText, iconSize: 16)
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        // Secondary CTA (Gap #18): a quiet text link, not a second filled button.
-                        if let secondaryText = content.secondary_cta_text {
-                            Button(action: { onDismiss() }) {
-                                MessageQuietLink(content: content, text: secondaryText, icon: content.secondary_cta_icon)
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        // Dismiss text
-                        if let dismissText = content.dismiss_text {
-                            Button(action: onDismiss) {
-                                MessageQuietLink(content: content, text: dismissText, icon: nil)
-                            }
-                            .buttonStyle(.plain)
-                            .messageDismissControl(visible: dismissUnlocked)
-                        }
-                    }
-                    .padding(.top, 8)
-                }
-                .padding(RenderDefaults.messageModalPadding)
-                .padding(.top, hasHero ? 0 : 8)
-            }
-            .background(Color(hex: content.background_color ?? "#FFFFFF"))
-            .clipShape(RoundedRectangle(cornerRadius: CGFloat(content.corner_radius ?? 16), style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                SurfaceCloseButton(tokens: content.chrome, ink: ink, overHero: hasHero,
-                                   plain: content.closeButtonIsPlain, action: onDismiss)
-                    .padding(6)
-                    .messageDismissControl(visible: dismissUnlocked)
-            }
-            .applyBlurBackdrop(content.blur_backdrop)
+            card
             // A card, not a stretched sheet, on a wide window (`SurfaceColumn`).
             .frame(maxWidth: SurfaceColumn.maxWidth)
             .padding(.horizontal, 24)
             // Off the crease of a half-open folding phone.
             .appdnaFoldAvoiding()
+            }
 
             // Confetti overlay
             if showConfetti, let effect = content.particle_effect {

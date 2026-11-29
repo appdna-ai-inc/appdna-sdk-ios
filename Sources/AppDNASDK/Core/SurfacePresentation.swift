@@ -1,0 +1,169 @@
+import SwiftUI
+
+/// How a paywall (`layout.presentation`) or a modal in-app message (`content.presentation`) is presented over the
+/// app: full screen (the default, unchanged), a bottom sheet or a centred card, with its backdrop. Mirrors Android
+/// `SurfacePresentation` and the console's `resolvePresentation`; pinned by the shared `surface_presentation`
+/// fixture.
+public struct SurfacePresentationConfig: Codable, Equatable {
+    public let style: String?
+    public let height: String?
+    public let backdrop: String?
+    public let backdrop_color: String?
+    public let backdrop_opacity: Double?
+    public let corner_radius: Double?
+    public let grab_handle: Bool?
+    public let drag_to_dismiss: Bool?
+    public let tap_backdrop_to_dismiss: Bool?
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        style = c.lenient(String.self, .style)
+        height = c.lenient(String.self, .height)
+        backdrop = c.lenient(String.self, .backdrop)
+        backdrop_color = c.lenient(String.self, .backdrop_color)
+        backdrop_opacity = c.lenient(Double.self, .backdrop_opacity)
+        corner_radius = c.lenient(Double.self, .corner_radius)
+        grab_handle = c.lenient(Bool.self, .grab_handle)
+        drag_to_dismiss = c.lenient(Bool.self, .drag_to_dismiss)
+        tap_backdrop_to_dismiss = c.lenient(Bool.self, .tap_backdrop_to_dismiss)
+    }
+}
+
+public struct ResolvedSurfacePresentation: Equatable {
+    public enum Style: String { case fullscreen, bottom_sheet, centered_card }
+    public enum Height: String { case fit, medium, large }
+    public let style: Style
+    public let height: Height
+    public let blur: Bool
+    public let backdropColor: String
+    public let backdropOpacity: Double
+    public let cornerRadius: Double
+    public let grabHandle: Bool
+    public let dragToDismiss: Bool
+    public let tapBackdropToDismiss: Bool
+
+    /// The fraction of the window a `medium` / `large` sheet or card takes; `fit` takes its content (capped at large).
+    public static let mediumFraction: CGFloat = 0.5
+    public static let largeFraction: CGFloat = 0.9
+
+    public var isFullscreen: Bool { style == .fullscreen }
+
+    public static func resolve(_ c: SurfacePresentationConfig?, dismissible: Bool) -> ResolvedSurfacePresentation {
+        let style = Style(rawValue: c?.style ?? "") ?? .fullscreen
+        let height = Height(rawValue: c?.height ?? "") ?? .fit
+        let op = c?.backdrop_opacity.flatMap { $0.isFinite ? Swift.min(1, Swift.max(0, $0)) : nil } ?? 0.4
+        let r = c?.corner_radius.flatMap { $0.isFinite ? Swift.min(40, Swift.max(0, $0)) : nil } ?? (style == .centered_card ? 16 : 20)
+        var hex = "#000000"
+        if let raw = c?.backdrop_color?.trimmingCharacters(in: .whitespaces) {
+            let h = raw.hasPrefix("#") ? String(raw.dropFirst()) : raw
+            if (h.count == 6 || h.count == 8) && h.allSatisfy(\.isHexDigit) { hex = "#" + h.uppercased() }
+        }
+        return ResolvedSurfacePresentation(
+            style: style, height: height, blur: c?.backdrop == "blur",
+            backdropColor: hex, backdropOpacity: op,
+            cornerRadius: style == .fullscreen ? 0 : r,
+            grabHandle: style == .bottom_sheet && (c?.grab_handle ?? true),
+            dragToDismiss: style == .bottom_sheet && dismissible && (c?.drag_to_dismiss ?? true),
+            tapBackdropToDismiss: style != .fullscreen && dismissible && (c?.tap_backdrop_to_dismiss ?? true))
+    }
+}
+
+/// Draws `content` presented as a sheet or card over a dim / blurred backdrop. Full screen draws `content` alone.
+/// `greedy` content (a paywall, which scrolls) takes the `medium` / `large` height even when `fit` is asked for.
+struct PresentedSurface<Content: View>: View {
+    let presentation: ResolvedSurfacePresentation
+    var greedy: Bool = false
+    /// The sheet's fill, drawn under the content and the home indicator (the surface's own background).
+    var fill: Color = .clear
+    let onDismiss: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    @State private var drag: CGFloat = 0
+    @State private var shown = false
+
+    var body: some View {
+        if presentation.isFullscreen {
+            content()
+        } else {
+            GeometryReader { geo in
+                ZStack(alignment: presentation.style == .bottom_sheet ? .bottom : .center) {
+                    backdrop
+                        .opacity(shown ? 1 : 0)
+                        .onTapGesture { if presentation.tapBackdropToDismiss { onDismiss() } }
+                        .accessibilityIdentifier("surface.backdrop")
+                        .accessibilityLabel(presentation.tapBackdropToDismiss ? "Close" : "")
+                        .accessibilityHidden(!presentation.tapBackdropToDismiss)
+                    surface(in: geo.size, bottomInset: geo.safeAreaInsets.bottom)
+                        .offset(y: presentation.style == .bottom_sheet ? (shown ? Swift.max(0, drag) : geo.size.height) : 0)
+                        .scaleEffect(presentation.style == .centered_card ? (shown ? 1 : 0.94) : 1)
+                        .opacity(presentation.style == .centered_card ? (shown ? 1 : 0) : 1)
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+            .ignoresSafeArea(.container, edges: presentation.style == .bottom_sheet ? .bottom : [])
+            .onAppear { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { shown = true } }
+        }
+    }
+
+    @ViewBuilder private var backdrop: some View {
+        let colour = Color(hex: presentation.backdropColor).opacity(presentation.backdropOpacity)
+        if presentation.blur {
+            Rectangle().fill(.ultraThinMaterial).overlay(colour).ignoresSafeArea()
+        } else {
+            colour.ignoresSafeArea()
+        }
+    }
+
+    private func maxHeight(_ size: CGSize) -> CGFloat {
+        switch presentation.height {
+        case .medium: return size.height * ResolvedSurfacePresentation.mediumFraction
+        case .large, .fit: return size.height * ResolvedSurfacePresentation.largeFraction
+        }
+    }
+
+    @ViewBuilder private func surface(in size: CGSize, bottomInset: CGFloat) -> some View {
+        let fixed: CGFloat? = (presentation.height != .fit || greedy) ? maxHeight(size) : nil
+        let radius = CGFloat(presentation.cornerRadius)
+        if presentation.style == .bottom_sheet {
+            VStack(spacing: 0) {
+                if presentation.grabHandle {
+                    Capsule().fill(Color.gray.opacity(0.45)).frame(width: 36, height: 5)
+                        .padding(.top, 8).padding(.bottom, 4)
+                        .accessibilityIdentifier("surface.grab_handle")
+                        .accessibilityHidden(true)
+                }
+                content().frame(maxWidth: .infinity)
+            }
+            .padding(.bottom, bottomInset)
+            .background(fill)
+            .frame(maxWidth: SurfaceColumn.maxWidth)
+            .frame(height: fixed.map { $0 + bottomInset })
+            .frame(maxHeight: maxHeight(size) + bottomInset)
+            .clipShape(TopRoundedRectangle(radius: radius))
+            .gesture(DragGesture()
+                .onChanged { drag = $0.translation.height }
+                .onEnded { v in
+                    if v.translation.height > 120 || v.predictedEndTranslation.height > 260 { onDismiss() }
+                    else { withAnimation(.spring()) { drag = 0 } }
+                }, including: presentation.dragToDismiss ? .all : .subviews)
+            .accessibilityIdentifier("surface.sheet")
+        } else {
+            content()
+                .frame(maxWidth: SurfaceColumn.maxWidth)
+                .frame(height: fixed)
+                .frame(maxHeight: maxHeight(size))
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .padding(.horizontal, 24)
+                .accessibilityIdentifier("surface.card")
+        }
+    }
+}
+
+/// A rectangle with only its top corners rounded (a sheet's shape; `UnevenRoundedRectangle` needs iOS 17).
+struct TopRoundedRectangle: Shape {
+    let radius: CGFloat
+    func path(in rect: CGRect) -> Path {
+        Path(UIBezierPath(roundedRect: rect, byRoundingCorners: [.topLeft, .topRight],
+                          cornerRadii: CGSize(width: radius, height: radius)).cgPath)
+    }
+}

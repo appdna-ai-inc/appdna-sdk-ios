@@ -1,0 +1,90 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+
+/*
+ IS A MODAL MESSAGE / PAYWALL AUTHORED AS A BOTTOM SHEET DRAWN AS ONE?
+
+ The shared fixture `dto_parsing/surface_presentation` pins the resolution. This is the render half: the REAL
+ `MessageRenderer` (modal) and `PresentedSurface` around a paywall-shaped view, in a key window, read back as
+ geometry (a sheet's content sits at the bottom of the window, a card's in the middle) and pixels (the backdrop in
+ its authored colour). Red against the previous renderer: `presentation` was not decoded, so every modal drew as
+ the centred card on a 40% black dim — the sheet assertions fail and the backdrop reads black, not the authored blue.
+*/
+@MainActor
+final class SurfacePresentationRenderTests: XCTestCase {
+
+    private func message(_ presentation: String?) throws -> HostedStep {
+        let p = presentation.map { ##", "presentation": \##($0)"## } ?? ""
+        let json = """
+        { "name": "synthetic", "message_type": "modal",
+          "content": { "title": "A synthetic title", "body": "Body copy", "cta_text": "Continue",
+                       "background_color": "#FFFFFF", "text_color": "#111111"\(p) },
+          "trigger_rules": { "event": "e" } }
+        """
+        let config = try JSONDecoder().decode(MessageConfig.self, from: Data(json.utf8))
+        let hosted = HostedStep(MessageRenderer(messageId: "m", config: config, onCTATap: {}, onDismiss: {})
+            .environment(\.colorScheme, .light))
+        hosted.spin(1.0)
+        return hosted
+    }
+
+    private func frame(_ hosted: HostedStep, _ label: String) -> CGRect? {
+        _ = hosted.wait(HostedStep.lookupTimeout) { hosted.has(label: label) }
+        return hosted.elements().first(where: { $0.accessibilityLabel == label })?.accessibilityFrame
+    }
+
+    private func rgb(_ hosted: HostedStep, at p: CGPoint) throws -> (Int, Int, Int) {
+        let image = SettledRender.image(of: hosted.host.view, size: CGSize(width: 393, height: 852), minimum: 0.4, timeout: 4)
+        let cg = try XCTUnwrap(image.cgImage)
+        var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        _ = bytes.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8,
+                      bytesPerRow: cg.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        }
+        let x = Int(p.x * image.scale), y = Int(p.y * image.scale), i = (y * cg.width + x) * 4
+        return (Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]))
+    }
+
+    func testAModalAuthoredAsABottomSheetSitsAtTheBottom() throws {
+        let sheet = try message(#"{ "style": "bottom_sheet" }"#); defer { sheet.close() }
+        let cta = try XCTUnwrap(frame(sheet, "Continue"), "labels: \(sheet.labels())")
+        XCTAssertGreaterThan(cta.maxY, 852 - 140, "a sheet's CTA sits near the bottom; it is at \(cta)")
+        let card = try message(nil); defer { card.close() }
+        let ccta = try XCTUnwrap(frame(card, "Continue"))
+        XCTAssertLessThan(ccta.maxY, 852 - 160, "control: the classic modal's CTA is mid-screen; it is at \(ccta)")
+    }
+
+    func testTheBackdropTakesItsAuthoredColourAndOpacity() throws {
+        // Over a hosted window with no app behind it, a full-opacity blue backdrop reads blue at the top of the screen.
+        let blue = try message(##"{ "style": "bottom_sheet", "backdrop_color": "#1D4ED8", "backdrop_opacity": 1 }"##); defer { blue.close() }
+        let (r, g, b) = try rgb(blue, at: CGPoint(x: 196, y: 60))
+        XCTAssertTrue(b > 180 && r < 80 && g < 120, "backdrop at the top reads (\(r),\(g),\(b)), want #1D4ED8")
+        let dim = try message(nil); defer { dim.close() }
+        let (r2, _, b2) = try rgb(dim, at: CGPoint(x: 196, y: 60))
+        XCTAssertFalse(b2 > 180 && r2 < 80, "control: the classic dim is not blue")
+    }
+
+    func testAPaywallShapedViewInASheetIsBoundedAndFullScreenIsNot() throws {
+        let sheet = ResolvedSurfacePresentation.resolve(
+            try JSONDecoder().decode(SurfacePresentationConfig.self, from: Data(#"{ "style": "bottom_sheet", "height": "medium" }"#.utf8)),
+            dismissible: true)
+        let hosted = HostedStep(PresentedSurface(presentation: sheet, greedy: true, fill: .white, onDismiss: {}) {
+            Color.red.overlay(Text("Paywall marker"))
+        })
+        hosted.spin(1.0); defer { hosted.close() }
+        let m = try XCTUnwrap(frame(hosted, "Paywall marker"), "labels: \(hosted.labels())")
+        XCTAssertGreaterThan(m.minY, 852 * 0.45, "a medium sheet's content starts in the lower half; at \(m)")
+        let (r, _, _) = try rgb(hosted, at: CGPoint(x: 196, y: 100))
+        XCTAssertLessThan(r, 150, "the top of the screen is backdrop, not the paywall's red")
+        let full = HostedStep(PresentedSurface(presentation: .resolve(nil, dismissible: true), onDismiss: {}) {
+            Color.red.overlay(Text("Paywall marker"))
+        })
+        full.spin(0.6); defer { full.close() }
+        let (fr, _, _) = try rgb(full, at: CGPoint(x: 196, y: 100))
+        XCTAssertGreaterThan(fr, 200, "control: full screen is the surface itself")
+    }
+}

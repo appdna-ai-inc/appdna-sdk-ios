@@ -232,6 +232,8 @@ struct PaywallLayout: Codable {
     let spacing: CGFloat?
     let padding: CGFloat?
     let footer_padding: CGFloat?  // Bottom padding for CTA/footer zone (default 8)
+    /// Full screen (default), a bottom sheet or a centred card over the app, with its backdrop.
+    let presentation: SurfacePresentationConfig?
     // A section with a bad field costs that section, not the whole paywall.
     @LenientArray var sections: [PaywallSection]?
     let background: PaywallBackground?
