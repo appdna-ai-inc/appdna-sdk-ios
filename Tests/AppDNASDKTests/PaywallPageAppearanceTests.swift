@@ -193,8 +193,9 @@ final class PaywallPageAppearanceTests: XCTestCase {
      stable across appearances and invisible on white. The toggle's label was exactly that.
 
      `divider` is excluded: it is a hairline and a short label, and its ink is genuinely small.
-     `guarantee` is excluded: with only `guarantee_text` it draws its shield and badge in the accent
-     colour, which is visible on any page and is not page-derived, so this grey-ink count reads 0.
+     `guarantee` is measured apart: with only `guarantee_text` it draws its shield and badge in the
+     accent colour, not page-derived ink, so the grey count reads 0. Its ink is counted as any pixel
+     well away from the white page instead.
 
      🔴 The close button is left OUT of these frames. It is grey on white and sits in every frame, so
      with it in, every section cleared the 300-pixel floor on the button's pixels alone, and a section
@@ -205,6 +206,13 @@ final class PaywallPageAppearanceTests: XCTestCase {
         for (name, json) in sections where name != "divider" && name != "guarantee" {
             let ink = try lightPageInk(json)
             if ink < 300 { blank.append("\(name): \(ink) px") }
+        }
+        if let guarantee = sections.first(where: { $0.0 == "guarantee" })?.1 {
+            let bytes = try pixels(try render(try paywall(page: "#FFFFFF", sections: guarantee, closeButton: false), appearance: .light))
+            var accent = 0
+            for i in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[i + 3]) != 0
+                && (255 - Int(bytes[i]) > 40 || 255 - Int(bytes[i + 1]) > 40 || 255 - Int(bytes[i + 2]) > 40) { accent += 1 }
+            if accent < 300 { blank.append("guarantee: \(accent) px of accent") }
         }
         XCTAssertEqual(
             blank, [],
