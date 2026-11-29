@@ -49,4 +49,50 @@ public enum RenderDefaults {
     static let badgeDefaultBackground: String = "#22C55E"
     /// Badge text colour when not set per-option.
     static let badgeDefaultText: String = "#FFFFFF"
+    /// Default primary CTA height (message + survey); `cta_height` overrides.
+    static let surfaceCtaHeight: CGFloat = 52
+    /// Lower clamp for an authored `cta_height`.
+    static let surfaceCtaMinHeight: CGFloat = 44
+    /// Upper clamp for an authored `cta_height`.
+    static let surfaceCtaMaxHeight: CGFloat = 72
+    /// Default CTA corner radius (a message honours `button_corner_radius`).
+    static let surfaceCtaRadius: CGFloat = 14
+    /// CTA label size (semibold).
+    static let surfaceCtaFontSize: CGFloat = 17
+    /// Close (X) hit target, both sides.
+    static let surfaceCloseTarget: CGFloat = 44
+    /// Diameter of the visible disc behind the close glyph (`close_button_style: disc`).
+    static let surfaceCloseDisc: CGFloat = 30
+    /// Close glyph size.
+    static let surfaceCloseGlyph: CGFloat = 14
+    /// Disabled CTA opacity, percent (read /100).
+    static let surfaceDisabledOpacityPct: CGFloat = 40
+    /// Survey choice card minimum height.
+    static let surveyOptionMinHeight: CGFloat = 56
+    /// Survey choice card corner radius.
+    static let surveyOptionRadius: CGFloat = 16
+    /// Gap between survey choice cards.
+    static let surveyOptionGap: CGFloat = 12
+    /// Survey progress bar height.
+    static let surveyProgressHeight: CGFloat = 4
+    /// Default survey question size (semibold) when `question_font_size` is unset.
+    static let surveyQuestionFontSize: CGFloat = 22
+    /// Free-text field minimum height.
+    static let surveyFreeTextMinHeight: CGFloat = 120
+    /// Free-text field inner padding.
+    static let surveyFreeTextPadding: CGFloat = 16
+    /// Caption size (scale end labels, the Required label).
+    static let surveyCaptionFontSize: CGFloat = 13
+    /// Emoji / rating face hit target, both sides.
+    static let surveyEmojiTarget: CGFloat = 56
+    /// Unselected emoji face opacity, percent (read /100).
+    static let surveyEmojiUnselectedOpacityPct: CGFloat = 45
+    /// Diameter of the accent dot when `required_marker: dot`.
+    static let surveyRequiredDot: CGFloat = 6
+    /// Modal message inner padding.
+    static let messageModalPadding: CGFloat = 24
+    /// Default modal/fullscreen message title size when `title_font_size` is unset.
+    static let messageTitleFontSize: CGFloat = 22
+    /// Default modal/fullscreen message body size when `body_font_size` is unset.
+    static let messageBodyFontSize: CGFloat = 17
 }
