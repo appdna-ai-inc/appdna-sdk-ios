@@ -210,8 +210,15 @@ final class PaywallPageAppearanceTests: XCTestCase {
         if let guarantee = sections.first(where: { $0.0 == "guarantee" })?.1 {
             let bytes = try pixels(try render(try paywall(page: "#FFFFFF", sections: guarantee, closeButton: false), appearance: .light))
             var accent = 0
-            for i in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[i + 3]) != 0
-                && (255 - Int(bytes[i]) > 40 || 255 - Int(bytes[i + 1]) > 40 || 255 - Int(bytes[i + 2]) > 40) { accent += 1 }
+            // One sub-expression per line: the single `where` clause timed out Xcode 16's type checker.
+            for i in stride(from: 0, to: bytes.count, by: 4) {
+                let alpha: Int = Int(bytes[i + 3])
+                if alpha == 0 { continue }
+                let red: Int = 255 - Int(bytes[i])
+                let green: Int = 255 - Int(bytes[i + 1])
+                let blue: Int = 255 - Int(bytes[i + 2])
+                if red > 40 || green > 40 || blue > 40 { accent += 1 }
+            }
             if accent < 300 { blank.append("guarantee: \(accent) px of accent") }
         }
         XCTAssertEqual(
