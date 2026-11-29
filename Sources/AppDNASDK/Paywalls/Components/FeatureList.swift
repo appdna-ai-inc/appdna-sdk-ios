@@ -167,14 +167,14 @@ struct FeatureList: View {
             if let ts = itemTextStyle {
                 // Merged over the unstyled `.body` row, so a colour-only style (or the
                 // Content-tab `item_text_color`, which arrives here as one) keeps the row's size.
-                Text(text).applyTextStyle(ts, defaults: TextStyleDefaults(
+                InlineRichText.text(text).applyTextStyle(ts, defaults: TextStyleDefaults(
                     font: .body, size: 17, weight: 400,
                     color: PaywallTextDefaults.readable(on: pageBackgroundHex)))
             } else if let hex = itemTextColorOverride, !hex.isEmpty {
-                Text(text).font(.body).foregroundColor(Color(hex: hex))
+                InlineRichText.text(text).font(.body).foregroundColor(Color(hex: hex))
             } else {
                 // Off the PAGE, not off the phone. See the note on `pageBackgroundHex`.
-                Text(text).font(.body).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
+                InlineRichText.text(text).font(.body).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
             }
         }
         .applyElementStyle(itemElementStyle)
@@ -193,7 +193,7 @@ struct FeatureList: View {
             VStack(alignment: .leading, spacing: 2) {
                 itemText(item.displayText ?? "")
                 if let subtitle = item.subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
+                    InlineRichText.text(subtitle)
                         .font(.system(size: subtitleFontSize ?? 12))
                         .foregroundColor(
                             // The subtitle's `.secondary` had the same problem as the

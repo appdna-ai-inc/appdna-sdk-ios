@@ -66,12 +66,12 @@ struct BannerView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let title = content.title {
-                        Text(title)
+                        InlineRichText.text(title)
                             .font(content.titleFont(default: .subheadline.bold(), defaultSize: 15))
                             .foregroundColor(content.text_color.map { Color(hex: $0) } ?? .primary)
                     }
                     if let body = content.body {
-                        Text(body)
+                        InlineRichText.text(body)
                             .font(content.bodyFont(default: .caption, defaultSize: 12))
                             .foregroundColor(content.text_color.map { Color(hex: $0).opacity(0.7) } ?? .secondary)
                     }

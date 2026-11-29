@@ -56,6 +56,7 @@ extension SharedFixtureTests {
         case "resolve_survey_choice_options": runSurveyChoiceOptions(f, h)
         case "resolve_survey_emoji_labels": runSurveyEmojiLabels(f, h)
         case "resolve_survey_question_subtitle": runSurveyQuestionSubtitle(f, h)
+        case "resolve_inline_rich_text": runInlineRichText(f, h)
         case "resolve_button_label_colour": runButtonLabelColour(f, h)
         case "resolve_onboarding_celebration": runOnboardingCelebration(f, h)
         case "resolve_block_collapse": runBlockCollapse(f, h)
@@ -525,6 +526,21 @@ extension SharedFixtureTests {
                 return "decode-failed"
             }
             return "\(cfg.resolvedLowLabel ?? "-")|\(cfg.resolvedHighLabel ?? "-")"
+        }
+    }
+
+    // MARK: resolve_inline_rich_text
+
+    /// Whether a paywall / message / survey string is parsed as inline rich text, and what a reader sees,
+    /// through the REAL `InlineRichText.has` / `plain` every one of those text views calls. `has|plain`.
+    private func runInlineRichText(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_inline_rich_text needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let s = (c.objectValue?["value"]?.foundation as? String) ?? ""
+            return "\(InlineRichText.has(s))|\(InlineRichText.plain(s))"
         }
     }
 

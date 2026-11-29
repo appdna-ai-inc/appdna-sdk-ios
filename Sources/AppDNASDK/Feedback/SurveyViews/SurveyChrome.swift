@@ -61,7 +61,7 @@ struct SurveyQuestionTitle: View {
     var body: some View {
         VStack(alignment: horizontal, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(text ?? "")
+                InlineRichText.text(text ?? "", linkColor: chrome.accent)
                     .font(chrome.questionFont)
                     .multilineTextAlignment(chrome.questionAlignment)
                     .fixedSize(horizontal: false, vertical: true)
@@ -75,7 +75,7 @@ struct SurveyQuestionTitle: View {
                 }
             }
             if let subtitle = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !subtitle.isEmpty {
-                Text(subtitle)
+                InlineRichText.text(subtitle, linkColor: chrome.accent)
                     .font(chrome.subtitleFont)
                     .foregroundColor(chrome.subtitleColor ?? chrome.tokens.ink2Color)
                     .multilineTextAlignment(chrome.questionAlignment)

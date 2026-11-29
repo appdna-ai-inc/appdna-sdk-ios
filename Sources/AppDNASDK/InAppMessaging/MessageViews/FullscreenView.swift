@@ -106,7 +106,7 @@ struct FullscreenView: View {
 
                 // Title: apply text_color
                 if let title = content.title {
-                    Text(title)
+                    InlineRichText.text(title)
                         .font(content.titleFont(default: .system(size: RenderDefaults.messageTitleFontSize, weight: .bold),
                                                 defaultSize: RenderDefaults.messageTitleFontSize))
                         .foregroundColor(content.text_color.map { Color(hex: $0) } ?? .primary)
@@ -116,7 +116,7 @@ struct FullscreenView: View {
 
                 // Body: apply text_color
                 if let body = content.body {
-                    Text(body)
+                    InlineRichText.text(body)
                         .font(content.bodyFont(default: .system(size: RenderDefaults.messageBodyFontSize),
                                                defaultSize: RenderDefaults.messageBodyFontSize))
                         .foregroundColor(content.text_color.map { Color(hex: $0).opacity(0.7) } ?? .secondary)

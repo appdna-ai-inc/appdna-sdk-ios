@@ -74,12 +74,12 @@ struct HeaderSection: View {
                 if let ts = titleTextStyle {
                     // MERGED over the unstyled branch below: a colour-only style — what the
                     // server's contrast pass writes — keeps the large bold centred title.
-                    Text(loc?("section-header.title", title) ?? title)
+                    InlineRichText.text(loc?("section-header.title", title) ?? title)
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .title.bold(), size: 28, weight: 700, alignment: "center",
                             color: PaywallTextDefaults.readable(on: backgroundHex)))
                 } else {
-                    Text(loc?("section-header.title", title) ?? title)
+                    InlineRichText.text(loc?("section-header.title", title) ?? title)
                         .font(.title.bold())
                         .foregroundColor(PaywallTextDefaults.readable(on: backgroundHex))
                         .multilineTextAlignment(.center)
@@ -91,12 +91,12 @@ struct HeaderSection: View {
             // the title's is.
             Group { if let subtitle = data?.subtitle {
                 if let ts = subtitleTextStyle {
-                    Text(loc?("section-header.subtitle", subtitle) ?? subtitle)
+                    InlineRichText.text(loc?("section-header.subtitle", subtitle) ?? subtitle)
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .body, size: 17, weight: 400, alignment: "center",
                             color: Color(hex: "#6B7280")))
                 } else {
-                    Text(loc?("section-header.subtitle", subtitle) ?? subtitle)
+                    InlineRichText.text(loc?("section-header.subtitle", subtitle) ?? subtitle)
                         .font(.body)
                         // Shared cross-platform default: muted grey that reads on both light and
                         // dark backgrounds (Android uses the same #6B7280). Was white@0.6 which
