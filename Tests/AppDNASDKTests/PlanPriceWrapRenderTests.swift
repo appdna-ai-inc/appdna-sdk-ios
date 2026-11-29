@@ -1,6 +1,6 @@
 // PlanPriceWrapRenderTests.swift
 //
-// #2388 — A PRICE NEVER BREAKS INSIDE THE NUMBER. Rendered through the real `PaywallRenderer`, read
+// A PRICE NEVER BREAKS INSIDE THE NUMBER. Rendered through the real `PaywallRenderer`, read
 // back as pixels.
 //
 // The defect: in a side-by-side (`horizontal_scroll`) plan card, the price and its period sat in a
