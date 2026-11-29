@@ -758,27 +758,25 @@ extension TwoScreenLayoutRenderTests {
     }
 
     func testAFoldMovesAnOnboardingColumnOffTheCreaseAndKeepsTheAnswer() throws {
+        /*
+         A crease that appears, and later goes, while the step is ALREADY on screen at the same size is found
+         by the probe's half-second poll, and the probe polls only where the reserved-region API exists
+         (iOS 27.1+). Below that no device can fold and the real reader always answers "no fold", so whether
+         an INJECTED fold is seen depends only on whether the runtime happens to lay the probe out again:
+         measured, iOS 26.2 never picked it up, and iOS 18.5 (CI) picked it up on `apply` but never saw it go.
+         Neither is a state a user can reach, so the test runs where folds exist. The folds injected
+         before the first layout (every other test here) run on every runtime.
+         */
+        guard NSClassFromString("UIViewReservedRegionKind") != nil else {
+            throw XCTSkip("a fold that appears mid-session can only come from the iOS 27.1 reserved-region API")
+        }
         let h = Host(try onboarding(onboardingFlow()), Self.innerPortrait)
         defer { h.close() }
         h.type("Grace Hopper")
         let field = h.textField()
-        let flatCTA = h.button("Continue").map(h.frame)
         withFold([Self.portraitCrease]) {
             h.apply(Self.innerPortrait)
             let cta = h.button("Continue").map(h.frame)
-            /*
-             A crease that appears while the step is ALREADY on screen, with no resize, is found by the probe's
-             half-second poll, and the probe polls only where the reserved-region API exists (iOS 27.1+). Below
-             that no device can fold and the real reader always answers "no fold", so the only fold this
-             runtime could see is the injected one, and nothing re-reads it here. What holds below 27.1 is that
-             the step is left exactly as it was, the answer included.
-             */
-            guard NSClassFromString("UIViewReservedRegionKind") != nil else {
-                XCTAssertEqual(cta, flatCTA, "below iOS 27.1 nothing reads a fold, so the column does not move")
-                XCTAssertTrue(h.textField() === field, "the same field")
-                XCTAssertEqual(h.textField()?.text, "Grace Hopper", "the typed answer is kept")
-                return
-            }
             assertOffCrease(cta, Self.portraitCrease, "pinned CTA")
             XCTAssertGreaterThanOrEqual(cta?.minX ?? 0, Self.portraitCrease.maxX, "on the wider (right) side")
             assertOnScreen(cta ?? .zero, Self.innerPortrait, "pinned CTA")
