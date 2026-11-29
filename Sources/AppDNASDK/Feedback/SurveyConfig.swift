@@ -197,6 +197,22 @@ public struct SurveyQuestionOption: Codable {
 
 public struct EmojiConfig: Codable {
     public let emojis: [String]? // default: ["😡","😕","😐","😊","😍"]
+    /// Captions under the first and the last face ("Poorly" … "Great"). Unset: no caption row.
+    public let low_label: String?
+    public let high_label: String?
+
+    public init(emojis: [String]? = nil, low_label: String? = nil, high_label: String? = nil) {
+        self.emojis = emojis; self.low_label = low_label; self.high_label = high_label
+    }
+
+    /// The caption drawn under the first face: trimmed, and nil when blank (no caption row).
+    var resolvedLowLabel: String? { Self.caption(low_label) }
+    /// The caption drawn under the last face: trimmed, and nil when blank.
+    var resolvedHighLabel: String? { Self.caption(high_label) }
+    private static func caption(_ s: String?) -> String? {
+        guard let t = s?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        return t
+    }
 }
 
 public struct FreeTextConfig: Codable {

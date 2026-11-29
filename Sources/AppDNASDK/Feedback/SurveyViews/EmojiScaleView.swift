@@ -9,6 +9,9 @@ struct EmojiScaleView: View {
         question.emoji_config?.emojis ?? ["😡", "😕", "😐", "😊", "😍"]
     }
 
+    private var lowLabel: String? { question.emoji_config?.resolvedLowLabel }
+    private var highLabel: String? { question.emoji_config?.resolvedHighLabel }
+
     private var selectedEmoji: String? {
         answer?.answer as? String
     }
@@ -45,6 +48,19 @@ struct EmojiScaleView: View {
                     .animation(.spring(response: 0.3), value: selectedEmoji)
                     .frame(maxWidth: .infinity)
                 }
+            }
+
+            // The scale's end captions, in the survey's INK-2, only when the author set one.
+            if lowLabel != nil || highLabel != nil {
+                HStack {
+                    Text(lowLabel ?? "")
+                        .accessibilityIdentifier("survey.emoji.low_label")
+                    Spacer()
+                    Text(highLabel ?? "")
+                        .accessibilityIdentifier("survey.emoji.high_label")
+                }
+                .font(.system(size: RenderDefaults.surveyCaptionFontSize))
+                .foregroundColor(chrome.tokens.ink2Color)
             }
         }
     }

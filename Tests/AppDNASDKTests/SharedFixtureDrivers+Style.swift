@@ -54,6 +54,7 @@ extension SharedFixtureTests {
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "parse_blocks_leniently": runLenientBlocks(f, h)
         case "resolve_survey_choice_options": runSurveyChoiceOptions(f, h)
+        case "resolve_survey_emoji_labels": runSurveyEmojiLabels(f, h)
         case "resolve_button_label_colour": runButtonLabelColour(f, h)
         case "resolve_onboarding_celebration": runOnboardingCelebration(f, h)
         case "resolve_block_collapse": runBlockCollapse(f, h)
@@ -502,6 +503,29 @@ extension SharedFixtureTests {
         }
     }
 
+
+    // MARK: resolve_survey_emoji_labels
+
+    /**
+     An emoji scale's end captions, through the REAL `EmojiConfig` decode and the resolved labels the
+     view draws. `-` stands for "no caption", so a dropped label is asserted rather than skipped.
+     */
+    private func runSurveyEmojiLabels(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_emoji_labels needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let raw = (c.objectValue?["value"]?.foundation as? [String: Any]) ?? [:]
+            guard JSONSerialization.isValidJSONObject(raw),
+                  let data = try? JSONSerialization.data(withJSONObject: raw),
+                  let cfg = try? JSONDecoder().decode(EmojiConfig.self, from: data) else {
+                XCTFail("[\(f.id)] emoji_config did not decode")
+                return "decode-failed"
+            }
+            return "\(cfg.resolvedLowLabel ?? "-")|\(cfg.resolvedHighLabel ?? "-")"
+        }
+    }
 
     // MARK: resolve_button_label_colour
 

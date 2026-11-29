@@ -6,6 +6,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [1.0.94] — 2026-11-29
 
+### Added
+- An emoji-scale survey question can show captions under its first and last face: `emoji_config.low_label` and
+  `high_label` (e.g. "Poorly" … "Great"), in the survey's quiet caption colour. Blank or unset draws no captions,
+  as before. Set them in the console's survey editor.
+
 ### Changed
 - **Surveys and in-app messages take their chrome from their own colours**. Option borders, the selected
   state, captions, the progress track and the close button are derived from the surface's background, text and accent

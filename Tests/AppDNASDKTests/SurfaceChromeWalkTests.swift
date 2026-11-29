@@ -95,7 +95,8 @@ final class SurfaceChromeWalkTests: XCTestCase {
             { "id": "q1", "type": "single_choice", "text": "What brought you here today?", "required": true,
               "options": [ { "id": "a", "text": "Build a daily habit" }, { "id": "b", "text": "Learn something new" },
                            { "id": "c", "text": "Track my progress" } ] },
-            { "id": "q2", "type": "emoji_scale", "text": "How do you feel about it so far?" },
+            { "id": "q2", "type": "emoji_scale", "text": "How do you feel about it so far?",
+              "emoji_config": { "emojis": ["😡", "😕", "😐", "😊", "😍"], "low_label": "Poorly", "high_label": "Great" } },
             { "id": "q3", "type": "free_text", "text": "Anything we could do better?",
               "free_text_config": { "placeholder": "Tell us in a sentence or two" } } ],
           "appearance": { "presentation": "fullscreen", "dismiss_allowed": true, "show_progress": true,
@@ -122,6 +123,7 @@ final class SurfaceChromeWalkTests: XCTestCase {
         XCTAssertTrue(hosted.tap("next") { $0 == "Next" })
         XCTAssertTrue(hosted.wait(4) { hosted.labels().contains(where: { $0.contains("How do you feel") }) }, "advanced to q2: \(hosted.labels())")
         shot(hosted, "survey-3-q2-open")
+        XCTAssertTrue(hosted.has(label: "Poorly") && hosted.has(label: "Great"), "the emoji scale's end captions: \(hosted.labels())")
 
         XCTAssertTrue(hosted.tap("emoji") { $0 == "😊" || $0.lowercased().contains("smiling") })
         shot(hosted, "survey-4-q2-selected")
