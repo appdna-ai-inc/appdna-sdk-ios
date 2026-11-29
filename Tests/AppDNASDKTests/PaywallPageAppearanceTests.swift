@@ -28,10 +28,13 @@ final class PaywallPageAppearanceTests: XCTestCase {
 
     private let size = CGSize(width: 393, height: 320)
 
-    private func paywall(page: String, sections: String) throws -> PaywallConfig {
+    /// `closeButton: false` leaves the close button out (`dismiss.allowed: false`): it is grey on white in
+    /// every frame, so an ink count over the whole frame would read the button instead of the section.
+    private func paywall(page: String, sections: String, closeButton: Bool = true) throws -> PaywallConfig {
+        let dismiss = closeButton ? "" : #""dismiss": { "allowed": false },"#
         let json = """
         {
-          "id": "pw_probe", "name": "Probe",
+          "id": "pw_probe", "name": "Probe", \(dismiss)
           "layout": {
             "type": "stack",
             "background": { "type": "color", "value": "\(page)" },
@@ -121,7 +124,7 @@ final class PaywallPageAppearanceTests: XCTestCase {
 
     /// Near-achromatic pixels darker than a white page — the ink a section puts on a light paywall.
     private func lightPageInk(_ sectionJSON: String) throws -> Int {
-        let bytes = try pixels(try render(try paywall(page: "#FFFFFF", sections: sectionJSON), appearance: .light))
+        let bytes = try pixels(try render(try paywall(page: "#FFFFFF", sections: sectionJSON, closeButton: false), appearance: .light))
         var n = 0
         for i in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[i + 3]) != 0 {
             let r = Int(bytes[i]), g = Int(bytes[i + 1]), b = Int(bytes[i + 2])
@@ -190,10 +193,16 @@ final class PaywallPageAppearanceTests: XCTestCase {
      stable across appearances and invisible on white. The toggle's label was exactly that.
 
      `divider` is excluded: it is a hairline and a short label, and its ink is genuinely small.
+     `guarantee` is excluded: with only `guarantee_text` it draws its shield and badge in the accent
+     colour, which is visible on any page and is not page-derived, so this grey-ink count reads 0.
+
+     🔴 The close button is left OUT of these frames. It is grey on white and sits in every frame, so
+     with it in, every section cleared the 300-pixel floor on the button's pixels alone, and a section
+     that drew nothing would have passed.
      */
     func testEverySectionPutsInkOnAWhitePage() throws {
         var blank: [String] = []
-        for (name, json) in sections where name != "divider" {
+        for (name, json) in sections where name != "divider" && name != "guarantee" {
             let ink = try lightPageInk(json)
             if ink < 300 { blank.append("\(name): \(ink) px") }
         }
