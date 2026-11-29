@@ -86,6 +86,10 @@ public struct MessageContent: Codable {
     // whole message decode. Read through `MessageDismissPolicy`, never directly.
     @LenientScalar public var dismiss_allowed: Bool?
     @LenientScalar public var dismiss_delay: Double?
+    // SPEC-551 (#2415). The primary CTA height (clamped 44…72, default 52 — `SurfaceChrome.resolve`)
+    // and the ✕ look: "disc" (default) or "plain". Lenient: a wrong type is ignored, never a dropped message.
+    @LenientScalar public var cta_height: Double?
+    @LenientScalar public var close_button_style: String?
     // Dark-mode overrides (sparse). When rendering in dark
     // appearance any field set here wins over the matching light field
     // above; unset fields fall back to the light value. Callers should
@@ -106,7 +110,8 @@ public struct MessageContent: Codable {
         haptic: HapticConfig? = nil, particle_effect: ParticleEffect? = nil,
         blur_backdrop: BlurConfig? = nil,
         dismiss_allowed: Bool? = nil, dismiss_delay: Double? = nil,
-        dark: MessageContentDark? = nil
+        dark: MessageContentDark? = nil,
+        cta_height: Double? = nil, close_button_style: String? = nil
     ) {
         self.title = title; self.body = body; self.image_url = image_url
         self.cta_text = cta_text; self.cta_action = cta_action; self.dismiss_text = dismiss_text
@@ -122,6 +127,7 @@ public struct MessageContent: Codable {
         self.haptic = haptic; self.particle_effect = particle_effect; self.blur_backdrop = blur_backdrop
         self.dismiss_allowed = dismiss_allowed; self.dismiss_delay = dismiss_delay
         self.dark = dark
+        self.cta_height = cta_height; self.close_button_style = close_button_style
     }
 }
 
@@ -151,6 +157,22 @@ public struct MessageContentDark: Codable {
 }
 
 extension MessageContent {
+    /// `plain` drops the close disc; anything else (absent, unknown) draws it.
+    var closeButtonIsPlain: Bool {
+        close_button_style?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "plain"
+    }
+
+    /// The SPEC-551 chrome tokens for this (already dark-resolved) content.
+    var chrome: SurfaceChromeTokens {
+        SurfaceChrome.resolve(background: background_color ?? "#FFFFFF",
+                              text: text_color ?? SurfaceChrome.fallbackText,
+                              accent: button_color ?? SurfaceChrome.fallbackAccent,
+                              ctaHeight: cta_height)
+    }
+
+    /// The CTA corner radius: `button_corner_radius`, else 14.
+    var ctaCornerRadius: CGFloat { CGFloat(button_corner_radius ?? Int(RenderDefaults.surfaceCtaRadius)) }
+
     /// Resolve a SwiftUI Font for the message title. Prefers the
     /// authored font_family + title_font_size; falls back to the supplied
     /// default when the content leaves typography unset. The `defaultWeight`
@@ -207,7 +229,9 @@ extension MessageContent {
             // Behaviour, not appearance: the same in both modes.
             dismiss_allowed: dismiss_allowed,
             dismiss_delay: dismiss_delay,
-            dark: nil
+            dark: nil,
+            cta_height: cta_height,
+            close_button_style: close_button_style
         )
     }
 }

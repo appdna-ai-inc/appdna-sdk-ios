@@ -507,6 +507,7 @@ final class SharedFixtureTests: XCTestCase {
         case "merge_step_override":            runMergeStepOverride(fixture, harness)
         case "refresh_step_interaction":       runRefreshStepInteraction(fixture, harness)
         case "multi_buttons_layout":           runMultiButtonsLayout(fixture, harness)
+        case "resolve_surface_chrome":         runResolveSurfaceChrome(fixture, harness)
         case "compose_map_url":                runComposeMapUrl(fixture, harness)
         case "compose_cta_plan_name":          runComposeCtaPlanName(fixture, harness)
         case "select_item_placement":          runSelectItemPlacement(fixture, harness)
@@ -1608,6 +1609,26 @@ final class SharedFixtureTests: XCTestCase {
     /// uses. Nothing here reimplements the behaviour, which is the only way this fixture can fail
     /// when the behaviour regresses. Mirrors Android `runRefreshStepInteraction`.
     /// The Multi-buttons arrangement, through the real decoder and the real row-plan rule.
+    /// SPEC-551 (#2415): every case through the REAL `SurfaceChrome.resolve`, the tokens in the fixture's key shape.
+    private func runResolveSurfaceChrome(_ fixture: Fixture, _ h: Harness) {
+        let cases = fixture.action.raw["cases"]?.arrayValue ?? []
+        XCTAssertFalse(cases.isEmpty, "[\(fixture.id)] no cases")
+        h.state["tokens"] = cases.map { c -> [String: Any] in
+            let o = c.objectValue ?? [:]
+            return SurfaceChrome.resolve(
+                background: o["background"]?.stringValue,
+                text: o["text"]?.stringValue,
+                accent: o["accent"]?.stringValue,
+                optionStrokeColor: o["option_stroke_color"]?.stringValue,
+                optionStrokeWidth: o["option_stroke_width"]?.doubleValue,
+                optionSelectedColor: o["option_selected_color"]?.stringValue,
+                progressTrackColor: o["progress_track_color"]?.stringValue,
+                progressFillColor: o["progress_fill_color"]?.stringValue,
+                ctaHeight: o["cta_height"]?.doubleValue
+            ).dictionary
+        }
+    }
+
     private func runMultiButtonsLayout(_ fixture: Fixture, _ h: Harness) {
         guard let cfgJSON = fixture.setup.config?.foundation,
               let cfgData = try? JSONSerialization.data(withJSONObject: cfgJSON),

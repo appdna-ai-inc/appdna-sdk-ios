@@ -18,6 +18,8 @@ struct RatingQuestionView: View {
         question.rating_config?.resolvedIcon ?? "star"
     }
 
+    @SwiftUI.Environment(\.surveyChrome) private var chrome
+
     private var selectedRating: Int? {
         answer?.answer as? Int
     }
@@ -40,9 +42,7 @@ struct RatingQuestionView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(question.text ?? "")
-                .font(.headline)
-                .multilineTextAlignment(.center)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
 
             HStack(spacing: 8) {
                 ForEach(1...maxRating, id: \.self) { rating in
@@ -51,8 +51,10 @@ struct RatingQuestionView: View {
                     } label: {
                         Image(systemName: (selectedRating ?? 0) >= rating ? filledIcon : emptyIcon)
                             .font(.system(size: 28))
-                            .foregroundColor((selectedRating ?? 0) >= rating ? accentColor : Color(hex: "#D1D5DB"))
+                            .foregroundColor((selectedRating ?? 0) >= rating ? accentColor : chrome.tokens.ink2Color)
+                            .frame(width: 44, height: 44)
                     }
+                    .buttonStyle(.plain)
                     // Every survey control carries an identifier, because a control a
                     // UI test cannot address is a control a WALK cannot operate. The whole
                     // surface had none, so the first end-to-end attempt could not even find

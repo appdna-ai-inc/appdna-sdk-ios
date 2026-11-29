@@ -107,7 +107,8 @@ struct FullscreenView: View {
                 // Title: apply text_color
                 if let title = content.title {
                     Text(title)
-                        .font(content.titleFont(default: .largeTitle.bold(), defaultSize: 34))
+                        .font(content.titleFont(default: .system(size: RenderDefaults.messageTitleFontSize, weight: .bold),
+                                                defaultSize: RenderDefaults.messageTitleFontSize))
                         .foregroundColor(content.text_color.map { Color(hex: $0) } ?? .primary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
@@ -116,7 +117,8 @@ struct FullscreenView: View {
                 // Body: apply text_color
                 if let body = content.body {
                     Text(body)
-                        .font(content.bodyFont(default: .body, defaultSize: 17))
+                        .font(content.bodyFont(default: .system(size: RenderDefaults.messageBodyFontSize),
+                                               defaultSize: RenderDefaults.messageBodyFontSize))
                         .foregroundColor(content.text_color.map { Color(hex: $0).opacity(0.7) } ?? .secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
@@ -124,68 +126,49 @@ struct FullscreenView: View {
 
                 Spacer()
 
-                // CTA: apply button_color, corner_radius
-                if let ctaText = content.cta_text {
-                    Button {
-                        HapticEngine.triggerIfEnabled(content.haptic?.triggers?.on_button_tap, config: content.haptic)
-                        onCTATap()
-                    } label: {
-                        HStack(spacing: 6) {
-                            // CTA icon
-                            if let icon = content.cta_icon {
-                                IconView(ref: icon, size: 18)
-                            }
-                            Text(ctaText)
+                // CTA, anchored to the bottom safe area (SPEC-551 §3): ctaHeight tall, button_corner_radius
+                // (default 14), 17pt semibold; the secondary / dismiss text a quiet link under it.
+                VStack(spacing: 4) {
+                    if let ctaText = content.cta_text {
+                        Button {
+                            HapticEngine.triggerIfEnabled(content.haptic?.triggers?.on_button_tap, config: content.haptic)
+                            onCTATap()
+                        } label: {
+                            MessageCTALabel(content: content, text: ctaText, iconSize: 18)
                         }
-                        .font(.headline)
-                        .foregroundColor(Color(hex: content.button_text_color ?? "#FFFFFF"))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .background(Color(hex: content.button_color ?? "#6366F1"))
-                        .cornerRadius(CGFloat(content.button_corner_radius ?? 8))
+                        .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, 24)
-                }
 
-                // Secondary CTA (Gap #18)
-                if let secondaryText = content.secondary_cta_text {
-                    Button(action: { onDismiss() }) {
-                        HStack(spacing: 4) {
-                            if let icon = content.secondary_cta_icon {
-                                IconView(ref: icon, size: 12)
-                            }
-                            Text(secondaryText)
+                    // Secondary CTA (Gap #18)
+                    if let secondaryText = content.secondary_cta_text {
+                        Button(action: { onDismiss() }) {
+                            MessageQuietLink(content: content, text: secondaryText, icon: content.secondary_cta_icon)
                         }
-                        .font(.caption)
-                        .foregroundColor(content.text_color.map { Color(hex: $0).opacity(0.6) } ?? .secondary)
+                        .buttonStyle(.plain)
                     }
-                }
 
-                // Dismiss text
-                if let dismissText = content.dismiss_text {
-                    Button(dismissText, action: onDismiss)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                    // Dismiss text
+                    if let dismissText = content.dismiss_text {
+                        Button(action: onDismiss) {
+                            MessageQuietLink(content: content, text: dismissText, icon: nil)
+                        }
+                        .buttonStyle(.plain)
                         .messageDismissControl(visible: dismissUnlocked)
+                    }
                 }
-
-                Spacer().frame(height: 32)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 8)
             }
             }
             // The hero, copy and CTA lay out in the surface column; the fill behind still covers
             // the whole screen.
             .appdnaSurfaceColumn()
 
-            // Close button
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(.primary)
-                    .frame(width: 36, height: 36)
-                    .clipShape(Circle())
-            }
-            .padding(16)
-            .messageDismissControl(visible: dismissUnlocked)
+            // Close button: a 44pt target with a 30pt disc (SPEC-551 §3).
+            SurfaceCloseButton(tokens: content.chrome, ink: Color(hex: content.text_color ?? SurfaceChrome.fallbackText),
+                               plain: content.closeButtonIsPlain, action: onDismiss)
+                .padding(8)
+                .messageDismissControl(visible: dismissUnlocked)
 
             // Confetti overlay
             if showConfetti, let effect = content.particle_effect {

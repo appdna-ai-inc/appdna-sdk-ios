@@ -11,40 +11,43 @@ struct NPSQuestionView: View {
     var buttonTextColor: Color = .white
     var textColor: Color = .primary
 
+    @SwiftUI.Environment(\.surveyChrome) private var chrome
+
     private var selectedScore: Int? {
         answer?.answer as? Int
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(question.text ?? "")
-                .font(.headline)
-                .multilineTextAlignment(.center)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
 
             // 0-10 number scale
             HStack(spacing: 4) {
                 ForEach(0...10, id: \.self) { score in
-                    Button("\(score)") {
+                    Button {
                         answer = SurveyAnswer(question_id: question.id ?? "", answer: score)
+                    } label: {
+                        Text("\(score)")
+                            .font(.system(size: 14, weight: selectedScore == score ? .semibold : .medium))
+                            .foregroundColor(textColor)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .surveyCard(selected: selectedScore == score, chrome: chrome, radius: 8)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("survey.nps.\(score)")
-                    .frame(width: 30, height: 40)
-                    .background(selectedScore == score ? accentColor : Color.gray.opacity(0.1))
-                    .foregroundColor(selectedScore == score ? buttonTextColor : textColor)
-                    .cornerRadius(8)
-                    .font(.system(size: 14, weight: .medium))
+                    // SPEC-551: cells are cards in the survey's own stroke / surface, selected in the accent.
                 }
             }
 
             // Labels
             HStack {
                 Text(question.nps_config?.low_label ?? "Not likely")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: RenderDefaults.surveyCaptionFontSize))
+                    .foregroundColor(chrome.tokens.ink2Color)
                 Spacer()
                 Text(question.nps_config?.high_label ?? "Extremely likely")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: RenderDefaults.surveyCaptionFontSize))
+                    .foregroundColor(chrome.tokens.ink2Color)
             }
         }
     }

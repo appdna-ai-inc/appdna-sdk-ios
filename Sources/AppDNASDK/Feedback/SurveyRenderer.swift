@@ -97,16 +97,63 @@ struct SurveyContainerView: View {
         if enabled, let gradient = theme?.button_gradient {
             StyleEngine.linearGradient(from: gradient)
         } else {
-            enabled ? buttonColor : Color.gray.opacity(0.3)
+            enabled ? buttonColor : buttonColor.opacity(Double(RenderDefaults.surfaceDisabledOpacityPct) / 100)
         }
     }
 
     /// Unstyled text takes its ink from the survey's authored background (a gradient counts as busy), and follows the
     /// phone only when no background is authored — the shared surface-ink rule (`dto_parsing/screen_surface_ink`).
-    private var textColor: Color {
+    private var textColor: Color { Color(hex: textHex) }
+
+    private var textHex: String {
         let backdrop: GoogleMapsAttribution.Backdrop = theme?.gradient != nil ? .busy : .plain(hex: theme?.background_color)
         let light = GoogleMapsAttribution.needsLightInk(on: backdrop, darkAppearance: colorScheme == .dark)
-        return Color(hex: theme?.text_color ?? (light ? "#FFFFFF" : "#1a1a1a"))
+        return theme?.text_color ?? (light ? "#FFFFFF" : "#1a1a1a")
+    }
+
+    /// SPEC-551: the surface colour chrome derives from — a gradient's FIRST stop, else the solid fill.
+    private var surfaceHex: String {
+        if let first = theme?.gradient?.stops?.first?.color, SurfaceChrome.parse(first) != nil { return first }
+        return theme?.background_color ?? (colorScheme == .dark ? "#1a1a1a" : "#FFFFFF")
+    }
+
+    /// SPEC-551 (#2415) chrome tokens, from the survey's own background / ink / accent and the overrides.
+    private var tokens: SurfaceChromeTokens {
+        SurfaceChrome.resolve(
+            background: surfaceHex, text: textHex, accent: theme?.accent_color ?? SurfaceChrome.fallbackAccent,
+            optionStrokeColor: theme?.option_stroke_color, optionStrokeWidth: theme?.option_stroke_width,
+            optionSelectedColor: theme?.option_selected_color, progressTrackColor: theme?.progress_track_color,
+            progressFillColor: theme?.progress_fill_color, ctaHeight: theme?.cta_height)
+    }
+
+    /// What every question view draws its chrome from (`SurveyChrome`). The question title defaults to 22pt
+    /// semibold, left-aligned; an authored family / size / weight / alignment wins.
+    private var chrome: SurveyChrome {
+        SurveyChrome(
+            tokens: tokens, text: textColor, accent: accentColor,
+            questionFont: FontResolver.font(family: theme?.font_family,
+                                            size: theme?.question_font_size ?? Double(RenderDefaults.surveyQuestionFontSize),
+                                            weight: themeWeight ?? 600),
+            questionAlignment: themeTextAlignment,
+            requiredMarker: theme?.requiredMarker ?? .none)
+    }
+
+    /// The primary CTA (Next / Submit): `ctaHeight` tall, radius 14, 17pt semibold, 40% when disabled.
+    private func primaryCTA(_ title: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: RenderDefaults.surfaceCtaFontSize, weight: .semibold))
+                .foregroundColor(buttonTextColor)
+                .frame(maxWidth: .infinity)
+                .frame(height: CGFloat(tokens.ctaHeight))
+                .background(buttonBackground(enabled: true))
+                .clipShape(RoundedRectangle(cornerRadius: RenderDefaults.surfaceCtaRadius, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: RenderDefaults.surfaceCtaRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .opacity(canAdvance ? 1 : Double(RenderDefaults.surfaceDisabledOpacityPct) / 100)
+        .disabled(!canAdvance)
     }
 
     private var accentColor: Color {
@@ -259,8 +306,20 @@ struct SurveyContainerView: View {
                 } else if !showIntro || theme?.intro_lottie_url == nil {
                     // Progress indicator
                     if (config.appearance?.show_progress ?? false) && !visibleQuestions.isEmpty {
-                        ProgressView(value: Double(currentQuestionIndex + 1), total: Double(visibleQuestions.count))
-                            .tint(accentColor)
+                        // SPEC-551: a 4pt track in the survey's own ink blended into its background, the fill in the accent.
+                        GeometryReader { geo in
+                            let share = CGFloat(currentQuestionIndex + 1) / CGFloat(max(1, visibleQuestions.count))
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(tokens.progressTrackColor)
+                                Capsule().fill(tokens.progressFillColor)
+                                    .frame(width: geo.size.width * min(1, share))
+                            }
+                        }
+                        .frame(height: RenderDefaults.surveyProgressHeight)
+                        .accessibilityElement()
+                        .accessibilityLabel("Progress")
+                        .accessibilityIdentifier("survey.progress")
+                        .accessibilityValue("Question \(currentQuestionIndex + 1) of \(visibleQuestions.count)")
                     }
 
                     // A question taller than the room scrolls, and the navigation below stays pinned. In a plain
@@ -282,20 +341,21 @@ struct SurveyContainerView: View {
                         }
                     }
 
-                    // Navigation buttons
-                    HStack {
+                    // Navigation: the full-width primary CTA, Back beside it once past the first question, and a
+                    // quiet "Not now" text link under it when dismissal is allowed (SPEC-551 §3).
+                    HStack(spacing: 12) {
                         if currentQuestionIndex > 0 {
                             Button("Back") {
                                 currentQuestionIndex -= 1
                             }
                             .accessibilityIdentifier("survey.back")
+                            .font(.system(size: RenderDefaults.surfaceCtaFontSize, weight: .medium))
                             .foregroundColor(accentColor)
+                            .frame(minWidth: 44, minHeight: CGFloat(tokens.ctaHeight))
                         }
 
-                        Spacer()
-
                         if currentQuestionIndex < visibleQuestions.count - 1 {
-                            Button("Next") {
+                            primaryCTA("Next", id: "survey.next") {
                                 advanceQuestion()
                                 // Haptic on step advance
                                 HapticEngine.triggerIfEnabled(
@@ -303,28 +363,14 @@ struct SurveyContainerView: View {
                                     config: theme?.haptic
                                 )
                             }
-                            .accessibilityIdentifier("survey.next")
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 10)
-                            .background(buttonBackground(enabled: canAdvance))
-                            .foregroundColor(buttonTextColor)
-                            .cornerRadius(8)
-                            .disabled(!canAdvance)
                         } else {
-                            Button("Submit") {
+                            primaryCTA("Submit", id: "survey.submit") {
                                 submitSurvey()
                             }
-                            .accessibilityIdentifier("survey.submit")
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 10)
-                            .background(buttonBackground(enabled: canAdvance))
-                            .foregroundColor(buttonTextColor)
-                            .cornerRadius(8)
-                            .disabled(!canAdvance)
                         }
                     }
 
-                    // Dismiss button
+                    // Dismiss link
                     if config.appearance?.dismiss_allowed ?? true {
                         Button("Not now") {
                             let answered = answers.count
@@ -332,8 +378,9 @@ struct SurveyContainerView: View {
                             completion(.dismissed(answeredCount: answered))
                         }
                         .accessibilityIdentifier("survey.dismiss")
-                        .foregroundColor(.secondary)
-                        .font(.footnote)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(tokens.ink2Color)
+                        .frame(minHeight: 44)
                     }
                 }
             }
@@ -354,6 +401,7 @@ struct SurveyContainerView: View {
             .background(backgroundView.ignoresSafeArea(.container, edges: [.bottom, .horizontal]))
             .applyBlurBackdrop(theme?.blur_backdrop)
             .tint(accentColor)
+            .environment(\.surveyChrome, chrome)
             .onAppear {
                 computeVisibleQuestions()
                 // Skip intro if no lottie URL
@@ -390,11 +438,11 @@ struct SurveyContainerView: View {
             // Gap #19 — pass option_style from appearance to option card views
             // Thread the resolved theme accent/text colors so the selected radio +
             // option label honor SurveyTheme.accent_color / text_color (console parity).
-            SingleChoiceView(question: q, answer: binding, optionStyle: config.appearance?.option_style, accentColor: accentColor, textColor: textColor)
+            SingleChoiceView(question: q, answer: binding, optionStyle: config.appearance?.option_style, accentColor: accentColor, textColor: textColor, checkColor: buttonTextColor)
         case "multi_choice":
             // Gap #19 — pass option_style from appearance to option card views
             // Thread the resolved theme accent/text colors (console parity).
-            MultiChoiceView(question: q, answer: binding, optionStyle: config.appearance?.option_style, accentColor: accentColor, textColor: textColor)
+            MultiChoiceView(question: q, answer: binding, optionStyle: config.appearance?.option_style, accentColor: accentColor, textColor: textColor, checkColor: buttonTextColor)
         case "free_text":
             FreeTextView(question: q, answer: binding)
         case "yes_no":

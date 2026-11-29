@@ -269,6 +269,19 @@ public struct SurveyTheme: Codable, SparseMergeable {
     public let text_align: String?          // "left" | "center" | "right"
     public let question_font_size: Double?
     public let font_weight: String?         // "normal" | "medium" | "semibold" | "bold"
+    // SPEC-551 (#2415) chrome overrides. Unset, each derives from background / text / accent
+    // (`SurfaceChrome.resolve`).
+    public let option_stroke_color: String?
+    public let option_stroke_width: Double?
+    public let option_selected_color: String?
+    public let progress_track_color: String?
+    public let progress_fill_color: String?
+    /// "none" (default) | "label" | "dot". Read through `requiredMarker`.
+    public let required_marker: String?
+    public let cta_height: Double?
+
+    /// The required-question marker; an unknown value is `none`. Never red.
+    var requiredMarker: SurveyRequiredMarker { SurveyRequiredMarker(raw: required_marker) }
 
     public init(
         background_color: String? = nil,
@@ -287,7 +300,14 @@ public struct SurveyTheme: Codable, SparseMergeable {
         button_gradient: GradientConfig? = nil,
         text_align: String? = nil,
         question_font_size: Double? = nil,
-        font_weight: String? = nil
+        font_weight: String? = nil,
+        option_stroke_color: String? = nil,
+        option_stroke_width: Double? = nil,
+        option_selected_color: String? = nil,
+        progress_track_color: String? = nil,
+        progress_fill_color: String? = nil,
+        required_marker: String? = nil,
+        cta_height: Double? = nil
     ) {
         self.background_color = background_color
         self.text_color = text_color
@@ -306,6 +326,13 @@ public struct SurveyTheme: Codable, SparseMergeable {
         self.text_align = text_align
         self.question_font_size = question_font_size
         self.font_weight = font_weight
+        self.option_stroke_color = option_stroke_color
+        self.option_stroke_width = option_stroke_width
+        self.option_selected_color = option_selected_color
+        self.progress_track_color = progress_track_color
+        self.progress_fill_color = progress_fill_color
+        self.required_marker = required_marker
+        self.cta_height = cta_height
     }
 
     /// Sparse-merge self (overrides) onto baseline. Any field
@@ -328,8 +355,28 @@ public struct SurveyTheme: Codable, SparseMergeable {
             button_gradient: button_gradient ?? baseline.button_gradient,
             text_align: text_align ?? baseline.text_align,
             question_font_size: question_font_size ?? baseline.question_font_size,
-            font_weight: font_weight ?? baseline.font_weight
+            font_weight: font_weight ?? baseline.font_weight,
+            option_stroke_color: option_stroke_color ?? baseline.option_stroke_color,
+            option_stroke_width: option_stroke_width ?? baseline.option_stroke_width,
+            option_selected_color: option_selected_color ?? baseline.option_selected_color,
+            progress_track_color: progress_track_color ?? baseline.progress_track_color,
+            progress_fill_color: progress_fill_color ?? baseline.progress_fill_color,
+            required_marker: required_marker ?? baseline.required_marker,
+            cta_height: cta_height ?? baseline.cta_height
         )
+    }
+}
+
+/// How a required question is marked (SPEC-551 §2). The CTA stays disabled until it is answered
+/// whichever is chosen, so `none` loses no information.
+enum SurveyRequiredMarker: Equatable {
+    case none, label, dot
+    init(raw: String?) {
+        switch raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "label": self = .label
+        case "dot": self = .dot
+        default: self = .none
+        }
     }
 }
 

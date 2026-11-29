@@ -13,15 +13,15 @@ struct CSATQuestionView: View {
         question.csat_config?.style ?? "star"
     }
 
+    @SwiftUI.Environment(\.surveyChrome) private var chrome
+
     private var selectedRating: Int? {
         answer?.answer as? Int
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(question.text ?? "")
-                .font(.headline)
-                .multilineTextAlignment(.center)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
 
             HStack(spacing: 8) {
                 ForEach(1...maxRating, id: \.self) { rating in
@@ -31,12 +31,17 @@ struct CSATQuestionView: View {
                         if style == "emoji" {
                             Text(emojiFor(rating: rating, max: maxRating))
                                 .font(.system(size: 32))
+                                .opacity(selectedRating == nil || selectedRating == rating ? 1 : RenderDefaults.surveyEmojiUnselectedOpacityPct / 100)
+                                .frame(width: RenderDefaults.surveyEmojiTarget, height: RenderDefaults.surveyEmojiTarget)
                         } else {
                             Image(systemName: (selectedRating ?? 0) >= rating ? "star.fill" : "star")
                                 .font(.system(size: 28))
-                                .foregroundColor((selectedRating ?? 0) >= rating ? Color(hex: "#FBBF24") : Color(hex: "#D1D5DB"))
+                                // The empty star in the survey's INK-2 (SPEC-551), never a fixed near-white grey.
+                                .foregroundColor((selectedRating ?? 0) >= rating ? Color(hex: "#FBBF24") : chrome.tokens.ink2Color)
+                                .frame(width: 44, height: 44)
                         }
                     }
+                    .buttonStyle(.plain)
                     // A control a UI test cannot address is a control a WALK cannot
                     // operate. These are SF Symbol images inside a Button, so without an
                     // identifier a test is reduced to tapping by index and hoping the order is

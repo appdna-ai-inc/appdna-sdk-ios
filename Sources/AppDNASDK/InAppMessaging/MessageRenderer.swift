@@ -50,7 +50,9 @@ struct MessageRenderer: View {
             // a field not copied here never reaches a view (the typography above was lost the same way).
             dismiss_allowed: config.content?.dismiss_allowed,
             dismiss_delay: config.content?.dismiss_delay,
-            dark: config.content?.dark
+            dark: config.content?.dark,
+            cta_height: config.content?.cta_height,
+            close_button_style: config.content?.close_button_style
         )
     }
 
@@ -113,5 +115,52 @@ enum MessageHosting {
         // swipeable today; this keeps it true if one ever is.
         host.isModalInPresentation = !MessageDismissPolicy(content: config.content).allowed
         return host
+    }
+}
+
+// MARK: - SPEC-551 (#2415) CTA and quiet link, shared by the message views
+
+/// The primary CTA label: `ctaHeight` tall (default 52, clamped 44…72), `button_corner_radius`
+/// (default 14), a 17pt semibold label.
+struct MessageCTALabel: View {
+    let content: MessageContent
+    let text: String
+    var iconSize: CGFloat = 16
+
+    var body: some View {
+        let radius = content.ctaCornerRadius
+        HStack(spacing: 6) {
+            if let icon = content.cta_icon {
+                IconView(ref: icon, size: iconSize)
+            }
+            Text(text)
+        }
+        .font(.system(size: RenderDefaults.surfaceCtaFontSize, weight: .semibold))
+        .foregroundColor(Color(hex: content.button_text_color ?? "#FFFFFF"))
+        .frame(maxWidth: .infinity)
+        .frame(height: CGFloat(content.chrome.ctaHeight))
+        .background(Color(hex: content.button_color ?? "#6366F1"))
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+/// `secondary_cta_text` / `dismiss_text`: a quiet text link in the message's INK-2, no fill, a 44pt target.
+struct MessageQuietLink: View {
+    let content: MessageContent
+    let text: String
+    let icon: IconReference?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon {
+                IconView(ref: icon, size: 13)
+            }
+            Text(text)
+        }
+        .font(.system(size: 15, weight: .medium))
+        .foregroundColor(content.chrome.ink2Color)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
     }
 }

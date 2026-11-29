@@ -104,10 +104,17 @@ struct BannerView: View {
                     withAnimation { isVisible = false }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onDismiss() }
                 } label: {
+                    // A 44×44 target around the glyph (SPEC-551 §3), its ink the message's own.
                     Image(systemName: "xmark")
-                        .font(.caption2.bold())
-                        .foregroundColor(.secondary)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(content.chrome.ink2Color)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+                .padding(.vertical, -10)
+                .padding(.trailing, -12)
                 .messageDismissControl(visible: dismissUnlocked)
             }
 

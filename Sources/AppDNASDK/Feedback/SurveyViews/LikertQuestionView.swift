@@ -23,6 +23,8 @@ struct LikertQuestionView: View {
     var buttonTextColor: Color = .white
     var textColor: Color = .primary
 
+    @SwiftUI.Environment(\.surveyChrome) private var chrome
+
     private var selectedScore: Int? { answer?.answer as? Int }
 
     private var config: LikertConfig? { question.resolvedLikertConfig }
@@ -35,22 +37,23 @@ struct LikertQuestionView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(question.text ?? "")
-                .font(.headline)
-                .multilineTextAlignment(.center)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
 
             HStack(spacing: 8) {
                 ForEach(Array(bounds), id: \.self) { score in
-                    Button("\(score)") {
+                    Button {
                         answer = SurveyAnswer(question_id: question.id ?? "", answer: score)
+                    } label: {
+                        Text("\(score)")
+                            .font(.system(size: 15, weight: selectedScore == score ? .semibold : .medium))
+                            .foregroundColor(textColor)
+                            .frame(maxWidth: 56, minHeight: 48)
+                            .surveyCard(selected: selectedScore == score, chrome: chrome, radius: 10)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("survey.likert.\(score)")
                     .accessibilityLabel("Rating \(score) of \(bounds.upperBound)")
-                    .frame(width: 40, height: 44)
-                    .background(selectedScore == score ? accentColor : Color.gray.opacity(0.1))
-                    .foregroundColor(selectedScore == score ? buttonTextColor : textColor)
-                    .cornerRadius(8)
-                    .font(.system(size: 14, weight: .medium))
+                    // SPEC-551: the same stroke / surface cells as NPS.
                 }
             }
 
@@ -58,12 +61,12 @@ struct LikertQuestionView: View {
             if LikertScaleRule.showsAnchors(low: config?.low_label, high: config?.high_label) {
                 HStack {
                     Text(config?.low_label ?? "")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                        .font(.system(size: RenderDefaults.surveyCaptionFontSize))
+                        .foregroundColor(chrome.tokens.ink2Color)
                     Spacer()
                     Text(config?.high_label ?? "")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                        .font(.system(size: RenderDefaults.surveyCaptionFontSize))
+                        .foregroundColor(chrome.tokens.ink2Color)
                 }
             }
         }

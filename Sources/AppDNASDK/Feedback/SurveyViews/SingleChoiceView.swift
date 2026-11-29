@@ -18,37 +18,53 @@ struct SingleChoiceView: View {
         answer?.answer as? String
     }
 
+    var checkColor: Color = .white
+    @SwiftUI.Environment(\.surveyChrome) private var chrome
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(question.text ?? "")
-                .font(.headline)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: RenderDefaults.surveyOptionGap) {
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+                .padding(.bottom, 4)
 
             ForEach(question.options ?? [], id: \.id) { option in
+                let isSelected = selectedId == option.id
                 Button {
                     answer = SurveyAnswer(question_id: question.id ?? "", answer: option.id ?? "")
                 } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: selectedId == option.id ? "circle.inset.filled" : "circle")
-                            .foregroundColor(selectedId == option.id ? accentColor : .gray)
-
-                        if let icon = option.resolvedIcon {
-                            IconView(ref: icon, size: 20)
+                    if let optionStyle {
+                        // An authored option_style wins, as it always has.
+                        HStack(spacing: 12) {
+                            SurveyChoiceIndicator(selected: isSelected, multi: false, checkColor: checkColor)
+                            if let icon = option.resolvedIcon {
+                                IconView(ref: icon, size: 20)
+                            }
+                            Text(option.text ?? "")
+                                .foregroundColor(textColor)
+                            Spacer()
                         }
-
-                        Text(option.text ?? "")
-                            .foregroundColor(textColor)
-
-                        Spacer()
+                        .applyContainerStyleOrDefault(optionStyle, isSelected: isSelected, accentColor: accentColor)
+                    } else {
+                        // SPEC-551 §3: a card with a surface fill and a quiet stroke derived from the
+                        // survey's own colours; selected, the accent stroke, a tinted fill and a check.
+                        HStack(spacing: 12) {
+                            SurveyChoiceIndicator(selected: isSelected, multi: false, checkColor: checkColor)
+                            if let icon = option.resolvedIcon {
+                                IconView(ref: icon, size: 20)
+                            }
+                            Text(option.text ?? "")
+                                .foregroundColor(textColor)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, minHeight: RenderDefaults.surveyOptionMinHeight, alignment: .leading)
+                        .surveyCard(selected: isSelected, chrome: chrome, radius: RenderDefaults.surveyOptionRadius)
                     }
-                    .padding(.vertical, optionStyle == nil ? 8 : 0)
-                    .padding(.horizontal, optionStyle == nil ? 12 : 0)
-                    // Apply option_style if provided, otherwise fall back to default card border
-                    // Thread the survey accent so the selected card border honors accent_color.
-                    .applyContainerStyleOrDefault(optionStyle, isSelected: selectedId == option.id, accentColor: accentColor)
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("survey.choice.\(option.id ?? "")")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
     }

@@ -13,21 +13,37 @@ struct EmojiScaleView: View {
         answer?.answer as? String
     }
 
+    @SwiftUI.Environment(\.surveyChrome) private var chrome
+
+    /// SPEC-551: once a face is chosen, the others draw at full colour and 45% opacity (never a
+    /// near-invisible grey on a dark survey); before any choice every face is at full strength.
+    private func opacity(_ emoji: String) -> Double {
+        guard let selectedEmoji else { return 1 }
+        return selectedEmoji == emoji ? 1 : Double(RenderDefaults.surveyEmojiUnselectedOpacityPct) / 100
+    }
+
     var body: some View {
         VStack(spacing: 12) {
-            Text(question.text ?? "")
-                .font(.headline)
-                .multilineTextAlignment(.center)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
 
-            HStack(spacing: 16) {
+            HStack(spacing: 4) {
                 ForEach(emojis, id: \.self) { emoji in
-                    Button(emoji) {
+                    Button {
                         answer = SurveyAnswer(question_id: question.id ?? "", answer: emoji)
+                    } label: {
+                        Text(emoji)
+                            .font(.system(size: 36))
+                            .scaleEffect(selectedEmoji == emoji ? 1.15 : 1.0)
+                            .opacity(opacity(emoji))
+                            .frame(width: RenderDefaults.surveyEmojiTarget, height: RenderDefaults.surveyEmojiTarget)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(emoji)
                     .accessibilityIdentifier("survey.emoji.\(emoji)")
-                    .font(.system(size: 36))
-                    .scaleEffect(selectedEmoji == emoji ? 1.3 : 1.0)
+                    .accessibilityAddTraits(selectedEmoji == emoji ? .isSelected : [])
                     .animation(.spring(response: 0.3), value: selectedEmoji)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }

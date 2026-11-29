@@ -12,15 +12,15 @@ struct YesNoView: View {
     var buttonTextColor: Color = .white
     var textColor: Color = .primary
 
+    @SwiftUI.Environment(\.surveyChrome) private var chrome
+
     private var selectedValue: String? {
         answer?.answer as? String
     }
 
     var body: some View {
         VStack(spacing: 16) {
-            Text(question.text ?? "")
-                .font(.headline)
-                .multilineTextAlignment(.center)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
 
             HStack(spacing: 16) {
                 Button {
@@ -28,12 +28,11 @@ struct YesNoView: View {
                 } label: {
                     Text("Yes")
                         .font(.body.weight(.medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(selectedValue == "yes" ? accentColor : Color.gray.opacity(0.1))
-                        .foregroundColor(selectedValue == "yes" ? buttonTextColor : textColor)
-                        .cornerRadius(10)
+                        .foregroundColor(textColor)
+                        .frame(maxWidth: .infinity, minHeight: RenderDefaults.surveyOptionMinHeight)
+                        .surveyCard(selected: selectedValue == "yes", chrome: chrome, radius: RenderDefaults.surveyOptionRadius)
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("survey.yes")
 
                 Button {
@@ -41,12 +40,11 @@ struct YesNoView: View {
                 } label: {
                     Text("No")
                         .font(.body.weight(.medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(selectedValue == "no" ? accentColor : Color.gray.opacity(0.1))
-                        .foregroundColor(selectedValue == "no" ? buttonTextColor : textColor)
-                        .cornerRadius(10)
+                        .foregroundColor(textColor)
+                        .frame(maxWidth: .infinity, minHeight: RenderDefaults.surveyOptionMinHeight)
+                        .surveyCard(selected: selectedValue == "no", chrome: chrome, radius: RenderDefaults.surveyOptionRadius)
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("survey.no")
             }
         }

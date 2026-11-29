@@ -15,40 +15,47 @@ struct FreeTextView: View {
         question.free_text_config?.placeholder ?? "Type your answer..."
     }
 
+    @SwiftUI.Environment(\.surveyChrome) private var chrome
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(question.text ?? "")
-                .font(.headline)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
 
+            // SPEC-551: a surface-filled field with a 1pt quiet stroke, 16pt padding, an INK-2
+            // placeholder, at least 120pt tall, no resize handle.
             ZStack(alignment: .topLeading) {
-                if text.isEmpty {
-                    Text(placeholder)
-                        .foregroundColor(.gray.opacity(0.5))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
-                        .onTapGesture {
-                            isFocused = true
-                        }
-                }
-
                 TextEditor(text: $text)
                     .accessibilityIdentifier("survey.freetext")
                     .focused($isFocused)
                     .scrollContentBackground(.hidden)
-                    .frame(minHeight: 100, maxHeight: 200)
-                    .padding(4)
+                    .font(.system(size: 15))
+                    .foregroundColor(chrome.text)
+                    // TextEditor insets its text ~5pt horizontally and ~8pt vertically itself.
+                    .padding(.horizontal, RenderDefaults.surveyFreeTextPadding - 5)
+                    .padding(.vertical, RenderDefaults.surveyFreeTextPadding - 8)
+                    .frame(minHeight: RenderDefaults.surveyFreeTextMinHeight, maxHeight: 200)
                     .onChange(of: text) { newValue in
                         if newValue.count > maxLength {
                             text = String(newValue.prefix(maxLength))
                         }
                         answer = SurveyAnswer(question_id: question.id ?? "", answer: text)
                     }
+
+                if text.isEmpty {
+                    Text(placeholder)
+                        .font(.system(size: 15))
+                        .foregroundColor(chrome.tokens.ink2Color)
+                        .padding(RenderDefaults.surveyFreeTextPadding)
+                        .allowsHitTesting(false)
+                }
             }
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(chrome.tokens.surfaceColor)
+            )
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.gray.opacity(0.3), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(isFocused ? chrome.tokens.selectedStrokeColor : chrome.tokens.strokeColor,
+                                  lineWidth: isFocused ? CGFloat(chrome.tokens.selectedStrokeWidth) : 1)
             )
             .onTapGesture {
                 isFocused = true
@@ -57,8 +64,8 @@ struct FreeTextView: View {
             HStack {
                 Spacer()
                 Text("\(text.count)/\(maxLength)")
-                    .font(.caption)
-                    .foregroundColor(text.count >= maxLength ? .red : .secondary)
+                    .font(.system(size: RenderDefaults.surveyCaptionFontSize))
+                    .foregroundColor(chrome.tokens.ink2Color)
             }
         }
     }
