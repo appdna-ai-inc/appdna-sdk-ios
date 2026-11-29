@@ -7,6 +7,23 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- **Surveys and in-app messages take their chrome from their own colours** (SPEC-551). Option borders, the selected
+  state, captions, the progress track and the close button are derived from the surface's background, text and accent
+  colours, instead of fixed greys, near-white strokes or a red marker. Existing surveys and messages pick this up with
+  no change to their configuration. See [Surveys](https://docs.appdna.ai/sdks/ios/surveys) and
+  [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages).
+  - Surveys: choices, and NPS, likert and yes/no cells, are 56pt cards with a quiet stroke and a surface fill; the
+    selected one has an accent stroke, a tinted fill and a check. The progress bar is 4pt. Questions default to 22pt
+    semibold, left-aligned, when no size or weight is set. Next / Submit is 52pt tall, radius 14, and dims to 40% until
+    a required question is answered. The free-text field is at least 120pt tall. Emoji faces have 56pt targets and the
+    unchosen ones dim to 45%. "Not now" is a quiet link.
+  - New survey theme keys: `option_stroke_color`, `option_stroke_width`, `option_selected_color`,
+    `progress_track_color`, `progress_fill_color`, `required_marker` (`none`, `label`, `dot`) and `cta_height`.
+  - In-app messages: the primary button is 52pt tall and honours `button_corner_radius` (default 14). The secondary
+    and dismiss text are quiet links. The ✕ is a 44pt target on a small disc; on a modal it sits over the hero's top
+    corner, so there is no empty band above the title. A modal is padded 24pt, its hero runs edge to edge, and its
+    title and body default to 22 and 17pt. A fullscreen message keeps its button at the bottom of the screen.
+  - New message content keys: `cta_height` and `close_button_style` (`disc`, `plain`).
 - On a two-screen iPhone held half open (the book pose, iOS 27.1 or later), onboarding steps, paywalls, surveys,
   modal cards and full-screen messages keep their buttons off the fold. A one-column surface moves to the wider side
   of the crease, and a two-pane surface puts one pane on each side of it. Typed answers, the selected plan and the
