@@ -509,7 +509,7 @@ struct PlanCard: View {
     /**
      The price and its period, which may wrap BETWEEN each other and never inside the number.
 
-     🔴 #2388. They were a bare `HStack`, so when the store's price was longer than the authored one
+     🔴 They were a bare `HStack`, so when the store's price was longer than the authored one
      ("$14.99" for "$3,99") in a narrow side-by-side card, SwiftUI compressed both texts and the
      price wrapped mid-number: "$14.9 /month" with a stray "9" on the line below — a wrong price,
      on the line a buyer reads before paying.
