@@ -4,14 +4,14 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- SPEC-551 (#2415) WALK, as a hosted test (Rules 23/24/25): the build bridge's iOS simulator has no tap
+ THE WALK, as a hosted test (on-device walk rules): the build bridge's iOS simulator has no tap
  verb, so the real `MessageRenderer` and `SurveyContainerView` are hosted in a key window, every
  element is OPERATED through the accessibility tree (activate = a VoiceOver double-tap, which runs
  the same Button action a touch does), the outcome is read back (callbacks, completion answers),
  and every screen is written as a PNG.
 
  Opt-in: it writes only when `.walk-2415/` exists next to this package (the walk script creates it),
- and skips otherwise, so a normal suite run writes nothing. It uses no SPEC-551 API, so the SAME file
+ and skips otherwise, so a normal suite run writes nothing. It uses no new API, so the SAME file
  runs against the renderer before the change for the BEFORE screens.
 
  Synthetic content only (Rule 11).

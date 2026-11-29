@@ -1,7 +1,7 @@
 import SwiftUI
 
 /*
- SPEC-551 (#2415): the chrome tokens an in-app message and a survey draw.
+ the chrome tokens an in-app message and a survey draw.
 
  Every chrome colour (option card fill and stroke, the selected stroke and fill, the INK-2 caption
  colour, the progress track and fill, the close disc) is DERIVED from the surface's own background,
@@ -122,7 +122,7 @@ enum SurfaceChrome {
 
 // MARK: - The close control both message and survey surfaces draw
 
-/// A 44×44 hit target holding a 30pt disc and a 14pt ✕ glyph (SPEC-551 §3). Over a hero the disc is
+/// A 44×44 hit target holding a 30pt disc and a 14pt ✕ glyph. Over a hero the disc is
 /// black at 40% and the glyph white; otherwise the disc is `closeDisc` and the glyph the surface ink.
 /// `plain` drops the disc and keeps the target.
 struct SurfaceCloseButton: View {

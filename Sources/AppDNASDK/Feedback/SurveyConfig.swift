@@ -269,7 +269,7 @@ public struct SurveyTheme: Codable, SparseMergeable {
     public let text_align: String?          // "left" | "center" | "right"
     public let question_font_size: Double?
     public let font_weight: String?         // "normal" | "medium" | "semibold" | "bold"
-    // SPEC-551 (#2415) chrome overrides. Unset, each derives from background / text / accent
+    // chrome overrides. Unset, each derives from background / text / accent
     // (`SurfaceChrome.resolve`).
     public let option_stroke_color: String?
     public let option_stroke_width: Double?
@@ -367,7 +367,7 @@ public struct SurveyTheme: Codable, SparseMergeable {
     }
 }
 
-/// How a required question is marked (SPEC-551 §2). The CTA stays disabled until it is answered
+/// How a required question is marked. The CTA stays disabled until it is answered
 /// whichever is chosen, so `none` loses no information.
 enum SurveyRequiredMarker: Equatable {
     case none, label, dot

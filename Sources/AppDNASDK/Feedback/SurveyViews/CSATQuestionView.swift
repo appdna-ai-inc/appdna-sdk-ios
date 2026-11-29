@@ -36,7 +36,7 @@ struct CSATQuestionView: View {
                         } else {
                             Image(systemName: (selectedRating ?? 0) >= rating ? "star.fill" : "star")
                                 .font(.system(size: 28))
-                                // The empty star in the survey's INK-2 (SPEC-551), never a fixed near-white grey.
+                                // The empty star in the survey's INK-2, never a fixed near-white grey.
                                 .foregroundColor((selectedRating ?? 0) >= rating ? Color(hex: "#FBBF24") : chrome.tokens.ink2Color)
                                 .frame(width: 44, height: 44)
                         }

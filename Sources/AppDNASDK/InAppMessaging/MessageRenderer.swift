@@ -118,7 +118,7 @@ enum MessageHosting {
     }
 }
 
-// MARK: - SPEC-551 (#2415) CTA and quiet link, shared by the message views
+// MARK: - CTA and quiet link, shared by the message views
 
 /// The primary CTA label: `ctaHeight` tall (default 52, clamped 44…72), `button_corner_radius`
 /// (default 14), a 17pt semibold label.

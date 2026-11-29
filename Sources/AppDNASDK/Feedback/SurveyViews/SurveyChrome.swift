@@ -1,7 +1,7 @@
 import SwiftUI
 
 /*
- SPEC-551 (#2415): what every survey question view draws its chrome from — the option cards, the
+ what every survey question view draws its chrome from — the option cards, the
  scale cells, the question title and the required marker. The container resolves it once from the
  (light/dark-resolved) theme and hands it down the environment, so a question view cannot fall back
  to a hard-coded grey: an unset environment resolves the same tokens from the fallbacks.

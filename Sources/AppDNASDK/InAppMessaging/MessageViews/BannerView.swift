@@ -104,7 +104,7 @@ struct BannerView: View {
                     withAnimation { isVisible = false }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onDismiss() }
                 } label: {
-                    // A 44×44 target around the glyph (SPEC-551 §3), its ink the message's own.
+                    // A 44×44 target around the glyph, its ink the message's own.
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(content.chrome.ink2Color)

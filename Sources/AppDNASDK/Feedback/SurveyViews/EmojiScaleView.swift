@@ -15,7 +15,7 @@ struct EmojiScaleView: View {
 
     @SwiftUI.Environment(\.surveyChrome) private var chrome
 
-    /// SPEC-551: once a face is chosen, the others draw at full colour and 45% opacity (never a
+    /// once a face is chosen, the others draw at full colour and 45% opacity (never a
     /// near-invisible grey on a dark survey); before any choice every face is at full strength.
     private func opacity(_ emoji: String) -> Double {
         guard let selectedEmoji else { return 1 }

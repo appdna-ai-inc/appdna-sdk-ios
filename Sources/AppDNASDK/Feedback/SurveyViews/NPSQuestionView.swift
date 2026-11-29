@@ -35,7 +35,7 @@ struct NPSQuestionView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("survey.nps.\(score)")
-                    // SPEC-551: cells are cards in the survey's own stroke / surface, selected in the accent.
+                    // cells are cards in the survey's own stroke / surface, selected in the accent.
                 }
             }
 

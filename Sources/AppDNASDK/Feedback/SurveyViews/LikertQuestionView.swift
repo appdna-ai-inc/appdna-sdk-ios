@@ -53,7 +53,7 @@ struct LikertQuestionView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("survey.likert.\(score)")
                     .accessibilityLabel("Rating \(score) of \(bounds.upperBound)")
-                    // SPEC-551: the same stroke / surface cells as NPS.
+                    // the same stroke / surface cells as NPS.
                 }
             }
 

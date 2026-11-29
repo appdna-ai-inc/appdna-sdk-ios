@@ -86,7 +86,7 @@ public struct MessageContent: Codable {
     // whole message decode. Read through `MessageDismissPolicy`, never directly.
     @LenientScalar public var dismiss_allowed: Bool?
     @LenientScalar public var dismiss_delay: Double?
-    // SPEC-551 (#2415). The primary CTA height (clamped 44…72, default 52 — `SurfaceChrome.resolve`)
+    // The primary CTA height (clamped 44…72, default 52 — `SurfaceChrome.resolve`)
     // and the ✕ look: "disc" (default) or "plain". Lenient: a wrong type is ignored, never a dropped message.
     @LenientScalar public var cta_height: Double?
     @LenientScalar public var close_button_style: String?
@@ -162,7 +162,7 @@ extension MessageContent {
         close_button_style?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "plain"
     }
 
-    /// The SPEC-551 chrome tokens for this (already dark-resolved) content.
+    /// The chrome tokens for this (already dark-resolved) content.
     var chrome: SurfaceChromeTokens {
         SurfaceChrome.resolve(background: background_color ?? "#FFFFFF",
                               text: text_color ?? SurfaceChrome.fallbackText,

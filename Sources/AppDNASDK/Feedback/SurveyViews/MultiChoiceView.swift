@@ -43,7 +43,7 @@ struct MultiChoiceView: View {
                         }
                         .applyContainerStyleOrDefault(optionStyle, isSelected: isSelected, accentColor: accentColor)
                     } else {
-                        // SPEC-551 §3: a card with a surface fill and a quiet stroke derived from the
+                        // a card with a surface fill and a quiet stroke derived from the
                         // survey's own colours; selected, the accent stroke, a tinted fill and a check.
                         HStack(spacing: 12) {
                             SurveyChoiceIndicator(selected: isSelected, multi: true, checkColor: checkColor)

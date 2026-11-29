@@ -1609,7 +1609,7 @@ final class SharedFixtureTests: XCTestCase {
     /// uses. Nothing here reimplements the behaviour, which is the only way this fixture can fail
     /// when the behaviour regresses. Mirrors Android `runRefreshStepInteraction`.
     /// The Multi-buttons arrangement, through the real decoder and the real row-plan rule.
-    /// SPEC-551 (#2415): every case through the REAL `SurfaceChrome.resolve`, the tokens in the fixture's key shape.
+    /// every case through the REAL `SurfaceChrome.resolve`, the tokens in the fixture's key shape.
     private func runResolveSurfaceChrome(_ fixture: Fixture, _ h: Harness) {
         let cases = fixture.action.raw["cases"]?.arrayValue ?? []
         XCTAssertFalse(cases.isEmpty, "[\(fixture.id)] no cases")

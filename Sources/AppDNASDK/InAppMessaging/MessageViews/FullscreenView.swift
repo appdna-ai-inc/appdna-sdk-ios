@@ -126,7 +126,7 @@ struct FullscreenView: View {
 
                 Spacer()
 
-                // CTA, anchored to the bottom safe area (SPEC-551 §3): ctaHeight tall, button_corner_radius
+                // CTA, anchored to the bottom safe area: ctaHeight tall, button_corner_radius
                 // (default 14), 17pt semibold; the secondary / dismiss text a quiet link under it.
                 VStack(spacing: 4) {
                     if let ctaText = content.cta_text {
@@ -164,7 +164,7 @@ struct FullscreenView: View {
             // the whole screen.
             .appdnaSurfaceColumn()
 
-            // Close button: a 44pt target with a 30pt disc (SPEC-551 §3).
+            // Close button: a 44pt target with a 30pt disc.
             SurfaceCloseButton(tokens: content.chrome, ink: Color(hex: content.text_color ?? SurfaceChrome.fallbackText),
                                plain: content.closeButtonIsPlain, action: onDismiss)
                 .padding(8)

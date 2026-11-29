@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- SPEC-551 (#2415): DO THE SURVEY AND MESSAGE RENDERERS DRAW THE SURFACE CHROME?
+ DO THE SURVEY AND MESSAGE RENDERERS DRAW THE SURFACE CHROME?
 
  The shared fixture `dto_parsing/surface_chrome_tokens` pins the arithmetic. This is the other half:
  the REAL `SurveyContainerView` and `MessageRenderer`, decoded from the JSON the console publishes,
@@ -12,7 +12,7 @@ import UIKit
  as geometry (accessibility frames, compared with a 0.5pt layout-rounding tolerance) and pixels. Every assertion has a negative control in the same
  test, so a pass cannot come from a harness that reads nothing.
 
- How red was proven (each run once against the pre-SPEC-551 renderer, e641297ec):
+ How red was proven (each run once against the previous renderer):
    - CTA height: the old survey Next/Submit was ~40pt (padding 10) and the old modal CTA 48pt → both fail.
    - Close target: the old modal ✕ frame was 32×32 → fails the 44pt assertion.
    - Option stroke: the old card stroke was `Color.gray.opacity(0.3)` over the card → on a dark survey

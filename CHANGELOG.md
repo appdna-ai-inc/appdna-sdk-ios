@@ -7,7 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [1.0.94] — 2026-11-29
 
 ### Changed
-- **Surveys and in-app messages take their chrome from their own colours** (SPEC-551). Option borders, the selected
+- **Surveys and in-app messages take their chrome from their own colours**. Option borders, the selected
   state, captions, the progress track and the close button are derived from the surface's background, text and accent
   colours, instead of fixed greys, near-white strokes or a red marker. Existing surveys and messages pick this up with
   no change to their configuration. See [Surveys](https://docs.appdna.ai/sdks/ios/surveys) and

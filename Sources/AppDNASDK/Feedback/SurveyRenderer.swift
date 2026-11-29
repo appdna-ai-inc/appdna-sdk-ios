@@ -111,13 +111,13 @@ struct SurveyContainerView: View {
         return theme?.text_color ?? (light ? "#FFFFFF" : "#1a1a1a")
     }
 
-    /// SPEC-551: the surface colour chrome derives from — a gradient's FIRST stop, else the solid fill.
+    /// the surface colour chrome derives from — a gradient's FIRST stop, else the solid fill.
     private var surfaceHex: String {
         if let first = theme?.gradient?.stops?.first?.color, SurfaceChrome.parse(first) != nil { return first }
         return theme?.background_color ?? (colorScheme == .dark ? "#1a1a1a" : "#FFFFFF")
     }
 
-    /// SPEC-551 (#2415) chrome tokens, from the survey's own background / ink / accent and the overrides.
+    /// chrome tokens, from the survey's own background / ink / accent and the overrides.
     private var tokens: SurfaceChromeTokens {
         SurfaceChrome.resolve(
             background: surfaceHex, text: textHex, accent: theme?.accent_color ?? SurfaceChrome.fallbackAccent,
@@ -306,7 +306,7 @@ struct SurveyContainerView: View {
                 } else if !showIntro || theme?.intro_lottie_url == nil {
                     // Progress indicator
                     if (config.appearance?.show_progress ?? false) && !visibleQuestions.isEmpty {
-                        // SPEC-551: a 4pt track in the survey's own ink blended into its background, the fill in the accent.
+                        // a 4pt track in the survey's own ink blended into its background, the fill in the accent.
                         GeometryReader { geo in
                             let share = CGFloat(currentQuestionIndex + 1) / CGFloat(max(1, visibleQuestions.count))
                             ZStack(alignment: .leading) {
@@ -342,7 +342,7 @@ struct SurveyContainerView: View {
                     }
 
                     // Navigation: the full-width primary CTA, Back beside it once past the first question, and a
-                    // quiet "Not now" text link under it when dismissal is allowed (SPEC-551 §3).
+                    // quiet "Not now" text link under it when dismissal is allowed.
                     HStack(spacing: 12) {
                         if currentQuestionIndex > 0 {
                             Button("Back") {

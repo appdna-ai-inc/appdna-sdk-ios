@@ -21,7 +21,7 @@ struct FreeTextView: View {
         VStack(alignment: .leading, spacing: 12) {
             SurveyQuestionTitle(text: question.text, required: question.required ?? false)
 
-            // SPEC-551: a surface-filled field with a 1pt quiet stroke, 16pt padding, an INK-2
+            // a surface-filled field with a 1pt quiet stroke, 16pt padding, an INK-2
             // placeholder, at least 120pt tall, no resize handle.
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $text)

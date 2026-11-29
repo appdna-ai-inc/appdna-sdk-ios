@@ -95,7 +95,7 @@ struct ModalView: View {
                     .onTapGesture { if dismissUnlocked { onDismiss() } }
             }
 
-            // Modal card (SPEC-551 §3): the hero edge-to-edge at the top under the card's own corner radius,
+            // Modal card: the hero edge-to-edge at the top under the card's own corner radius,
             // 24pt padding below it, and the ✕ overlaid on the card's top-right corner — over the hero when
             // there is one, so there is no empty band above the title.
             VStack(spacing: 0) {
