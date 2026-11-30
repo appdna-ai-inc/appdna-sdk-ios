@@ -60,6 +60,9 @@ struct RatingQuestionView: View {
                     // surface had none, so the first end-to-end attempt could not even find
                     // the stars to tap.
                     .accessibilityIdentifier("survey.rating.\(rating)")
+                    // VoiceOver read every star as "Favourite" (the SF Symbol's own name): say which one it is, as Android does.
+                    .accessibilityLabel("Rating \(rating) of \(maxRating)")
+                    .accessibilityAddTraits(selectedRating == rating ? .isSelected : [])
                 }
             }
         }

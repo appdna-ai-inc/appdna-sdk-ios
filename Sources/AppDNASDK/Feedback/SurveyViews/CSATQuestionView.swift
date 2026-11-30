@@ -47,6 +47,9 @@ struct CSATQuestionView: View {
                     // identifier a test is reduced to tapping by index and hoping the order is
                     // what it thinks. The whole survey surface had none.
                     .accessibilityIdentifier("survey.rating.\(rating)")
+                    // VoiceOver read every star as "Favourite" (the SF Symbol's own name): say which one it is, as Android does.
+                    .accessibilityLabel("Rating \(rating) of \(maxRating)")
+                    .accessibilityAddTraits(selectedRating == rating ? .isSelected : [])
                 }
             }
         }
