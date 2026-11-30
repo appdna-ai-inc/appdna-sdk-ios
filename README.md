@@ -66,7 +66,7 @@ AppDNA.configure(apiKey: "YOUR_API_KEY")
 Track an event:
 
 ```swift
-AppDNA.track("subscription_viewed", properties: ["plan_id": "premium_monthly"])
+AppDNA.track(event: "subscription_viewed", properties: ["plan_id": "premium_monthly"])
 ```
 
 Identify a user (after sign-in):
