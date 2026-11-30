@@ -6,6 +6,31 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
+  (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
+  `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.
+  A string with no markup draws exactly as before. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall),
+  [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages) and [Surveys](https://docs.appdna.ai/sdks/ios/surveys).
+- **A paywall or a modal message can be presented as a bottom sheet or a centred card** over the app
+  (`layout.presentation` / `content.presentation`): height `fit` / `medium` / `large`, a dim or blurred backdrop in
+  its own colour and opacity, a corner radius and a grab handle. A dismissible sheet closes on a swipe down or a tap
+  on the backdrop; a non-dismissible one does neither. Unset, a paywall stays full screen and a modal stays the
+  centred card it was.
+- **Content blocks in an in-app message** (`content.content_blocks`, modal and fullscreen): the onboarding block
+  vocabulary (heading, text, image, list with icons, badge, button, two buttons side by side, divider, spacer) drawn
+  under the title and body. A block button's `next` / `continue` runs the message's CTA, `dismiss` / `skip` / `close`
+  closes the message, and `link` opens its URL and keeps the message open. One malformed block is dropped on its own.
+- **A survey question subtitle** (`subtitle`), a helper line under the question, styled survey-wide by
+  `theme.subtitle_font_size` (default 15pt) and `theme.subtitle_color` (default the survey's secondary text colour).
+
+### Changed
+- VoiceOver can close a dismissible sheet from its backdrop ("Close") or with the escape gesture, and a sheet's last
+  control sits above the home indicator.
+
+### Fixed
+- Survey rating and CSAT stars read "Rating 4 of 5" to VoiceOver (they read "Favourite" five times), as on Android.
+
 ## [1.0.94] — 2026-11-29
 
 ### Added
