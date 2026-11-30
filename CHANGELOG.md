@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Several survey questions on one screen**: consecutive questions with the same `page` number share a screen,
+  scroll together and are answered with one Next / Submit that waits for every required answer on it (a rating,
+  follow-up chips and a comment, for example). A question with no `page` keeps a screen of its own. See
+  [Surveys](https://docs.appdna.ai/sdks/ios/surveys#several-questions-on-one-screen).
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
   `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.
