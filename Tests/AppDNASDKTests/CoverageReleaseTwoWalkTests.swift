@@ -244,4 +244,33 @@ final class CoverageReleaseTwoWalkTests: XCTestCase {
         XCTAssertTrue(h.wait(2) { dismissed == 1 }, "the backdrop closes a dismissible sheet")
         print("[walk-cov] paywall sheet: dismissed=\(dismissed)")
     }
+
+    // MARK: generated artifacts (Rule 13) — the DEVICE copy a real generation produced, placed in .walk-cov/gen/
+
+    func testWalkTheGeneratedMessageAndSurvey() throws {
+        let gen = out.appendingPathComponent("gen")
+        guard FileManager.default.fileExists(atPath: gen.appendingPathComponent("message.json").path) else {
+            throw XCTSkip("[walk-cov] no generated artifacts in \(gen.path)")
+        }
+        // The message: decoded exactly as the SDK decodes the synced entry, drawn, its CTA operated.
+        let m = try JSONDecoder().decode(MessageConfig.self, from: Data(contentsOf: gen.appendingPathComponent("message.json")))
+        var cta = 0
+        let hm = HostedStep(MessageRenderer(messageId: "gen", config: m, onCTATap: { cta += 1 }, onDismiss: {}).environment(\.colorScheme, .light))
+        defer { hm.close() }
+        hm.spin(1.2)
+        shot(hm, "gen-message-1-open")
+        XCTAssertFalse(hm.labels().contains(where: { $0.contains("**") || $0.contains("](") }), "no raw markup: \(hm.labels())")
+        if let ctaText = m.content?.cta_text { XCTAssertTrue(hm.tap("generated CTA") { $0 == ctaText }); XCTAssertTrue(hm.wait(2) { cta == 1 }) }
+        print("[walk-cov] generated message labels=\(hm.labels())")
+        // The survey: every question shown with its subtitle; the first one shot.
+        let s = try JSONDecoder().decode(SurveyConfig.self, from: Data(contentsOf: gen.appendingPathComponent("survey.json")))
+        let hs = HostedStep(SurveyContainerView(config: s, completion: { _ in }).environment(\.colorScheme, .light))
+        defer { hs.close() }
+        hs.spin(1.0)
+        shot(hs, "gen-survey-1-open")
+        if let first = s.questions?.first, let sub = first.subtitle {
+            XCTAssertTrue(hs.wait(4) { self.contains(hs, String(sub.prefix(16))) }, "the generated subtitle is drawn: \(hs.labels())")
+        }
+        print("[walk-cov] generated survey labels=\(hs.labels())")
+    }
 }
