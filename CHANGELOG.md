@@ -7,7 +7,6 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
-- A bottom-sheet survey question that does not fit the sheet scrolls; a 4-option choice at the medium detent was clipped after two options with nothing to scroll.
 - A medium / large sheet whose content is shorter than the sheet keeps its grab handle and content at the top edge; they were centred halfway down the sheet.
 
 ### Added
