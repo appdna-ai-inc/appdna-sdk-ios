@@ -52,6 +52,7 @@ extension SharedFixtureTests {
         case "resolve_animated_image": runAnimatedImage(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
+        case "resolve_plan_pack": runPlanPack(f, h)
         case "parse_blocks_leniently": runLenientBlocks(f, h)
         case "resolve_survey_choice_options": runSurveyChoiceOptions(f, h)
         case "resolve_survey_emoji_labels": runSurveyEmojiLabels(f, h)
@@ -1317,6 +1318,46 @@ extension SharedFixtureTests {
                 .applyingSavings()
             let plans = drawn.sections.first(where: { $0.type == "plans" })?.data?.plans ?? []
             return plans.map { p -> [Any] in [p.badge.map { $0 as Any } ?? NSNull(), p.savings_text.map { $0 as Any } ?? NSNull()] }
+        }
+    }
+
+    // MARK: resolve_plan_pack
+
+    /**
+     #2431 — a pack plan's per-unit line and a `{price}` CTA, through the real plan decode (inside a `plans` section in
+     `layout.sections`), the presenter's real store substitutions, and the `perUnitPrice` / `PlanPack` the card and the
+     CTA draw from. `store_*` keys are what the store answered and are stripped from the published plan.
+     */
+    private func runPlanPack(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_plan_pack needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.objectValue?["value"]?.foundation as? [String: Any],
+                  let p = v["plan"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case had no value.plan")
+                return NSNull()
+            }
+            let id = p["product_id"] as? String ?? ""
+            var prices: [String: String] = [:], amounts: [String: Double] = [:]
+            if let x = p["store_price"] as? String { prices[id] = x }
+            if let x = p["store_amount"] as? NSNumber { amounts[id] = x.doubleValue }
+            let published = p.filter { !$0.key.hasPrefix("store_") }
+            let doc: [String: Any] = ["id": "fixture_paywall", "layout": ["type": "stack", "sections": [["type": "plans", "config": ["plans": [published]]]]]]
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else {
+                XCTFail("[\(f.id)] the paywall did not decode")
+                return NSNull()
+            }
+            let drawn = config.applyingStorePrices(prices).applyingStoreAmounts(amounts)
+            guard let plan = drawn.sections.first(where: { $0.type == "plans" })?.data?.plans?.first else {
+                XCTFail("[\(f.id)] no plan drawn")
+                return NSNull()
+            }
+            let line = PlanPack.perUnitLine(plan.perUnitPrice, format: plan.per_unit_format)
+            let cta = (v["cta_text"] as? String).map { PlanPack.fillCtaPrice($0, price: plan.displayPrice) }
+            return [line.map { $0 as Any } ?? NSNull(), cta.map { $0 as Any } ?? NSNull()]
         }
     }
 

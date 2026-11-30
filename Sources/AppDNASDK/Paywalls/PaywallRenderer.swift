@@ -153,7 +153,10 @@ struct PaywallRenderer: View {
     /// Localise `authored` as the CTA, then append the plan's name — for the two sites that draw
     /// their own `Text` instead of going through `CTAButton`.
     private func ctaDisplayText(_ authored: String?, locKey: String = "cta.text", fallback: String) -> String {
-        CTAPlanName.compose(base: loc(locKey, ctaLabel(authored) ?? fallback), plan: planNameSuffix, format: planNameFormat)
+        let base = loc(locKey, ctaLabel(authored) ?? fallback)
+        // A label carrying `{price}` already says what it buys: it is not also suffixed with the plan's name.
+        return CTAPlanName.compose(base: PlanPack.fillCtaPrice(base, price: selectedPlan?.displayPrice),
+                                   plan: PlanPack.hasToken(base) ? nil : planNameSuffix, format: planNameFormat)
     }
 
     /// Where the CTA text and the plan's name go, localised so a locale can reorder them.
@@ -432,6 +435,7 @@ struct PaywallRenderer: View {
                                 textOverride: ctaText,
                                 planNameSuffix: planNameSuffix,
                                 planNameFormat: planNameFormat,
+                                selectedPrice: selectedPlan?.displayPrice,
                                 ctaFontSize: ctaSec.data?.ctaFontSize,
                                 ctaFontWeight: ctaSec.data?.ctaFontWeight,
                                 restoreText: nil,          // rendered outside
@@ -1169,6 +1173,7 @@ struct PaywallRenderer: View {
                 textOverride: ctaText,
                 planNameSuffix: planNameSuffix,
                 planNameFormat: planNameFormat,
+                selectedPrice: selectedPlan?.displayPrice,
                 ctaFontSize: section.data?.ctaFontSize,
                 ctaFontWeight: section.data?.ctaFontWeight,
                 restoreText: section.data?.restoreText,
@@ -3164,7 +3169,8 @@ struct GridPlansView: View {
     /// Below this width a card can't fit price + period + badge without
     /// wrapping or truncating, so we fall back to a vertical stack instead
     /// of rendering unreadable mini cards. Matches HorizontalPlansView.
-    private var minCardWidth: CGFloat { 140 }
+    /// #2431 — a row of PACKS ("15" over "boosts") is narrow by design, so three fit side by side on a phone.
+    private var minCardWidth: CGFloat { plans.allSatisfy({ $0.packQuantity != nil }) ? 100 : 140 }
 
     var body: some View {
         let count = CGFloat(max(plans.count, 1))
@@ -3276,7 +3282,8 @@ struct HorizontalPlansView: View {
     /// Minimum readable card width. Below this we fall back to a vertical
     /// stack instead of a horizontal scroll — hidden content is a worse
     /// failure mode than losing the side-by-side affordance.
-    private var minCardWidth: CGFloat { 140 }
+    /// #2431 — a row of PACKS ("15" over "boosts") is narrow by design, so three fit side by side on a phone.
+    private var minCardWidth: CGFloat { plans.allSatisfy({ $0.packQuantity != nil }) ? 100 : 140 }
 
     var body: some View {
         let count = CGFloat(max(plans.count, 1))

@@ -79,6 +79,8 @@ struct CTAButton: View {
     var planNameSuffix: String? = nil
     /// The localised `{cta}` / `{plan}` format; nil = the default.
     var planNameFormat: String? = nil
+    /// #2431 — the selected plan's drawn price, filling a `{price}` in the label ("Get 15 boosts for {price}").
+    var selectedPrice: String? = nil
     /// CTA text font size (console "Section Font Size" = cta_font_size). Applied only when no
     /// Style-tab button text_style is set. Parity with Android (PaywallActivity.kt:2548, 17f
     /// baseline) + preview (PaywallPreview.tsx:1385).
@@ -160,7 +162,9 @@ struct CTAButton: View {
     private var displayText: String {
         let base = loc?("cta.text", textOverride ?? cta?.text ?? "Subscribe")
             ?? textOverride ?? cta?.text ?? "Subscribe"
-        return CTAPlanName.compose(base: base, plan: planNameSuffix, format: planNameFormat)
+        // A label carrying `{price}` already says what it buys: it is not also suffixed with the plan's name.
+        return CTAPlanName.compose(base: PlanPack.fillCtaPrice(base, price: selectedPrice),
+                                   plan: PlanPack.hasToken(base) ? nil : planNameSuffix, format: planNameFormat)
     }
 
     private var subscribeButton: some View {

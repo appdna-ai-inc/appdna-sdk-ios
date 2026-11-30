@@ -160,6 +160,22 @@ struct PlanCard: View {
         .buttonStyle(.plain)
     }
 
+    /// #2431 — a pack's count, large, over its unit ("15" / "boosts"). The unit falls back to the plan's label.
+    @ViewBuilder
+    private func packHeader(_ qty: Int) -> some View {
+        let unit = plan.unit_label?.trimmingCharacters(in: .whitespaces)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(qty)")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .foregroundColor(effectiveTextColor)
+                .accessibilityIdentifier("paywall.plan.quantity")
+            Text(loc?("plan.\(planIndex).unit_label", (unit?.isEmpty == false ? unit! : plan.displayName)) ?? (unit?.isEmpty == false ? unit! : plan.displayName))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(effectiveTextColor.opacity(0.8))
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
         if (plan.display_mode ?? "card") == "text_only" {
             textOnlyBody
@@ -188,8 +204,11 @@ struct PlanCard: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        // Row 1: Name + inline badge
+                        // Row 1: Name + inline badge. #2431 — a PACK leads with its count, large, and its unit.
                         HStack(spacing: 8) {
+                            if let qty = plan.packQuantity {
+                                packHeader(qty)
+                            } else {
                             Group {
                                 if let ts = planNameTextStyle {
                                     Text(loc?("plan.\(planIndex).name", plan.displayName) ?? plan.displayName)
@@ -205,6 +224,7 @@ struct PlanCard: View {
                             }
                             // `plan_name` falls back to `label`, exactly as its text style does.
                             .applyElementStyle(elementStyle("plan_name") ?? elementStyle("label"))
+                            }
 
                             if let badge = plan.badge, badgePositionValue == "inline" {
                                 badgeView(badge)
@@ -219,6 +239,14 @@ struct PlanCard: View {
 
                         // Row 2: Price display, in whichever layout preset the author picked
                         priceBlockView
+
+                        // #2431 — the per-unit price, in the drawn price's own currency ("$0.67 each").
+                        if let line = PlanPack.perUnitLine(plan.perUnitPrice, format: loc?("plan.\(planIndex).per_unit_format", plan.per_unit_format ?? PlanPack.defaultPerUnitFormat) ?? plan.per_unit_format) {
+                            Text(line)
+                                .font(.caption)
+                                .foregroundColor(effectiveTextColor.opacity(0.7))
+                                .accessibilityIdentifier("paywall.plan.per_unit")
+                        }
 
                         if let trial = plan.trialLabel {
                             // Render `trialLabel` verbatim; the " free trial"
@@ -312,9 +340,13 @@ struct PlanCard: View {
                             .padding(.trailing, 4)
                     }
 
+                    // #2431 — a pack card shows its selection by its border and tint alone: the radio
+                    // circle would cost a narrow pack tile the room its count and price need.
+                    if plan.packQuantity == nil {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.title2)
                         .foregroundColor(isSelected ? (selectedTextColor ?? selectedBorder) : unselectedBorder)
+                    }
                 }
                 .padding(cardPadding)
                 .contentShape(Rectangle()) // Make entire card area tappable including Spacer gaps

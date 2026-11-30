@@ -915,6 +915,21 @@ struct PaywallPlan: Codable, Identifiable {
     let display_mode: String?
     let text_only_font_size: Double?
     let text_only_color: String?
+    /// #2431 — a PACK (consumable / add-on): the count, drawn large, with `unit_label` under it (`PlanPack`).
+    let quantity: Double?
+    let unit_label: String?
+    /// The authored per-unit figure, used only when the drawn price is authored too (`PlanPack.perUnitPrice`).
+    let per_unit_price_display: String?
+    /// Where the per-unit price goes: `{price}`, default "{price} each".
+    let per_unit_format: String?
+
+    /// The pack's count when this plan is a pack (a whole number >= 1), else nil: the card draws as before.
+    var packQuantity: Int? { PlanPack.quantity(quantity) }
+    /// The per-unit price, in the DRAWN price's own currency, or nil to draw nothing.
+    var perUnitPrice: String? {
+        PlanPack.perUnitPrice(priceShown: displayPrice, priceSource: priceSource, storeAmount: resolvedStoreAmount,
+                              quantity: packQuantity, authored: per_unit_price_display)
+    }
 
     /// Display name — try label first (Firestore), then name (legacy)
     var displayName: String { label ?? name ?? "" }
@@ -1004,6 +1019,7 @@ struct PaywallPlan: Codable, Identifiable {
         case description_badge
         case price_color, subtitle_color, subtitle_font_size, subtitle_align
         case display_mode, text_only_font_size, text_only_color
+        case quantity, unit_label, per_unit_price_display, per_unit_format
         case productId = "product_id"
         case trialDuration = "trial_duration"
         case isDefault = "is_default"
@@ -1062,6 +1078,11 @@ struct PaywallPlan: Codable, Identifiable {
         self.display_mode = try? c.decodeIfPresent(String.self, forKey: .display_mode)
         self.text_only_font_size = PaywallPlan.looseDouble(c, .text_only_font_size)
         self.text_only_color = try? c.decodeIfPresent(String.self, forKey: .text_only_color)
+        // #2431 — lenient, as everything here: a malformed pack field costs the pack look, never the paywall.
+        self.quantity = PaywallPlan.looseDouble(c, .quantity)
+        self.unit_label = try? c.decodeIfPresent(String.self, forKey: .unit_label)
+        self.per_unit_price_display = PaywallPlan.looseString(c, .per_unit_price_display)
+        self.per_unit_format = try? c.decodeIfPresent(String.self, forKey: .per_unit_format)
     }
 
     /// A JSON number, or a numeric string rendered as one — the console writes sizes through a
