@@ -52,7 +52,16 @@ final class SurfacePresentationRenderTests: XCTestCase {
     func testAModalAuthoredAsABottomSheetSitsAtTheBottom() throws {
         let sheet = try message(#"{ "style": "bottom_sheet" }"#); defer { sheet.close() }
         let cta = try XCTUnwrap(frame(sheet, "Continue"), "labels: \(sheet.labels())")
+        if cta.maxY <= 852 - 140 {
+            // Diagnostics for a failure: every element's frame, and the picture.
+            let image = SettledRender.image(of: sheet.host.view, size: CGSize(width: 393, height: 852), minimum: 0.4, timeout: 4)
+            try? image.pngData()?.write(to: URL(fileURLWithPath: "/tmp/wcov-sheet-diag.png"))
+            print("[sheet-diag] \(sheet.elements().map { "\($0.accessibilityLabel ?? "-")@\($0.accessibilityFrame)" })")
+        }
         XCTAssertGreaterThan(cta.maxY, 852 - 140, "a sheet's CTA sits near the bottom; it is at \(cta)")
+        // Flush with the bottom edge: under the sheet's last row is its own white fill, not the grey backdrop.
+        let (br, bg, bb) = try rgb(sheet, at: CGPoint(x: 196, y: 846))
+        XCTAssertTrue(br > 240 && bg > 240 && bb > 240, "the sheet reaches the bottom edge; (196, 846) reads (\(br),\(bg),\(bb))")
         let card = try message(nil); defer { card.close() }
         let ccta = try XCTUnwrap(frame(card, "Continue"))
         XCTAssertLessThan(ccta.maxY, 852 - 160, "control: the classic modal's CTA is mid-screen; it is at \(ccta)")
@@ -78,13 +87,21 @@ final class SurfacePresentationRenderTests: XCTestCase {
         hosted.spin(1.0); defer { hosted.close() }
         let m = try XCTUnwrap(frame(hosted, "Paywall marker"), "labels: \(hosted.labels())")
         XCTAssertGreaterThan(m.minY, 852 * 0.45, "a medium sheet's content starts in the lower half; at \(m)")
-        let (r, _, _) = try rgb(hosted, at: CGPoint(x: 196, y: 100))
-        XCTAssertLessThan(r, 150, "the top of the screen is backdrop, not the paywall's red")
+        // The default backdrop is a 40% black dim over the (white) window: grey, never the paywall's red (255, 0, 0).
+        let (r, g, b) = try rgb(hosted, at: CGPoint(x: 196, y: 100))
+        XCTAssertTrue(abs(r - g) < 30 && abs(r - b) < 30, "the top of the screen is backdrop, not the paywall's red; it reads (\(r),\(g),\(b))")
         let full = HostedStep(PresentedSurface(presentation: .resolve(nil, dismissible: true), onDismiss: {}) {
             Color.red.overlay(Text("Paywall marker"))
         })
         full.spin(0.6); defer { full.close() }
         let (fr, _, _) = try rgb(full, at: CGPoint(x: 196, y: 100))
         XCTAssertGreaterThan(fr, 200, "control: full screen is the surface itself")
+    }
+
+    func testASwipeDownClosesPastItsThresholdOnly() {
+        XCTAssertTrue(PresentedSurface<EmptyView>.swipeCloses(translation: 121, predicted: 121), "a drag past 120pt closes")
+        XCTAssertTrue(PresentedSurface<EmptyView>.swipeCloses(translation: 40, predicted: 300), "a fling closes")
+        XCTAssertFalse(PresentedSurface<EmptyView>.swipeCloses(translation: 80, predicted: 200), "a short drag springs back")
+        XCTAssertFalse(PresentedSurface<EmptyView>.swipeCloses(translation: -200, predicted: -400), "a drag up never closes")
     }
 }

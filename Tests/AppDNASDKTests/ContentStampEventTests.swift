@@ -202,8 +202,9 @@ final class ContentStampEventTests: XCTestCase {
             context: PaywallContext(placement: "fx_place", customData: customData), delegate: nil
         )
         await waitFor("paywall_view")
-        let hosting = try XCTUnwrap(presenter.captured as? UIHostingController<PaywallRenderer>)
-        return (manager, hosting.rootView)
+        // Every paywall is hosted inside `PresentedSurface` (full screen draws its content unchanged).
+        let hosting = try XCTUnwrap(presenter.captured as? UIHostingController<PresentedSurface<PaywallRenderer>>)
+        return (manager, hosting.rootView.content())
     }
 
     func testPaywallViewCloseAndPurchaseCarryTheSwappedContent() async throws {

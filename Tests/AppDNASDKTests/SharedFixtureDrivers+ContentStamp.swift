@@ -157,7 +157,7 @@ extension SharedFixtureTests {
             delegate: nil
         )
         await waitForEvent(h, "paywall_view", after: start)
-        guard let paywall = (presenter.captured as? UIHostingController<PaywallRenderer>)?.rootView else {
+        guard let paywall = (presenter.captured as? UIHostingController<PresentedSurface<PaywallRenderer>>)?.rootView.content() else {
             return XCTFail("[\(f.id)] paywall '\(id)' was not presented")
         }
         for name in drive {

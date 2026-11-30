@@ -105,6 +105,9 @@ struct PresentedSurface<Content: View>: View {
         }
     }
 
+    /// A swipe down closes the sheet once it travelled 120pt, or was flung far enough to travel 260pt (Android: 120dp of travel).
+    static func swipeCloses(translation: CGFloat, predicted: CGFloat) -> Bool { translation > 120 || predicted > 260 }
+
     @ViewBuilder private var backdrop: some View {
         let colour = Color(hex: presentation.backdropColor).opacity(presentation.backdropOpacity)
         if presentation.blur {
@@ -135,17 +138,21 @@ struct PresentedSurface<Content: View>: View {
                 content().frame(maxWidth: .infinity)
             }
             .padding(.bottom, bottomInset)
-            .background(fill)
             .frame(maxWidth: SurfaceColumn.maxWidth)
-            .frame(height: fixed.map { $0 + bottomInset })
-            .frame(maxHeight: maxHeight(size) + bottomInset)
+            // The height is settled BEFORE the fill and the clip: a `fit` sheet is as tall as its content (capped), so
+            // its rounded top sits on the content. A `maxHeight`-only frame takes the whole cap and centres the content
+            // in it, which drew a fit sheet floating mid-screen with square corners.
+            .sheetHeight(fixed: fixed.map { $0 + bottomInset }, cap: maxHeight(size) + bottomInset)
+            .background(fill)
             .clipShape(TopRoundedRectangle(radius: radius))
             .gesture(DragGesture()
                 .onChanged { drag = $0.translation.height }
                 .onEnded { v in
-                    if v.translation.height > 120 || v.predictedEndTranslation.height > 260 { onDismiss() }
+                    if Self.swipeCloses(translation: v.translation.height, predicted: v.predictedEndTranslation.height) { onDismiss() }
                     else { withAnimation(.spring()) { drag = 0 } }
                 }, including: presentation.dragToDismiss ? .all : .subviews)
+            // VoiceOver's escape (two-finger Z) closes a sheet a swipe would close: the same rule, the same path.
+            .accessibilityAction(.escape) { if presentation.dragToDismiss { onDismiss() } }
             .accessibilityIdentifier("surface.sheet")
         } else {
             content()
@@ -165,5 +172,16 @@ struct TopRoundedRectangle: Shape {
     func path(in rect: CGRect) -> Path {
         Path(UIBezierPath(roundedRect: rect, byRoundingCorners: [.topLeft, .topRight],
                           cornerRadii: CGSize(width: radius, height: radius)).cgPath)
+    }
+}
+
+private extension View {
+    /// A fixed height, or the content's own height capped at `cap`.
+    @ViewBuilder func sheetHeight(fixed: CGFloat?, cap: CGFloat) -> some View {
+        if let fixed {
+            self.frame(height: fixed)
+        } else {
+            self.frame(maxHeight: cap).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
