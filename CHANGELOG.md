@@ -23,6 +23,11 @@ the project uses [Semantic Versioning](https://semver.org/).
   point and bubble label ("Goal"), a gradient fill, point labels and a draw-in animation (off under reduced motion).
   It works on onboarding steps, in in-app message content blocks and as a paywall section. See
   [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#chart).
+- **Paywall packs** (consumables and add-ons): a plan with `quantity` draws its count large over `unit_label`, with no
+  radio circle, and a per-unit line worked out from the price it draws, in that price's own currency ("4,49 €" for 3
+  shows "1,50 € each"; `per_unit_format`, `per_unit_price_display` only for an authored price). A CTA text may carry
+  `{price}` for the selected plan's price. Plans without `quantity` draw as before.
+  See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#packs-consumables-and-add-ons).
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
   `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.
