@@ -66,6 +66,10 @@ public struct SurveyQuestion: Codable {
     public let subtitle: String?
     public let required: Bool?
     public let show_if: ShowIfCondition?
+    /// Several questions on one screen: consecutive visible questions with the same `page` share a screen, one
+    /// Next / Submit and one check that every required answer is in (`SurveyPages`). Absent: a screen of its own.
+    /// Lenient: a value of the wrong type is ignored, as Android ignores it, and costs nothing else.
+    @LenientScalar public var page: Double?
 
     // Type-specific configs
     public let nps_config: NPSConfig?
@@ -110,6 +114,12 @@ public struct SurveyQuestion: Codable {
         return s
     }
 
+    /// The question's page number: a whole number of at least 1, else nil (a screen of its own).
+    public var pageNumber: Int? {
+        guard let p = page, p.isFinite, p >= 1, p.rounded() == p, p < 1_000_000 else { return nil }
+        return Int(p)
+    }
+
     /// Resolved likert config — prefer the canonical `likert_config`, fall back to `scale_config`.
     public var resolvedLikertConfig: LikertConfig? { likert_config ?? scale_config }
 
@@ -121,10 +131,12 @@ public struct SurveyQuestion: Codable {
         emoji_config: EmojiConfig?, free_text_config: FreeTextConfig?, image_url: String?,
         likert_config: LikertConfig? = nil,
         subtitle: String? = nil,
-        display_style: String? = nil
+        display_style: String? = nil,
+        page: Double? = nil
     ) {
         self.id = id; self.type = type; self.text = text; self.required = required
         self.subtitle = subtitle
+        self._page = LenientScalar(wrappedValue: page)
         self.show_if = show_if; self.nps_config = nps_config; self.csat_config = csat_config
         self.rating_config = rating_config; self._options = options
         // #2434 — the display style rides on the copy: this init used to drop the whole choice_config.
@@ -140,7 +152,7 @@ public struct SurveyQuestion: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, type, text, subtitle, required, show_if
+        case id, type, text, subtitle, required, show_if, page
         case nps_config, csat_config, rating_config, choice_config
         case _options = "options"
         case emoji_config, free_text_config, image_url

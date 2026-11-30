@@ -63,6 +63,7 @@ extension SharedFixtureTests {
         case "resolve_ruler_slider": runRulerSlider(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
         case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
+        case "resolve_survey_pages": runSurveyPages(f, h)
         case "resolve_inline_rich_text": runInlineRichText(f, h)
         case "resolve_surface_presentation": runSurfacePresentation(f, h)
         case "resolve_message_content_blocks": runMessageContentBlocks(f, h)
@@ -711,6 +712,34 @@ extension SharedFixtureTests {
                 return ""
             }
             return "\(question.choiceDisplayStyle.rawValue)|\(question.options?.count ?? 0)"
+        }
+    }
+
+    // MARK: resolve_survey_pages
+
+    /**
+     Several questions on one screen, through the REAL `SurveyQuestion` decode and the `SurveyPages` the renderer
+     lays its screens out with. Each case resolves to its screens (`first-last` or `index`, joined by `|`), then `;`
+     and each question's decoded page.
+     */
+    private func runSurveyPages(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_pages needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let raw = c.objectValue?["questions"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: raw),
+                  let questions = try? JSONDecoder().decode([SurveyQuestion].self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return ""
+            }
+            let screens = SurveyPages.starts(questions).map { s -> String in
+                let e = SurveyPages.end(questions, from: s) - 1
+                return e == s ? "\(s)" : "\(s)-\(e)"
+            }
+            let pages = questions.map { $0.pageNumber.map(String.init) ?? "" }
+            return screens.joined(separator: "|") + ";" + pages.joined(separator: ",")
         }
     }
 

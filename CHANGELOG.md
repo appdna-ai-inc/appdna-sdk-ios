@@ -28,6 +28,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   shows "1,50 € each"; `per_unit_format`, `per_unit_price_display` only for an authored price). A CTA text may carry
   `{price}` for the selected plan's price. Plans without `quantity` draw as before.
   See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#packs-consumables-and-add-ons).
+- **Several survey questions on one screen**: consecutive questions with the same `page` number share a screen,
+  scroll together and are answered with one Next / Submit that waits for every required answer on it (a rating,
+  follow-up chips and a comment, for example). A question with no `page` keeps a screen of its own. See
+  [Surveys](https://docs.appdna.ai/sdks/ios/surveys#several-questions-on-one-screen).
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
   `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.
@@ -50,6 +54,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   control sits above the home indicator.
 
 ### Fixed
+- A **modal or fullscreen in-app message taller than the screen** (or than its bottom sheet or card) scrolls its
+  hero, title, body and content blocks, and keeps its buttons pinned and tappable at the foot. It used to grow past
+  the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
+  [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages#long-content).
 - Survey rating and CSAT stars read "Rating 4 of 5" to VoiceOver (they read "Favourite" five times), as on Android.
 
 ## [1.0.94] — 2026-11-29
