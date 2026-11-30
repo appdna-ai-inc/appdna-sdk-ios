@@ -85,6 +85,10 @@ struct PresentedSurface<Content: View>: View {
         if presentation.isFullscreen {
             content()
         } else {
+            // The home-indicator inset is read OUTSIDE the safe-area escape: a GeometryReader that ignores the bottom
+            // safe area reports a bottom inset of 0, which put a sheet's last control under the home indicator.
+            GeometryReader { safe in
+            let homeInset = safe.safeAreaInsets.bottom
             GeometryReader { geo in
                 ZStack(alignment: presentation.style == .bottom_sheet ? .bottom : .center) {
                     backdrop
@@ -92,8 +96,11 @@ struct PresentedSurface<Content: View>: View {
                         .onTapGesture { if presentation.tapBackdropToDismiss { onDismiss() } }
                         .accessibilityIdentifier("surface.backdrop")
                         .accessibilityLabel(presentation.tapBackdropToDismiss ? "Close" : "")
+                        // A VoiceOver double-tap runs the same close a touch does (a tap gesture alone is not an action).
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { if presentation.tapBackdropToDismiss { onDismiss() } }
                         .accessibilityHidden(!presentation.tapBackdropToDismiss)
-                    surface(in: geo.size, bottomInset: geo.safeAreaInsets.bottom)
+                    surface(in: geo.size, bottomInset: presentation.style == .bottom_sheet ? homeInset : 0)
                         .offset(y: presentation.style == .bottom_sheet ? (shown ? Swift.max(0, drag) : geo.size.height) : 0)
                         .scaleEffect(presentation.style == .centered_card ? (shown ? 1 : 0.94) : 1)
                         .opacity(presentation.style == .centered_card ? (shown ? 1 : 0) : 1)
@@ -101,6 +108,7 @@ struct PresentedSurface<Content: View>: View {
                 .frame(width: geo.size.width, height: geo.size.height)
             }
             .ignoresSafeArea(.container, edges: presentation.style == .bottom_sheet ? .bottom : [])
+            }
             .onAppear { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { shown = true } }
         }
     }

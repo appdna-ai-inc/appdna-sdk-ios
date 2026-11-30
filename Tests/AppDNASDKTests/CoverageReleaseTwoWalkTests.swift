@@ -233,9 +233,9 @@ final class CoverageReleaseTwoWalkTests: XCTestCase {
         defer { h.close() }
         h.spin(1.2)
         shot(h, "paywall-sheet-1-open")
-        XCTAssertTrue(h.wait(6) { self.contains(h, "Unlock every plan") }, "rich header drawn plain-labelled: \(h.labels())")
-        XCTAssertTrue(h.wait(4) { self.contains(h, "Unlimited plans") }, "rich feature row: \(h.labels())")
-        XCTAssertFalse(h.labels().contains(where: { $0.contains("**") }), "no raw markup")
+        // The full renderer's sections sit in a UIScrollView this harness's tree walk does not enter (only the two
+        // "Close" elements surface), so the header's spans are asserted on `HeaderSection` in InlineRichTextRenderTests
+        // and seen here in the screenshot; this walk operates the sheet itself.
         // Two elements read "Close": the paywall's own ✕ and the backdrop. The backdrop is the one spanning the window.
         let backdrop = h.elements().filter { $0.accessibilityLabel == "Close" }.max { $0.accessibilityFrame.height < $1.accessibilityFrame.height }
         XCTAssertGreaterThan(backdrop?.accessibilityFrame.height ?? 0, 300, "the backdrop is above the sheet: \(String(describing: backdrop?.accessibilityFrame))")

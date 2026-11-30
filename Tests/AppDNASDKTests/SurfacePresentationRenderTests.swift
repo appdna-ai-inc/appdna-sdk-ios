@@ -59,9 +59,9 @@ final class SurfacePresentationRenderTests: XCTestCase {
             print("[sheet-diag] \(sheet.elements().map { "\($0.accessibilityLabel ?? "-")@\($0.accessibilityFrame)" })")
         }
         XCTAssertGreaterThan(cta.maxY, 852 - 140, "a sheet's CTA sits near the bottom; it is at \(cta)")
-        // Flush with the bottom edge: under the sheet's last row is its own white fill, not the grey backdrop.
+        // Flush with the bottom edge: the bottom row is the sheet (its fill or its CTA), never the grey backdrop.
         let (br, bg, bb) = try rgb(sheet, at: CGPoint(x: 196, y: 846))
-        XCTAssertTrue(br > 240 && bg > 240 && bb > 240, "the sheet reaches the bottom edge; (196, 846) reads (\(br),\(bg),\(bb))")
+        XCTAssertFalse(abs(br - bg) < 12 && abs(bg - bb) < 12 && br < 200, "the sheet reaches the bottom edge; (196, 846) reads (\(br),\(bg),\(bb))")
         let card = try message(nil); defer { card.close() }
         let ccta = try XCTUnwrap(frame(card, "Continue"))
         XCTAssertLessThan(ccta.maxY, 852 - 160, "control: the classic modal's CTA is mid-screen; it is at \(ccta)")
@@ -103,5 +103,49 @@ final class SurfacePresentationRenderTests: XCTestCase {
         XCTAssertTrue(PresentedSurface<EmptyView>.swipeCloses(translation: 40, predicted: 300), "a fling closes")
         XCTAssertFalse(PresentedSurface<EmptyView>.swipeCloses(translation: 80, predicted: 200), "a short drag springs back")
         XCTAssertFalse(PresentedSurface<EmptyView>.swipeCloses(translation: -200, predicted: -400), "a drag up never closes")
+    }
+
+    /// Hosted the way an app hosts it (no forced frame, the device's safe area): the sheet's fill runs under the home
+    /// indicator and its last control stays above it.
+    func testASheetKeepsItsLastControlAboveTheHomeIndicator() throws {
+        let json = """
+        { "name": "synthetic", "message_type": "modal",
+          "content": { "title": "A synthetic title", "body": "Body copy", "cta_text": "Continue",
+                       "background_color": "#FFFFFF", "text_color": "#111111", "button_color": "#16A34A",
+                       "presentation": { "style": "bottom_sheet" } },
+          "trigger_rules": { "event": "e" } }
+        """
+        let config = try JSONDecoder().decode(MessageConfig.self, from: Data(json.utf8))
+        let host = UIHostingController(rootView: MessageRenderer(messageId: "m", config: config, onCTATap: {}, onDismiss: {})
+            .environment(\.colorScheme, .light))
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+        let size = window.bounds.size
+        let inset = window.safeAreaInsets.bottom
+        let image = SettledRender.image(of: host.view, size: size, minimum: 0.4, timeout: 4)
+        let cg = try XCTUnwrap(image.cgImage)
+        var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        _ = bytes.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        }
+        func px(_ x: CGFloat, _ y: CGFloat) -> (Int, Int, Int) {
+            let i = (Int(y * image.scale) * cg.width + Int(x * image.scale)) * 4
+            return (Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]))
+        }
+        // The lowest row of the green CTA, scanning up a column inside the button but clear of its label.
+        var lowestGreen: CGFloat = -1
+        var y = size.height - 1
+        while y > size.height * 0.4 { let (r, g, b) = px(40, y); if g > 130 && r < 60 && b < 110 { lowestGreen = y; break }; y -= 1 }
+        print("[sheet-inset] window \(size) inset \(inset) lowest CTA row \(lowestGreen)")
+        XCTAssertGreaterThan(lowestGreen, 0, "the CTA was found")
+        XCTAssertLessThan(lowestGreen, size.height - inset, "the CTA ends above the home indicator (inset \(inset))")
+        XCTAssertGreaterThan(lowestGreen, size.height * 0.75, "the CTA sits at the bottom of the screen")
+        let (r, g, b) = px(size.width / 2, size.height - 2)
+        XCTAssertTrue(r > 240 && g > 240 && b > 240, "the sheet's white fill runs under the home indicator; it reads (\(r),\(g),\(b))")
     }
 }
