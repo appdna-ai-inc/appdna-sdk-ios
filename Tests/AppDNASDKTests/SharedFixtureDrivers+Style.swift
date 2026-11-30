@@ -51,6 +51,7 @@ extension SharedFixtureTests {
         case "resolve_auto_advance_indicator": runAutoAdvanceIndicator(f, h)
         case "resolve_animated_image": runAnimatedImage(f, h)
         case "resolve_social_proof_variants": runSocialProofVariants(f, h)
+        case "resolve_chart": runChart(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "parse_blocks_leniently": runLenientBlocks(f, h)
@@ -1633,6 +1634,31 @@ extension SharedFixtureTests {
                 [i.title as Any? ?? NSNull(), i.subtitle as Any? ?? NSNull(), i.imageUrl as Any? ?? NSNull()] as [Any]
             }
             return [resolved?.variant as Any? ?? NSNull(), items] as [Any]
+        }
+    }
+
+    // MARK: resolve_chart
+
+    /// #2429 — a chart block's type, readable points, highlight and vertical scale, through the REAL `ContentBlock`
+    /// decode and `ChartModel`.
+    private func runChart(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            XCTAssertEqual(block.type, .chart, "[\(f.id)] the block type decodes as chart")
+            guard let m = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) else {
+                return ["none", 0, -1, [Double]()] as [Any]
+            }
+            return [m.type, m.points.count, m.highlightIndex, m.fractions] as [Any]
         }
     }
 

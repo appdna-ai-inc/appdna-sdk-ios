@@ -19,6 +19,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   (`grid`). Selection, `required` and `show_if` are unchanged; absent or any other value draws the rows it always did.
   See [Surveys](https://docs.appdna.ai/sdks/ios/surveys#option-layout-rows-chips-or-grid).
 - **Social proof: award laurels, big-number stats, press logos** (#2430). A `social_proof` content block (onboarding steps and in-app message `content_blocks`) and the paywall `social_proof` section's new `award` / `stats` / `logos` sub-types draw an award between two laurel branches, two or three big figures over their labels, or a row of monochrome logos (or wordmarks), from `proof_items: [{ title, subtitle, image_url }]`, with `accent_color` / `text_color` and a caption. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#social-proof-awards-stats-logos).
+- A **`chart` block and paywall section**: a line or bar graph of 2–12 labelled points, with an optional highlighted
+  point and bubble label ("Goal"), a gradient fill, point labels and a draw-in animation (off under reduced motion).
+  It works on onboarding steps, in in-app message content blocks and as a paywall section. See
+  [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#chart).
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
   `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.

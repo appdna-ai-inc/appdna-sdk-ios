@@ -26,6 +26,8 @@ public enum ContentBlockType: String, Codable {
     case animated_image
     /// #2430 — award laurels / big-number stats / a press-logo row (`field_config.sub_type`, `proof_items`).
     case social_proof
+    /// #2429 — a line or bar graph of 2–12 labelled points (settings in field_config).
+    case chart
     // EPIC-4b — section background (vertical color zones behind overlaid content)
     case section_background
     // Swipeable carousel (paged content + dot indicator)

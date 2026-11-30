@@ -601,6 +601,7 @@ struct ContentBlockRendererView: View {
         case .media_gallery: return AnyView(mediaGalleryBlock(block))
         case .animated_image: return AnyView(AnimatedImageBlockView(block: block))
         case .social_proof: return AnyView(socialProofBlock(block))
+        case .chart: return AnyView(ChartBlockView(block: block))
         case .section_background: return AnyView(sectionBackgroundBlock(block))
         case .carousel: return AnyView(CarouselBlockView(block: block, onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
                                                          // Onboarding passes the step's layered list; Screens pass nil, so a page

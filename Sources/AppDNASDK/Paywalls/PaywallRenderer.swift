@@ -1248,6 +1248,15 @@ struct PaywallRenderer: View {
                 dividerColor: section.data?.dividerColor.map { Color(hex: $0) }
             )
             .applyContainerStyle(section.style?.container))
+        case "chart":
+            // #2429 — a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
+            if let model = ChartModel.from(section.chartConfig) {
+                return AnyView(ChartView(model: model)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 8)
+                    .applyContainerStyle(section.style?.container))
+            }
+            return AnyView(EmptyView())
         default:
             return AnyView(EmptyView())
         }
