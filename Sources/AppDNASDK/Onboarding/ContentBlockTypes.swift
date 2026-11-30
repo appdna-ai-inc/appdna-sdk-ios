@@ -465,6 +465,54 @@ public struct FormFieldBlockStyle: Codable {
     public let checkmark_color: String?         // radio/checkmark indicator color, decoupled from fill/accent
 }
 
+/*
+ * #2514 — EVERY KEY LENIENT, so one mistyped style key costs that key, not the block.
+ *
+ * The synthesised decode threw on `font_weight: 600` (the #2409 generator recipe wrote the number; the key is a
+ * word), and `ContentBlock` let the throw through, so iOS dropped the whole `input_select`: a generated question
+ * rendered its heading and Continue and no options (simulator walk 2026-11-30). Android already reads each key as
+ * `as? String` / `as? Number` and drew the options.
+ *
+ * `font_weight` reads a JSON number as its digits (`600` → `"600"`), which `fieldInputFontWeight` already maps, so
+ * the author's weight is kept rather than dropped. Every other key: a wrong type is nil, as on Android.
+ */
+extension FormFieldBlockStyle {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.background_color = c.lenient(String.self, .background_color)
+        self.border_color = c.lenient(String.self, .border_color)
+        self.border_width = c.lenient(Double.self, .border_width)
+        self.corner_radius = c.lenient(Double.self, .corner_radius)
+        self.height = c.lenient(String.self, .height)
+        self.text_color = c.lenient(String.self, .text_color)
+        self.placeholder_color = c.lenient(String.self, .placeholder_color)
+        self.font_size = c.lenient(Double.self, .font_size)
+        self.font_weight = c.lenientSize(.font_weight)
+        self.focused_border_color = c.lenient(String.self, .focused_border_color)
+        self.focused_background_color = c.lenient(String.self, .focused_background_color)
+        self.label_color = c.lenient(String.self, .label_color)
+        self.label_font_size = c.lenient(Double.self, .label_font_size)
+        self.label_position = c.lenient(String.self, .label_position)
+        self.label_align = c.lenient(String.self, .label_align)
+        self.label_font_family = c.lenient(String.self, .label_font_family)
+        self.error_border_color = c.lenient(String.self, .error_border_color)
+        self.error_text_color = c.lenient(String.self, .error_text_color)
+        self.valid_border_color = c.lenient(String.self, .valid_border_color)
+        self.checking_border_color = c.lenient(String.self, .checking_border_color)
+        self.valid_text_color = c.lenient(String.self, .valid_text_color)
+        self.track_color = c.lenient(String.self, .track_color)
+        self.fill_color = c.lenient(String.self, .fill_color)
+        self.thumb_color = c.lenient(String.self, .thumb_color)
+        self.toggle_on_color = c.lenient(String.self, .toggle_on_color)
+        self.toggle_off_color = c.lenient(String.self, .toggle_off_color)
+        self.option_font_family = c.lenient(String.self, .option_font_family)
+        self.option_corner_radius = c.lenient(Double.self, .option_corner_radius)
+        self.option_text_wrap = c.lenient(Bool.self, .option_text_wrap)
+        self.option_image_scale = c.lenient(String.self, .option_image_scale)
+        self.checkmark_color = c.lenient(String.self, .checkmark_color)
+    }
+}
+
 /// Option for select, chips, and segmented inputs.
 /// Editor writes "id" + "label"; SDK accepts both "id"/"value" for the identifier.
 public struct InputOption: Codable, Identifiable {
@@ -2036,7 +2084,7 @@ public struct ContentBlock: Codable, Identifiable {
         self.field_label = c.lenient(String.self, .field_label)
         self.field_placeholder = c.lenient(String.self, .field_placeholder)
         self.field_required = c.lenient(Bool.self, .field_required)
-        self.field_style = try c.decodeIfPresent(FormFieldBlockStyle.self, forKey: .field_style)
+        self.field_style = c.lenient(FormFieldBlockStyle.self, .field_style)
         self.field_options = try c.decodeIfPresent([InputOption].self, forKey: .field_options)
         self.multi_select = c.lenient(Bool.self, .multi_select)
         self.field_config = try c.decodeIfPresent([String: AnyCodable].self, forKey: .field_config)

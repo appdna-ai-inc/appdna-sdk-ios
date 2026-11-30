@@ -32,15 +32,39 @@ final class StoreKit2Bridge: BillingBridgeProtocol {
         queue: PurchaseVerificationQueue,
         appUserId: String? = AppDNA.identityManagerRef?.currentIdentity.userId
     ) {
-        let entry = PendingVerification(
+        let entry = verificationEntry(
             transactionId: String(transaction.id),
             productId: transaction.productID,
             signedTransaction: signedTransaction,
             productType: transaction.productType == .autoRenewable ? "subs" : "inapp",
-            appUserId: appUserId,
-            queuedAt: Int64(Date().timeIntervalSince1970 * 1000)
+            appUserId: appUserId
         )
         Task.detached { await queue.submit(entry) }
+    }
+
+    /// The queued entry for one transaction (pure but for `PurchaseAttribution`, which it consumes): #2222 — a purchase
+    /// started from a paywall carries that paywall and experiment to `/billing/verify`.
+    static func verificationEntry(
+        transactionId: String,
+        productId: String,
+        signedTransaction: String,
+        productType: String?,
+        appUserId: String?,
+        now: Date = Date()
+    ) -> PendingVerification {
+        var entry = PendingVerification(
+            transactionId: transactionId,
+            productId: productId,
+            signedTransaction: signedTransaction,
+            productType: productType,
+            appUserId: appUserId,
+            queuedAt: Int64(now.timeIntervalSince1970 * 1000)
+        )
+        if let a = PurchaseAttribution.take(productId: productId) {
+            entry.paywallId = a.paywallId
+            entry.experimentId = a.experimentId
+        }
+        return entry
     }
 
     /// The pure re-buy seam: StoreKit handed back a transaction that was

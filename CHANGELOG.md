@@ -8,6 +8,16 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - A medium / large sheet whose content is shorter than the sheet keeps its grab handle and content at the top edge; they were centred halfway down the sheet.
+- Survey rating and CSAT stars read "Rating 4 of 5" to VoiceOver (they read "Favourite" five times), as on Android.
+- An onboarding input whose `field_style` carries a key of the wrong type (for example `font_weight: 600`, a number
+  where the key takes a word) now drops only that key, as on Android. Before, the whole input was dropped and a question
+  showed no options. A numeric `font_weight` is read as its weight.
+- A full-screen survey's strip under the status bar takes the survey's background colour (a gradient's first colour);
+  it was black.
+- A paywall plan whose product is not in the App Store says "This plan isn't available right now." with no retry
+  button, instead of "Payment failed. Please try again.".
+- A purchase made from a paywall sends that paywall's id (and the experiment it was served from) with its server
+  verification, as Android does, so the subscription is attributed to the paywall.
 
 ### Added
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
@@ -30,9 +40,6 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - VoiceOver can close a dismissible sheet from its backdrop ("Close") or with the escape gesture, and a sheet's last
   control sits above the home indicator.
-
-### Fixed
-- Survey rating and CSAT stars read "Rating 4 of 5" to VoiceOver (they read "Favourite" five times), as on Android.
 
 ## [1.0.94] — 2026-11-29
 

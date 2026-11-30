@@ -1507,10 +1507,21 @@ public struct PostPurchaseFailureConfig: Codable {
     /// shows nothing unless `on_failure` is authored. Android `PostPurchaseFailureConfig.effective`; shared fixture
     /// `billing/paywall_failure_default_by_error_type`.
     static func effective(authored: PostPurchaseFailureConfig?, errorType: String) -> PostPurchaseFailureConfig? {
-        if let authored { return authored }
-        if errorType == "userCancelled" || errorType == "pending" || errorType == "providerNotAvailable" { return nil }
-        return PostPurchaseFailureConfig(action: "show_error", message: nil, retry_text: nil, allow_dismiss: nil)
+        let base: PostPurchaseFailureConfig
+        if let authored { base = authored } else {
+            if errorType == "userCancelled" || errorType == "pending" || errorType == "providerNotAvailable" { return nil }
+            base = PostPurchaseFailureConfig(action: "show_error", message: nil, retry_text: nil, allow_dismiss: nil)
+        }
+        // #2177 — the store has no such product, so nothing was ever charged and a retry can never work: say the plan is
+        // unavailable, with no retry button, whatever the authored message says. A "dismiss" stays a dismiss.
+        if errorType == "productNotFound", base.action == "show_error" || base.action == "retry" {
+            return PostPurchaseFailureConfig(action: "show_error", message: unavailableMessage, retry_text: nil, allow_dismiss: base.allow_dismiss)
+        }
+        return base
     }
+
+    /// #2177 — what a paywall says when the plan's product is not in the store. Mirrors Android.
+    static let unavailableMessage = "This plan isn't available right now."
 }
 
 /// The colour of the paywall elements that have no colour field of their own (a plan's trial line and feature
