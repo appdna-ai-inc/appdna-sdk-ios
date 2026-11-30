@@ -24,6 +24,8 @@ public enum ContentBlockType: String, Codable {
     case media_gallery
     /// One long image scrolling in a seamless loop (left / right / up / down).
     case animated_image
+    /// #2429 — a line or bar graph of 2–12 labelled points (settings in field_config).
+    case chart
     // EPIC-4b — section background (vertical color zones behind overlaid content)
     case section_background
     // Swipeable carousel (paged content + dot indicator)

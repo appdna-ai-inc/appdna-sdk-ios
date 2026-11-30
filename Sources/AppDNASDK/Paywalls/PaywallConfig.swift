@@ -283,6 +283,12 @@ struct PaywallSection: Codable {
         if _config != nil { _config?.plans = newPlans }
     }
 
+    /**
+     #2429 — the section's config as a plain dictionary, kept only for a `chart` section: its points and settings are
+     read by `ChartModel` (the same keys as the chart content block's `field_config`), not by `PaywallSectionData`.
+     */
+    private(set) var chartConfig: [String: Any]? = nil
+
     enum CodingKeys: String, CodingKey {
         case _type = "type"
         case id
@@ -291,6 +297,27 @@ struct PaywallSection: Codable {
         case style
         case collapse_on_scroll
         case zone
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        _type = try c.decodeIfPresent(String.self, forKey: ._type)
+        id = try c.decodeIfPresent(String.self, forKey: .id)
+        _data = try c.decodeIfPresent(PaywallSectionData.self, forKey: ._data)
+        _config = try c.decodeIfPresent(PaywallSectionData.self, forKey: ._config)
+        style = try c.decodeIfPresent(SectionStyleConfig.self, forKey: .style)
+        collapse_on_scroll = try c.decodeIfPresent(Bool.self, forKey: .collapse_on_scroll)
+        zone = try c.decodeIfPresent(String.self, forKey: .zone)
+        if _type == "chart" {
+            let fromData: [String: AnyCodable]? = (try? c.decodeIfPresent([String: AnyCodable].self, forKey: ._data)) ?? nil
+            let fromConfig: [String: AnyCodable]? = (try? c.decodeIfPresent([String: AnyCodable].self, forKey: ._config)) ?? nil
+            chartConfig = (fromData ?? fromConfig)?.mapValues(\.value)
+        }
+    }
+
+    init(_type: String?, id: String?, data: PaywallSectionData?, style: SectionStyleConfig?, collapse_on_scroll: Bool?, zone: String?, chartConfig: [String: Any]? = nil) {
+        self._type = _type; self.id = id; self._data = data; self._config = nil; self.style = style
+        self.collapse_on_scroll = collapse_on_scroll; self.zone = zone; self.chartConfig = chartConfig
     }
 }
 

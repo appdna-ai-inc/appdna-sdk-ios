@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A **`chart` block and paywall section**: a line or bar graph of 2–12 labelled points, with an optional highlighted
+  point and bubble label ("Goal"), a gradient fill, point labels and a draw-in animation (off under reduced motion).
+  It works on onboarding steps, in in-app message content blocks and as a paywall section. See
+  [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#chart).
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
   `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.
