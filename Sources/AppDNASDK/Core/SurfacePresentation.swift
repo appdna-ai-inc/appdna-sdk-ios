@@ -187,7 +187,10 @@ private extension View {
     /// A fixed height, or the content's own height capped at `cap`.
     @ViewBuilder func sheetHeight(fixed: CGFloat?, cap: CGFloat) -> some View {
         if let fixed {
-            self.frame(height: fixed)
+            // Top-aligned: a medium / large sheet whose content is shorter than the sheet keeps its grab handle and
+            // content at the TOP edge. Centred (the default), a short message in a large sheet drew its handle and
+            // close button halfway down the sheet (world-class proof, 30 Nov), unlike the console and Android.
+            self.frame(height: fixed, alignment: .top)
         } else {
             self.frame(maxHeight: cap).fixedSize(horizontal: false, vertical: true)
         }
