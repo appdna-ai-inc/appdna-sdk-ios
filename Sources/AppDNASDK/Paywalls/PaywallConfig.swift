@@ -524,7 +524,7 @@ struct PaywallSectionData: Codable {
     let expandFirst: Bool?
     let questionColor: String?
     let answerColor: String?
-    let dividerColor: String?
+    // (the hairline colour is the section's existing `dividerColor` / `divider_color`, shared with the divider section)
 
     // Comparison table section
     let tableColumns: [PaywallTableColumn]?
@@ -747,7 +747,6 @@ struct PaywallSectionData: Codable {
         case expandFirst = "expand_first"
         case questionColor = "question_color"
         case answerColor = "answer_color"
-        case dividerColor = "divider_color"
         case tableColumns = "table_columns"
         case tableRows = "rows"
         case checkColor = "check_color"
