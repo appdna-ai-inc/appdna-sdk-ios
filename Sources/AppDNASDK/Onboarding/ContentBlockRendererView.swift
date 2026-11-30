@@ -600,6 +600,7 @@ struct ContentBlockRendererView: View {
         case .image: return AnyView(imageBlock(block))
         case .media_gallery: return AnyView(mediaGalleryBlock(block))
         case .animated_image: return AnyView(AnimatedImageBlockView(block: block))
+        case .social_proof: return AnyView(socialProofBlock(block))
         case .section_background: return AnyView(sectionBackgroundBlock(block))
         case .carousel: return AnyView(CarouselBlockView(block: block, onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
                                                          // Onboarding passes the step's layered list; Screens pass nil, so a page
@@ -864,6 +865,25 @@ struct ContentBlockRendererView: View {
             base
                 .frame(maxWidth: .infinity, alignment: frameAlignment)
         }
+        }
+    }
+
+    // MARK: - Social proof (#2430)
+
+    /// Award laurels, big-number stats or a press-logo row. Unset colours follow the backdrop ink, as text does.
+    @ViewBuilder
+    private func socialProofBlock(_ block: ContentBlock) -> some View {
+        let fc = block.field_config?.mapValues { $0.value }
+        if let resolved = SocialProofVariants.resolve(subType: fc?["sub_type"], proofItems: fc?["proof_items"]) {
+            UnstyledInkReader { ink in
+                SocialProofVariantView(
+                    resolved: resolved,
+                    caption: block.text.map { loc?("block.\(block.id).text", $0) ?? $0 },
+                    ink: ink,
+                    accentHex: fc?["accent_color"] as? String,
+                    textHex: fc?["text_color"] as? String
+                )
+            }
         }
     }
 

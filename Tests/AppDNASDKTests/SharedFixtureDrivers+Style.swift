@@ -50,6 +50,7 @@ extension SharedFixtureTests {
         case "resolve_block_bleed": runBlockBleed(f, h)
         case "resolve_auto_advance_indicator": runAutoAdvanceIndicator(f, h)
         case "resolve_animated_image": runAnimatedImage(f, h)
+        case "resolve_social_proof_variants": runSocialProofVariants(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "parse_blocks_leniently": runLenientBlocks(f, h)
@@ -1501,6 +1502,47 @@ extension SharedFixtureTests {
                 stepInset: num("step_inset"), edgeTop: num("edge_top"), edgeBottom: num("edge_bottom")
             )
             return [r.top, r.right, r.bottom, r.left]
+        }
+    }
+
+    // MARK: resolve_social_proof_variants
+
+    /// #2430 — award / stats / logos items, through the REAL `ContentBlock` decode (block) or the REAL `PaywallConfig`
+    /// decode (paywall section), and the real `SocialProofVariants.resolve`.
+    private func runSocialProofVariants(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_social_proof_variants needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any], let config = v["config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no config")
+                return NSNull()
+            }
+            let resolved: SocialProofVariants.Resolved?
+            if (v["surface"] as? String) == "paywall" {
+                let paywall: [String: Any] = ["id": "pw_sp", "layout": ["type": "stack", "sections": [["id": "s1", "type": "social_proof", "config": config]]]]
+                guard let data = try? JSONSerialization.data(withJSONObject: paywall),
+                      let decoded = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                      let section = decoded.sections.first(where: { $0.type == "social_proof" }) else {
+                    XCTFail("[\(f.id)] the paywall did not decode")
+                    return NSNull()
+                }
+                resolved = SocialProofVariants.resolve(subType: section.data?.subType, proofItems: section.data?.proofItems?.value)
+            } else {
+                guard let data = try? JSONSerialization.data(withJSONObject: ["id": "sp", "type": "social_proof", "field_config": config]),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                    XCTFail("[\(f.id)] the block did not decode")
+                    return NSNull()
+                }
+                XCTAssertEqual(block.type, .social_proof, "[\(f.id)] the block type must decode as social_proof")
+                let fc = block.field_config?.mapValues { $0.value }
+                resolved = SocialProofVariants.resolve(subType: fc?["sub_type"], proofItems: fc?["proof_items"])
+            }
+            let items: [Any] = (resolved?.items ?? []).map { i in
+                [i.title as Any? ?? NSNull(), i.subtitle as Any? ?? NSNull(), i.imageUrl as Any? ?? NSNull()] as [Any]
+            }
+            return [resolved?.variant as Any? ?? NSNull(), items] as [Any]
         }
     }
 

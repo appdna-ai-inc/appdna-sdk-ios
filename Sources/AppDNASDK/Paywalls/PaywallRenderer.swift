@@ -1344,6 +1344,15 @@ struct PaywallRenderer: View {
                     .foregroundColor(Color(hex: badgeHex))
                     .clipShape(Capsule()))
             }
+        case "award", "stats", "logos":
+            // #2430 — award laurels / big-number stats / press logos, ink off the page.
+            guard let resolved = SocialProofVariants.resolve(subType: data?.subType, proofItems: data?.proofItems?.value) else { return AnyView(EmptyView()) }
+            return AnyView(SocialProofVariantView(
+                resolved: resolved,
+                caption: data?.text.map { loc("social_proof.text", $0) },
+                ink: PaywallTextDefaults.readable(on: pageBackgroundHex),
+                accentHex: data?.accentColor,
+                textHex: data?.textColor))
         default: // app_rating
             return AnyView(SocialProof(data: data, loc: loc, sectionStyle: style))
         }

@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Social proof: award laurels, big-number stats, press logos** (#2430). A `social_proof` content block (onboarding steps and in-app message `content_blocks`) and the paywall `social_proof` section's new `award` / `stats` / `logos` sub-types draw an award between two laurel branches, two or three big figures over their labels, or a row of monochrome logos (or wordmarks), from `proof_items: [{ title, subtitle, image_url }]`, with `accent_color` / `text_color` and a caption. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#social-proof-awards-stats-logos).
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
   `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.

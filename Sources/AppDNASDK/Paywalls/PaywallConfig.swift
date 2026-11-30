@@ -323,6 +323,8 @@ struct PaywallSectionData: Codable {
     let testimonial: String?
     let subType: String?       // "app_rating", "countdown", "trial_badge"
     let countdownSeconds: Int?
+    /// #2430 — award / stats / logos items (`SocialProofVariants.resolve`). Any JSON decodes; the resolver keeps what it can draw.
+    let proofItems: AnyCodable?
     let text: String?
     let restoreText: String?        // CTA section: restore purchase text
     let showRestore: Bool?          // CTA section: show restore button
@@ -624,6 +626,7 @@ struct PaywallSectionData: Codable {
         case guaranteeText = "guarantee_text"
         case subType = "sub_type"
         case countdownSeconds = "countdown_seconds"
+        case proofItems = "proof_items"
         case cornerRadius = "corner_radius"
         case spacerHeight = "spacer_height"
         case authorName = "author_name"
