@@ -78,8 +78,8 @@ final class ChartRenderTests: XCTestCase {
     func testTheFillShadesUnderTheLineOnly() throws {
         var fc = line; fc["show_fill"] = true
         let f = try render(try block(fc))
-        let under = rgb(f, 150, 80), over = rgb(f, 50, 30)
-        XCTAssertTrue(under.0 > 240 && under.1 < 235, "under the line is tinted red: \(under)")
+        let under = rgb(f, 150, 40), over = rgb(f, 50, 30)
+        XCTAssertTrue(under.0 > 240 && under.1 < 230, "under the line is tinted red: \(under)")
         XCTAssertTrue(isWhite(over), "above the line is white: \(over)")
     }
 
