@@ -2386,6 +2386,15 @@ struct FormInputSliderBlock: View {
         let fillCol = Color(hex: block.field_style?.fill_color ?? block.active_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
 
         VStack(alignment: .leading, spacing: 6) {
+            // #2433 — `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.swift).
+            if RulerSlider.isRuler(block) {
+                RulerSliderBody(
+                    value: $value, minVal: minVal, maxVal: maxVal, step: stepVal, unit: unitStr,
+                    accent: fillCol, tickColor: Color(hex: block.field_style?.track_color ?? block.track_color ?? "#9CA3AF"),
+                    label: AnyView(formFieldLabel(block)),
+                    onStep: { sliderHaptic.selectionChanged(); sliderHaptic.prepare() }
+                )
+            } else {
             HStack {
                 formFieldLabel(block)
                 Spacer()
@@ -2441,6 +2450,7 @@ struct FormInputSliderBlock: View {
             .frame(height: 24)
             .accessibilityRepresentation {
                 Slider(value: $value, in: minVal...maxVal, step: stepVal)
+            }
             }
         }
         // Single persistence sink — catches drag AND the VoiceOver accessibility

@@ -56,6 +56,10 @@ extension SharedFixtureTests {
         case "resolve_survey_choice_options": runSurveyChoiceOptions(f, h)
         case "resolve_survey_emoji_labels": runSurveyEmojiLabels(f, h)
         case "resolve_survey_question_subtitle": runSurveyQuestionSubtitle(f, h)
+        case "resolve_survey_choice_display_style": runSurveyChoiceDisplayStyle(f, h)
+        case "resolve_ruler_slider": runRulerSlider(f, h)
+        case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
+        case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
         case "resolve_inline_rich_text": runInlineRichText(f, h)
         case "resolve_surface_presentation": runSurfacePresentation(f, h)
         case "resolve_message_content_blocks": runMessageContentBlocks(f, h)
@@ -620,6 +624,92 @@ extension SharedFixtureTests {
         }
     }
 
+
+    // MARK: resolve_comparison_table_block
+
+    /** #2433 — a `comparison_table` content block through the REAL ContentBlock decode, `ComparisonTableBlock.data` and the shared `PaywallComparisonTableStyle`. */
+    private func runComparisonTableBlock(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] needs action.cases"); return }
+        h.state["results"] = cases.map { c -> Any in
+            guard let fc = c.objectValue?["field_config"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: [["id": "c", "type": "comparison_table", "field_config": fc]]),
+                  let block = (try? JSONDecoder().decode([ContentBlock].self, from: data))?.first else { XCTFail("[\(f.id)] did not decode"); return "" }
+            let t = PaywallComparisonTableStyle.resolve(ComparisonTableBlock.data(block), pageBackground: "#FFFFFF")
+            let hl = t.columns.enumerated().filter { $0.element.highlighted }.map { String($0.offset) }
+            let rows = ComparisonTableBlock.data(block)?.tableRows?.count ?? 0
+            return "\(t.columns.map(\.label).joined(separator: ","))|\(hl.joined(separator: ","))|\(rows)|\(t.columns.first?.checkHex ?? "")"
+        }
+    }
+
+    // MARK: resolve_paywall_faq_section
+
+    /** #2433 — the paywall `faq` section through the REAL PaywallConfig decode and `PaywallFaqSection.items`, the rows the renderer draws. */
+    private func runPaywallFaqSection(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_faq_section needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let cfg = c.objectValue?["config"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "p", "name": "p", "layout": ["type": "stack", "sections": [["id": "f", "type": "faq", "config": cfg]]]]),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                  let section = config.sections.first else {
+                XCTFail("[\(f.id)] a case did not decode"); return ""
+            }
+            let rows = PaywallFaqSection.items(section.data)
+            let ef = section.data?.expandFirst.map { String($0) } ?? ""
+            return "\(rows.map(\.0).joined(separator: " / "))|\(rows.map(\.1).joined(separator: " / "))|\(ef)|\(section.data?.questionColor ?? "")|\(section.data?.answerColor ?? "")"
+        }
+    }
+
+    // MARK: resolve_ruler_slider
+
+    /**
+     #2433 — the ruler-style `input_slider`: `slider_style` read through the REAL ContentBlock decode, then the drag →
+     value mapping and the visible major ticks from `RulerSlider`, the functions the ruler view draws and drags with.
+     */
+    private func runRulerSlider(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_ruler_slider needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue?.mapValues({ $0.foundation }) else { return "" }
+            let num = { (k: String) -> Double in (o[k] as? NSNumber)?.doubleValue ?? 0 }
+            var fc: [String: Any] = [:]
+            if let st = o["slider_style"] as? String { fc["slider_style"] = st }
+            let blockJSON: [String: Any] = ["id": "r", "type": "input_slider", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: blockJSON),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] block did not decode"); return ""
+            }
+            let step = num("step"), s = step > 0 ? step : 1
+            let v = RulerSlider.value(start: num("start"), dragX: num("dx"), min: num("min"), max: num("max"), step: step)
+            let ticks = RulerSlider.majorTicks(value: v, min: num("min"), max: num("max"), step: step, halfWidth: num("half_width"))
+            return "\(RulerSlider.isRuler(block))|\(RulerSlider.label(v, step: s))|\(ticks.map { RulerSlider.label($0, step: s) }.joined(separator: ","))"
+        }
+    }
+
+    // MARK: resolve_survey_choice_display_style
+
+    /**
+     #2434 — a choice question's `choice_config.display_style` through the REAL `SurveyQuestion` decode and the
+     `choiceDisplayStyle` the choice views branch on. Each case resolves to `style|option count`.
+     */
+    private func runSurveyChoiceDisplayStyle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_choice_display_style needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let obj = c.objectValue, let q = obj["question"]?.foundation,
+                  let qData = try? JSONSerialization.data(withJSONObject: q),
+                  let question = try? JSONDecoder().decode(SurveyQuestion.self, from: qData) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return ""
+            }
+            return "\(question.choiceDisplayStyle.rawValue)|\(question.options?.count ?? 0)"
+        }
+    }
 
     // MARK: resolve_button_label_colour
 

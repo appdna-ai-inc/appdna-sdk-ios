@@ -490,6 +490,13 @@ struct PaywallSectionData: Codable {
     let iconBgSize: CGFloat?       // Circle diameter (default 32)
     let spacing: CGFloat?
 
+    // #2433 — FAQ / accordion section: question rows that expand to their answer. Lenient: one bad item costs that item.
+    @LenientArray var faqItems: [PaywallFaqItem]?
+    let expandFirst: Bool?
+    let questionColor: String?
+    let answerColor: String?
+    let dividerColor: String?
+
     // Comparison table section
     let tableColumns: [PaywallTableColumn]?
     let tableRows: [PaywallTableRow]?
@@ -706,6 +713,11 @@ struct PaywallSectionData: Codable {
         case iconBgOpacity = "icon_bg_opacity"
         case iconBgSize = "icon_bg_size"
         case spacing
+        case faqItems = "faq_items"
+        case expandFirst = "expand_first"
+        case questionColor = "question_color"
+        case answerColor = "answer_color"
+        case dividerColor = "divider_color"
         case tableColumns = "table_columns"
         case tableRows = "rows"
         case checkColor = "check_color"
@@ -1317,6 +1329,12 @@ struct PaywallTableColumn: Codable {
     let highlighted: Bool?
     /// this column's header text and check marks (a "Premium" column in the brand colour).
     let color: String?
+}
+
+/// #2433 — one FAQ row: a question that expands to its answer.
+struct PaywallFaqItem: Codable {
+    let question: String?
+    let answer: String?
 }
 
 struct PaywallTableRow: Codable {

@@ -607,6 +607,11 @@ struct ContentBlockRendererView: View {
                                                          gateBlocks: gateBlocks, rawResolvedIds: rawResolvedIds))
         case .otp_input: return AnyView(OTPInputBlockView(block: block, inputValues: $inputValues, onInteract: onInteract))
         case .warning_banner: return AnyView(warningBannerBlock(block))
+        case .comparison_table:
+            // #2433 — the paywall's comparison table, from the same keys under `field_config` (`table_columns`, `rows`,
+            // `check_color`, …), drawn by the shared `ComparisonTableView` against the step's page colour.
+            return AnyView(ComparisonTableView(data: ComparisonTableBlock.data(block), pageBackgroundHex: ComparisonTableBlock.pageHex(inkBackdrop, dark: inkScheme == .dark))
+                .accessibilityIdentifier("block.comparison_table.\(block.id)"))
         case .password_strength: return AnyView(passwordStrengthBlock(block))
         case .speech_bubble: return AnyView(speechBubbleBlock(block))
         case .feedback_panel: return AnyView(feedbackPanelBlock(block))

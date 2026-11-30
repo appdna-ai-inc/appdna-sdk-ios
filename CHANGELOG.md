@@ -7,6 +7,17 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **A comparison table content block** (`comparison_table`) for onboarding steps and in-app messages, drawn by the
+  paywall's comparison table from the same keys. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#comparison-table-block).
+- **A paywall FAQ section** (`faq`): questions that expand to their answers on a tap, the first optionally open,
+  in the page's ink or authored colours. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#faq-section).
+- **A ruler-style slider** (`input_slider` with `field_config.slider_style: "ruler"`): the value drawn large with its
+  unit over a tick ruler that slides under a fixed marker; drag it, or adjust it with VoiceOver / TalkBack. The answer
+  is stored exactly as the track slider's. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#ruler-style-slider).
+- **Survey options as chips or a grid** (`choice_config.display_style`): a `single_choice` / `multi_choice` question
+  can draw its options as wrapping pills (`chips`) or a two-column grid of cards with the icon above the label
+  (`grid`). Selection, `required` and `show_if` are unchanged; absent or any other value draws the rows it always did.
+  See [Surveys](https://docs.appdna.ai/sdks/ios/surveys#option-layout-rows-chips-or-grid).
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
   `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.

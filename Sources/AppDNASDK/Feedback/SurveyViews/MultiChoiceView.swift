@@ -25,6 +25,13 @@ struct MultiChoiceView: View {
             SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
                 .padding(.bottom, 4)
 
+            // #2434 — chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
+            if question.choiceDisplayStyle != .rows {
+                SurveyChoiceStyledOptions(
+                    options: question.options ?? [], style: question.choiceDisplayStyle, multi: true,
+                    isSelected: { selectedIds.contains($0) }, onTap: { toggleOption($0) }, textColor: textColor
+                )
+            } else {
             ForEach(question.options ?? [], id: \.id) { option in
                 let isSelected = selectedIds.contains(option.id ?? "")
                 Button {
@@ -64,6 +71,7 @@ struct MultiChoiceView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("survey.choice.\(option.id ?? "")")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
             }
         }
     }

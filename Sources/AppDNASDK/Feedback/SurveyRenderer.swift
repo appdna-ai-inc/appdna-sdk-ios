@@ -514,7 +514,9 @@ struct SurveyContainerView: View {
             },
             // the subtitle is interpolated like the question text, and passed explicitly:
             // the init defaults it to nil, which would drop it from every rendered question.
-            subtitle: question.subtitle.map { e.interpolate($0, context: ctx) }
+            subtitle: question.subtitle.map { e.interpolate($0, context: ctx) },
+            // #2434 — passed explicitly for the same reason: chips / grid would otherwise draw as rows.
+            display_style: question.choice_config?.display_style
         )
     }
 

@@ -46,6 +46,8 @@ public enum ContentBlockType: String, Codable {
     // rich label with [terms](url)/[privacy](url) links, persisting a Bool to inputValues; its
     // `field_required` gates the CTA via RequiredFieldGate.
     case agreement
+    // #2433 — a free-vs-premium comparison table (the paywall section's table, keys under `field_config`).
+    case comparison_table
     // Form input block types (22 types)
     case input_text, input_textarea, input_number, input_email, input_phone
     case input_password, input_date, input_time, input_datetime

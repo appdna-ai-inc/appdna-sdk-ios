@@ -33,6 +33,29 @@ public struct SurveyConfig: Codable {
 public struct ChoiceConfig: Codable {
     /// One malformed option costs that option.
     @LenientArray public var options: [SurveyQuestionOption]?
+    /// How the options are drawn: `rows` (default), `chips` or `grid` (#2434). Lenient: a value of the wrong type is
+    /// ignored (rows) and costs nothing else. Read it through `SurveyQuestion.choiceDisplayStyle`.
+    @LenientScalar public var display_style: String?
+
+    public init(options: [SurveyQuestionOption]? = nil, display_style: String? = nil) {
+        self._options = LenientArray(wrappedValue: options)
+        self._display_style = LenientScalar(wrappedValue: display_style)
+    }
+}
+
+/// How a choice question's options are drawn (#2434). Anything but `chips` / `grid` (trimmed, any case) is `rows`,
+/// so an unknown value from a newer console draws the default rather than nothing. Fixture:
+/// `dto_parsing/survey_choice_display_style` (Android `SurveyChoiceDisplayStyle.resolve`, console `SurveyPreview`).
+public enum SurveyChoiceDisplayStyle: String {
+    case rows, chips, grid
+
+    public static func resolve(_ raw: String?) -> SurveyChoiceDisplayStyle {
+        switch raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "chips": return .chips
+        case "grid": return .grid
+        default: return .rows
+        }
+    }
 }
 
 public struct SurveyQuestion: Codable {
@@ -78,6 +101,9 @@ public struct SurveyQuestion: Codable {
     /// Resolved options — prefer choice_config.options, fall back to flat options
     public var options: [SurveyQuestionOption]? { choice_config?.options ?? _options }
 
+    /// How this question's options are drawn (#2434): rows unless `choice_config.display_style` says chips / grid.
+    public var choiceDisplayStyle: SurveyChoiceDisplayStyle { .resolve(choice_config?.display_style) }
+
     /// The subtitle to draw: trimmed, and nil when absent, null or blank (nothing is drawn).
     public var displaySubtitle: String? {
         guard let s = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
@@ -94,12 +120,15 @@ public struct SurveyQuestion: Codable {
         rating_config: RatingConfig?, options: [SurveyQuestionOption]?,
         emoji_config: EmojiConfig?, free_text_config: FreeTextConfig?, image_url: String?,
         likert_config: LikertConfig? = nil,
-        subtitle: String? = nil
+        subtitle: String? = nil,
+        display_style: String? = nil
     ) {
         self.id = id; self.type = type; self.text = text; self.required = required
         self.subtitle = subtitle
         self.show_if = show_if; self.nps_config = nps_config; self.csat_config = csat_config
-        self.rating_config = rating_config; self.choice_config = nil; self._options = options
+        self.rating_config = rating_config; self._options = options
+        // #2434 — the display style rides on the copy: this init used to drop the whole choice_config.
+        self.choice_config = display_style.map { ChoiceConfig(options: nil, display_style: $0) }
         self.emoji_config = emoji_config; self.free_text_config = free_text_config
         self.image_url = image_url
         /*
