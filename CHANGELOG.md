@@ -29,6 +29,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   control sits above the home indicator.
 
 ### Fixed
+- A **modal or fullscreen in-app message taller than the screen** (or than its bottom sheet or card) scrolls its
+  hero, title, body and content blocks, and keeps its buttons pinned and tappable at the foot. It used to grow past
+  the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
+  [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages#long-content).
 - Survey rating and CSAT stars read "Rating 4 of 5" to VoiceOver (they read "Favourite" five times), as on Android.
 
 ## [1.0.94] — 2026-11-29
