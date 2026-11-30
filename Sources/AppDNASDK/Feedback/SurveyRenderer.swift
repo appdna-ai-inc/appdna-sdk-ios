@@ -252,10 +252,7 @@ struct SurveyContainerView: View {
     private var centredQuestion: some View {
         VStack(spacing: 16) {
             Spacer()
-            // At its IDEAL height, so `ViewThatFits` sees when it does not fit: compressible, a 4-option choice at the
-            // bottom sheet's medium detent reported "fits", was clipped after two options and could not scroll
-            // (world-class proof, 30 Nov: the last two answers were unreachable).
-            questionArea.fixedSize(horizontal: false, vertical: true)
+            questionArea
             Spacer()
         }
     }
