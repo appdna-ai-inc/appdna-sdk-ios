@@ -51,25 +51,40 @@ enum SocialProofVariants {
         return Resolved(variant: v, items: items)
     }
 
-    /// The six leaves of a laurel branch in a 14 × 40 box (console `laurelLeaves`, Android `LaurelBranch`).
+    private static func stemAt(_ t: Double) -> (x: Double, y: Double) { (13 - 9 * sin(Double.pi * t * 0.9), 42 - 38 * t) }
+
+    /// The stem of a laurel branch in an 18 × 44 box, 12 points bottom to top (console `laurelStem`).
+    static func laurelStem(mirrored: Bool) -> [(x: Double, y: Double)] {
+        (0..<12).map { i in let p = stemAt(Double(i) / 11); return (mirrored ? 18 - p.x : p.x, p.y) }
+    }
+
+    /// Seven outer and five inner leaves along the stem, each 40° off it (console `laurelLeaves`, Android `LaurelBranch`).
     static func laurelLeaves(mirrored: Bool) -> [(cx: Double, cy: Double, rx: Double, ry: Double, rotate: Double)] {
-        (0..<6).map { i in
-            let t = (Double(i) + 0.5) / 6
-            let x = 10 - 6 * sin(Double.pi * t * 0.85)
-            let y = 38 - 34 * t
-            let r = -35 + 50 * t
-            return (mirrored ? 14 - x : x, y, 2.2, 4.4, mirrored ? -r : r)
+        var out: [(cx: Double, cy: Double, rx: Double, ry: Double, rotate: Double)] = []
+        for i in 0..<7 {
+            let t = (Double(i) + 0.5) / 7
+            let p = stemAt(t)
+            let dx = -9 * 0.9 * Double.pi * cos(Double.pi * t * 0.9), dy = -38.0
+            let len = (dx * dx + dy * dy).squareRoot()
+            let nx = dy / len, ny = -dx / len
+            let phi = atan2(dx, -dy) * 180 / Double.pi
+            out.append((p.x + 2.6 * nx, p.y + 2.6 * ny, 1.8, 4.6, phi - 40))
+            if i >= 1 && i <= 5 { out.append((p.x - 2.2 * nx, p.y - 2.2 * ny, 1.5, 3.8, phi + 40)) }
         }
+        return mirrored ? out.map { (18 - $0.cx, $0.cy, $0.rx, $0.ry, -$0.rotate) } : out
     }
 }
 
-/// One laurel branch: a stem and six leaves along a curve that bulges outwards.
+/// One laurel branch: a curved stem with seven outer and five inner leaves.
 struct LaurelBranch: Shape {
     var mirrored: Bool
 
     func path(in rect: CGRect) -> Path {
-        let sx = rect.width / 14, sy = rect.height / 40
+        let sx = rect.width / 18, sy = rect.height / 44
         var p = Path()
+        let stem = SocialProofVariants.laurelStem(mirrored: mirrored).map { CGPoint(x: rect.minX + $0.x * sx, y: rect.minY + $0.y * sy) }
+        var line = Path(); line.addLines(stem)
+        p.addPath(line.strokedPath(StrokeStyle(lineWidth: max(1, sx), lineCap: .round)))
         for l in SocialProofVariants.laurelLeaves(mirrored: mirrored) {
             let leaf = Path(ellipseIn: CGRect(x: -l.rx, y: -l.ry, width: l.rx * 2, height: l.ry * 2))
             let t = CGAffineTransform(translationX: rect.minX + l.cx * sx, y: rect.minY + l.cy * sy)
@@ -119,7 +134,7 @@ struct SocialProofVariantView: View {
         HStack(spacing: 20) {
             ForEach(Array(resolved.items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 4) {
-                    LaurelBranch(mirrored: false).fill(strong).frame(width: 14, height: 40)
+                    LaurelBranch(mirrored: false).fill(strong).frame(width: 18, height: 44)
                     VStack(spacing: 1) {
                         Text(item.title ?? "").font(.system(size: 15, weight: .semibold)).foregroundColor(fg)
                         if let s = item.subtitle { Text(s).font(.system(size: 11)).foregroundColor(fg.opacity(0.7)) }
@@ -127,7 +142,7 @@ struct SocialProofVariantView: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .frame(maxWidth: 96)
-                    LaurelBranch(mirrored: true).fill(strong).frame(width: 14, height: 40)
+                    LaurelBranch(mirrored: true).fill(strong).frame(width: 18, height: 44)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([item.title, item.subtitle].compactMap { $0 }.joined(separator: ", "))
