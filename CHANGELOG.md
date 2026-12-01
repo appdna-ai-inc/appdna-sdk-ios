@@ -22,10 +22,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   pinned with it, and a short fade above the pinned group shows the body continues.
 - A bottom-sheet survey opens at the height the question on screen needs (up to the sheet's maximum) and re-fits as
   the respondent moves between questions; it opened at half the screen, cutting a four-option question to 2½ options
-  until the sheet was dragged up (#2570).
+  until the sheet was dragged up.
 - Every survey Submit shows a thank-you screen before the survey closes, with the respondent's `show_message`
   follow-up text when authored, else `thank_you_text`, else "Thank you!". Without a thank-you animation the survey
-  closed with no acknowledgement (#2570).
+  closed with no acknowledgement.
 - A medium / large sheet whose content is shorter than the sheet keeps its grab handle and content at the top edge; they were centred halfway down the sheet.
 - Survey rating and CSAT stars read "Rating 4 of 5" to VoiceOver (they read "Favourite" five times), as on Android.
 - An onboarding input whose `field_style` carries a key of the wrong type (for example `font_weight: 600`, a number

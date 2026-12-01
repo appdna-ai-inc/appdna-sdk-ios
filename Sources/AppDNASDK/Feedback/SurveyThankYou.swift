@@ -4,7 +4,7 @@ import Foundation
  What a survey says once it is submitted, and how long it says it.
 
  🔴 A submitted survey used to close with no acknowledgement at all unless a thank-you Lottie or particle effect was
- authored: `submitSurvey()` dismissed in the same frame (G6 device walk, 2026-12-01, #2570). Every submit now holds a
+ authored: `submitSurvey()` dismissed in the same frame (found on a device walk). Every submit now holds a
  thank-you screen before the survey closes.
 
  The text, in order:

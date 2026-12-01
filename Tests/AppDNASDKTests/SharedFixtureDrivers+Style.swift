@@ -866,7 +866,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_survey_thank_you
 
-    /// #2570: what a submitted survey says, and how long, through the REAL `SurveyThankYou` the survey view calls.
+    /// what a submitted survey says, and how long, through the REAL `SurveyThankYou` the survey view calls.
     private func runSurveyThankYou(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_survey_thank_you needs action.cases")

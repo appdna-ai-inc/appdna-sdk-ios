@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2570, the REAL `SurveyContainerView` (synthetic content).
+ The REAL `SurveyContainerView` (synthetic content).
 
  1. The height the survey reports (what a bottom sheet's one detent fits to) shows the whole question: every option
     and the CTA sit inside it, with nothing scrolled away. Control in the same test: at the old medium detent (half

@@ -21,7 +21,7 @@ final class SurveyRenderer {
 
             var view = SurveyContainerView(config: config, completion: completion)
             view.onQuestionAnswered = onQuestionAnswered
-            // A bottom sheet takes the height the survey on screen needs (#2570); the view reports it.
+            // A bottom sheet takes the height the survey on screen needs; the view reports it.
             let fit = SurveySheetFit()
             view.onNeededHeight = { fit.update($0) }
             let hostingVC = UIHostingController(rootView: view)
@@ -272,7 +272,7 @@ struct SurveyContainerView: View {
     }
 
     /// What the survey needs to show without scrolling: everything around the question slot as laid out, plus the
-    /// question at its own height and the room the centring spacers keep. The sheet is fitted to it (#2570).
+    /// question at its own height and the room the centring spacers keep. The sheet is fitted to it.
     private func reportNeededHeight() {
         guard columnHeight > 0 else { return }
         let question = slotHeight > 0 ? questionHeight + SurveySheetFit.centringAllowance : 0
@@ -608,7 +608,7 @@ struct SurveyContainerView: View {
 
         let allAnswers = visibleQuestions.compactMap { answers[$0.id ?? ""] }
 
-        // EVERY submit shows a thank-you before the survey closes (#2570). Only a survey with a thank-you
+        // EVERY submit shows a thank-you before the survey closes. Only a survey with a thank-you
         // animation used to; every other one dismissed in this frame, with no acknowledgement at all.
         let animated = theme?.thankyou_lottie_url != nil || theme?.thankyou_particle_effect != nil
         thankYouText = SurveyThankYou.text(config: config, answers: allAnswers, themeText: theme?.thank_you_text)
@@ -680,7 +680,7 @@ struct SurveyHeightReader: View {
 }
 
 /**
- A bottom-sheet survey's one detent: the height the survey on screen needs, capped at the sheet's maximum (#2570).
+ A bottom-sheet survey's one detent: the height the survey on screen needs, capped at the sheet's maximum.
 
  Until the first measurement it answers half the maximum, which is where the old medium detent opened, so the
  sheet never presents at zero. A change of more than a point re-fits the sheet with UIKit's own animation.
