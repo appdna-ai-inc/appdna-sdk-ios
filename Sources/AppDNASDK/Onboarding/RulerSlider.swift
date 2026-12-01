@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// #2433 — the ruler-style value picker (`input_slider` with `field_config.slider_style: "ruler"`): a large selected value
+/// the ruler-style value picker (`input_slider` with `field_config.slider_style: "ruler"`): a large selected value
 /// over a tick ruler that slides under a fixed centre marker ("72 kg", "170 cm").
 ///
 /// The arithmetic is shared with Android (`RulerSlider` in `RulerSlider.kt`) and the console preview

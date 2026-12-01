@@ -1,7 +1,7 @@
 import SwiftUI
 
 /**
- #2429 — a line or bar graph of 2–12 labelled points: the `chart` content block (onboarding steps and in-app message
+ a line or bar graph of 2–12 labelled points: the `chart` content block (onboarding steps and in-app message
  content blocks; settings in `field_config`) and the `chart` paywall section (the same keys in its `config`).
 
  Mirrors `src/lib/chart/chart-model.ts` and Android `ChartModel`, pinned on all three by the shared fixture
@@ -60,7 +60,7 @@ public struct ChartModel: Equatable {
     }
 
     /// Rounded half-up to 3 decimals, as the console (`Math.round`) and Android do.
-    static func round3(_ v: Double) -> Double {
+    static func roundTo3(_ v: Double) -> Double {
         let r = (v * 1000 + 0.5).rounded(.down) / 1000
         return r == 0 ? 0 : r
     }
@@ -83,7 +83,7 @@ public struct ChartModel: Equatable {
         guard let mn = values.min(), let hi = values.max() else { return [] }
         let lo = type == "bar" ? min(0, mn) : mn
         if hi - lo == 0 { return values.map { _ in type == "bar" ? (hi > 0 ? 1 : 0) : 0.5 } }
-        return values.map { round3(($0 - lo) / (hi - lo)) }
+        return values.map { roundTo3(($0 - lo) / (hi - lo)) }
     }
 
     public static func highlightIndex(_ raw: Any?, count: Int) -> Int {

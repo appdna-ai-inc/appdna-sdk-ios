@@ -1241,7 +1241,7 @@ struct PaywallRenderer: View {
             return AnyView(reviewsCarouselSectionView(data: section.data, style: section.style)
                 .applyContainerStyle(section.style?.container))
         case "faq":
-            // #2433 — question rows that expand to their answer (PaywallFaqSection.swift).
+            // question rows that expand to their answer (PaywallFaqSection.swift).
             return AnyView(PaywallFaqSection(
                 title: section.data?.title.map { loc("faq.title", $0) },
                 items: PaywallFaqSection.items(section.data).enumerated().map { i, item in
@@ -1254,7 +1254,7 @@ struct PaywallRenderer: View {
             )
             .applyContainerStyle(section.style?.container))
         case "chart":
-            // #2429 — a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
+            // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
             if let model = ChartModel.from(section.chartConfig) {
                 return AnyView(ChartView(model: model)
                     .padding(.horizontal, 24)
@@ -1372,7 +1372,7 @@ struct PaywallRenderer: View {
                     .clipShape(Capsule()))
             }
         case "award", "stats", "logos":
-            // #2430 — award laurels / big-number stats / press logos, ink off the page.
+            // award laurels / big-number stats / press logos, ink off the page.
             guard let resolved = SocialProofVariants.resolve(subType: data?.subType, proofItems: data?.proofItems?.value) else { return AnyView(EmptyView()) }
             return AnyView(SocialProofVariantView(
                 resolved: resolved,
@@ -2163,7 +2163,7 @@ struct PaywallRenderer: View {
     // MARK: - Comparison table section
 
     private func comparisonTableSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> AnyView {
-        // #2433 — the drawing lives in `ComparisonTableView`, shared with the onboarding / message `comparison_table` block.
+        // the drawing lives in `ComparisonTableView`, shared with the onboarding / message `comparison_table` block.
         AnyView(ComparisonTableView(data: data, pageBackgroundHex: pageBackgroundHex))
     }
 
@@ -3110,7 +3110,7 @@ struct GridPlansView: View {
     /// Below this width a card can't fit price + period + badge without
     /// wrapping or truncating, so we fall back to a vertical stack instead
     /// of rendering unreadable mini cards. Matches HorizontalPlansView.
-    /// #2431 — a row of PACKS ("15" over "boosts") is narrow by design, so three fit side by side on a phone.
+    /// a row of PACKS ("15" over "boosts") is narrow by design, so three fit side by side on a phone.
     private var minCardWidth: CGFloat { plans.allSatisfy({ $0.packQuantity != nil }) ? 100 : 140 }
 
     var body: some View {
@@ -3223,7 +3223,7 @@ struct HorizontalPlansView: View {
     /// Minimum readable card width. Below this we fall back to a vertical
     /// stack instead of a horizontal scroll — hidden content is a worse
     /// failure mode than losing the side-by-side affordance.
-    /// #2431 — a row of PACKS ("15" over "boosts") is narrow by design, so three fit side by side on a phone.
+    /// a row of PACKS ("15" over "boosts") is narrow by design, so three fit side by side on a phone.
     private var minCardWidth: CGFloat { plans.allSatisfy({ $0.packQuantity != nil }) ? 100 : 140 }
 
     var body: some View {

@@ -648,7 +648,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_comparison_table_block
 
-    /** #2433 — a `comparison_table` content block through the REAL ContentBlock decode, `ComparisonTableBlock.data` and the shared `PaywallComparisonTableStyle`. */
+    /** a `comparison_table` content block through the REAL ContentBlock decode, `ComparisonTableBlock.data` and the shared `PaywallComparisonTableStyle`. */
     private func runComparisonTableBlock(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] needs action.cases"); return }
         h.state["results"] = cases.map { c -> Any in
@@ -664,7 +664,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_paywall_faq_section
 
-    /** #2433 — the paywall `faq` section through the REAL PaywallConfig decode and `PaywallFaqSection.items`, the rows the renderer draws. */
+    /** the paywall `faq` section through the REAL PaywallConfig decode and `PaywallFaqSection.items`, the rows the renderer draws. */
     private func runPaywallFaqSection(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_paywall_faq_section needs action.cases"); return
@@ -685,7 +685,7 @@ extension SharedFixtureTests {
     // MARK: resolve_ruler_slider
 
     /**
-     #2433 — the ruler-style `input_slider`: `slider_style` read through the REAL ContentBlock decode, then the drag →
+     the ruler-style `input_slider`: `slider_style` read through the REAL ContentBlock decode, then the drag →
      value mapping and the visible major ticks from `RulerSlider`, the functions the ruler view draws and drags with.
      */
     private func runRulerSlider(_ f: Fixture, _ h: Harness) {
@@ -713,7 +713,7 @@ extension SharedFixtureTests {
     // MARK: resolve_survey_choice_display_style
 
     /**
-     #2434 — a choice question's `choice_config.display_style` through the REAL `SurveyQuestion` decode and the
+     a choice question's `choice_config.display_style` through the REAL `SurveyQuestion` decode and the
      `choiceDisplayStyle` the choice views branch on. Each case resolves to `style|option count`.
      */
     private func runSurveyChoiceDisplayStyle(_ f: Fixture, _ h: Harness) {
@@ -734,7 +734,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_survey_content_items
 
-    /// #2557 — info items, the selection limit (through the real `SurveySelectionLimit.toggle`) and the header bar,
+    /// info items, the selection limit (through the real `SurveySelectionLimit.toggle`) and the header bar,
     /// through the REAL `SurveyQuestion` / `SurveyAppearance` decode.
     private func runSurveyContentItems(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
@@ -1487,7 +1487,7 @@ extension SharedFixtureTests {
     // MARK: resolve_plan_pack
 
     /**
-     #2431 — a pack plan's per-unit line and a `{price}` CTA, through the real plan decode (inside a `plans` section in
+     a pack plan's per-unit line and a `{price}` CTA, through the real plan decode (inside a `plans` section in
      `layout.sections`), the presenter's real store substitutions, and the `perUnitPrice` / `PlanPack` the card and the
      CTA draw from. `store_*` keys are what the store answered and are stripped from the published plan.
      */
@@ -1710,7 +1710,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_social_proof_variants
 
-    /// #2430 — award / stats / logos items, through the REAL `ContentBlock` decode (block) or the REAL `PaywallConfig`
+    /// award / stats / logos items, through the REAL `ContentBlock` decode (block) or the REAL `PaywallConfig`
     /// decode (paywall section), and the real `SocialProofVariants.resolve`.
     private func runSocialProofVariants(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
@@ -1751,7 +1751,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_chart
 
-    /// #2429 — a chart block's type, readable points, highlight and vertical scale, through the REAL `ContentBlock`
+    /// a chart block's type, readable points, highlight and vertical scale, through the REAL `ContentBlock`
     /// decode and `ChartModel`.
     private func runChart(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {

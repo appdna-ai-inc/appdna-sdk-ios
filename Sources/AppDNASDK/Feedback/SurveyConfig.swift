@@ -33,13 +33,13 @@ public struct SurveyConfig: Codable {
 public struct ChoiceConfig: Codable {
     /// One malformed option costs that option.
     @LenientArray public var options: [SurveyQuestionOption]?
-    /// How the options are drawn: `rows` (default), `chips` or `grid` (#2434). Lenient: a value of the wrong type is
+    /// How the options are drawn: `rows` (default), `chips` or `grid`. Lenient: a value of the wrong type is
     /// ignored (rows) and costs nothing else. Read it through `SurveyQuestion.choiceDisplayStyle`.
     @LenientScalar public var display_style: String?
-    /// #2557 — multi_choice: at most this many options can be picked; further taps are ignored, and an "n/max" counter
+    /// multi_choice: at most this many options can be picked; further taps are ignored, and an "n/max" counter
     /// is drawn beside the CTA. A whole number of at least 1, else no limit (`SurveySelectionLimit`).
     @LenientScalar public var max_selections: Double?
-    /// #2557 — an optional caption drawn before that counter ("Choose up to 3").
+    /// an optional caption drawn before that counter ("Choose up to 3").
     @LenientScalar public var selection_caption: String?
 
     public init(options: [SurveyQuestionOption]? = nil, display_style: String? = nil, max_selections: Double? = nil, selection_caption: String? = nil) {
@@ -50,7 +50,7 @@ public struct ChoiceConfig: Codable {
     }
 }
 
-/// How a choice question's options are drawn (#2434). Anything but `chips` / `grid` (trimmed, any case) is `rows`,
+/// How a choice question's options are drawn. Anything but `chips` / `grid` (trimmed, any case) is `rows`,
 /// so an unknown value from a newer console draws the default rather than nothing. Fixture:
 /// `dto_parsing/survey_choice_display_style` (Android `SurveyChoiceDisplayStyle.resolve`, console `SurveyPreview`).
 public enum SurveyChoiceDisplayStyle: String {
@@ -108,20 +108,20 @@ public struct SurveyQuestion: Codable {
     private let scale_config: LikertConfig?
     // Question-level image
     public let image_url: String?
-    /// #2557 — an `info` item's icon (drawn above its heading). Lenient: a malformed icon costs only the icon.
+    /// an `info` item's icon (drawn above its heading). Lenient: a malformed icon costs only the icon.
     @LenientScalar public var icon: IconReference?
 
-    /// #2557 — an `info` item: static content (heading = `text`, paragraph = `subtitle`, optional icon / image) that
+    /// an `info` item: static content (heading = `text`, paragraph = `subtitle`, optional icon / image) that
     /// can share a screen with questions. It has no answer, is never required, and is skipped by every answer check.
     public var isInfo: Bool { (type ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "info" }
 
-    /// The selection limit of a multi_choice question (#2557): nil = no limit.
+    /// The selection limit of a multi_choice question: nil = no limit.
     public var maxSelections: Int? { SurveySelectionLimit.resolve(choice_config?.max_selections) }
 
     /// Resolved options — prefer choice_config.options, fall back to flat options
     public var options: [SurveyQuestionOption]? { choice_config?.options ?? _options }
 
-    /// How this question's options are drawn (#2434): rows unless `choice_config.display_style` says chips / grid.
+    /// How this question's options are drawn: rows unless `choice_config.display_style` says chips / grid.
     public var choiceDisplayStyle: SurveyChoiceDisplayStyle { .resolve(choice_config?.display_style) }
 
     /// The subtitle to draw: trimmed, and nil when absent, null or blank (nothing is drawn).
@@ -158,7 +158,7 @@ public struct SurveyQuestion: Codable {
         self._page = LenientScalar(wrappedValue: page)
         self.show_if = show_if; self.nps_config = nps_config; self.csat_config = csat_config
         self.rating_config = rating_config; self._options = options
-        // #2434 — the display style rides on the copy: this init used to drop the whole choice_config.
+        // the display style rides on the copy: this init used to drop the whole choice_config.
         self.choice_config = (display_style != nil || max_selections != nil || selection_caption != nil)
             ? ChoiceConfig(options: nil, display_style: display_style, max_selections: max_selections, selection_caption: selection_caption)
             : nil
@@ -182,7 +182,7 @@ public struct SurveyQuestion: Codable {
     }
 }
 
-/// #2557 — a multi_choice selection limit: a whole number of at least 1, else no limit. Shared fixture
+/// a multi_choice selection limit: a whole number of at least 1, else no limit. Shared fixture
 /// `dto_parsing/survey_content_items` (Android `SurveySelectionLimit`, console `survey-content-items.ts`).
 public enum SurveySelectionLimit {
     public static func resolve(_ raw: Double?) -> Int? {
@@ -339,10 +339,10 @@ public struct SurveyAppearance: Codable {
     public let question_text_style: TextStyleConfig?
     public let option_style: ElementStyleConfig?
     public let corner_radius: Int?
-    /// #2557 — an optional header bar above the question: this title (centred), Back on the left once past the first
+    /// an optional header bar above the question: this title (centred), Back on the left once past the first
     /// screen, and ✕ on the right when dismissal is allowed. Blank or absent: no header (the survey as before).
     public var header_title: String? = nil
-    /// #2557 — whether the header draws Back (default true). Ignored without a header.
+    /// whether the header draws Back (default true). Ignored without a header.
     public var header_back: Bool? = nil
 
     /// The header title to draw, or nil (no header bar).

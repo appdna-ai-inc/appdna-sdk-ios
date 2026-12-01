@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// #2434 — a choice question's options drawn as wrapping chips or a 2-column grid (`choice_config.display_style`).
+/// a choice question's options drawn as wrapping chips or a 2-column grid (`choice_config.display_style`).
 ///
 /// Both styles use the survey's derived chrome exactly as the rows do (`surveyCard`): the surface fill and quiet stroke
 /// unselected; the accent stroke and tinted fill selected. Each option stays one button with the same accessibility

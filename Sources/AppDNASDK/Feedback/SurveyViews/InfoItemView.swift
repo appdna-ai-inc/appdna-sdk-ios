@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// #2557 — a survey `info` item: static content between questions ("Does the bike need repairs?" + a paragraph),
+/// a survey `info` item: static content between questions ("Does the bike need repairs?" + a paragraph),
 /// drawn as an optional icon or image, a heading (`text`) and a paragraph (`subtitle`) in the survey's own chrome.
 /// It takes no answer and is never required.
 struct SurveyInfoItemView: View {

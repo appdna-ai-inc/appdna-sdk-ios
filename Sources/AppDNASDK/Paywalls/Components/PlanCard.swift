@@ -160,7 +160,7 @@ struct PlanCard: View {
         .buttonStyle(.plain)
     }
 
-    /// #2431 — a pack's count, large, over its unit ("15" / "boosts"). The unit falls back to the plan's label.
+    /// a pack's count, large, over its unit ("15" / "boosts"). The unit falls back to the plan's label.
     @ViewBuilder
     private func packHeader(_ qty: Int) -> some View {
         let unit = plan.unit_label?.trimmingCharacters(in: .whitespaces)
@@ -204,7 +204,7 @@ struct PlanCard: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        // Row 1: Name + inline badge. #2431 — a PACK leads with its count, large, and its unit.
+                        // Row 1: Name + inline badge. a PACK leads with its count, large, and its unit.
                         HStack(spacing: 8) {
                             if let qty = plan.packQuantity {
                                 packHeader(qty)
@@ -240,7 +240,7 @@ struct PlanCard: View {
                         // Row 2: Price display, in whichever layout preset the author picked
                         priceBlockView
 
-                        // #2431 — the per-unit price, in the drawn price's own currency ("$0.67 each").
+                        // the per-unit price, in the drawn price's own currency ("$0.67 each").
                         if let line = PlanPack.perUnitLine(plan.perUnitPrice, format: loc?("plan.\(planIndex).per_unit_format", plan.per_unit_format ?? PlanPack.defaultPerUnitFormat) ?? plan.per_unit_format) {
                             Text(line)
                                 .font(.caption)
@@ -340,7 +340,7 @@ struct PlanCard: View {
                             .padding(.trailing, 4)
                     }
 
-                    // #2431 — a pack card shows its selection by its border and tint alone: the radio
+                    // a pack card shows its selection by its border and tint alone: the radio
                     // circle would cost a narrow pack tile the room its count and price need.
                     if plan.packQuantity == nil {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")

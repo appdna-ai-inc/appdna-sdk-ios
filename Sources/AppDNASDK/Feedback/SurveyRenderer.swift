@@ -338,7 +338,7 @@ struct SurveyContainerView: View {
                             .foregroundColor(textColor)
                     }
                 } else if !showIntro || theme?.intro_lottie_url == nil {
-                    // #2557 — the optional header bar: Back, the title, ✕.
+                    // the optional header bar: Back, the title, ✕.
                     if let headerTitle = config.appearance?.headerTitle {
                         surveyHeader(headerTitle)
                     }
@@ -391,7 +391,7 @@ struct SurveyContainerView: View {
                     // Navigation: the full-width primary CTA, Back beside it once past the first question, and a
                     // quiet "Not now" text link under it when dismissal is allowed.
                     HStack(spacing: 12) {
-                        // #2557 — the selection counter beside the CTA ("Choose up to 3  2/3").
+                        // the selection counter beside the CTA ("Choose up to 3  2/3").
                         if let limited = pageQuestions.first(where: { $0.type == "multi_choice" && $0.maxSelections != nil }),
                            let max = limited.maxSelections {
                             selectionCounter(limited, max: max)
@@ -452,7 +452,7 @@ struct SurveyContainerView: View {
             // clear and a full-screen presentation leaves nothing behind it. A landscape phone's
             // notch side had the same gap. The content still stays inside the safe area.
             .background(backgroundView.ignoresSafeArea(.container, edges: [.bottom, .horizontal]))
-            // #2376 — and the TOP safe area takes the survey's SOLID surface colour (a gradient's first stop), behind the
+            // and the TOP safe area takes the survey's SOLID surface colour (a gradient's first stop), behind the
             // background above: the gradient still never runs under the status bar, but the strip is the survey's colour,
             // not the black a clear hosting view leaves on a full-screen presentation. A sheet does not touch the top safe
             // area, so it is unchanged.
@@ -475,7 +475,7 @@ struct SurveyContainerView: View {
         }
     }
 
-    // MARK: - Header bar and selection counter (#2557)
+    // MARK: - Header bar and selection counter
 
     /// The header draws Back (so the navigation row does not).
     private var headerDrawsBack: Bool {
@@ -576,7 +576,7 @@ struct SurveyContainerView: View {
          NOTHING, which is exactly how a likert question reached a respondent as empty space.
         */
         case "info":
-            // #2557 — static content on the screen: no answer.
+            // static content on the screen: no answer.
             SurveyInfoItemView(question: q)
         case "likert", "scale":
             LikertQuestionView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor)
@@ -635,9 +635,9 @@ struct SurveyContainerView: View {
             // the subtitle is interpolated like the question text, and passed explicitly:
             // the init defaults it to nil, which would drop it from every rendered question.
             subtitle: question.subtitle.map { e.interpolate($0, context: ctx) },
-            // #2434 — passed explicitly for the same reason: chips / grid would otherwise draw as rows.
+            // passed explicitly for the same reason: chips / grid would otherwise draw as rows.
             display_style: question.choice_config?.display_style,
-            // #2557 — the selection limit, its caption and an info item's icon ride on the copy too.
+            // the selection limit, its caption and an info item's icon ride on the copy too.
             max_selections: question.choice_config?.max_selections,
             selection_caption: question.choice_config?.selection_caption.map { e.interpolate($0, context: ctx) },
             icon: question.icon,
@@ -651,7 +651,7 @@ struct SurveyContainerView: View {
     /// Every required question on the screen is answered.
     private var canAdvance: Bool {
         guard currentQuestionIndex < visibleQuestions.count else { return false }
-        // #2557 — an info item is never required and never answered.
+        // an info item is never required and never answered.
         return pageQuestions.allSatisfy { q in q.isInfo || !(q.required ?? false) || answers[q.id ?? ""] != nil }
     }
 

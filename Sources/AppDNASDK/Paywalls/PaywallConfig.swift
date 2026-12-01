@@ -284,7 +284,7 @@ struct PaywallSection: Codable {
     }
 
     /**
-     #2429 — the section's config as a plain dictionary, kept only for a `chart` section: its points and settings are
+     the section's config as a plain dictionary, kept only for a `chart` section: its points and settings are
      read by `ChartModel` (the same keys as the chart content block's `field_config`), not by `PaywallSectionData`.
      */
     private(set) var chartConfig: [String: Any]? = nil
@@ -350,7 +350,7 @@ struct PaywallSectionData: Codable {
     let testimonial: String?
     let subType: String?       // "app_rating", "countdown", "trial_badge"
     let countdownSeconds: Int?
-    /// #2430 — award / stats / logos items (`SocialProofVariants.resolve`). Any JSON decodes; the resolver keeps what it can draw.
+    /// award / stats / logos items (`SocialProofVariants.resolve`). Any JSON decodes; the resolver keeps what it can draw.
     let proofItems: AnyCodable?
     let text: String?
     let restoreText: String?        // CTA section: restore purchase text
@@ -519,7 +519,7 @@ struct PaywallSectionData: Codable {
     let iconBgSize: CGFloat?       // Circle diameter (default 32)
     let spacing: CGFloat?
 
-    // #2433 — FAQ / accordion section: question rows that expand to their answer. Lenient: one bad item costs that item.
+    // FAQ / accordion section: question rows that expand to their answer. Lenient: one bad item costs that item.
     @LenientArray var faqItems: [PaywallFaqItem]?
     let expandFirst: Bool?
     let questionColor: String?
@@ -956,7 +956,7 @@ struct PaywallPlan: Codable, Identifiable {
     let display_mode: String?
     let text_only_font_size: Double?
     let text_only_color: String?
-    /// #2431 — a PACK (consumable / add-on): the count, drawn large, with `unit_label` under it (`PlanPack`).
+    /// a PACK (consumable / add-on): the count, drawn large, with `unit_label` under it (`PlanPack`).
     let quantity: Double?
     let unit_label: String?
     /// The authored per-unit figure, used only when the drawn price is authored too (`PlanPack.perUnitPrice`).
@@ -1119,7 +1119,7 @@ struct PaywallPlan: Codable, Identifiable {
         self.display_mode = try? c.decodeIfPresent(String.self, forKey: .display_mode)
         self.text_only_font_size = PaywallPlan.looseDouble(c, .text_only_font_size)
         self.text_only_color = try? c.decodeIfPresent(String.self, forKey: .text_only_color)
-        // #2431 — lenient, as everything here: a malformed pack field costs the pack look, never the paywall.
+        // lenient, as everything here: a malformed pack field costs the pack look, never the paywall.
         self.quantity = PaywallPlan.looseDouble(c, .quantity)
         self.unit_label = try? c.decodeIfPresent(String.self, forKey: .unit_label)
         self.per_unit_price_display = PaywallPlan.looseString(c, .per_unit_price_display)
@@ -1381,7 +1381,7 @@ struct PaywallTableColumn: Codable {
     let color: String?
 }
 
-/// #2433 — one FAQ row: a question that expands to its answer.
+/// one FAQ row: a question that expands to its answer.
 struct PaywallFaqItem: Codable {
     let question: String?
     let answer: String?
@@ -1580,7 +1580,7 @@ public struct PostPurchaseFailureConfig: Codable {
             if errorType == "userCancelled" || errorType == "pending" || errorType == "providerNotAvailable" { return nil }
             base = PostPurchaseFailureConfig(action: "show_error", message: nil, retry_text: nil, allow_dismiss: nil)
         }
-        // #2177 — the store has no such product, so nothing was ever charged and a retry can never work: say the plan is
+        // the store has no such product, so nothing was ever charged and a retry can never work: say the plan is
         // unavailable, with no retry button, whatever the authored message says. A "dismiss" stays a dismiss.
         if errorType == "productNotFound", base.action == "show_error" || base.action == "retry" {
             return PostPurchaseFailureConfig(action: "show_error", message: unavailableMessage, retry_text: nil, allow_dismiss: base.allow_dismiss)
@@ -1588,7 +1588,7 @@ public struct PostPurchaseFailureConfig: Codable {
         return base
     }
 
-    /// #2177 — what a paywall says when the plan's product is not in the store. Mirrors Android.
+    /// what a paywall says when the plan's product is not in the store. Mirrors Android.
     static let unavailableMessage = "This plan isn't available right now."
 }
 

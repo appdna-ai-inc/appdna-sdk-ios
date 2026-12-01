@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// #2433 — the paywall `faq` section: an optional title over question rows that expand to their answer (an FAQ
+/// the paywall `faq` section: an optional title over question rows that expand to their answer (an FAQ
 /// accordion). Tapping a question toggles it; several can be open at once; `expand_first` opens the first on appear.
 /// Rows are separated by hairlines. The question draws in `question_color` (default: the ink that reads on the page),
 /// the answer in `answer_color` (default: the question colour at 70%). Android: `PaywallFaqSection` in
