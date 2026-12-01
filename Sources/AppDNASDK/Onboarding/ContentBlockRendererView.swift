@@ -1317,7 +1317,15 @@ struct ContentBlockRendererView: View {
         let fadesInactive = hasDependencies && !dependenciesMet
             && (block.field_config?["cta_disabled_bg_color"]?.value as? String) == nil
         let buttonIcon = ButtonIconLook.resolve(block.field_config?.mapValues { $0.value })
-        let chunkyEdge = ChunkyEdge.button(block.field_config?.mapValues { $0.value }, fillHex: fillHex)
+        // Drawn in its inactive look: dependencies unmet (faded or in the disabled colour), or a consent CTA showing its
+        // disabled colour. The chunky edge then goes flat with it.
+        let drawsDisabled: Bool = {
+            if hasDependencies && !dependenciesMet { return true }
+            guard let disabledHex = block.field_config?["cta_disabled_bg_color"]?.value as? String else { return false }
+            let enabledHex = (block.field_config?["cta_enabled_bg_color"]?.value as? String) ?? block.bg_color ?? (AppDNA.brandAccentHex ?? "#6366F1")
+            return fillHex == disabledHex && disabledHex != enabledHex
+        }()
+        let chunkyEdge = ChunkyEdge.button(block.field_config?.mapValues { $0.value }, fillHex: fillHex, disabled: drawsDisabled)
 
         return Button {
             // Inactive until its dependencies hold: the tap is not an action.
@@ -1416,10 +1424,14 @@ struct ContentBlockRendererView: View {
                 // Without a style the Text bakes nothing, and the concrete `labelColor` reaches it.
                 // Never `.foregroundColor(nil)`: it RESETS rather than inherits.
                 let labelStyle: TextStyleConfig? = block.style.map { var s = $0; s.color = labelHex; return s }
+                // 🔴 The label's font is set ON the Text. `applyTextStyle` and `applyButtonFontSize` set it as an
+                // environment font around it, which a font already on the Text beats — so an authored size 21 / weight
+                // 400 drew as the default semibold body. Same resolution as Android: the button's own `font_size`, else
+                // the style's, else 17; the style's weight, else semibold; the style's family. Nothing authored: the
+                // same `.body` semibold as always.
                 Text(labelText)
-                    .font(.body.weight(.semibold))
+                    .font(ButtonLabelFont.font(style: block.style, fontSize: block.font_size))
                     .applyTextStyle(labelStyle)
-                    .applyButtonFontSize(block.font_size)
                     .foregroundColor(labelColor)
                 if let icon = buttonIcon, icon.trailing {
                     IconView(ref: ButtonIconLook.reference(icon, labelHex: labelHex), size: CGFloat(icon.size))
@@ -3330,9 +3342,12 @@ struct ContentBlockRendererView: View {
                         if useSpacers { Spacer(minLength: 0); if doubleBetweenSpacer { Spacer(minLength: 0) } }
                     }
                     ForEach(Array(childBlocks.enumerated()), id: \.element.id) { idx, child in
+                        // An `auto` or px child keeps its own width (`RowChildSizing`): it used to share the row
+                        // equally under `row_child_fill`, squeezing the text beside a small icon to half the width.
+                        let sizing = RowChildSizing.mode(child.element_width, childFill: childFill)
                         renderBlock(child).applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
-                            .frame(maxWidth: childFill ? .infinity : nil)
+                            .frame(maxWidth: sizing == "fill" || (sizing == "percent" && childFill) ? .infinity : nil)
                             .zIndex(child.overflow == "visible" ? 1 : 0)
                         // space_around → between gaps are 2 Spacers (= 2× the single-Spacer edge gap).
                         if useSpacers && idx < childBlocks.count - 1 {

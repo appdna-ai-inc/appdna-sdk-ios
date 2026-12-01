@@ -183,4 +183,36 @@ final class BlockLooksRenderTests: XCTestCase {
         XCTAssertEqual(square.width, 22, accuracy: 2)
         XCTAssertEqual(square.height, 22, accuracy: 2)
     }
+
+    // MARK: v5 — button label font, row child sizing
+
+    func testAButtonLabelTakesTheAuthoredSizeAndWeight() throws {
+        let style = try JSONDecoder().decode(TextStyleConfig.self, from: Data(#"{"font_size": 21, "font_weight": 400}"#.utf8))
+        let r = try XCTUnwrap(ButtonLabelFont.resolve(style: style, fontSize: nil))
+        XCTAssertEqual(r.size, 21)
+        XCTAssertEqual(r.weight, 400)
+        XCTAssertEqual(ButtonLabelFont.resolve(style: style, fontSize: 18)?.size, 18, "the button's own font_size wins")
+        let colourOnly = try JSONDecoder().decode(TextStyleConfig.self, from: Data(#"{"color": "#FFFFFF"}"#.utf8))
+        XCTAssertNil(ButtonLabelFont.resolve(style: colourOnly, fontSize: nil), "control: no font field, the default semibold body")
+    }
+
+    func testAnAutoIconInARowLeavesTheTextColumnTheRest() throws {
+        XCTAssertEqual(RowChildSizing.mode("auto", childFill: true), "hug")
+        XCTAssertEqual(RowChildSizing.mode("36px", childFill: true), "fixed")
+        XCTAssertEqual(RowChildSizing.mode(nil, childFill: true), "fill")
+        let row: [String: Any] = [
+            "id": "r", "type": "row", "row_direction": "horizontal", "spacing": 12,
+            "children": [
+                ["id": "i", "type": "icon", "icon_ref": ["library": "sf-symbols", "name": "circle.fill", "color": "#FF00FF", "size": 24], "element_width": "auto"],
+                ["id": "c", "type": "row", "row_direction": "vertical", "element_width": "fill", "children": [
+                    ["id": "t", "type": "text", "text": "A heading that should run far across the row", "style": ["color": "#0000FF", "font_size": 15]],
+                ]],
+            ],
+        ]
+        let r = try pixels(render([row]))
+        let icon = try XCTUnwrap(box(r, magenta), "harness: the icon is visible")
+        let text = try XCTUnwrap(box(r, blue), "the text is drawn")
+        NSLog("[row-hug] icon=\(icon) text=\(text)")
+        XCTAssertLessThan(text.minX - icon.maxX, 30, "the text starts right after the icon, not half the row away")
+    }
 }

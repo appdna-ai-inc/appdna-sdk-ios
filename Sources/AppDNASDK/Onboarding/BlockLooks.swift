@@ -93,8 +93,12 @@ enum ChunkyEdge {
         return min(w, 16)
     }
 
-    static func button(_ fc: [String: Any]?, fillHex: String) -> Resolved? {
+    /// `disabled`: the button is drawn in its inactive look (`cta_dependencies` unmet, or the disabled colour of a
+    /// consent CTA). The edge then goes flat — the fill's own colour, so the button reads as pressed in, not raised —
+    /// whatever colour the edge has when active.
+    static func button(_ fc: [String: Any]?, fillHex: String, disabled: Bool = false) -> Resolved? {
         guard let w = width(fc) else { return nil }
+        if disabled { return Resolved(width: w, color: fillHex) }
         return Resolved(width: w, color: BlockLooks.string(fc?["border_bottom_color"]) ?? darken(fillHex))
     }
 
@@ -391,5 +395,40 @@ struct CornerTabShape: Shape {
         p.addArc(center: CGPoint(x: r.minX + bl, y: r.maxY - bl), radius: bl, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
         p.closeSubpath()
         return p
+    }
+}
+
+/**
+ How a child of a horizontal `row` (no `column_ratios`) takes its width, from its `element_width` and the row's
+ `row_child_fill` (default true): `fixed` (a px width, `"36"` or `"36px"`), `percent`, `hug` (`"auto"`: as wide as its
+ content — an icon cell hugs its glyph), `fill` (`"fill"`, or unsized in a filling row: shares the remaining width)
+ or `content` (unsized in a row that does not fill). An `auto` or px child used to share the row equally under
+ `row_child_fill`, which squeezed the text beside a small icon to half the width.
+ */
+enum RowChildSizing {
+    static func mode(_ elementWidth: String?, childFill: Bool) -> String {
+        switch SizeValue.parse(elementWidth) {
+        case .px?: return "fixed"
+        case .percent?: return "percent"
+        case .auto_?: return "hug"
+        case .fill?: return "fill"
+        case nil: return childFill ? "fill" : "content"
+        }
+    }
+}
+
+/// A button label's font, from its own `font_size`, then `style.font_size`, then 17; `style.font_weight`, then 600;
+/// `style.font_family`. With none of them authored it is `.body` semibold, as it always was. Android parity
+/// (`ButtonBlock`: 17sp semibold merged with the style, the button's `font_size` winning).
+enum ButtonLabelFont {
+    static func resolve(style: TextStyleConfig?, fontSize: Double?) -> (family: String?, size: Double, weight: Int)? {
+        let own = fontSize.flatMap { $0 > 0 ? $0 : nil }
+        guard own != nil || style?.font_size != nil || style?.font_weight != nil || style?.font_family != nil else { return nil }
+        return (style?.font_family, own ?? style?.font_size ?? 17, style?.font_weight ?? 600)
+    }
+
+    static func font(style: TextStyleConfig?, fontSize: Double?) -> Font {
+        guard let r = resolve(style: style, fontSize: fontSize) else { return .body.weight(.semibold) }
+        return FontResolver.font(family: r.family, size: r.size, weight: r.weight)
     }
 }

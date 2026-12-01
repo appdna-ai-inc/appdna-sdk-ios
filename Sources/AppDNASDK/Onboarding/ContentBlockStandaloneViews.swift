@@ -662,7 +662,7 @@ struct AnimatedLoadingBlockView: View {
                     }
                     // Parity with Android linear branch (ContentBlockRenderer.kt:5084-5090) + preview
                     // (OnboardingStepPreview.tsx:1710): render the % below the bar when show_percentage.
-                    if block.show_percentage == true {
+                    if LoadingPercent.drawsSmallPercent(showPercentage: block.show_percentage, authoredOrder: loadingOrder) {
                         Text("\(Int(overallProgress * 100))%")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(block.text_color.map { Color(hex: $0) } ?? .primary)

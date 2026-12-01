@@ -21,6 +21,12 @@ enum LoadingPercent {
     }
 
     /// The linear parts top to bottom: the authored `loading_order` (strings only), else today's default.
+    /// Whether the small "NN%" caption under a linear loader is drawn: `show_percentage`, unless the authored order
+    /// already draws the big percentage headline (`loading_order` contains `percent`) — the same number twice.
+    static func drawsSmallPercent(showPercentage: Bool?, authoredOrder: [String]?) -> Bool {
+        showPercentage == true && !(authoredOrder ?? []).contains("percent")
+    }
+
     static func order(_ fc: [String: Any]?, messagePosition: String?) -> [String] {
         if let raw = fc?["loading_order"] as? [Any] { return raw.compactMap { $0 as? String } }
         return messagePosition == "above" ? ["message", "bar", "items"] : ["bar", "items", "message"]

@@ -1994,7 +1994,7 @@ extension SharedFixtureTests {
                 ] as [String: Any]
             case "chunky_edge_button", "chunky_edge_option":
                 let r = look == "chunky_edge_button"
-                    ? ChunkyEdge.button(cfg, fillHex: (v["fill"] as? String) ?? "")
+                    ? ChunkyEdge.button(cfg, fillHex: (v["fill"] as? String) ?? "", disabled: (v["disabled"] as? Bool) == true)
                     : ChunkyEdge.option(cfg, selected: (v["selected"] as? Bool) == true)
                 guard let r else { return ["present": false] }
                 return ["present": true, "width": r.width, "color": r.color ?? "border"] as [String: Any]
@@ -2019,6 +2019,8 @@ extension SharedFixtureTests {
             case "button_answer":
                 guard let r = ButtonAnswer.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "field": r.field, "value": r.value] as [String: Any]
+            case "row_child_sizing":
+                return ["mode": RowChildSizing.mode(v["element_width"] as? String, childFill: (v["child_fill"] as? Bool) ?? true)]
             case "input_text_transform":
                 return ["value": InputTextTransform.apply((v["text"] as? String) ?? "", cfg?["text_transform"])]
             case "image_bleed":
