@@ -12,12 +12,18 @@ public struct ChartModel: Equatable {
     public struct Point: Equatable {
         public let label: String
         public let value: Double
+        /// A bar's own colour (bars only).
+        public var color: String? = nil
+        /// Text drawn inside a bar near its bottom (above it when the bar is too short).
+        public var valueLabel: String? = nil
+        public var valueLabelColor: String? = nil
     }
 
     public static let maxPoints = 12
     public static let minPoints = 2
     public static let defaultColor = "#6366F1"
     public static let defaultLabelColor = "#6B7280"
+    public static let defaultCompareColor = "#EF4444"
     public static let defaultHeight: Double = 180
     public static let minHeight: Double = 80
     public static let maxHeight: Double = 400
@@ -34,6 +40,24 @@ public struct ChartModel: Equatable {
     public let smooth: Bool
     public let animate: Bool
     public let height: Double
+    /// The comparison line's fractions on the shared scale; nil when there is no usable comparison.
+    public var compareFractions: [Double]? = nil
+    public var compareColor: String = defaultCompareColor
+    public var seriesLabel: String = ""
+    public var compareLabel: String = ""
+    public var showGrid: Bool = false
+    public var showEndpoints: Bool = false
+    public var showPoints: Bool = false
+    public var highlightIcon: String = ""
+    public var barTrackColor: String = ""
+    public var barWidth: Double = defaultBarWidth
+    public var labelPosition: String = "bottom"   // "bottom" | "top" (bars)
+
+    public static let defaultBarWidth: Double = 0.56
+    static func barWidth(_ raw: Any?) -> Double {
+        guard let n = number(raw) else { return defaultBarWidth }
+        return min(0.9, max(0.2, n))
+    }
 
     static func number(_ raw: Any?) -> Double? {
         guard let raw, !(raw is Bool), !(raw is NSNull) else { return nil }
@@ -74,7 +98,11 @@ public struct ChartModel: Equatable {
             guard let m = p as? [String: Any], let v = number(m["value"]) else { continue }
             let label: String
             if let s = m["label"] as? String { label = s } else if let n = number(m["label"]) { label = n == n.rounded() ? String(Int(n)) : String(n) } else { label = "" }
-            out.append(Point(label: label, value: v))
+            var pt = Point(label: label, value: v)
+            pt.color = text(m["color"])
+            pt.valueLabel = text(m["value_label"])
+            pt.valueLabelColor = text(m["value_label_color"])
+            out.append(pt)
         }
         return out
     }
@@ -103,10 +131,13 @@ public struct ChartModel: Equatable {
         let type = (c["chart_type"] as? String) == "bar" ? "bar" : "line"
         let pts = points(c["points"])
         guard pts.count >= minPoints else { return nil }
-        return ChartModel(
+        let compare = type == "line" ? points(c["compare_points"]) : []
+        let hasCompare = compare.count == pts.count
+        let both = fractions(type: type, values: pts.map(\.value) + (hasCompare ? compare.map(\.value) : []))
+        var m = ChartModel(
             type: type,
             points: pts,
-            fractions: fractions(type: type, values: pts.map(\.value)),
+            fractions: Array(both.prefix(pts.count)),
             highlightIndex: highlightIndex(c["highlight_index"], count: pts.count),
             highlightLabel: text(c["highlight_label"]) ?? "",
             color: text(c["color"]) ?? defaultColor,
@@ -117,6 +148,18 @@ public struct ChartModel: Equatable {
             animate: flag(c["animate"], true),
             height: height(blockHeight ?? c["height"])
         )
+        m.compareFractions = hasCompare ? Array(both.suffix(from: pts.count)) : nil
+        m.compareColor = text(c["compare_color"]) ?? defaultCompareColor
+        m.seriesLabel = text(c["series_label"]) ?? ""
+        m.compareLabel = text(c["compare_label"]) ?? ""
+        m.showGrid = flag(c["show_grid"], false)
+        m.showEndpoints = flag(c["show_endpoints"], false)
+        m.showPoints = flag(c["show_points"], false)
+        m.highlightIcon = text(c["highlight_icon"]) ?? ""
+        m.barTrackColor = text(c["bar_track_color"]) ?? ""
+        m.barWidth = barWidth(c["bar_width"])
+        m.labelPosition = (c["label_position"] as? String) == "top" ? "top" : "bottom"
+        return m
     }
 
     /// What VoiceOver reads: "Chart: Now 82, Week 8 74. Goal: Week 8."
@@ -138,15 +181,29 @@ public struct ChartModel: Equatable {
     public static let topRoom: CGFloat = 10
     public static let bottomRoom: CGFloat = 6
     public static let inset: CGFloat = 8
+    /// A bar chart with label_position "top": the room each column keeps above its bar for up to 2 label lines.
+    public static let topLabelRoom: CGFloat = 40
+
+    var topLabels: Bool { type == "bar" && labelPosition == "top" }
 
     var hasBubble: Bool { highlightIndex >= 0 && !highlightLabel.isEmpty }
     var top: CGFloat { hasBubble ? Self.bubbleRoom : Self.topRoom }
     func plotHeight(total: CGFloat) -> CGFloat {
-        max(10, total - (showLabels ? Self.labelRow : 0) - top - Self.bottomRoom)
+        max(10, total - (showLabels && !topLabels ? Self.labelRow : 0) - top - Self.bottomRoom)
     }
 
     /// The line's points in a plot `width` wide.
     func linePoints(width: CGFloat, plotHeight: CGFloat) -> [CGPoint] {
+        points(of: fractions, width: width, plotHeight: plotHeight)
+    }
+
+    /// The comparison line's points, on the same geometry (empty without a comparison).
+    func comparePoints(width: CGFloat, plotHeight: CGFloat) -> [CGPoint] {
+        guard let cf = compareFractions else { return [] }
+        return points(of: cf, width: width, plotHeight: plotHeight)
+    }
+
+    private func points(of fractions: [Double], width: CGFloat, plotHeight: CGFloat) -> [CGPoint] {
         let n = fractions.count
         return fractions.enumerated().map { i, f in
             let x = n == 1 ? width / 2 : Self.inset + CGFloat(i) * (width - 2 * Self.inset) / CGFloat(n - 1)
@@ -157,9 +214,10 @@ public struct ChartModel: Equatable {
     /// The bar rects in a plot `width` wide (each at least 2pt tall).
     func barRects(width: CGFloat, plotHeight: CGFloat) -> [CGRect] {
         let n = CGFloat(fractions.count)
-        let slot = width / n, w = slot * 0.56
+        let slot = width / n, w = slot * CGFloat(barWidth)
+        let barMax = topLabels && showLabels ? max(2, plotHeight - Self.topLabelRoom) : plotHeight
         return fractions.enumerated().map { i, f in
-            let h = max(2, CGFloat(f) * plotHeight)
+            let h = max(2, CGFloat(f) * barMax)
             return CGRect(x: CGFloat(i) * slot + (slot - w) / 2, y: top + plotHeight - h, width: w, height: h)
         }
     }
@@ -241,45 +299,124 @@ struct ChartView: View {
         let color = Color(hex: m.color)
         let n = m.points.count
         ZStack(alignment: .topLeading) {
+            if m.showGrid {
+                ForEach([CGFloat(0), 0.5, 1], id: \.self) { g in
+                    Path { p in
+                        p.move(to: CGPoint(x: 0, y: m.top + g * plotH))
+                        p.addLine(to: CGPoint(x: width, y: m.top + g * plotH))
+                    }
+                    .stroke(Color(hex: m.labelColor).opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                }
+                .accessibilityIdentifier("appdna.chart.grid")
+            }
             if m.type == "line" {
                 let pts = m.linePoints(width: width, plotHeight: plotH)
+                let cmp = m.comparePoints(width: width, plotHeight: plotH)
                 let line = ChartModel.linePath(pts, smooth: m.smooth)
                 if m.showFill {
                     ChartModel.areaPath(pts, smooth: m.smooth, bottom: m.top + plotH)
                         .fill(LinearGradient(colors: [color.opacity(0.28), color.opacity(0)], startPoint: .init(x: 0.5, y: m.top / total), endPoint: .init(x: 0.5, y: (m.top + plotH) / total)))
                         .opacity(Double(shown))
                 }
+                if !cmp.isEmpty {
+                    ChartModel.linePath(cmp, smooth: m.smooth)
+                        .trim(from: 0, to: shown)
+                        .stroke(Color(hex: m.compareColor), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                        .accessibilityIdentifier("appdna.chart.compare")
+                }
                 line
                     .trim(from: 0, to: shown)
                     .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                let rings: [CGPoint] = m.showPoints ? pts : (m.showEndpoints && !pts.isEmpty ? [pts[0], pts[pts.count - 1]] : [])
+                ForEach(rings.indices, id: \.self) { i in
+                    Circle()
+                        .fill(Color.white)
+                        .overlay(Circle().stroke(color, lineWidth: 2.5))
+                        .frame(width: 10, height: 10)
+                        .position(rings[i])
+                }
+                if !m.seriesLabel.isEmpty, let last = pts.last {
+                    caption(m.seriesLabel, color: color, endX: last.x, baseline: last.y - 10)
+                }
+                if !m.compareLabel.isEmpty, let cl = cmp.last, let last = pts.last {
+                    caption(m.compareLabel, color: Color(hex: m.compareColor), endX: cl.x, baseline: cl.y + (cl.y < last.y ? 20 : -10))
+                }
                 if m.highlightIndex >= 0 {
                     let p = pts[m.highlightIndex]
-                    Circle()
-                        .fill(color)
-                        .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
-                        .frame(width: 12, height: 12)
-                        .position(p)
-                        .opacity(shown >= 1 ? 1 : 0)
-                        .accessibilityIdentifier("appdna.chart.highlight")
+                    if m.highlightIcon.isEmpty {
+                        Circle()
+                            .fill(color)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
+                            .frame(width: 12, height: 12)
+                            .position(p)
+                            .opacity(shown >= 1 ? 1 : 0)
+                            .accessibilityIdentifier("appdna.chart.highlight")
+                    } else {
+                        Circle()
+                            .fill(color)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                            .overlay(Text(m.highlightIcon).font(.system(size: 13)))
+                            .frame(width: 24, height: 24)
+                            .position(p)
+                            .opacity(shown >= 1 ? 1 : 0)
+                            .accessibilityIdentifier("appdna.chart.highlight")
+                    }
                     bubble(at: p, width: width, color: color)
                 }
             } else {
                 let rects = m.barRects(width: width, plotHeight: plotH)
+                let tracked = !m.barTrackColor.isEmpty
                 ForEach(0..<rects.count, id: \.self) { i in
                     let r = rects[i]
+                    let pt = m.points[i]
                     let dim = m.highlightIndex >= 0 && i != m.highlightIndex
-                    TopRoundedRectangle(radius: min(6, r.width / 2))
-                        .fill(color.opacity(dim ? 0.35 : 1))
-                        .frame(width: r.width, height: r.height)
-                        .scaleEffect(x: 1, y: shown, anchor: .bottom)
-                        .position(x: r.midX, y: r.midY)
+                    let fill = (pt.color.map { Color(hex: $0) } ?? color).opacity(dim ? 0.35 : 1)
+                    if tracked {
+                        let radius = min(12, r.width / 4)
+                        RoundedRectangle(cornerRadius: radius)
+                            .fill(Color(hex: m.barTrackColor))
+                            .frame(width: r.width, height: plotH)
+                            .position(x: r.midX, y: m.top + plotH / 2)
+                        RoundedRectangle(cornerRadius: min(radius, r.height / 2))
+                            .fill(fill)
+                            .frame(width: r.width, height: r.height)
+                            .scaleEffect(x: 1, y: shown, anchor: .bottom)
+                            .position(x: r.midX, y: r.midY)
+                    } else {
+                        TopRoundedRectangle(radius: min(6, r.width / 2))
+                            .fill(fill)
+                            .frame(width: r.width, height: r.height)
+                            .scaleEffect(x: 1, y: shown, anchor: .bottom)
+                            .position(x: r.midX, y: r.midY)
+                    }
+                    if let vl = pt.valueLabel {
+                        let inside = r.height >= 30
+                        Text(vl)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color(hex: pt.valueLabelColor ?? (inside ? "#FFFFFF" : m.labelColor)))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .modifier(ChartLabelAnchor(x: r.midX, baseline: inside ? r.maxY - 12 : r.minY - 6, edge: .center))
+                            .opacity(shown >= 1 ? 1 : 0)
+                    }
+                    if m.topLabels && m.showLabels {
+                        let lines = Array(pt.label.components(separatedBy: "\n").prefix(2))
+                        ForEach(lines.indices, id: \.self) { j in
+                            Text(lines[j])
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(Color(hex: m.labelColor))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .modifier(ChartLabelAnchor(x: r.midX, baseline: m.top + 18 + 16 * CGFloat(j), edge: .center))
+                        }
+                    }
                 }
                 if m.highlightIndex >= 0 {
                     let r = rects[m.highlightIndex]
                     bubble(at: CGPoint(x: r.midX, y: r.minY), width: width, color: color)
                 }
             }
-            if m.showLabels {
+            if m.showLabels && !m.topLabels {
                 let xs: [CGFloat] = m.type == "line"
                     ? m.linePoints(width: width, plotHeight: plotH).map(\.x)
                     : (0..<n).map { (CGFloat($0) + 0.5) * (width / CGFloat(n)) }
@@ -294,6 +431,18 @@ struct ChartView: View {
             }
         }
         .frame(width: width, height: total, alignment: .topLeading)
+    }
+
+    /// A line's caption: 12pt semibold, its trailing edge at `endX`, its baseline at `baseline` (the console's
+    /// `textAnchor="end"` text).
+    private func caption(_ s: String, color: Color, endX: CGFloat, baseline: CGFloat) -> some View {
+        Text(s)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundColor(color)
+            .lineLimit(1)
+            .fixedSize()
+            .modifier(ChartLabelAnchor(x: endX, baseline: baseline, edge: .trailing))
+            .opacity(shown >= 1 ? 1 : 0)
     }
 
     @ViewBuilder

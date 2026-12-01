@@ -54,6 +54,7 @@ extension SharedFixtureTests {
         case "resolve_animated_image": runAnimatedImage(f, h)
         case "resolve_social_proof_variants": runSocialProofVariants(f, h)
         case "resolve_chart": runChart(f, h)
+        case "resolve_chart_extras": runChartExtras(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "resolve_plan_pack": runPlanPack(f, h)
@@ -1805,7 +1806,34 @@ extension SharedFixtureTests {
             guard let m = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) else {
                 return ["none", 0, -1, [Double]()] as [Any]
             }
-            return [m.type, m.points.count, m.highlightIndex, m.fractions] as [Any]
+            var row: [Any] = [m.type, m.points.count, m.highlightIndex, m.fractions]
+            if let cf = m.compareFractions { row.append(cf) }
+            return row
+        }
+    }
+
+    // MARK: resolve_chart_extras
+
+    /// the chart's optional styling keys (bar width, label position, rings, icon, captions, per-point extras), through
+    /// the REAL `ContentBlock` decode and `ChartModel`.
+    private func runChartExtras(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart_extras needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let m = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) else {
+                XCTFail("[\(f.id)] a case did not decode to a chart")
+                return NSNull()
+            }
+            func opt(_ s: String?) -> Any { s ?? NSNull() }
+            return [m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
+                    m.compareColor, m.seriesLabel, m.compareLabel,
+                    m.points.map { opt($0.color) }, m.points.map { opt($0.valueLabel) }, m.points.map { opt($0.valueLabelColor) }] as [Any]
         }
     }
 

@@ -105,6 +105,39 @@ final class ChartRenderTests: XCTestCase {
         XCTAssertTrue(isWhite(halfBarTop), "the half-height bar does not reach y=30: \(halfBarTop)")
     }
 
+    private func isGreen(_ c: (Int, Int, Int)) -> Bool { c.1 > 200 && c.0 < 80 && c.2 < 80 }
+
+    func testAComparisonLineSharesTheScaleWithTheMainLine() throws {
+        // main flat at 0, comparison flat at 10: on one scale the main line runs along the bottom (y=94) in blue and the
+        // comparison along the top (y=10) in red.
+        var fc: [String: Any] = [
+            "chart_type": "line", "color": "#0000FF", "compare_color": "#FF0000", "show_fill": false, "show_labels": false, "animate": false,
+            "points": [["label": "a", "value": 0], ["label": "b", "value": 0]],
+        ]
+        let plain = try render(try block(fc))
+        fc["compare_points"] = [["value": 10], ["value": 10]]
+        let f = try render(try block(fc))
+        XCTAssertTrue(redNear(f, 100, 10), "the comparison line is red along the top")
+        XCTAssertFalse(redNear(f, 100, 94), "control: no red along the bottom (the main line is blue there)")
+        XCTAssertFalse(redNear(plain, 100, 10), "control: without compare_points there is no red line")
+    }
+
+    func testATrackedBarSitsAtTheBottomOfItsColumn() throws {
+        // 2 slots of 100pt, bars 56pt wide (x 22…78, 122…178), plot y 10…94; the first bar is half height (y 52…94).
+        var fc: [String: Any] = [
+            "chart_type": "bar", "color": "#FF0000", "show_labels": false, "animate": false,
+            "points": [["label": "a", "value": 5], ["label": "b", "value": 10]],
+        ]
+        let untracked = try render(try block(fc))
+        fc["bar_track_color"] = "#00FF00"
+        let f = try render(try block(fc))
+        XCTAssertTrue(isGreen(rgb(f, 50, 30)), "the column shows above the short bar: \(rgb(f, 50, 30))")
+        XCTAssertTrue(isRed(rgb(f, 50, 80)), "the short bar fills the column's bottom: \(rgb(f, 50, 80))")
+        XCTAssertTrue(isRed(rgb(f, 150, 30)), "the full bar fills its column: \(rgb(f, 150, 30))")
+        XCTAssertTrue(isWhite(rgb(f, 100, 50)), "control: between the columns is white: \(rgb(f, 100, 50))")
+        XCTAssertTrue(isWhite(rgb(untracked, 50, 30)), "control: without a track, above the short bar is white")
+    }
+
     func testAPaywallChartSectionKeepsItsConfigForTheChart() throws {
         let json = #"{"type":"chart","id":"s","config":{"chart_type":"bar","points":[{"label":"a","value":1},{"label":"b","value":"3"}],"highlight_index":"last"}}"#
         let section = try JSONDecoder().decode(PaywallSection.self, from: Data(json.utf8))
