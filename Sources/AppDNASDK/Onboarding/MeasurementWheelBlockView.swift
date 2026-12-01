@@ -526,17 +526,25 @@ struct MeasurementWheelBlockView: View {
             let sidePad = geo.size.width / 2
             ZStack {
                 if #available(iOS 17.0, *) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: tickSpacing) {
-                            ForEach(vals.indices, id: \.self) { i in
-                                rulerTick(index: i, values: vals)
+                    // The tape opens on the selection. `.scrollPosition(id:)` alone does not move it when the view first
+                    // appears, so the needle sat on the FIRST tick with every tick to its right; scroll there explicitly.
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: tickSpacing) {
+                                ForEach(vals.indices, id: \.self) { i in
+                                    rulerTick(index: i, values: vals)
+                                        .id(i)
+                                }
                             }
+                            .scrollTargetLayout()
                         }
-                        .scrollTargetLayout()
+                        .contentMargins(.horizontal, sidePad, for: .scrollContent)
+                        .scrollTargetBehavior(.viewAligned)
+                        .scrollPosition(id: rulerScrollBinding(values: vals))
+                        .onAppear {
+                            proxy.scrollTo(nearestIndex(to: currentDisplay, in: vals), anchor: .center)
+                        }
                     }
-                    .contentMargins(.horizontal, sidePad, for: .scrollContent)
-                    .scrollTargetBehavior(.viewAligned)
-                    .scrollPosition(id: rulerScrollBinding(values: vals))
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
