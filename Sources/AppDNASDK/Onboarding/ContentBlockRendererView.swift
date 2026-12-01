@@ -1322,6 +1322,11 @@ struct ContentBlockRendererView: View {
         return Button {
             // Inactive until its dependencies hold: the tap is not an action.
             guard dependenciesMet else { return }
+            // A Yes / No style button stores its answer first (`answer_field` + `answer_value`), so the advance it
+            // triggers carries it and next-step rules can route on it.
+            if let answer = ButtonAnswer.resolve(block.field_config?.mapValues { $0.value }) {
+                inputValues[answer.field] = answer.value
+            }
             if let onTapOverride {
                 onTapOverride()
             } else if isRefresh {
@@ -1738,8 +1743,9 @@ struct ContentBlockRendererView: View {
         let border = CGFloat(look.borderWidth)
         let borderColor = Color(hex: look.borderColor)
         let text = loc?("block.\(block.id).text", block.text ?? "") ?? block.text ?? ""
-        // A `[word](color:HEX)` run colours that word, as in a heading; any other text draws exactly as before.
-        let copy: Text = HeadingColorRuns.has(text)
+        // A `[word](color:HEX)` run colours that word and a `**bold**` run bolds it (`BubbleRuns`); any other text draws
+        // exactly as before.
+        let copy: Text = BubbleRuns.has(text)
             ? Text(MarkdownText.attributed(text, linkColor: textColor, textColor: nil, underlineMarkers: false))
             : Text(text)
         let bubble = copy
