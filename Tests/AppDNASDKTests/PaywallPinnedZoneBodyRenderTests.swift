@@ -9,7 +9,7 @@ final class PaywallPinnedZoneBodyRenderTests: XCTestCase {
 
     /// A tall body of solid red blocks over a page background of `background`, with a pinned dark CTA.
     private func paywall(background: String) throws -> PaywallConfig {
-        let block = #"{ "type": "header", "config": { "title": "Block" }, "style": { "container": { "background": { "type": "color", "color": "#FF0000" }, "padding": { "top": 90, "bottom": 90 } } } }"#
+        let block = ##"{ "type": "header", "config": { "title": "Block" }, "style": { "container": { "background": { "type": "color", "color": "#FF0000" }, "padding": { "top": 90, "bottom": 90 } } } }"##
         let blocks = (0..<6).map { i in block.replacingOccurrences(of: #""type": "header""#, with: #""id": "b\#(i)", "type": "header""#) }
         let json = """
         { "id": "pw_pinned_body", "layout": { "type": "stack", "background": \(background),
@@ -74,7 +74,7 @@ final class PaywallPinnedZoneBodyRenderTests: XCTestCase {
     /// A colour page keeps today's look: the opaque backdrop hides the body under the pinned group, and the
     /// body still scrolls the full height (the clip applies only where there is no backdrop).
     func testControlAColourPageKeepsItsOpaqueBackdrop() throws {
-        let r = redPixels(try paywall(background: #"{ "type": "color", "value": "#FFFFFF" }"#))
+        let r = redPixels(try paywall(background: ##"{ "type": "color", "value": "#FFFFFF" }"##))
         XCTAssertGreaterThan(r.above, 10_000, "CONTROL: the red body is drawn")
         XCTAssertLessThan(r.inBand, 50, "the backdrop hides the body under the pinned CTA: \(r)")
     }
