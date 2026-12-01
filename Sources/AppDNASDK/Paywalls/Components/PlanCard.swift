@@ -124,12 +124,22 @@ struct PlanCard: View {
      actually sees is the composite, and that is what the text is judged against.
      */
     private var unselectedTextColor: Color {
-        let tile = PaywallTextDefaults.composite(
-            cardStyle.unselectedBgColor ?? PaywallTextDefaults.light,
-            over: pageBackgroundHex,
-            alpha: cardStyle.unselectedBgColor == nil ? 0.1 : 1.0,
-        )
-        return PaywallTextDefaults.readable(on: tile)
+        Color(hex: Self.unselectedTextHex(unselectedBg: cardStyle.unselectedBgColor, pageBackground: pageBackgroundHex))
+    }
+
+    /**
+     The unselected tile's ink, as a hex.
+
+     🔴 An authored `unselected_bg_color` IS the tile — drawn opaque — so the ink is read off it directly. It used to be
+     composited over the page at alpha 1, and over a page with no flat colour (a gradient, an image) `composite`
+     returns the page, nil, and `readable(on: nil)` is white: white text on a light authored tile (#2613). Android
+     reads the authored tile directly (`PaywallTextDefaults.readable(unselectedTileHex)`), and so does the console.
+     With no authored tile the tile is white at 10% over the page, as before.
+     */
+    static func unselectedTextHex(unselectedBg: String?, pageBackground: String?) -> String {
+        if let unselectedBg { return PaywallTextDefaults.readableHex(on: unselectedBg) }
+        let tile = PaywallTextDefaults.composite(PaywallTextDefaults.light, over: pageBackground, alpha: 0.1)
+        return PaywallTextDefaults.readableHex(on: tile)
     }
     /// Resolved text color for the current selection state.
     private var effectiveTextColor: Color {

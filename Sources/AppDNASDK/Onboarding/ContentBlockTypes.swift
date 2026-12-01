@@ -583,6 +583,9 @@ public struct InputOption: Codable, Identifiable {
     public let leading_text: String?    // small label at the START of the row
     public let trailing_text: String?   // small label at the END of the row (e.g. "Casual")
     public let badge: OptionBadge?      // e.g. a RECOMMENDED chip on the option
+    /// An icon-library glyph for the option (`{ library, name, color? }`), drawn instead of the `icon` emoji
+    /// (`OptionIconLook`).
+    public let icon_ref: IconReference?
 
     public struct OptionBadge: Codable {
         public let text: String?
@@ -630,6 +633,8 @@ public struct InputOption: Codable, Identifiable {
         self.leading_text = container.lenient(String.self, .leading_text)
         self.trailing_text = container.lenient(String.self, .trailing_text)
         self.badge = try container.decodeIfPresent(OptionBadge.self, forKey: .badge)
+        // Lenient: a malformed icon costs the option its icon, never the step.
+        self.icon_ref = try? container.decodeIfPresent(IconReference.self, forKey: .icon_ref)
     }
 
     /// Non-optional value — falls back to id if value is nil.
@@ -656,6 +661,7 @@ public struct InputOption: Codable, Identifiable {
         case bg_color, selected_bg_color, selected_text_color
         case cell_alignment
         case text_alignment, label_markdown, leading_text, trailing_text, badge
+        case icon_ref
     }
 
     /// Resolve which image URL to show for the given selection state.

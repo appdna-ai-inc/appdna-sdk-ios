@@ -357,6 +357,7 @@ enum BlockKeyTypes {
             "label_color": "string",
             "label_font_family": "string",
             "label_font_size": "number",
+            "label_font_weight": "string",
             "label_position": "string",
             "option_corner_radius": "number",
             "option_font_family": "string",
@@ -384,6 +385,7 @@ enum BlockKeyTypes {
             "category": "string",
             "cell_alignment": "string",
             "icon": "string",
+            "icon_ref": "object",
             "id": "string",
             "image_overlay_color": "string",
             "image_overlay_opacity": "number",
@@ -512,6 +514,7 @@ enum BlockKeyTypes {
         ],
         "InputOption": [
             "badge": "InputOption.OptionBadge",
+            "icon_ref": "IconReference",
             "sheet_blocks": "ContentBlock",
         ],
     ]
@@ -520,6 +523,8 @@ enum BlockKeyTypes {
     static let fieldConfigKeyClasses: [String: [String: String]] = [
         "*": [
             "agreement_text": "string",
+            "answer_field": "string",
+            "answer_value": "string",
             "aspect_ratio": "string",
             "audio_url": "string",
             "background_extent": "number",
@@ -636,6 +641,8 @@ enum BlockKeyTypes {
             "min_value": "number",
             "multi_select": "bool",
             "option_accessory": "string",
+            "option_icon_disc_color": "string",
+            "option_icon_size": "number",
             "option_image_position": "string",
             "option_image_size": "number",
             "option_set_version": "number",
@@ -660,6 +667,8 @@ enum BlockKeyTypes {
             "place_title": "string",
             "preset_colors": "any",
             "progress_label_color": "string",
+            "radio_border_color": "string",
+            "radio_shape": "string",
             "route_casing_color": "string",
             "route_color": "string",
             "route_show": "bool",
@@ -686,6 +695,7 @@ enum BlockKeyTypes {
             "tail_width": "number",
             "text_alignment": "string",
             "text_color": "string",
+            "text_transform": "string",
             "time_format": "string",
             "time_text_size": "number",
             "timer_variant": "string",
