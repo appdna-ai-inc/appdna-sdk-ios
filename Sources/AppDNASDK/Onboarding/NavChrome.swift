@@ -449,3 +449,28 @@ enum PageDotWidth {
         return w
     }
 }
+
+/// Where the chrome rows end, in global space.
+struct HeaderBandBottomKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/**
+ The header band, painted in the full-bleed background layer: from that layer's top edge (the screen's, behind the
+ status bar) down to `bottom`, the global y where the chrome rows end. Read against the layer's own global top, so a
+ host that does not start at the screen's top still gets a band that ends exactly under the chrome.
+ */
+struct HeaderBandFill: View {
+    let color: Color
+    let bottom: CGFloat
+
+    var body: some View {
+        GeometryReader { g in
+            color
+                .frame(width: g.size.width, height: max(0, bottom - g.frame(in: .global).minY))
+                .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .allowsHitTesting(false)
+    }
+}

@@ -70,6 +70,8 @@ struct OnboardingFlowHost: View {
     @State private var isInitialLoading = true
     // Dynamic color flash on step-advance (the progress fill briefly animates to flash_color).
     @State private var progressFlashing = false
+    /// Where the chrome rows end, in global space: the header band is filled from the screen's top edge to here.
+    @State private var headerBandBottom: CGFloat = 0
     /**
      The flow's celebration, armed by the renderer because the renderer is the only thing
      that knows when a step appeared or completed.
@@ -155,12 +157,15 @@ struct OnboardingFlowHost: View {
                 progressBar
             }
             }
-            // a band from the screen's top edge (behind the status bar) to just below the chrome rows.
+            // A band from the screen's top edge (behind the status bar) to just below the chrome rows. The chrome rows
+            // report where they end (in global space); the band itself is painted in the full-bleed background layer
+            // (`HeaderBandFill`), because a background of the chrome rows did not reach behind the status bar: on a
+            // phone-shaped host the band started at the status bar's foot and left a white strip above it.
             .padding(.bottom, currentPresentation.headerBand?.bottomPadding ?? 0)
             .background(
-                (currentPresentation.headerBand.map { Color(hex: $0.color) } ?? Color.clear)
-                    .ignoresSafeArea(edges: .top)
-                    .allowsHitTesting(false)
+                GeometryReader { g in
+                    Color.clear.preference(key: HeaderBandBottomKey.self, value: g.frame(in: .global).maxY)
+                }
             )
 
             // Step content — fills remaining space
@@ -341,8 +346,14 @@ struct OnboardingFlowHost: View {
         // or, on a page-sheet step, on a rounded card over the backdrop (`PageSheetFrame`).
         .modifier(PageSheetFrame(
             sheet: StepPresentation.resolve(settings: flow.settings, step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil).pageSheet,
-            background: stepFullScreenBackground
+            background: ZStack(alignment: .top) {
+                stepFullScreenBackground
+                if let band = currentPresentation.headerBand {
+                    HeaderBandFill(color: Color(hex: band.color), bottom: headerBandBottom)
+                }
+            }
         ))
+        .onPreferenceChange(HeaderBandBottomKey.self) { headerBandBottom = $0 }
         // Universal tap-to-dismiss keyboard. Taps are bubble-up in SwiftUI:
         // buttons, text fields, and list rows consume their own taps, so this
         // root-level handler only fires for taps on empty areas (progress bar
