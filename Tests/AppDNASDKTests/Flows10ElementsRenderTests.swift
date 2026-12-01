@@ -100,14 +100,14 @@ final class Flows10ElementsRenderTests: XCTestCase {
     }
 
     func testAHeadingTextGradientRunsLeftToRightOverTheWords() throws {
-        let n = try gradientCounts(#"{ "font_size": 48, "font_weight": 800, "alignment": "center", "text_gradient": { "type": "linear", "angle": 90, "stops": [ { "color": "#FF0000", "position": 0 }, { "color": "#0000FF", "position": 100 } ] } }"#)
+        let n = try gradientCounts(##"{ "font_size": 48, "font_weight": 800, "alignment": "center", "text_gradient": { "type": "linear", "angle": 90, "stops": [ { "color": "#FF0000", "position": 0 }, { "color": "#0000FF", "position": 100 } ] } }"##)
         print("[text-gradient] ios counts=\(n)")
         XCTAssertGreaterThan(n[0], 200, "no red on the left: \(n)")
         XCTAssertGreaterThan(n[3], 200, "no blue on the right: \(n)")
         XCTAssertLessThan(n[1], n[0] / 4)
         XCTAssertLessThan(n[2], n[3] / 4)
         // CONTROL: the same heading in flat black has neither colour (the harness can tell).
-        XCTAssertEqual(try gradientCounts(#"{ "font_size": 48, "font_weight": 800, "color": "#000000" }"#).reduce(0, +), 0)
+        XCTAssertEqual(try gradientCounts(##"{ "font_size": 48, "font_weight": 800, "color": "#000000" }"##).reduce(0, +), 0)
     }
 
     // flows10 #2600 — an image block's gradient scrim. The photo URL does not resolve on the test host, so the drawn

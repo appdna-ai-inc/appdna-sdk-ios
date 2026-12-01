@@ -42,7 +42,7 @@ final class FlowsChromeRenderTests: XCTestCase {
     // MARK: chrome
 
     func testBackDiscDrawsAndAbsentKeysDrawNone() throws {
-        let withDisc = try flow(#"{"back_button_style":{"background_color":"#FF0000","label":"Back"}}"#)
+        let withDisc = try flow(##"{"back_button_style":{"background_color":"#FF0000","label":"Back"}}"##)
         let plain = try flow("{}")
         func face(_ f: OnboardingFlowConfig) -> some View {
             NavBackFace(chrome: NavChrome.resolve(settings: f.settings, step: f.steps.first, stepIndex: 0, totalSteps: 1),
@@ -72,7 +72,7 @@ final class FlowsChromeRenderTests: XCTestCase {
 
     func testTheConfigCacheKeepsTheChromeKeys() throws {
         let f = try flow(
-            #"{"progress_placement":"nav_row","progress_height":16,"nav_logo_url":"https://example.com/l.png","nav_logo_height":30,"back_button_style":{"label":"Back","background_color":"#EEEEEE"},"nav_accessory":{"type":"pill","text":"EN"}}"#,
+            ##"{"progress_placement":"nav_row","progress_height":16,"nav_logo_url":"https://example.com/l.png","nav_logo_height":30,"back_button_style":{"label":"Back","background_color":"#EEEEEE"},"nav_accessory":{"type":"pill","text":"EN"}}"##,
             steps: #"[{"id":"a","type":"info","layout":{"nav_accessory":{"type":"skip"}}}]"#
         )
         let again = try JSONDecoder().decode(OnboardingFlowConfig.self, from: JSONEncoder().encode(f))
@@ -94,7 +94,7 @@ final class FlowsChromeRenderTests: XCTestCase {
 
     func testCalendarInkDrawsOnALightStep() throws {
         let size = CGSize(width: 393, height: 420)
-        let inked = try pixels(calendar(#"{"month_label":"August 2025","days_in_month":31,"start_offset":5,"day_color":"#1F1F1F","weekday_color":"#1F1F1F","month_label_color":"#1F1F1F"}"#), size: size, match: darkPx)
+        let inked = try pixels(calendar(##"{"month_label":"August 2025","days_in_month":31,"start_offset":5,"day_color":"#1F1F1F","weekday_color":"#1F1F1F","month_label_color":"#1F1F1F"}"##), size: size, match: darkPx)
         let shipped = try pixels(calendar(#"{"month_label":"August 2025","days_in_month":31,"start_offset":5}"#), size: size, match: darkPx)
         XCTAssertGreaterThan(inked, shipped + 1000, "authored ink must draw the calendar on white (the shipped ink is white)")
     }
@@ -113,7 +113,7 @@ final class FlowsChromeRenderTests: XCTestCase {
 
     func testToggleLabelWeightDraws() throws {
         func toggle(_ weight: String) throws -> some View {
-            let blocks = try JSONDecoder().decode([ContentBlock].self, from: Data(#"[{"id":"t","type":"input_toggle","field_id":"r","field_label":"WWWWWWWWWW","field_style":{"label_font_size":20,"label_font_weight":"\#(weight)","label_color":"#000000"}}]"#.utf8))
+            let blocks = try JSONDecoder().decode([ContentBlock].self, from: Data(##"[{"id":"t","type":"input_toggle","field_id":"r","field_label":"WWWWWWWWWW","field_style":{"label_font_size":20,"label_font_weight":"\##(weight)","label_color":"#000000"}}]"##.utf8))
             return ContentBlockRendererView(blocks: blocks, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
                 .padding(16).frame(width: 393, height: 80).background(Color.white)
                 .environment(\.googleAttributionBackdrop, .plain(hex: "#FFFFFF"))
@@ -154,8 +154,8 @@ final class FlowsChromeRenderTests: XCTestCase {
 
     func testTitleIconAndBandResolveAndPersist() throws {
         let f = try flow(
-            #"{"nav_title":{"text":"Step {current}","font_weight":"bold"},"nav_accessory":{"type":"icon","border_color":"#111111"},"header_band":{"color":"#EEEEEE"}}"#,
-            steps: #"[{"id":"a","type":"info","config":{}},{"id":"b","type":"info","layout":{"nav_title":{"text":""},"header_band":{"hidden":true},"page_sheet":{"backdrop_color":"#F5A623"}}}]"#
+            ##"{"nav_title":{"text":"Step {current}","font_weight":"bold"},"nav_accessory":{"type":"icon","border_color":"#111111"},"header_band":{"color":"#EEEEEE"}}"##,
+            steps: ##"[{"id":"a","type":"info","config":{}},{"id":"b","type":"info","layout":{"nav_title":{"text":""},"header_band":{"hidden":true},"page_sheet":{"backdrop_color":"#F5A623"}}}]"##
         )
         let again = try JSONDecoder().decode(OnboardingFlowConfig.self, from: JSONEncoder().encode(f))
         for g in [f, again] {
