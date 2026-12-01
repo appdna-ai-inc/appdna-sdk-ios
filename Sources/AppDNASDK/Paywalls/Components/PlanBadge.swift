@@ -182,19 +182,4 @@ private struct RibbonBadgeShape: Shape {
 }
 
 
-/// a rectangle with only its TOP corners rounded: the plan card's `top_banner` badge strip.
-struct TopRoundedRectangle: Shape {
-    var radius: CGFloat
-    func path(in rect: CGRect) -> Path {
-        let r = min(radius, rect.height, rect.width / 2)
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
-        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
-        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .degrees(270), endAngle: .degrees(0), clockwise: false)
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        p.closeSubpath()
-        return p
-    }
-}
+// The banner strip clips with the shared `TopRoundedRectangle` (Core/SurfacePresentation.swift).
