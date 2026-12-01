@@ -104,6 +104,7 @@ extension SharedFixtureTests {
         case "resolve_calendar_month": runCalendarMonth(f, h)
         case "resolve_toggle_label_style": runToggleLabelStyle(f, h)
         case "resolve_step_presentation": runStepPresentation(f, h)
+        case "resolve_page_dot_widths": runPageDotWidths(f, h)
         case "resolve_guarantee_icon": runGuaranteeIcon(f, h)
         case "resolve_icon_name": runIconName(f, h)
         case "resolve_warning_banner_chrome": runWarningBannerChrome(f, h)
@@ -1319,6 +1320,30 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] a flow did not decode: \(error)")
                 return NSNull()
             }
+        }
+    }
+
+    // MARK: resolve_page_dot_widths
+
+    /// Each page_indicator block through the REAL `ContentBlock` decoder, then the REAL `PageDotWidth` per dot.
+    private func runPageDotWidths(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_page_dot_widths needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let dict = c.objectValue?["block"]?.foundation as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: dict),
+                  let b = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] a block did not decode")
+                return NSNull()
+            }
+            return (0..<(b.dot_count ?? 0)).map { d -> String in
+                let w = PageDotWidth.width(isActive: d == b.active_index, dotSize: CGFloat(b.dot_size ?? 8),
+                                           activeWidth: b.active_dot_width.map { CGFloat($0) },
+                                           inactiveWidth: b.inactive_dot_width.map { CGFloat($0) })
+                return Double(w).rounded() == Double(w) ? String(Int(w)) : String(Double(w))
+            }.joined(separator: ",")
         }
     }
 

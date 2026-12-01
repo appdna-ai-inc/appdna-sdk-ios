@@ -170,6 +170,7 @@ enum BlockKeyTypes {
             "image_shape": "string",
             "image_url": "string",
             "inactive_color": "string",
+            "inactive_dot_width": "number",
             "inactive_rating_color": "string",
             "inline_playback": "bool",
             "inputs": "object",
