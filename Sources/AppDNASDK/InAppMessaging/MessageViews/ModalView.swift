@@ -171,7 +171,7 @@ struct ModalView: View {
         }
         .background(Color(hex: content.background_color ?? "#FFFFFF"))
         .clipShape(RoundedRectangle(cornerRadius: CGFloat(content.corner_radius ?? 16), style: .continuous))
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: content.closeButtonAlignment) {
             SurfaceCloseButton(tokens: content.chrome, ink: ink, overHero: hasHero,
                                plain: content.closeButtonIsPlain, action: onDismiss)
                 .padding(6)

@@ -63,6 +63,7 @@ extension SharedFixtureTests {
         case "resolve_ruler_slider": runRulerSlider(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
         case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
+        case "resolve_message_close_button_position": runMessageCloseButtonPosition(f, h)
         case "resolve_survey_pages": runSurveyPages(f, h)
         case "resolve_inline_rich_text": runInlineRichText(f, h)
         case "resolve_surface_presentation": runSurfacePresentation(f, h)
@@ -628,6 +629,21 @@ extension SharedFixtureTests {
         }
     }
 
+
+    // MARK: resolve_message_close_button_position
+
+    /** A message's close-control corner through the REAL MessageConfig decode and `closeButtonAlignment`. */
+    private func runMessageCloseButtonPosition(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] needs action.cases"); return }
+        h.state["results"] = cases.map { c -> Any in
+            guard let content = c.objectValue?["content"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: ["name": "m", "message_type": "modal", "content": content, "trigger_rules": ["event": "e"]]),
+                  let config = try? JSONDecoder().decode(MessageConfig.self, from: data), let mc = config.content else {
+                XCTFail("[\(f.id)] did not decode"); return ""
+            }
+            return mc.closeButtonAlignment == .topLeading ? "leading" : "trailing"
+        }
+    }
 
     // MARK: resolve_comparison_table_block
 
