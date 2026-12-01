@@ -6,6 +6,13 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A `button` can carry an icon from an icon library (`field_config.button_icon`, before or after the label with `button_icon_position`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A chunky "3D" bottom edge under a button and under stacked select option cards (`border_bottom_width`, `border_bottom_color`, `selected_border_bottom_color`).
+- A speech bubble's tail can sit on its leading side (`bubble_tail: "leading"`), with a border (`bubble_border_width`, `bubble_border_color`), text size and weight (`bubble_font_size`, `bubble_font_weight`), and `[word](color:HEX)` colour runs.
+- An image can reach both side edges of the screen (`field_config.bleed_sides`).
+- A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
+
 ### Fixed
 - The paywall close button no longer covers the first section when that section is not a header or a hero image
   (for example the plans first, on a sheet): the content starts below it.

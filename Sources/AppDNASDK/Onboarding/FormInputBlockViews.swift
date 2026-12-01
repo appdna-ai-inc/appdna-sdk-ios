@@ -1754,6 +1754,11 @@ struct FormInputSelectBlock: View {
         let showItemSeparators = (cfg?["show_item_separators"]?.value as? Bool) == true
         let separatorCol = (cfg?["separator_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: "#D1D5DB")
         let separatorThickness = CGFloat((cfgDouble(cfg?["separator_thickness"])) ?? 1)
+        let chunkyCfg = cfg?.mapValues { $0.value }
+        let chunkyOption: (Bool) -> ChunkyEdge.Resolved? = { ChunkyEdge.option(chunkyCfg, selected: $0) }
+        // A trailing image flush with the card, and a trailing chevron (`OptionRowLook`). Absent: the row as it was.
+        let rowLook = OptionRowLook.resolve(chunkyCfg)
+        let flushW = CGFloat(rowLook.flushImageWidth)
 
         // Select v2 — resolve the option font family once (falls back to the system font when
         // the family isn't natively available). Applied to title/subtitle/leading/trailing.
@@ -1821,7 +1826,7 @@ struct FormInputSelectBlock: View {
                         // Image with optional overlay circle — swaps between
                         // selected/unselected variants when the option defines
                         // them, otherwise falls back to the default image_url.
-                        if let imgUrl = option.resolvedImageURL(isSelected: isSelected), let url = URL(string: imgUrl) {
+                        if !rowLook.trailingFlushImage, let imgUrl = option.resolvedImageURL(isSelected: isSelected), let url = URL(string: imgUrl) {
                             imageWithOverlay(url: url, option: option, isSelected: isSelected, size: stackedImageSize, imageScale: optionImageScale)
                         }
                         if let icon = option.icon, !icon.isEmpty {
@@ -1877,8 +1882,16 @@ struct FormInputSelectBlock: View {
                         if showRadio && !radioOnLeft {
                             radioIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill)
                         }
+                        if rowLook.chevron {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(optTitleColor)
+                                .accessibilityIdentifier("option.\(oi).chevron")
+                        }
                     }
                     .padding(12)
+                    // Room for the flush trailing image, which is drawn over the card below.
+                    .padding(.trailing, rowLook.trailingFlushImage && option.resolvedImageURL(isSelected: isSelected) != nil ? flushW : 0)
                     .frame(maxWidth: .infinity, minHeight: optionHeight, alignment: .leading)
                     .background {
                         ZStack {
@@ -1897,6 +1910,32 @@ struct FormInputSelectBlock: View {
                             }
                         }
                     }
+                    // A chunky "3D" bottom edge under the card (`border_bottom_width`, `border_bottom_color`,
+                    // `selected_border_bottom_color`), in the card's own border colour unless authored. Absent: untouched.
+                    // The trailing flush image: the row's full height, `flushW` wide, cropped, inside the card's shape.
+                    .overlay {
+                        if rowLook.trailingFlushImage, let imgUrl = option.resolvedImageURL(isSelected: isSelected), let url = URL(string: imgUrl) {
+                            HStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                BundledAsyncImage(url: url) { image in
+                                    image.resizable().aspectRatio(contentMode: .fill)
+                                } placeholder: {
+                                    Color.gray.opacity(0.15)
+                                }
+                                .frame(width: flushW)
+                                .frame(maxHeight: .infinity)
+                                .clipped()
+                                .accessibilityIdentifier("option.\(oi).image")
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: cornerR))
+                            .allowsHitTesting(false)
+                        }
+                    }
+                    .chunkyBottomEdge(
+                        chunkyOption(isSelected)?.width,
+                        color: chunkyOption(isSelected)?.color.map { Color(hex: $0) } ?? (isSelected ? optBorderCol : optUnselBorderCol),
+                        cornerRadius: cornerR
+                    )
                     // selection_animation glow: accent halo on the selected option (static
                     // glow now; pulse/sparkle motion is a future dynamic layer). Parity with Android.
                     .shadow(color: isSelected && selectionAnimation != "none" ? fillCol.opacity(0.4) : .clear,

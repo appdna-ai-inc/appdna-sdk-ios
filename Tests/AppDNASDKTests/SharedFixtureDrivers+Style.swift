@@ -51,6 +51,7 @@ extension SharedFixtureTests {
         case "resolve_select_advance_confirm": runSelectAdvanceConfirm(f, h)
         case "resolve_cta_dependencies": runCtaDependencies(f, h)
         case "resolve_block_bleed": runBlockBleed(f, h)
+        case "resolve_block_look": runBlockLook(f, h)
         case "resolve_auto_advance_indicator": runAutoAdvanceIndicator(f, h)
         case "resolve_animated_image": runAnimatedImage(f, h)
         case "resolve_social_proof_variants": runSocialProofVariants(f, h)
@@ -1742,6 +1743,65 @@ extension SharedFixtureTests {
                 stepInset: num("step_inset"), edgeTop: num("edge_top"), edgeBottom: num("edge_bottom")
             )
             return [r.top, r.right, r.bottom, r.left]
+        }
+    }
+
+    // MARK: resolve_block_look
+
+    /// flows10 block looks (`BlockLooks.swift`), each through the REAL `ContentBlock` decode of a block of the case's
+    /// `block_type` carrying the case's `field_config`, and the real resolver for the case's `look`.
+    private func runBlockLook(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_block_look needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let look = v["look"] as? String,
+                  let fc = v["field_config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: [
+                      "id": "look", "type": (v["block_type"] as? String) ?? "button", "field_config": fc,
+                      "text": (v["text"] as? String) ?? "",
+                  ]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let cfg = block.field_config?.mapValues { $0.value }
+            switch look {
+            case "button_icon":
+                guard let r = ButtonIconLook.resolve(cfg) else { return ["present": false] }
+                return [
+                    "present": true, "library": r.library, "name": r.name, "color": r.color ?? "label",
+                    "size": r.size, "position": r.trailing ? "trailing" : "leading",
+                ] as [String: Any]
+            case "chunky_edge_button", "chunky_edge_option":
+                let r = look == "chunky_edge_button"
+                    ? ChunkyEdge.button(cfg, fillHex: (v["fill"] as? String) ?? "")
+                    : ChunkyEdge.option(cfg, selected: (v["selected"] as? Bool) == true)
+                guard let r else { return ["present": false] }
+                return ["present": true, "width": r.width, "color": r.color ?? "border"] as [String: Any]
+            case "speech_bubble":
+                let r = SpeechBubbleLook.resolve(cfg)
+                return [
+                    "tail": r.tail, "tail_width": r.tailWidth, "tail_length": r.tailLength,
+                    "border_width": r.borderWidth, "border_color": r.borderColor,
+                    "font_size": r.fontSize, "font_weight": r.fontWeight,
+                    "color_runs": HeadingColorRuns.has(block.text ?? ""),
+                ] as [String: Any]
+            case "image_bleed":
+                let r = BlockFullBleed.resolve(
+                    fieldConfig: ImageBleed.blockBleedConfig(type: block.type.rawValue, cfg),
+                    stepInset: (v["step_inset"] as? NSNumber)?.doubleValue ?? 0, edgeTop: 0, edgeBottom: 0
+                )
+                return ["sides": ImageBleed.sides(cfg), "left": r.left, "right": r.right] as [String: Any]
+            case "option_row":
+                let r = OptionRowLook.resolve(cfg)
+                return ["trailing_flush_image": r.trailingFlushImage, "flush_image_width": r.flushImageWidth, "chevron": r.chevron] as [String: Any]
+            default:
+                XCTFail("[\(f.id)] unknown look \(look)")
+                return NSNull()
+            }
         }
     }
 

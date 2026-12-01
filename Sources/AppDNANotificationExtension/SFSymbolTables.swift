@@ -28,6 +28,8 @@ import Foundation
         "map-pin": "mappin.circle.fill",
         "navigation": "location.fill",
         "arrow-right": "arrow.right",
+        "circle-arrow-right": "arrow.right.circle.fill",
+        "arrow-right-circle": "arrow.right.circle.fill",
         "arrow-left": "arrow.left",
         "arrow-up": "arrow.up",
         "arrow-down": "arrow.down",
