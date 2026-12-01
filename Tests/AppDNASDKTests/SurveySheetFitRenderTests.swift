@@ -61,8 +61,8 @@ final class SurveySheetFitRenderTests: XCTestCase {
 
         let fit = Hosted(SurveyContainerView(config: cfg, completion: { _ in }).environment(\.colorScheme, .dark), height: fitted)
         defer { fit.close() }
-        // The CTA by its identifier (its label reads "Next" or the a11y "Next question").
-        for label in ["Option number 1", "Option number 4", "survey.next"] {
+        // The CTA by its label. The config has ONE question, so its CTA reads "Submit", not "Next" (the harness reads labels).
+        for label in ["Option number 1", "Option number 4", "Submit"] {
             let f = try XCTUnwrap(fit.frame(label), "\(label) is drawn: \(fit.labels())")
             XCTAssertLessThanOrEqual(f.maxY, fitted + 0.5, "\(label) is inside the fitted sheet (\(f) in \(fitted))")
         }
@@ -71,8 +71,12 @@ final class SurveySheetFitRenderTests: XCTestCase {
         let medium = (852 - 60) * 0.5
         let old = Hosted(SurveyContainerView(config: cfg, completion: { _ in }).environment(\.colorScheme, .dark), height: medium)
         defer { old.close() }
-        let last = try XCTUnwrap(old.frame("Option number 4"))
-        XCTAssertGreaterThan(last.maxY, medium, "control: at the old medium height the last option is cut (\(last) in \(medium))")
+        // Cut either way: drawn past the sheet's edge, or clipped out of the drawn tree altogether.
+        if let last = old.frame("Option number 4") {
+            XCTAssertGreaterThan(last.maxY, medium, "control: at the old medium height the last option is cut (\(last) in \(medium))")
+        }
+        XCTAssertTrue(old.frame("Option number 4") == nil || old.frame("Option number 4")!.maxY > medium,
+                      "control: at the old medium height the last option is not shown whole")
     }
 
     func testSubmitShowsAThankYouBeforeCompleting() throws {
