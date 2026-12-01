@@ -209,6 +209,16 @@ extension SharedFixtureTests {
             let r = PostPurchaseFailureConfig.effective(authored: authored, errorType: o["error_type"]?.stringValue ?? "")
             return r.map { $0.action as Any } ?? NSNull()
         }
+        // #2177 — and the message each case shows (nil = the default / the authored one, unchanged).
+        h.state["messages"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let authored = o["authored"]?.objectValue.map {
+                PostPurchaseFailureConfig(action: $0["action"]?.stringValue ?? "", message: $0["message"]?.stringValue,
+                                          retry_text: $0["retry_text"]?.stringValue, allow_dismiss: nil)
+            }
+            let r = PostPurchaseFailureConfig.effective(authored: authored, errorType: o["error_type"]?.stringValue ?? "")
+            return (r?.message).map { $0 as Any } ?? NSNull()
+        }
     }
 
     // resolve_post_purchase_success_absent REAL: `PostPurchaseSuccessPlan.absentOnSuccess`, the plan `PaywallManager`

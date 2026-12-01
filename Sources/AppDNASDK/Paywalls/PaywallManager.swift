@@ -125,6 +125,17 @@ final class PaywallManager {
     /// Consulted at present-time for a running paywall
     /// experiment targeting the entity being shown.
     private let experimentManager: ExperimentManager?
+    /// #2222 — paywall id → the experiment its on-screen config was served from (a treatment), read by a purchase.
+    private var servedExperiments: [String: String] = [:]
+    private let servedExperimentsLock = NSLock()
+    private func recordServedExperiment(_ paywallId: String, _ experimentId: String?) {
+        servedExperimentsLock.lock(); defer { servedExperimentsLock.unlock() }
+        servedExperiments[paywallId] = experimentId
+    }
+    func servedExperiment(_ paywallId: String) -> String? {
+        servedExperimentsLock.lock(); defer { servedExperimentsLock.unlock() }
+        return servedExperiments[paywallId]
+    }
 
     init(
         remoteConfigManager: RemoteConfigManager,
@@ -220,12 +231,17 @@ final class PaywallManager {
         // carry the same keys, so a conversion is credited to the content that sold it (D4).
         let contentStamp = ContentStamp.props(for: activeConfig)
         var config = activeConfig
-        if let experimentManager,
-           case let .renderTreatment(_, _, payload) = experimentManager.resolveSurfacePresentation(surfaceType: "paywall", entityId: id),
+        // ONE decision (it may record an exposure): the treatment to render, and #2222 the experiment it came from,
+        // which the purchase's verification carries.
+        let presentation = experimentManager?.resolveSurfacePresentation(surfaceType: "paywall", entityId: id)
+        var servedExperimentId: String?
+        if case let .renderTreatment(experimentId, _, payload)? = presentation,
            let treatment = remoteConfigManager.decodePaywallPayload(payload) {
             Log.info("Paywall \(id) rendering experiment treatment variant")
             config = treatment
+            servedExperimentId = experimentId
         }
+        recordServedExperiment(id, servedExperimentId)
 
         // Track view event. `customData` is merged in here — this is its
         // only consumer, and a parameter with no consumer is a parameter that does nothing.
@@ -563,6 +579,10 @@ final class PaywallManager {
                 let token = AppAccountTokenResolver.tokenForCurrentUser()
                 // The owner map, BEFORE the StoreKit call, whatever the outcome.
                 PurchaseOwnerMap.recordBeforePurchase(token: token)
+                // #2222 — the verification of this purchase carries the paywall (and the experiment it was served
+                // from), so the server's subscription row is attributed, as on Android.
+                PurchaseAttribution.record(productId: plan.productId ?? "", paywallId: paywallId,
+                                           experimentId: self.servedExperiment(paywallId))
                 let result = try await bridge.purchase(
                     productId: plan.productId ?? "",
                     appAccountToken: token

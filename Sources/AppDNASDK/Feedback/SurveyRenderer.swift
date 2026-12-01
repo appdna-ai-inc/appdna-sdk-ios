@@ -443,6 +443,11 @@ struct SurveyContainerView: View {
             // clear and a full-screen presentation leaves nothing behind it. A landscape phone's
             // notch side had the same gap. The content still stays inside the safe area.
             .background(backgroundView.ignoresSafeArea(.container, edges: [.bottom, .horizontal]))
+            // #2376 — and the TOP safe area takes the survey's SOLID surface colour (a gradient's first stop), behind the
+            // background above: the gradient still never runs under the status bar, but the strip is the survey's colour,
+            // not the black a clear hosting view leaves on a full-screen presentation. A sheet does not touch the top safe
+            // area, so it is unchanged.
+            .background(Color(hex: surfaceHex).ignoresSafeArea(.container, edges: .top))
             .applyBlurBackdrop(theme?.blur_backdrop)
             .tint(accentColor)
             .environment(\.surveyChrome, chrome)

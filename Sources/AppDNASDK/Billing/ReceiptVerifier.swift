@@ -172,13 +172,17 @@ final class ReceiptVerifier {
         signedTransaction: String,
         productType: String?,
         billingOwner: String,
-        appUserId: String?
+        appUserId: String?,
+        paywallId: String? = nil,
+        experimentId: String? = nil
     ) async throws -> VerifiedPurchase {
         let body = Self.verifyBody(
             signedTransaction: signedTransaction,
             productType: productType,
             billingOwner: billingOwner,
-            appUserId: appUserId
+            appUserId: appUserId,
+            paywallId: paywallId,
+            experimentId: experimentId
         )
         let data = try await send(.verifyReceipt(body: body))
         do {
