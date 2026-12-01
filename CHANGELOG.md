@@ -27,6 +27,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   verification, as Android does, so the subscription is attributed to the paywall.
 
 ### Added
+- **Survey question placement**: a question that fits starts at the top under a header bar or the progress bar (it is still centred when neither is drawn), and `image_position: "trailing"` draws a question's image as a 56pt rounded thumbnail beside its title instead of above it. See [Surveys](https://docs.appdna.ai/sdks/ios/surveys#rich-media).
 - An in-app message's close control can sit top-left (`content.close_button_position: leading`). See [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages#close-button-corner).
 - **Survey info text, selection limits and a header bar**. A question of `type: "info"` draws static content (heading, paragraph, optional icon or image) that takes no answer and can share a screen with questions; `choice_config.max_selections` caps a `multi_choice` and draws an `n/max` counter (with an optional `selection_caption`) beside the CTA; `appearance.header_title` / `header_back` draw a header bar (Back, title, ✕). See [Surveys](https://docs.appdna.ai/sdks/ios/surveys#info-text-selection-limits-and-a-header-bar).
 - **Paywall looks**: a plan badge as a full-width strip across the top of its card (`badge_position: top-banner`), a

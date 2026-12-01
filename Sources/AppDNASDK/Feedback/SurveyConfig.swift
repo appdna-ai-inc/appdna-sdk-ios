@@ -108,12 +108,18 @@ public struct SurveyQuestion: Codable {
     private let scale_config: LikertConfig?
     // Question-level image
     public let image_url: String?
+    /// where the question image sits: `top` (above the question, the default) or `trailing` (a small rounded
+    /// thumbnail beside the question title). Read it through `imagePosition`.
+    @LenientScalar public var image_position: String?
     /// an `info` item's icon (drawn above its heading). Lenient: a malformed icon costs only the icon.
     @LenientScalar public var icon: IconReference?
 
     /// an `info` item: static content (heading = `text`, paragraph = `subtitle`, optional icon / image) that
     /// can share a screen with questions. It has no answer, is never required, and is skipped by every answer check.
     public var isInfo: Bool { (type ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "info" }
+
+    /// Where the question image is drawn (`SurveyQuestionImagePosition`).
+    public var imagePosition: SurveyQuestionImagePosition { .resolve(image_position) }
 
     /// The selection limit of a multi_choice question: nil = no limit.
     public var maxSelections: Int? { SurveySelectionLimit.resolve(choice_config?.max_selections) }
@@ -151,7 +157,8 @@ public struct SurveyQuestion: Codable {
         page: Double? = nil,
         max_selections: Double? = nil,
         selection_caption: String? = nil,
-        icon: IconReference? = nil
+        icon: IconReference? = nil,
+        image_position: String? = nil
     ) {
         self.id = id; self.type = type; self.text = text; self.required = required
         self.subtitle = subtitle
@@ -165,6 +172,7 @@ public struct SurveyQuestion: Codable {
         self._icon = LenientScalar(wrappedValue: icon)
         self.emoji_config = emoji_config; self.free_text_config = free_text_config
         self.image_url = image_url
+        self._image_position = LenientScalar(wrappedValue: image_position)
         /*
          The interpolated copy carries the RESOLVED config, so a question authored under the legacy
          `scale_config` keeps its anchor labels through interpolation. Setting the alias to nil here
@@ -177,8 +185,32 @@ public struct SurveyQuestion: Codable {
         case id, type, text, subtitle, required, show_if, page
         case nps_config, csat_config, rating_config, choice_config
         case _options = "options"
-        case emoji_config, free_text_config, image_url, icon
+        case emoji_config, free_text_config, image_url, icon, image_position
         case likert_config, scale_config
+    }
+}
+
+/// Where a survey question's image is drawn: `trailing` (trimmed, any case) puts it beside the question title as a
+/// small rounded thumbnail; anything else, absent included, draws it above the question. Shared fixture
+/// `dto_parsing/survey_question_image_position` (Android `SurveyQuestionImagePosition`, console `survey-question-layout.ts`).
+public enum SurveyQuestionImagePosition: String {
+    case top, trailing
+    public static func resolve(_ raw: String?) -> SurveyQuestionImagePosition {
+        raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "trailing" ? .trailing : .top
+    }
+    /// The thumbnail's side, in points.
+    public static let thumbnailSize: CGFloat = 56
+}
+
+/// Where a question that FITS sits in the room above the navigation: at the TOP when a header bar or the progress
+/// bar is drawn (the quiz pattern: the question starts under the bar), else vertically CENTRED. A question taller
+/// than the room scrolls either way. Shared fixture `dto_parsing/survey_question_alignment` (Android
+/// `SurveyQuestionAlignment`, console `survey-question-layout.ts`).
+public enum SurveyQuestionAlignment: String {
+    case top, center
+    public static func resolve(headerTitle: String?, showProgress: Bool?) -> SurveyQuestionAlignment {
+        let header = !(headerTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        return header || (showProgress ?? false) ? .top : .center
     }
 }
 

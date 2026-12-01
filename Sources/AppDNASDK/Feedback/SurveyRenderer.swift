@@ -236,8 +236,8 @@ struct SurveyContainerView: View {
     @ViewBuilder
     private func questionBlock(_ question: SurveyQuestion) -> some View {
         VStack(spacing: 16) {
-            // Question-level image
-            if let imageUrl = question.image_url {
+            // Question-level image (above the question; `trailing` draws it beside the title instead)
+            if let imageUrl = question.image_url, question.imagePosition == .top, !question.isInfo {  // an info item draws its own image
                 MediaImageView(url: imageUrl, maxHeight: 140, cornerRadius: 8)
                     .padding(.horizontal)
                     // No description can be authored for this image, so it is decorative: VoiceOver skips it (AuthoredImageAccessibility).
@@ -252,6 +252,8 @@ struct SurveyContainerView: View {
                 .font(themeFont)
                 .foregroundColor(textColor)
                 .multilineTextAlignment(themeTextAlignment)
+                // the title draws the image beside itself when the question asks for it (`SurveyQuestionTitle`).
+                .environment(\.surveyTitleThumbnailURL, question.imagePosition == .trailing ? question.image_url : nil)
         }
     }
 
@@ -279,13 +281,20 @@ struct SurveyContainerView: View {
     /// The last screen: its CTA is Submit.
     private var isLastPage: Bool { pageRange.upperBound >= visibleQuestions.count }
 
-    /// The question centred between two Spacers: the layout of every question that fits.
+    /// Where a question that fits sits: under a header / progress bar it starts at the top, else it is centred.
+    private var questionAlignment: SurveyQuestionAlignment {
+        .resolve(headerTitle: config.appearance?.headerTitle, showProgress: config.appearance?.show_progress)
+    }
+
+    /// The layout of every question that fits: centred between two Spacers, or at the top over one.
     private var centredQuestion: some View {
         VStack(spacing: 16) {
-            Spacer()
+            if questionAlignment == .center { Spacer() }
             questionArea
+                .padding(.top, questionAlignment == .top ? 8 : 0)
             Spacer()
         }
+        .accessibilityIdentifier("survey.question_area.\(questionAlignment.rawValue)")
     }
 
     /// The question on screen is answered by typing (its editor sizes and scrolls itself).
@@ -642,7 +651,9 @@ struct SurveyContainerView: View {
             // the selection limit, its caption and an info item's icon ride on the copy too.
             max_selections: question.choice_config?.max_selections,
             selection_caption: question.choice_config?.selection_caption.map { e.interpolate($0, context: ctx) },
-            icon: question.icon
+            icon: question.icon,
+            // where the image sits rides on the copy too, or a thumbnail beside the title would draw above it.
+            image_position: question.image_position
         )
     }
 
