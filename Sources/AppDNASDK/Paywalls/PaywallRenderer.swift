@@ -1083,7 +1083,12 @@ struct PaywallRenderer: View {
      `switch section.type` arm is attributed to that section by `check:authorability`, and the
      header has no `dismiss` field of its own.
      */
-    private var headerCloseInset: CGFloat { PaywallHeaderInset.resolve(config.dismiss) }
+    /// The close control's reserve for a header: only the FIRST section drawn in the body sits beside the close control.
+    private func headerCloseInset(for section: PaywallSection) -> CGFloat {
+        let first = orderedSections.first { $0.type != "cta" && $0.type != "sticky_footer" && !(bottomZoneIds.contains($0.id ?? "") && $0.zone == "bottom") }
+        let isFirst = first.map { $0.id == section.id && $0.type == section.type } ?? true
+        return PaywallHeaderInset.resolve(config.dismiss, isFirstSection: isFirst)
+    }
 
     /**
      The page's own background, so text nobody authored can be read against IT rather than
@@ -1120,7 +1125,7 @@ struct PaywallRenderer: View {
         switch section.type {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
-                                         closeInset: headerCloseInset)
+                                         closeInset: headerCloseInset(for: section))
                 .applyContainerStyle(section.style?.container))
         case "features":
             return AnyView(FeatureList(
@@ -3386,7 +3391,10 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
  */
 enum PaywallHeaderInset {
     /// The horizontal padding a centred header title needs on BOTH sides, in points.
-    static func resolve(_ dismiss: PaywallDismiss?) -> CGFloat {
+    /// `isFirstSection` false: the header sits below another section (a hero image, a chart), so the close control
+    /// floats over THAT section, not beside the title, and the title keeps the whole width.
+    static func resolve(_ dismiss: PaywallDismiss?, isFirstSection: Bool = true) -> CGFloat {
+        guard isFirstSection else { return 0 }
         let style = dismiss?.style ?? "x_button"
         let neverDismissable = !(dismiss?.isAllowed ?? true) && (dismiss?.delaySeconds ?? 0) <= 0
         let reservesTopCorner = !neverDismissable

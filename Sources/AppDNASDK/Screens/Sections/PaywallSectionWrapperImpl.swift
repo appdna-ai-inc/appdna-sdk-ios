@@ -47,7 +47,7 @@ enum PaywallSectionWrapperImpl {
 
         switch type {
         case "header":
-            HeaderSection(data: data, loc: nil, sectionStyle: nil)
+            HeaderSection(data: data, loc: nil, sectionStyle: nil, closeInset: 16)  // the 16pt side margin this path always had
         case "features":
             FeatureList(
                 features: data?.features ?? [],

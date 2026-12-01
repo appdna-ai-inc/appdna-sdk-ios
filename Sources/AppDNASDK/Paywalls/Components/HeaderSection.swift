@@ -108,7 +108,8 @@ struct HeaderSection: View {
             .applyElementStyle(elementStyle("subtitle"))
         }
         .padding(.top, 40)
-        .padding(.horizontal)
+        // Only the close control's footprint on each side, inside the page's own padding, as Android lays it out. An
+        // extra 16pt here narrowed every header by 32pt, so a large title wrapped a line earlier than on Android.
         .padding(.horizontal, closeInset)
     }
 }
