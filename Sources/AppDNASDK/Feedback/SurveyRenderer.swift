@@ -637,12 +637,12 @@ struct SurveyContainerView: View {
             subtitle: question.subtitle.map { e.interpolate($0, context: ctx) },
             // passed explicitly for the same reason: chips / grid would otherwise draw as rows.
             display_style: question.choice_config?.display_style,
+            // and the page, for the same reason (questionView only draws; grouping reads the decoded question).
+            page: question.page,
             // the selection limit, its caption and an info item's icon ride on the copy too.
             max_selections: question.choice_config?.max_selections,
             selection_caption: question.choice_config?.selection_caption.map { e.interpolate($0, context: ctx) },
-            icon: question.icon,
-            // and the page, for the same reason (questionView only draws; grouping reads the decoded question).
-            page: question.page
+            icon: question.icon
         )
     }
 
