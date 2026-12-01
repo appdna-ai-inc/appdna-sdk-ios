@@ -1451,6 +1451,9 @@ struct ContentBlockRendererView: View {
             }
             // Apply authored button_height (resize the button) instead of only intrinsic padding.
             .padding(.vertical, block.button_height == nil ? 14 : 0)
+            // An auto-width pill pads its label 20pt each side, as the console does (`px-5`). With none, the pill was
+            // exactly as wide as the label and its rounded corners clipped the first and last glyphs.
+            .padding(.horizontal, buttonFillsWidth(block.element_width) ? 0 : 20)
             // `element_width: "auto"` means "as wide as the label"; this was an
             // unconditional `.infinity`, so an auto-width button still spanned the row. `nil` here
             // means unconstrained, which is exactly the content width SwiftUI would pick anyway.

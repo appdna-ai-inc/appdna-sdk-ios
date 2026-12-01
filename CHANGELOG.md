@@ -14,6 +14,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- A button with `element_width: "auto"` pads its label 20pt on each side, so its rounded corners no longer clip the first and last letters.
 - A button's `style.font_size` / `font_weight` / `font_family` (and its own `font_size`) set its label; they were drawn as the default semibold body.
 - In a `row`, a child with `element_width: "auto"` or a fixed width keeps its own width under `row_child_fill`, so the text beside a small icon gets the rest of the row.
 - A linear loader with `show_percentage` no longer draws its small percentage when `loading_order` already draws the percentage headline.
