@@ -7,6 +7,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
+  settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
 - A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;
   it stayed where the finger had dragged it, half off the screen, neither closed nor open. A swipe down that ends
   normally still closes it.

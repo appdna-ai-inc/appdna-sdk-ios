@@ -705,10 +705,54 @@ final class SurveySheetFit {
         return min(ceil(needed), maximum)
     }
 
+    /// The height before the current one, and when the current one was taken: the flip damper's memory.
+    private var previousHeight: CGFloat?
+    private var changedAt: TimeInterval = 0
+    /// The latest report, applied once the reports go quiet.
+    private var latest: CGFloat?
+    private var pending: DispatchWorkItem?
+    /// How long the reports must be quiet before the sheet re-fits.
+    static let settle: TimeInterval = 0.2
+
+    /**
+     Whether a settled `needed` height should re-fit the sheet.
+
+     🔴 THE MEASUREMENT FEEDS BACK INTO WHAT IT MEASURES. The column the survey reports is laid out inside the sheet,
+     so re-fitting the sheet re-lays the column and reports again. Walked on a simulator: re-fitting synchronously,
+     inside the sheet's own layout pass, on every report made the second question's reports alternate and the loop
+     never yielded — the app froze at 100% CPU on "Next". So reports are SETTLED first (the latest one after a short
+     quiet period wins, which also drops the half-laid-out heights a question change reports on its way), the re-fit
+     runs outside the layout pass, and a settled height that only returns to the one the sheet just left, within half
+     a second of leaving it, is the loop and is ignored.
+     */
+    static func shouldRefit(needed: CGFloat, current: CGFloat?, previous: CGFloat?, secondsSinceChange: TimeInterval) -> Bool {
+        guard needed > 0, abs((current ?? 0) - needed) > 1 else { return false }
+        if let previous, abs(previous - needed) <= 1, secondsSinceChange < 0.5 { return false }
+        return true
+    }
+
     func update(_ needed: CGFloat) {
-        guard needed > 0, abs((height ?? 0) - needed) > 1 else { return }
+        guard needed > 0 else { return }
+        latest = needed
+        // The first report sizes the sheet at once, so it never opens at the placeholder height.
+        if height == nil { apply(needed); return }
+        pending?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let value = self.latest else { return }
+            self.apply(value)
+        }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settle, execute: work)
+    }
+
+    private func apply(_ needed: CGFloat) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard Self.shouldRefit(needed: needed, current: height, previous: previousHeight, secondsSinceChange: now - changedAt) else { return }
+        previousHeight = height
         height = needed
+        changedAt = now
         guard let sheet else { return }
-        sheet.animateChanges { sheet.invalidateDetents() }
+        // Outside the current layout pass.
+        DispatchQueue.main.async { sheet.animateChanges { sheet.invalidateDetents() } }
     }
 }
