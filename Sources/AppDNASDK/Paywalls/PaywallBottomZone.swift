@@ -40,4 +40,41 @@ enum PaywallBottomZone {
         guard viewport > 0, pinned > 0 else { return false }
         return pinned > viewport * maxFraction
     }
+
+    /**
+     The degrade happens in STEPS, and each step is latched.
+
+     - level 0: every `zone: "bottom"` section is pinned above the CTA, as authored.
+     - level 1: the sections authored ABOVE the CTA (the plans, a header…) go back to the body; the ones
+       authored AFTER it (a "Cancel anytime" line) stay with the CTA. They are footer copy, the same as a
+       `legal` section placed after the CTA, which is always pinned. Unpinning them too left a one-line
+       trust pill as the last row of the scroll body, half-hidden behind the pinned CTA, which reads as a
+       clipped layout rather than as more content.
+     - level 2: only the CTA (and the legal after it) stays pinned.
+
+     A level only ever rises, because each step shrinks the group it was measured on.
+     */
+    static func nextLevel(_ level: Int, pinned: Double, viewport: Double) -> Int {
+        guard level < 2, overflows(pinned: pinned, viewport: viewport) else { return level }
+        return level + 1
+    }
+
+    /**
+     The indexes of the sections drawn in the pinned group above the CTA, in authored order. The CTA,
+     a `sticky_footer` and a `legal` after the CTA are pinned by their own rules and never listed here.
+     */
+    static func pinnedIndices(types: [String], zones: [String?], level: Int) -> [Int] {
+        let ctaIndex = types.firstIndex(of: "cta")
+        return types.indices.filter { i in
+            guard zones.indices.contains(i), zones[i] == "bottom" else { return false }
+            let type = types[i]
+            if type == "cta" || type == "sticky_footer" { return false }
+            if let cta = ctaIndex, i > cta, type == "legal" { return false }
+            switch level {
+            case 0: return true
+            case 1: return ctaIndex.map { i > $0 } ?? false
+            default: return false
+            }
+        }
+    }
 }

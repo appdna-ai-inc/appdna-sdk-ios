@@ -78,7 +78,15 @@ struct PresentedSurface<Content: View>: View {
     let onDismiss: () -> Void
     @ViewBuilder let content: () -> Content
 
-    @State private var drag: CGFloat = 0
+    /**
+     The live drag, as GESTURE state: SwiftUI resets it (with a spring) when the gesture ENDS or is CANCELLED.
+
+     🔴 It was `@State` set in `onChanged` and zeroed only in `onEnded`. A drag the system cancels (an interruption,
+     another recogniser taking the touch over) never calls `onEnded`, so the sheet stayed where the finger
+     left it: half off the screen, neither closed nor back in place (walked on a simulator, a 300 pt drag from the
+     grab handle). The close decision still happens in `onEnded`; only the offset moved.
+     */
+    @GestureState(resetTransaction: Transaction(animation: .spring())) private var drag: CGFloat = 0
     @State private var shown = false
 
     var body: some View {
@@ -132,6 +140,15 @@ struct PresentedSurface<Content: View>: View {
         }
     }
 
+    /// The swipe-down: the live offset follows the finger; past the threshold (or flung) it closes on release.
+    private var sheetDrag: some Gesture {
+        DragGesture()
+            .updating($drag) { v, state, _ in state = v.translation.height }
+            .onEnded { v in
+                if Self.swipeCloses(translation: v.translation.height, predicted: v.predictedEndTranslation.height) { onDismiss() }
+            }
+    }
+
     @ViewBuilder private func surface(in size: CGSize, bottomInset: CGFloat) -> some View {
         let fixed: CGFloat? = (presentation.height != .fit || greedy) ? maxHeight(size) : nil
         let radius = CGFloat(presentation.cornerRadius)
@@ -155,12 +172,7 @@ struct PresentedSurface<Content: View>: View {
             .sheetHeight(fixed: fixed.map { $0 + bottomInset }, cap: maxHeight(size) + bottomInset)
             .background(fill)
             .clipShape(TopRoundedRectangle(radius: radius))
-            .gesture(DragGesture()
-                .onChanged { drag = $0.translation.height }
-                .onEnded { v in
-                    if Self.swipeCloses(translation: v.translation.height, predicted: v.predictedEndTranslation.height) { onDismiss() }
-                    else { withAnimation(.spring()) { drag = 0 } }
-                }, including: presentation.dragToDismiss ? .all : .subviews)
+            .gesture(sheetDrag, including: presentation.dragToDismiss ? .all : .subviews)
             // VoiceOver's escape (two-finger Z) closes a sheet a swipe would close: the same rule, the same path.
             .accessibilityAction(.escape) { if presentation.dragToDismiss { onDismiss() } }
             .accessibilityIdentifier("surface.sheet")
