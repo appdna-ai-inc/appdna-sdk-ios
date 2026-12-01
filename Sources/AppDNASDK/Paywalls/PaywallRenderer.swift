@@ -2719,6 +2719,16 @@ struct PaywallRenderer: View {
                         }
                     }
                 }
+                // The section's selected / unselected colour keys draw a custom capsule control (Android honours the
+                // same keys); with none set, the native segmented picker exactly as before.
+                let segLook = PaywallSegmentedLook.resolve(config.sections.first(where: { $0.type == "plans" })?.data,
+                                                           accent: AppDNA.brandAccentHex ?? "#6366F1")
+                if segLook.custom {
+                    PaywallSegmentedControl(plans: plans, selectedPlanId: selectedPlanId ?? plans.first?.id,
+                                            select: { selectPlan($0) },
+                                            label: { i, p in loc("plan.\(i).name", p.displayName) },
+                                            look: segLook, pageBackgroundHex: pageBackgroundHex)
+                } else {
                 Picker("Plan", selection: Binding(
                     get: { selectedPlanId ?? plans.first?.id ?? "" },
                     set: { selectPlan($0) }
@@ -2728,6 +2738,7 @@ struct PaywallRenderer: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                }
 
                 // Show price for selected plan (`show_selected_price: false` leaves it to the page's own text)
                 if config.sections.first(where: { $0.type == "plans" })?.data?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {

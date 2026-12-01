@@ -383,3 +383,80 @@ struct PaywallFeatureChips: View {
         }
     }
 }
+
+/// The `segmented_toggle` plan control's colours. With none of `selected_bg_color`, `selected_text_color`,
+/// `selected_border_color` or `unselected_bg_color` set, iOS draws the native segmented picker as it always has.
+/// With any of them, a capsule track with a sliding selected pill, coloured the way Android's segmented row resolves
+/// the same keys: the pill is `selected_bg_color` (else the accent at 20%), its edge `selected_border_color` (else the
+/// accent), the track `unselected_bg_color` (else clear), and the selected label `selected_text_color` (else read off
+/// the pill). Pinned by the shared fixture `dto_parsing/paywall_purchase_elements` (`segmented_look` cases).
+enum PaywallSegmentedLook {
+    struct Resolved: Equatable {
+        let custom: Bool
+        let trackHex: String?
+        let pillHex: String
+        let pillAlpha: Double
+        let selectedTextHex: String?
+        let borderHex: String
+    }
+
+    private static func nonBlank(_ s: String?) -> String? {
+        guard let t = s?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return nil }
+        return t
+    }
+
+    static func resolve(_ d: PaywallSectionData?, accent: String) -> Resolved {
+        let bg = nonBlank(d?.selectedBgColor), text = nonBlank(d?.selectedTextColor)
+        let border = nonBlank(d?.selectedBorderColor), track = nonBlank(d?.unselectedBgColor)
+        return Resolved(custom: bg != nil || text != nil || border != nil || track != nil,
+                        trackHex: track, pillHex: bg ?? accent, pillAlpha: bg != nil ? 1 : 0.2,
+                        selectedTextHex: text, borderHex: border ?? accent)
+    }
+}
+
+/// The custom segmented control: plan names on a capsule track, the selected one on a pill that slides between them.
+struct PaywallSegmentedControl: View {
+    let plans: [PaywallPlan]
+    let selectedPlanId: String?
+    let select: (String) -> Void
+    let label: (Int, PaywallPlan) -> String
+    let look: PaywallSegmentedLook.Resolved
+    let pageBackgroundHex: String?
+    @Namespace private var pill
+
+    var body: some View {
+        let trackHex = look.trackHex.flatMap { $0.lowercased() == "transparent" ? nil : $0 }
+        let under = trackHex ?? pageBackgroundHex
+        let pillSurface = look.pillAlpha < 1 ? (PaywallTextDefaults.composite(look.pillHex, over: under, alpha: look.pillAlpha) ?? look.pillHex) : look.pillHex
+        let selectedInk = look.selectedTextHex.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pillSurface)
+        let ink = PaywallTextDefaults.readable(on: under)
+        HStack(spacing: 0) {
+            ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
+                let selected = plan.id == selectedPlanId
+                Button { withAnimation(.easeInOut(duration: 0.2)) { select(plan.id) } } label: {
+                    Text(label(index, plan))
+                        .font(.subheadline.weight(selected ? .semibold : .medium))
+                        .foregroundColor(selected ? selectedInk : ink.opacity(0.8))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background {
+                            if selected {
+                                Capsule().fill(Color(hex: look.pillHex).opacity(look.pillAlpha))
+                                    .overlay(Capsule().stroke(Color(hex: look.borderHex), lineWidth: 1))
+                                    .matchedGeometryEffect(id: "pill", in: pill)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+                .accessibilityIdentifier("paywall.plans.segment")
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(trackHex.map { Color(hex: $0) } ?? Color.clear))
+        .overlay(Capsule().stroke(ink.opacity(trackHex == nil ? 0.15 : 0), lineWidth: 1))
+        .accessibilityIdentifier("paywall.plans.segmented_custom")
+    }
+}

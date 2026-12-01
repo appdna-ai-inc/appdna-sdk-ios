@@ -262,4 +262,36 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         XCTAssertTrue(shown(h, "What's included"), "\(h.labels())")
         XCTAssertTrue(shown(h, "First item") && shown(h, "Second item"), "\(h.labels())")
     }
+
+    // MARK: - segmented toggle colours
+
+    private func identifierOf(_ o: NSObject) -> String? {
+        let sel = NSSelectorFromString("accessibilityIdentifier")
+        guard o.responds(to: sel) else { return nil }
+        return o.perform(sel)?.takeUnretainedValue() as? String
+    }
+
+    func testAColouredSegmentedToggleIsTheCustomControlAndSelects() throws {
+        let (h, _) = try paywall2(plans: #""plan_display_style": "segmented_toggle", "selected_bg_color": "#3C3A3B", "selected_text_color": "#FFFFFF", "unselected_bg_color": "#F5F0EC","#,
+                                  cta: #""cta_action": "purchase""#)
+        defer { h.close() }
+        _ = h.wait(HostedStep.lookupTimeout) { h.elements().contains { self.identifierOf($0) == "paywall.plans.segment" } }
+        let segments = h.elements().filter { identifierOf($0) == "paywall.plans.segment" }
+        XCTAssertEqual(segments.count, 2, "the custom control draws a segment per plan: \(h.labels())")
+        XCTAssertTrue(segments.contains { $0.accessibilityTraits.contains(.selected) && ($0.accessibilityLabel ?? "").contains("Annually") })
+        _ = segments.first { ($0.accessibilityLabel ?? "").contains("Weekly") }?.accessibilityActivate()
+        h.spin(0.5)
+        XCTAssertTrue(shown(h, "Weekly"), "\(h.labels())")
+        let after = h.elements().filter { identifierOf($0) == "paywall.plans.segment" }
+        XCTAssertTrue(after.contains { $0.accessibilityTraits.contains(.selected) && ($0.accessibilityLabel ?? "").contains("Weekly") },
+                      "the tapped segment is selected")
+    }
+
+    func testControlAnUncolouredSegmentedToggleKeepsTheNativePicker() throws {
+        let (h, _) = try paywall2(plans: #""plan_display_style": "segmented_toggle","#, cta: #""cta_action": "purchase""#)
+        defer { h.close() }
+        h.spin(0.5)
+        XCTAssertFalse(h.elements().contains { identifierOf($0) == "paywall.plans.segment" }, "no custom segments without the colour keys")
+        XCTAssertEqual(PaywallSegmentedLook.resolve(nil, accent: "#6366F1").custom, false)
+    }
 }
