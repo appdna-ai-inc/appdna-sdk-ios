@@ -2019,7 +2019,7 @@ extension SharedFixtureTests {
         }
         h.state["results"] = cases.map { c -> Any in
             guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
-                XCTFail("[\(f.id)] a case has no extra"); return false
+                XCTFail("[\(f.id)] a case has no extra"); return ""
             }
             var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler"]
             for (k, v) in extra { fc[k] = v }
@@ -2027,9 +2027,9 @@ extension SharedFixtureTests {
             guard let data = try? JSONSerialization.data(withJSONObject: json),
                   let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
                   let mc = parseMeasurementConfig(block) else {
-                XCTFail("[\(f.id)] measurement mode did not resolve"); return false
+                XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
             }
-            return mc.rulerLabels
+            return "\(mc.rulerLabels)|\(mc.unitTogglePill)"
         }
     }
 
