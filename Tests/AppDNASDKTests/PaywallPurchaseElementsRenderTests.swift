@@ -285,6 +285,23 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         let after = h.elements().filter { identifierOf($0) == "paywall.plans.segment" }
         XCTAssertTrue(after.contains { $0.accessibilityTraits.contains(.selected) && ($0.accessibilityLabel ?? "").contains("Weekly") },
                       "the tapped segment is selected")
+        // Pixels as well as the tree: the authored pill (#3C3A3B) is drawn, and the native picker never draws it.
+        XCTAssertGreaterThan(pixels(in: h, r: 0x3C, g: 0x3A, b: 0x3B), 300, "the authored selected pill is drawn")
+    }
+
+    /// How many pixels of the hosted paywall are this colour (within a small tolerance).
+    private func pixels(in h: HostedStep, r: Int, g: Int, b: Int) -> Int {
+        let img = SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.6, timeout: 6)
+        guard let cg = img.cgImage else { return 0 }
+        let w = cg.width, hgt = cg.height
+        var buf = [UInt8](repeating: 0, count: w * hgt * 4)
+        guard let ctx = CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
+        var n = 0
+        for i in stride(from: 0, to: buf.count, by: 4)
+        where abs(Int(buf[i]) - r) < 8 && abs(Int(buf[i + 1]) - g) < 8 && abs(Int(buf[i + 2]) - b) < 8 { n += 1 }
+        return n
     }
 
     func testControlAnUncolouredSegmentedToggleKeepsTheNativePicker() throws {
@@ -292,6 +309,7 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         defer { h.close() }
         h.spin(0.5)
         XCTAssertFalse(h.elements().contains { identifierOf($0) == "paywall.plans.segment" }, "no custom segments without the colour keys")
+        XCTAssertLessThan(pixels(in: h, r: 0x3C, g: 0x3A, b: 0x3B), 50, "CONTROL: the native picker draws no authored pill colour")
         XCTAssertEqual(PaywallSegmentedLook.resolve(nil, accent: "#6366F1").custom, false)
     }
 }

@@ -457,6 +457,9 @@ struct PaywallSegmentedControl: View {
         .padding(3)
         .background(Capsule().fill(trackHex.map { Color(hex: $0) } ?? Color.clear))
         .overlay(Capsule().stroke(ink.opacity(trackHex == nil ? 0.15 : 0), lineWidth: 1))
+        // A CONTAINER of the segment buttons, not one element: an identifier on a plain container is pushed down onto
+        // every child and replaced each segment's own `paywall.plans.segment`, so nothing could find a segment by id.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("paywall.plans.segmented_custom")
     }
 }
