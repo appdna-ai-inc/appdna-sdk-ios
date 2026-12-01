@@ -169,6 +169,53 @@ struct PaywallRenderer: View {
         PaywallPurchaseElements.consentText(ctaSection?.data) != nil && !consentGiven
     }
 
+    /// The restore link the CTA section authors, for the footer row and the top corner.
+    private func restoreLink(_ data: PaywallSectionData?) -> RestoreLinkView {
+        RestoreLinkView(
+            text: loc("cta.restore_text", data?.restoreText ?? "Restore"),
+            show: true,
+            textColor: data?.restoreTextColor,
+            fontSize: data?.restoreFontSize.map { CGFloat($0) },
+            style: ctaSection?.style?.elements?["restore_text"]?.textStyle,
+            elementStyle: ctaSection?.style?.elements?["restore_text"]?.container,
+            backgroundHex: pageBackgroundHex,
+            onRestore: { performButtonAction(data?.restoreAction, url: nil, default: "restore") }
+        )
+    }
+
+    /// Restore in the top corner, at the close button's height; just left of the close when that is top-right too.
+    private func topRestoreLink(_ data: PaywallSectionData?) -> some View {
+        let glyph: CGFloat = config.dismiss?.size ?? 16
+        let style = config.dismiss?.style ?? "x_button"
+        let neverDismissable = !(config.dismiss?.isAllowed ?? true) && (config.dismiss?.delaySeconds ?? 0) <= 0
+        let closeOnRight = showDismiss && !neverDismissable && (style == "x_button" || style == "back_button")
+            && (config.dismiss?.position ?? "top_right") != "top_left"
+        return VStack {
+            restoreLink(data)
+                .frame(height: glyph * 2)
+                .accessibilityIdentifier("paywall.restore.top")
+            Spacer()
+        }
+        .padding(.top, 16)
+        .padding(.trailing, PaywallPurchaseElements.topRestoreTrailingInset(closeOnRight: closeOnRight, glyphSize: glyph) - 12)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// The row under the CTA: a note chip on the left (`footer_note_text`) and, with `restore_position: footer_row`,
+    /// Restore on the right.
+    private func footerRow(_ data: PaywallSectionData?, restore: RestoreLinkView) -> some View {
+        HStack(spacing: 8) {
+            if let note = PaywallPurchaseElements.footerNoteText(data) {
+                PaywallFooterNoteChip(text: loc("cta.footer_note", note), data: data, pageBackgroundHex: pageBackgroundHex)
+            }
+            Spacer(minLength: 8)
+            if PaywallPurchaseElements.restorePlacement(data) == "footer_row" && (data?.showRestore ?? false) {
+                restore.accessibilityIdentifier("paywall.restore.footer")
+            }
+        }
+        .padding(.horizontal)
+    }
+
     /// The CTA's second line, localised (plan tokens follow the selection); nil for a one-line button.
     private func ctaSubtitleText(_ data: PaywallSectionData?, locKey: String) -> String? {
         guard let raw = PaywallPurchaseElements.ctaSubtitle(data) else { return nil }
@@ -433,8 +480,10 @@ struct PaywallRenderer: View {
                         // One resolution for all three CTA sites: the plan's own label,
                         // else the authored text, else the authored text naming the plan.
                         let ctaText = ctaLabel(topLevelText ?? sectionText)
-                        let showRestore = ctaSec.data?.showRestore ?? false
-                        let restorePosition = ctaSec.data?.restorePosition ?? "below"
+                        // `top_right` and `footer_row` draw Restore elsewhere (the top corner, the footer row).
+                        let restorePlacement = PaywallPurchaseElements.restorePlacement(ctaSec.data)
+                        let showRestore = (ctaSec.data?.showRestore ?? false) && (restorePlacement == "above" || restorePlacement == "below")
+                        let restorePosition = restorePlacement
                         // Restore button rendered OUTSIDE `.applyContainerStyle`
                         // so the CTA section's container bg/shadow doesn't extend
                         // under it — restore is effectively a text link and
@@ -507,6 +556,9 @@ struct PaywallRenderer: View {
                             if showRestore && restorePosition != "above" {
                                 restoreView
                             }
+                            if PaywallPurchaseElements.hasFooterRow(ctaSec.data) {
+                                footerRow(ctaSec.data, restore: restoreLink(ctaSec.data))
+                            }
                         }
                         .padding(.bottom, 8)
                     } else if let cta = config.cta {
@@ -566,6 +618,20 @@ struct PaywallRenderer: View {
                     // Sticky footer pinned to bottom
                     if let footer = stickyFooterSection {
                         stickyFooterView(data: footer.data, style: footer.style)
+                    }
+
+                    // The `text_link` dismiss ("No thanks"), the LAST row of the pinned group: it floated over the CTA
+                    // zone, and a CTA section that already offers a dismiss button gets no second one (Android same).
+                    if showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(style: config.dismiss?.style, config: config) {
+                        Button { triggerDismiss() } label: {
+                            Text(loc("dismiss.text", config.dismiss?.text ?? "No thanks"))
+                                .font(.subheadline)
+                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("paywall.dismiss.text_link")
                     }
                 }
                 // The pinned group's own height: what the user loses body height to, and what the
@@ -714,6 +780,11 @@ struct PaywallRenderer: View {
                 backAffordance(back)
             }
 
+            // Restore as a small text link in the top corner (`restore_position: top_right`), beside a top-right close.
+            if let ctaSec = ctaSection, PaywallPurchaseElements.restorePlacement(ctaSec.data) == "top_right" {
+                topRestoreLink(ctaSec.data)
+            }
+
             // Dismiss control — show by default when config.dismiss is nil (not in Firestore).
             // `delay_seconds > 0` REVEALS the dismiss after N seconds and must win
             // even when allowed=false (the winback pattern: force engagement for N seconds, THEN
@@ -724,17 +795,8 @@ struct PaywallRenderer: View {
                 let dismissStyle = config.dismiss?.style ?? "x_button"
                 switch dismissStyle {
                 case "text_link":
-                    VStack {
-                        Spacer()
-                        Button {
-                            triggerDismiss()
-                        } label: {
-                            Text(loc("dismiss.text", config.dismiss?.text ?? "No thanks"))
-                                .font(.subheadline)
-                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                        }
-                        .padding(.bottom, 24)
-                    }
+                    // Drawn as the last row of the pinned bottom group (see there), not floated over the CTA zone.
+                    EmptyView()
                 case "back_button":
                     // A chevron that LEAVES the paywall, which returns the user to
                     // whatever was presented before it (a previous paywall, an onboarding step, a
@@ -1184,11 +1246,15 @@ struct PaywallRenderer: View {
                                          closeInset: headerCloseInset)
                 .applyContainerStyle(section.style?.container))
         case "features":
+            // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
+            let planBound = PaywallPurchaseElements.planFeatureRows(
+                features: section.data?.features ?? [], items: section.data?.items,
+                filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
             return AnyView(FeatureList(
-                features: (section.data?.features ?? []).enumerated().map { i, f in loc("feature.\(i)", f) },
+                features: planBound.features.enumerated().map { i, f in loc("feature.\(i)", f) },
                 // A feature row now reports that the user tapped it.
                 onFeatureSelected: { onAction?(.featureSelected) },
-                richItems: section.data?.items,
+                richItems: planBound.items,
                 columns: Int(section.data?.featureColumns ?? 1),
                 gap: section.data?.featureGap ?? 12,
                 sectionStyle: section.style,
@@ -1256,7 +1322,8 @@ struct PaywallRenderer: View {
                 ctaFontSize: section.data?.ctaFontSize,
                 ctaFontWeight: section.data?.ctaFontWeight,
                 restoreText: section.data?.restoreText,
-                showRestore: section.data?.showRestore ?? false,
+                showRestore: (section.data?.showRestore ?? false)
+                    && ["above", "below"].contains(PaywallPurchaseElements.restorePlacement(section.data)),
                 restorePosition: section.data?.restorePosition ?? "below",
                 restoreTextColor: section.data?.restoreTextColor,
                 restoreFontSize: section.data?.restoreFontSize.map { CGFloat($0) },
@@ -1272,6 +1339,9 @@ struct PaywallRenderer: View {
               )
               .ctaAnimation(config.animation?.cta_animation)
               .applyContainerStyle(section.style?.container)
+              if PaywallPurchaseElements.hasFooterRow(section.data) {
+                  footerRow(section.data, restore: restoreLink(section.data))
+              }
             })
         case "social_proof":
             return AnyView(socialProofSection(data: section.data, style: section.style)

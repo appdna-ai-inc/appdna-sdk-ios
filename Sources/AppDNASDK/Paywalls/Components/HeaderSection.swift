@@ -78,6 +78,8 @@ struct HeaderSection: View {
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .title.bold(), size: 28, weight: 700, alignment: "center",
                             color: PaywallTextDefaults.readable(on: backgroundHex)))
+                        // A left / right title is a block at that edge, not a centred block of left-aligned lines.
+                        .paywallBlockAlignment(ts.alignment)
                 } else {
                     InlineRichText.text(loc?("section-header.title", title) ?? title)
                         .font(.title.bold())
@@ -95,6 +97,7 @@ struct HeaderSection: View {
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .body, size: 17, weight: 400, alignment: "center",
                             color: Color(hex: "#6B7280")))
+                        .paywallBlockAlignment(ts.alignment)
                 } else {
                     InlineRichText.text(loc?("section-header.subtitle", subtitle) ?? subtitle)
                         .font(.body)
@@ -110,5 +113,28 @@ struct HeaderSection: View {
         .padding(.top, 40)
         .padding(.horizontal)
         .padding(.horizontal, closeInset)
+    }
+}
+
+/// The block edge a text's authored alignment names: left / right put the whole block at that edge (full width, aligned),
+/// anything else (centre, unset) leaves the view exactly as it was. Mirrors Android `PaywallHeaderAlignment`.
+enum PaywallBlockAlignment {
+    static func edge(_ alignment: String?) -> Alignment? {
+        switch alignment?.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "left", "leading", "start": return .leading
+        case "right", "trailing", "end": return .trailing
+        default: return nil
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func paywallBlockAlignment(_ alignment: String?) -> some View {
+        if let edge = PaywallBlockAlignment.edge(alignment) {
+            self.frame(maxWidth: .infinity, alignment: edge)
+        } else {
+            self
+        }
     }
 }

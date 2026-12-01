@@ -36,6 +36,70 @@ enum PaywallPurchaseElements {
         min(max(d?.consentFontSize ?? defaultConsentFontSize, 9), 20)
     }
 
+    // MARK: restore placement + footer row
+
+    /// Where the CTA section's Restore link goes: `above` / `below` the CTA (today), `top_right` (the top corner, beside a
+    /// top-right close) or `footer_row` (the right of the row under the CTA). Anything else is `below`.
+    static func restorePlacement(_ d: PaywallSectionData?) -> String {
+        switch d?.restorePosition?.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "-", with: "_") {
+        case "above": return "above"
+        case "top_right", "top": return "top_right"
+        case "footer_row", "footer": return "footer_row"
+        default: return "below"
+        }
+    }
+
+    /// The top-corner Restore's distance from the trailing edge: the close button's width beside it when that is
+    /// top-right too (its `.padding(16)` + `glyphSize * 2` + an 8pt gap), else the close button's own 16 margin.
+    static func topRestoreTrailingInset(closeOnRight: Bool, glyphSize: CGFloat) -> CGFloat {
+        closeOnRight ? 16 + glyphSize * 2 + 8 : 16
+    }
+
+    /// The footer note chip's text ("Pay with qualifying FSA/HSA"), or nil for none.
+    static func footerNoteText(_ d: PaywallSectionData?) -> String? { nonBlank(d?.footerNoteText) }
+
+    /// Whether the row under the CTA draws: a note chip, or Restore placed there.
+    static func hasFooterRow(_ d: PaywallSectionData?) -> Bool {
+        footerNoteText(d) != nil || (restorePlacement(d) == "footer_row" && (d?.showRestore ?? false))
+    }
+
+    /// `price_layout: trailing_stacked` (plans section): the price at the row's trailing edge, its period beneath.
+    static func isTrailingStackedPrice(_ layout: String?) -> Bool {
+        layout?.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "-", with: "_") == "trailing_stacked"
+    }
+
+    // MARK: plan-bound features
+
+    /// A features section's rows for the selected plan. `plan_filter: included` keeps the rows whose text the plan's
+    /// `features` names (trimmed, any case); `excluded` keeps the others and marks them excluded (a cross). No filter, or
+    /// a plan with no `features` list, returns the rows as authored.
+    static func planFeatureRows(features: [String], items: [PaywallGenericItem]?, filter: String?,
+                                planFeatures: [String]?) -> (features: [String], items: [PaywallGenericItem]?) {
+        let mode = filter?.trimmingCharacters(in: .whitespaces).lowercased()
+        guard mode == "included" || mode == "excluded", let named = planFeatures, !named.isEmpty else { return (features, items) }
+        let key: (String?) -> String = { ($0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        let set = Set(named.map(key))
+        let wantIn = mode == "included"
+        let keptStrings = features.filter { set.contains(key($0)) == wantIn }
+        var keptItems = (items ?? []).filter { set.contains(key($0.displayText)) == wantIn }
+        if !wantIn {
+            keptItems = keptItems.map { var c = $0; c.included = false; return c }
+            // A plain string row has no "excluded" look: it joins the rich rows as one.
+            keptItems = keptStrings.map { PaywallGenericItem(excludedText: $0) } + keptItems
+            return ([], keptItems)
+        }
+        return (keptStrings, items == nil ? nil : keptItems)
+    }
+
+    /// Whether the `text_link` dismiss ("No thanks") draws: the style is `text_link` and no CTA section already offers a
+    /// dismiss of its own (an extra button with `action: dismiss`) — one paywall, one "No thanks". Android / console same.
+    static func drawsTextLinkDismiss(style: String?, config: PaywallConfig) -> Bool {
+        guard style == "text_link" else { return false }
+        return !config.sections.filter { $0.type == "cta" }.contains { s in
+            (s.data?.extraButtons ?? []).contains { $0.action == "dismiss" }
+        }
+    }
+
     // MARK: timeline
 
     static func isIconDisc(_ d: PaywallSectionData?) -> Bool {
@@ -223,5 +287,37 @@ struct PaywallIconDiscTimeline: View {
             Rectangle().fill(PaywallPurchaseElements.connectorHex(data).map { Color(hex: $0) }
                 ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.25))
         }
+    }
+}
+
+/// The note chip on the left of the footer row: an optional icon and a short line on a soft fill.
+struct PaywallFooterNoteChip: View {
+    let text: String
+    let data: PaywallSectionData?
+    let pageBackgroundHex: String?
+
+    var body: some View {
+        let ink = PaywallTextDefaults.readable(on: pageBackgroundHex)
+        let textColor = data?.footerNoteTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink.opacity(0.85)
+        HStack(spacing: 6) {
+            if let ref = NamedIcon.reference(data?.footerNoteIcon, size: 16) {
+                IconView(ref: ref, size: 16).foregroundColor(textColor)
+            }
+            Text(text).font(.system(size: 14)).foregroundColor(textColor).lineLimit(2)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 6).fill(
+            data?.footerNoteBgColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink.opacity(0.06)))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paywall.footer.note")
+    }
+}
+
+extension PaywallGenericItem {
+    /// A plain feature string as an excluded rich row.
+    init(excludedText text: String) {
+        self.init(id: nil, title: nil, subtitle: nil, icon: nil, status: nil, label: nil, description: nil, text: text,
+                  image_url: nil, included: false, emoji: nil, color: nil, icon_color: nil, icon_bg_color: nil)
     }
 }

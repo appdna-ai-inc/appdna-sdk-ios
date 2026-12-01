@@ -47,13 +47,14 @@ enum PaywallPlanBadge {
     /**
      where a plan CARD draws its badge, from the authored `badge_position` (the console writes hyphens).
      `top_left` / `top_center` / `top_right` straddle the top edge, `inline` sits beside the name, and `top_banner` is a
-     strip the full width of the card across its top (the card's top radius, square bottom corners). Anything else is
+     strip the full width of the card across its top (the card's top radius, square bottom corners), and `bottom_banner`
+     a strip across the card's bottom under a hairline, with the section's `badge_icon` before the text. Anything else is
      `top_right`. Pinned by `dto_parsing/paywall_rebuild_looks` (Android `PaywallPlanBadge.cardPosition`).
      */
     static func cardPosition(_ raw: String?) -> String {
         let p = (raw ?? "top_right").replacingOccurrences(of: "-", with: "_").lowercased()
         switch p {
-        case "top_left", "top_center", "top_right", "inline", "top_banner": return p
+        case "top_left", "top_center", "top_right", "inline", "top_banner", "bottom_banner": return p
         default: return "top_right"
         }
     }

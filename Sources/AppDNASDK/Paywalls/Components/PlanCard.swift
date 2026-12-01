@@ -193,7 +193,7 @@ struct PlanCard: View {
             VStack(spacing: 0) {
                 // `badge_position: top_banner`: the badge as a strip the card's full width across its top,
                 // in the card's top radius with square bottom corners.
-                if badgeIsBanner, let badge = PaywallPlanBadge.text(plan.badge) {
+                if badgeIsBanner, !badgeIsBottomBanner, let badge = PaywallPlanBadge.text(plan.badge) {
                     topBanner(badge)
                 }
                 // Plan image (if enabled)
@@ -242,8 +242,10 @@ struct PlanCard: View {
                             planSubtitleView(desc)
                         }
 
-                        // Row 2: Price display, in whichever layout preset the author picked
-                        priceBlockView
+                        // Row 2: Price display, in whichever layout preset the author picked (or at the trailing edge)
+                        if !priceIsTrailingStacked {
+                            priceBlockView
+                        }
 
                         // the per-unit price, in the drawn price's own currency ("$0.67 each").
                         if let line = PlanPack.perUnitLine(plan.perUnitPrice, format: loc?("plan.\(planIndex).per_unit_format", plan.per_unit_format ?? PlanPack.defaultPerUnitFormat) ?? plan.per_unit_format) {
@@ -345,6 +347,10 @@ struct PlanCard: View {
                             .padding(.trailing, 4)
                     }
 
+                    if priceIsTrailingStacked {
+                        trailingStackedPriceView
+                    }
+
                     // a pack card shows its selection by its border and tint alone: the radio
                     // circle would cost a narrow pack tile the room its count and price need.
                     if plan.packQuantity == nil {
@@ -355,6 +361,10 @@ struct PlanCard: View {
                 }
                 .padding(cardPadding)
                 .contentShape(Rectangle()) // Make entire card area tappable including Spacer gaps
+
+                if badgeIsBottomBanner, let badge = PaywallPlanBadge.text(plan.badge) {
+                    bottomBanner(badge)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // console card_height → minimum card height (matches Android heightIn(min:)
@@ -632,7 +642,11 @@ struct PlanCard: View {
     // the OPPOSITE corner per platform. Default is now `.topTrailing` (top-right) on both; top_center added.
     private var badgePositionValue: String { PaywallPlanBadge.cardPosition(cardStyle.badgePosition) }
     /// the badge is the full-width strip across the card's top, not a straddling pill.
-    private var badgeIsBanner: Bool { badgePositionValue == "top_banner" }
+    private var badgeIsBanner: Bool { badgePositionValue == "top_banner" || badgePositionValue == "bottom_banner" }
+    /// `badge_position: bottom_banner`: the badge as a strip across the card's bottom, under a hairline.
+    private var badgeIsBottomBanner: Bool { badgePositionValue == "bottom_banner" }
+    /// `price_layout: trailing_stacked`: the price at the row's trailing edge with its period on a line beneath it.
+    private var priceIsTrailingStacked: Bool { PaywallPurchaseElements.isTrailingStackedPrice(cardStyle.priceLayout) }
 
     private var badgeAlignment: Alignment {
         switch badgePositionValue {
@@ -654,6 +668,44 @@ struct PlanCard: View {
             .background(PaywallBadgeFill.view(cardStyle))
             .clipShape(TopRoundedRectangle(radius: cornerRadius))
             .accessibilityIdentifier("paywall.plan.badge_banner")
+    }
+
+    /// The bottom strip: a hairline, then the section's `badge_icon` and the badge text, centred, across the card. The
+    /// badge's fill only when one is authored (else the card's own), its text colour else the card's ink.
+    private func bottomBanner(_ badge: String) -> some View {
+        let fg = cardStyle.badgeTextColor.map { Color(hex: $0) } ?? effectiveTextColor
+        let authoredFill = cardStyle.badgeBgColor != nil || (cardStyle.badgeGradient?.stops?.count ?? 0) >= 2
+        return VStack(spacing: 0) {
+            Rectangle().fill((isSelected ? selectedBorder : unselectedBorder).opacity(0.6)).frame(height: 1)
+            HStack(spacing: 8) {
+                if let ref = NamedIcon.reference(cardStyle.badgeIcon, size: Double(cardStyle.badgeFontSize ?? 13) + 4) {
+                    IconView(ref: ref, size: (cardStyle.badgeFontSize ?? 13) + 4).foregroundColor(fg)
+                }
+                Text(loc?("plan.\(planIndex).badge", badge) ?? badge)
+                    .font(.system(size: cardStyle.badgeFontSize ?? 13, weight: .bold))
+                    .foregroundColor(fg)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Group { if authoredFill { PaywallBadgeFill.view(cardStyle) } else { Color.clear } })
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paywall.plan.badge_bottom_banner")
+    }
+
+    /// The trailing price: the price, with the period on its own line beneath, right-aligned.
+    private var trailingStackedPriceView: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            if let original = plan.original_price_display, !original.isEmpty {
+                struckPriceView(original)
+            }
+            currentPriceView.lineLimit(1).fixedSize()
+            periodView
+        }
+        .multilineTextAlignment(.trailing)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paywall.plan.price_trailing")
     }
 
     /// The card's badge: the one shared `PlanBadgeView`, which the plan layouts that are not cards
