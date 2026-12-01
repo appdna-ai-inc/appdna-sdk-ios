@@ -13,6 +13,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
+  attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
   settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
 - A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;

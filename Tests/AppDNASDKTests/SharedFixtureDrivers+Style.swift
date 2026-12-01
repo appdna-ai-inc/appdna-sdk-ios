@@ -41,6 +41,7 @@ extension SharedFixtureTests {
         case "bottom_zone_overflows": runBottomZoneOverflows(f, h)
         case "bottom_zone_degrade": runBottomZoneDegrade(f, h)
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
+        case "resolve_testimonial_card": runTestimonialCard(f, h)
         case "resolve_element_container": runElementContainer(f, h)
         case "resolve_plan_period": runPlanPeriod(f, h)
         case "resolve_location_search": runLocationSearch(f, h)
@@ -1585,6 +1586,20 @@ extension SharedFixtureTests {
                 return NSNull()
             }
             return PaywallBottomZone.overflows(pinned: pinned, viewport: viewport)
+        }
+    }
+
+    // MARK: resolve_testimonial_card
+
+    /// #2645 — an unstyled testimonial card's fill and stroke, through the REAL `PaywallTextDefaults.testimonialCard`.
+    private func runTestimonialCard(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_testimonial_card needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let t = PaywallTextDefaults.testimonialCard(on: c.objectValue?["value"]?.stringValue)
+            return ["fill": t.fill, "fill_alpha": t.fillAlpha, "border": t.border, "border_alpha": t.borderAlpha] as [String: Any]
         }
     }
 

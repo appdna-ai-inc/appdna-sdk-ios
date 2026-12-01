@@ -37,6 +37,16 @@ enum PaywallTextDefaults {
         Color(hex: readableHex(on: background))
     }
 
+    /// #2645 — an unstyled testimonial card's fill and stroke (hex + alpha). The card's text is `readable(on: page)`, so
+    /// the card follows the same answer: the light card where that ink is dark, a faint white tint otherwise (a dark,
+    /// unknown, image or gradient page). It was always the light card: white text on a near-white card on a dark page.
+    /// Shared fixture `dto_parsing/paywall_testimonial_card`.
+    static func testimonialCard(on page: String?) -> (fill: String, fillAlpha: Double, border: String, borderAlpha: Double) {
+        readableHex(on: page) == dark
+            ? ("#F9FAFB", 1, "#E5E7EB", 1)
+            : ("#FFFFFF", 0.08, "#FFFFFF", 0.16)
+    }
+
     /// The alpha a DECORATIVE control takes when nobody authored its colour.
     ///
     /// An unselected pager dot and a carousel's inactive indicator are meant to be present without
