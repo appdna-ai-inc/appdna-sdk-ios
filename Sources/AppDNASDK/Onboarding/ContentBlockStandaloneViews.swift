@@ -372,6 +372,8 @@ struct AnimatedLoadingBlockView: View {
     @State private var overallProgress: CGFloat = 0
     @State private var timerCancellable: Timer? = nil
     @State private var spinAngle: Double = 0
+    /// flows10 #2609 — when the block appeared, so the progress_rows variant can fill smoothly frame by frame.
+    @State private var appearedAt: Date? = nil
 
     var body: some View {
         let variant = AnimatedLoadingVariant.resolve(block)
@@ -414,6 +416,7 @@ struct AnimatedLoadingBlockView: View {
             }
         }
         .onAppear {
+            if appearedAt == nil { appearedAt = Date() }
             // Static progress_value override (snapshot/preview): hold the value, no timer.
             if let pv = block.progress_value {
                 overallProgress = CGFloat(pv > 1 ? pv / 100 : pv)
@@ -477,6 +480,17 @@ struct AnimatedLoadingBlockView: View {
 
     private func loadingVariantView(variant: String, itemList: [LoadingItemConfig], progressCol: Color, checkCol: Color) -> AnyView {
         switch variant {
+        case "progress_rows":
+            // flows10 #2609 — labelled rows, each with its own % and bar, filling one after another (LoadingRows).
+            let totalMs = LoadingRows.durations(itemList).reduce(0, +)
+            let held = block.progress_value.map { $0 > 1 ? $0 / 100 : $0 }
+            let start = appearedAt
+            return AnyView(LoadingRowsView(block: block, items: itemList, progressAt: { now in
+                if let held { return held }
+                guard let start, totalMs > 0 else { return 0 }
+                return now.timeIntervalSince(start) * 1000 / totalMs
+            }, progressCol: progressCol))
+
         case "orbiting_icons":
             return AnyView(OrbitingIconsLoaderView(
                 block: block,
@@ -600,10 +614,20 @@ struct AnimatedLoadingBlockView: View {
                                     RoundedRectangle(cornerRadius: loadingBarHeight / 2)
                                         .fill(Color.gray.opacity(0.2))
                                         .frame(height: loadingBarHeight)
+                                    // flows10 — `field_config.loading_bar_gradient` fills the bar with a gradient over the
+                                    // FILLED part (TextGradient shape, default left → right); else the flat progress colour.
+                                    if let barGradient = TextGradient.resolve(block.field_config?["loading_bar_gradient"]?.value) {
+                                        RoundedRectangle(cornerRadius: loadingBarHeight / 2)
+                                            .fill(TextGradient.linear(barGradient))
+                                            .frame(width: geometry.size.width * overallProgress, height: loadingBarHeight)
+                                            .animation(.linear(duration: 0.3), value: overallProgress)
+                                            .accessibilityIdentifier("animated_loading.bar_gradient")
+                                    } else {
                                     RoundedRectangle(cornerRadius: loadingBarHeight / 2)
                                         .fill(progressCol)
                                         .frame(width: geometry.size.width * overallProgress, height: loadingBarHeight)
                                         .animation(.linear(duration: 0.3), value: overallProgress)
+                                    }
                                 }
                             }
                             .frame(height: loadingBarHeight)

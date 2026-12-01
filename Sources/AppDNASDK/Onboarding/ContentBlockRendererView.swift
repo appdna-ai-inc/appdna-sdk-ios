@@ -1170,13 +1170,18 @@ struct ContentBlockRendererView: View {
                     switch phase {
                     case .success(let image):
                         // Honor overflow="visible" (no clip), matching Android + preview.
+                        // flows10 #2600 — `field_config.overlay_gradient`: a scrim over the photo, clipped with it.
+                        let scrim = OverlayGradientScrim(raw: block.field_config?["overlay_gradient"]?.value)
                         if block.overflow == "visible" {
                             styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                                .overlay(scrim)
                         } else if isCircle {
                             styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                                .overlay(scrim)
                                 .clipShape(Circle())
                         } else {
                             styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                                .overlay(scrim)
                                 .clipShape(RoundedRectangle(cornerRadius: cr))
                         }
                     case .failure:

@@ -172,7 +172,7 @@ struct SocialProofVariantView: View {
                     }
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                    .frame(maxWidth: 96)
+                    .frame(maxWidth: 140)
                     LaurelBranch(mirrored: true).fill(strong).frame(width: 18, height: 44)
                 }
                 .accessibilityElement(children: .ignore)

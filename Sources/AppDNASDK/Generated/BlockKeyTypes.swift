@@ -357,6 +357,7 @@ enum BlockKeyTypes {
             "label_color": "string",
             "label_font_family": "string",
             "label_font_size": "number",
+            "label_font_weight": "string",
             "label_position": "string",
             "option_corner_radius": "number",
             "option_font_family": "string",

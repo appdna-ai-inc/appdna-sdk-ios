@@ -59,6 +59,9 @@ extension SharedFixtureTests {
         case "resolve_slider_headline": runSliderHeadline(f, h)
         case "resolve_input_trailing_button": runInputTrailingButton(f, h)
         case "resolve_text_gradient": runTextGradient(f, h)
+        case "resolve_overlay_gradient": runOverlayGradient(f, h)
+        case "resolve_loading_progress_rows": runLoadingProgressRows(f, h)
+        case "resolve_measurement_ruler_labels": runMeasurementRulerLabels(f, h)
         case "resolve_chart": runChart(f, h)
         case "resolve_chart_extras": runChartExtras(f, h)
         case "resolve_store_price": runStorePrice(f, h)
@@ -1987,6 +1990,102 @@ extension SharedFixtureTests {
                 [i.title as Any? ?? NSNull(), i.subtitle as Any? ?? NSNull(), i.imageUrl as Any? ?? NSNull()] as [Any]
             }
             return [resolved?.variant as Any? ?? NSNull(), items] as [Any]
+        }
+    }
+
+    // MARK: resolve_measurement_ruler_labels
+
+    /// flows10 — `ruler_labels` through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    private func runMeasurementRulerLabels(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_measurement_ruler_labels needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no extra"); return false
+            }
+            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler"]
+            for (k, v) in extra { fc[k] = v }
+            let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let mc = parseMeasurementConfig(block) else {
+                XCTFail("[\(f.id)] measurement mode did not resolve"); return false
+            }
+            return mc.rulerLabels
+        }
+    }
+
+    // MARK: resolve_loading_progress_rows
+
+    /// flows10 #2609 — progress_rows through the REAL `ContentBlock` decode and `LoadingRows`.
+    private func runLoadingProgressRows(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_loading_progress_rows needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let items = o["items"] as? [Any] else {
+                XCTFail("[\(f.id)] a case has no items"); return ""
+            }
+            let json: [String: Any] = ["id": "ld", "type": "animated_loading", "loading_variant": "progress_rows", "loading_items": items]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let fr = LoadingRows.fractions(progress: (o["progress"] as? NSNumber)?.doubleValue ?? 0, durations: LoadingRows.durations(block.loading_items ?? []))
+            return "\(AnimatedLoadingVariant.resolve(block))|" + fr.map { LoadingRows.percent($0) }.joined(separator: ",")
+        }
+    }
+
+    // MARK: resolve_overlay_gradient
+
+    /// flows10 #2600 — `overlay_gradient` on an image block (REAL `ContentBlock` decode) and on a step's image background
+    /// (REAL `BackgroundStyleConfig` decode), resolved by `TextGradient.resolve(_, defaultAngle: 180)`.
+    private func runOverlayGradient(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_overlay_gradient needs action.cases")
+            return
+        }
+        func fmt(_ v: Double) -> String {
+            let r = (v * 1000).rounded() / 1000
+            return String(format: "%g", r == 0 ? 0 : r)
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any] else { XCTFail("[\(f.id)] a case is not an object"); return "" }
+            let og = o["overlay_gradient"] as? [String: Any]
+            var raw: Any? = nil
+            let surface = o["surface"] as? String
+            if surface == "loading_bar" {
+                var fc: [String: Any] = [:]
+                if let og { fc["loading_bar_gradient"] = og }
+                let json: [String: Any] = ["id": "ld", "type": "animated_loading", "loading_variant": "linear", "field_config": fc]
+                guard let data = try? JSONSerialization.data(withJSONObject: json),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                    XCTFail("[\(f.id)] the loading block did not decode"); return ""
+                }
+                raw = block.field_config?["loading_bar_gradient"]?.value
+            } else if surface == "background" {
+                var bg: [String: Any] = ["type": "image", "image_url": "https://cdn.example.com/bg.jpg"]
+                if let og { bg["overlay_gradient"] = og }
+                guard let data = try? JSONSerialization.data(withJSONObject: bg),
+                      let decoded = try? JSONDecoder().decode(BackgroundStyleConfig.self, from: data) else {
+                    XCTFail("[\(f.id)] the background did not decode"); return ""
+                }
+                raw = decoded.overlay_gradient?.value
+            } else {
+                var fc: [String: Any] = [:]
+                if let og { fc["overlay_gradient"] = og }
+                let json: [String: Any] = ["id": "im", "type": "image", "image_url": "https://cdn.example.com/a.jpg", "field_config": fc]
+                guard let data = try? JSONSerialization.data(withJSONObject: json),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                    XCTFail("[\(f.id)] the block did not decode"); return ""
+                }
+                raw = block.field_config?["overlay_gradient"]?.value
+            }
+            guard let g = TextGradient.resolve(raw, defaultAngle: surface == "loading_bar" ? 90 : 180) else { return "-" }
+            return "\(fmt(g.angle))|" + g.stops.map { "\($0.color)@\(fmt($0.position))@\(fmt($0.opacity))" }.joined(separator: ",")
         }
     }
 

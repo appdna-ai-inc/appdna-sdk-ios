@@ -109,4 +109,41 @@ final class Flows10ElementsRenderTests: XCTestCase {
         // CONTROL: the same heading in flat black has neither colour (the harness can tell).
         XCTAssertEqual(try gradientCounts(#"{ "font_size": 48, "font_weight": 800, "color": "#000000" }"#).reduce(0, +), 0)
     }
+
+    // flows10 #2600 — an image block's gradient scrim. The photo URL does not resolve on the test host, so the drawn
+    // branch is the placeholder; the scrim itself is checked by rendering `OverlayGradientScrim` in a white box.
+    func testTheOverlayGradientScrimDarkensTheFoot() throws {
+        let og: [String: Any] = ["direction": "to_bottom", "stops": [["color": "#000000", "position": 0, "opacity": 0], ["color": "#000000", "position": 100, "opacity": 1]]]
+        let g = try XCTUnwrap(TextGradient.resolve(og, defaultAngle: 180))
+        XCTAssertEqual(g.angle, 180)
+        let view = ZStack { Color.white; OverlayGradientScrim(raw: og) }.frame(width: 200, height: 200)
+        let r = ImageRenderer(content: view)
+        r.scale = 1
+        let cg = try XCTUnwrap(r.cgImage)
+        var px = [UInt8](repeating: 0, count: 4)
+        func luminanceAt(_ y: Int) -> UInt8 {
+            px.withUnsafeMutableBytes { buf in
+                let ctx = CGContext(data: buf.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                ctx?.draw(cg.cropping(to: CGRect(x: 100, y: y, width: 1, height: 1))!, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+            return px[0]
+        }
+        XCTAssertGreaterThan(luminanceAt(4), 200, "the top is not light")
+        XCTAssertLessThan(luminanceAt(195), 50, "the foot is not dark")
+        // CONTROL: no gradient = no scrim.
+        XCTAssertNil(TextGradient.resolve(nil, defaultAngle: 180))
+    }
+
+    // flows10 #2609 — progress_rows: held at 30%, two equal rows read 60% and 0%.
+    func testProgressRowsDrawEachRowsOwnPercent() throws {
+        let h = try step(#"""
+        { "id": "ld", "type": "animated_loading", "loading_variant": "progress_rows", "progress_value": 30,
+          "loading_items": [ { "label": "Preparing part one", "duration_ms": 2000 }, { "label": "Preparing part two", "duration_ms": 2000 } ] }
+        """#)
+        defer { h.close() }
+        XCTAssertTrue(h.wait(4) { h.labels().contains { $0.contains("60%") } }, "row 1 percent not drawn: \(h.labels())")
+        XCTAssertTrue(h.labels().contains { $0.contains("Preparing part two") && $0.contains("0%") }, "row 2 not drawn: \(h.labels())")
+        XCTAssertEqual(LoadingRows.fractions(progress: 0.75, durations: [2000, 2000]), [1, 0.5])
+    }
 }
