@@ -124,9 +124,24 @@ struct ChunkyBottomEdge: ViewModifier {
     let color: Color
     let cornerRadius: CGFloat
 
+    /// Only the part of the lowered copy that is NOT under the face is drawn — a CSS hard shadow, which is how the
+    /// console draws it — so a transparent or translucent face does not show the edge through itself.
     func body(content: Content) -> some View {
         content
-            .background(RoundedRectangle(cornerRadius: cornerRadius).fill(color).offset(y: width))
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(color)
+                    .mask {
+                        ZStack {
+                            Rectangle()
+                            RoundedRectangle(cornerRadius: cornerRadius)
+                                .offset(y: -width)
+                                .blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
+                    }
+                    .offset(y: width)
+            )
             .padding(.bottom, width)
     }
 }

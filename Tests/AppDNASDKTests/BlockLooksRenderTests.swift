@@ -54,6 +54,19 @@ final class BlockLooksRenderTests: XCTestCase {
                       width: CGFloat(maxX - minX + 1) / r.scale, height: CGFloat(maxY - minY + 1) / r.scale)
     }
 
+    /// The first and last matching pixel down column `x` (points), in points.
+    private func columnRun(_ r: Pixels, x: CGFloat, _ match: (UInt8, UInt8, UInt8) -> Bool) -> (minY: CGFloat, maxY: CGFloat)? {
+        let px = Int(x * r.scale)
+        guard px >= 0, px < r.w else { return nil }
+        var lo = Int.max, hi = -1
+        for y in 0..<r.h {
+            let i = (y * r.w + px) * 4
+            if match(r.px[i], r.px[i + 1], r.px[i + 2]) { lo = min(lo, y); hi = max(hi, y) }
+        }
+        guard hi >= 0 else { return nil }
+        return (CGFloat(lo) / r.scale, CGFloat(hi + 1) / r.scale)
+    }
+
     private let magenta: (UInt8, UInt8, UInt8) -> Bool = { r, g, b in r > 230 && g < 40 && b > 230 }
     private let blue: (UInt8, UInt8, UInt8) -> Bool = { r, g, b in r < 30 && g < 30 && b > 220 }
 
@@ -87,10 +100,13 @@ final class BlockLooksRenderTests: XCTestCase {
         edged["field_config"] = ["border_bottom_width": 6, "border_bottom_color": "#FF00FF"]
         let r = try pixels(render([edged]))
         let blueBox = try XCTUnwrap(box(r, blue), "harness: the face is visible")
-        let band = try XCTUnwrap(box(r, magenta), "the edge is drawn")
-        NSLog("[chunky] face=\(blueBox) band=\(band)")
-        XCTAssertEqual(band.minY, blueBox.maxY, accuracy: 2, "the band starts where the face ends")
-        XCTAssertEqual(band.height, 6, accuracy: 2, "the band is the authored width")
+        // Read straight down the middle of the button: the rounded corners legitimately show a sliver of the lowered
+        // copy beside the face, so a bounding box over the whole edge is taller than the band.
+        let face = try XCTUnwrap(columnRun(r, x: blueBox.midX, blue))
+        let band = try XCTUnwrap(columnRun(r, x: blueBox.midX, magenta), "the edge is drawn")
+        NSLog("[chunky] face=\(face) band=\(band)")
+        XCTAssertEqual(band.minY, face.maxY, accuracy: 2, "the band starts where the face ends")
+        XCTAssertEqual(band.maxY - band.minY, 6, accuracy: 2, "the band is the authored width")
     }
 
     func testAStackedOptionEdgeTakesTheSelectedColourWhenSelected() throws {
@@ -101,8 +117,10 @@ final class BlockLooksRenderTests: XCTestCase {
             "field_options": [["id": "a", "label": "Alpha", "value": "a"]],
         ]
         let r = try pixels(render([select]))
-        let band = try XCTUnwrap(box(r, magenta), "the unselected edge is drawn in border_bottom_color")
-        XCTAssertEqual(band.height, 5, accuracy: 2)
+        let all = try XCTUnwrap(box(r, magenta), "the unselected edge is drawn in border_bottom_color")
+        // Only below the card, never through its (transparent by default) fill.
+        let band = try XCTUnwrap(columnRun(r, x: all.midX, magenta))
+        XCTAssertEqual(band.maxY - band.minY, 5, accuracy: 2)
     }
 
     // MARK: speech bubble
