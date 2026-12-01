@@ -192,7 +192,7 @@ final class BlockLooksRenderTests: XCTestCase {
         XCTAssertEqual(r.size, 21)
         XCTAssertEqual(r.weight, 400)
         XCTAssertEqual(ButtonLabelFont.resolve(style: style, fontSize: 18)?.size, 18, "the button's own font_size wins")
-        let colourOnly = try JSONDecoder().decode(TextStyleConfig.self, from: Data(#"{"color": "#FFFFFF"}"#.utf8))
+        let colourOnly = try JSONDecoder().decode(TextStyleConfig.self, from: Data(##"{"color": "#FFFFFF"}"##.utf8))
         XCTAssertNil(ButtonLabelFont.resolve(style: colourOnly, fontSize: nil), "control: no font field, the default semibold body")
     }
 

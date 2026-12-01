@@ -242,7 +242,7 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
     // MARK: - re-judge fixes
 
     func testFeaturesHeadingChipsAndTheSegmentedPriceLineDecode() throws {
-        let f = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{ "title": " What's included ", "layout_type": "chips", "show_selected_price": false, "card_bg_color": "#2C3AA8", "body": "A body" }"#.utf8))
+        let f = try JSONDecoder().decode(PaywallSectionData.self, from: Data(##"{ "title": " What's included ", "layout_type": "chips", "show_selected_price": false, "card_bg_color": "#2C3AA8", "body": "A body" }"##.utf8))
         XCTAssertEqual(PaywallPurchaseElements.featuresTitle(f), "What's included")
         XCTAssertTrue(PaywallPurchaseElements.isChipsLayout(f))
         XCTAssertEqual(f.showSelectedPrice, false)
@@ -254,7 +254,7 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
     }
 
     func testFeatureChipsDrawEveryRowAndTheHeading() {
-        let data = try? JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{ "item_text_color": "#111111" }"#.utf8))
+        let data = try? JSONDecoder().decode(PaywallSectionData.self, from: Data(##"{ "item_text_color": "#111111" }"##.utf8))
         let h = HostedStep(PaywallFeatureChips(title: "What's included", chips: ["First item", "Second item"], data: data,
                                                titleStyle: nil, pageBackgroundHex: "#FFFFFF"))
         defer { h.close() }
@@ -272,7 +272,7 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
     }
 
     func testAColouredSegmentedToggleIsTheCustomControlAndSelects() throws {
-        let (h, _) = try paywall2(plans: #""plan_display_style": "segmented_toggle", "selected_bg_color": "#3C3A3B", "selected_text_color": "#FFFFFF", "unselected_bg_color": "#F5F0EC","#,
+        let (h, _) = try paywall2(plans: ##""plan_display_style": "segmented_toggle", "selected_bg_color": "#3C3A3B", "selected_text_color": "#FFFFFF", "unselected_bg_color": "#F5F0EC","##,
                                   cta: #""cta_action": "purchase""#)
         defer { h.close() }
         _ = h.wait(HostedStep.lookupTimeout) { h.elements().contains { self.identifierOf($0) == "paywall.plans.segment" } }
