@@ -129,7 +129,8 @@ final class PhoneFrameHostTests: XCTestCase {
     }
 
     private func frame(of label: String, in elements: [NSObject]) -> CGRect? {
-        elements.first { ($0.accessibilityLabel ?? "") == label }?.accessibilityFrame
+        // Contains, not equals: SwiftUI may fold a trait word or a sibling into the published label.
+        elements.first { ($0.accessibilityLabel ?? "").localizedCaseInsensitiveContains(label) }?.accessibilityFrame
     }
 
     func testAPinnedCTASitsAboveTheHomeIndicatorAndTheHeadingClearsTheStatusBar() throws {
@@ -138,7 +139,7 @@ final class PhoneFrameHostTests: XCTestCase {
         phone.spin(1.0)
         let els = phone.elements()
         let cta = try XCTUnwrap(frame(of: "Probe continue", in: els), "CTA not in the tree: \(els.compactMap(\.accessibilityLabel))")
-        let heading = try XCTUnwrap(frame(of: "Probe heading", in: els))
+        let heading = try XCTUnwrap(frame(of: "Probe heading", in: els), "heading not in the tree: \(els.compactMap(\.accessibilityLabel))")
         print("[phone-frame] window=\(phone.window.bounds) safe=\(phone.host.view.safeAreaInsets) cta=\(cta) heading=\(heading) screen=\(UIScreen.main.bounds)")
         XCTAssertLessThanOrEqual(cta.maxY, PhoneFrameHost.size.height - PhoneFrameHost.insets.bottom + 0.5, "the CTA reaches into the home indicator or past the screen")
         XCTAssertGreaterThanOrEqual(heading.minY, PhoneFrameHost.insets.top - 0.5, "the heading draws under the status bar")
