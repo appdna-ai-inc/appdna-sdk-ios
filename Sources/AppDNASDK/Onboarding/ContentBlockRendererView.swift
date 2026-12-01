@@ -1743,10 +1743,14 @@ struct ContentBlockRendererView: View {
         let copy: Text = BubbleRuns.has(text)
             ? Text(MarkdownText.attributed(text, linkColor: textColor, textColor: nil, underlineMarkers: false))
             : Text(text)
+        // `element_width: "auto"` hugs the copy (the bubble is as wide as its text, up to the width offered); otherwise it
+        // spans the width, as it always has.
+        let hugs = (block.element_width ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "auto"
         let bubble = copy
             .font(bubbleFont)
             .foregroundColor(textColor)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: hugs)
+            .frame(maxWidth: hugs ? nil : .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(bubbleColor)
@@ -1761,6 +1765,16 @@ struct ContentBlockRendererView: View {
                     tail.padding(.trailing, -border).zIndex(1)
                     bubble
                 }
+            } else if hugs {
+                // The tail hangs under the hugging bubble, at the same place as below (24 in from the side, or centred).
+                bubble
+                    .overlay(alignment: tailPos == "center" ? .bottom : tailPos == "right" ? .bottomTrailing : .bottomLeading) {
+                        tail
+                            .padding(.leading, tailPos == "left" ? 24 : 0)
+                            .padding(.trailing, tailPos == "right" ? 24 : 0)
+                            .offset(y: tailLength)
+                    }
+                    .padding(.bottom, tailLength)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     bubble
