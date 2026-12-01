@@ -210,21 +210,8 @@ struct PaywallRenderer: View {
             }
             Spacer(minLength: 8)
             if PaywallPurchaseElements.restorePlacement(data) == "footer_row" && (data?.showRestore ?? false) {
-                // One line, never wrapped: the label sits flush right with no inner padding, and the note gives way
-                // (it may shrink a little) before Restore does.
-                Button { performButtonAction(data?.restoreAction, url: nil, default: "restore") } label: {
-                    Text(loc("cta.restore_text", data?.restoreText ?? "Restore"))
-                        .font(.system(size: data?.restoreFontSize.map { CGFloat($0) } ?? 15))
-                        .foregroundColor(data?.restoreTextColor.map { Color(hex: $0) }
-                            ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.6))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .layoutPriority(1)
-                .accessibilityIdentifier("paywall.restore.footer")
+                // One line, never wrapped: Restore takes its ideal width and the note gives way first.
+                restore.fixedSize().layoutPriority(1).accessibilityIdentifier("paywall.restore.footer")
             }
         }
         .padding(.horizontal)
