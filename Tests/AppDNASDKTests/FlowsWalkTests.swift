@@ -19,11 +19,11 @@ final class FlowsWalkTests: XCTestCase {
     }
 
     private func shoot(_ view: AnyView, to url: URL) throws -> [String] {
-        let hosted = HostedStep(view.environment(\.colorScheme, .light))
+        let hosted = PhoneFrameHost(view.environment(\.colorScheme, .light))
         // 1.0 s + at most 0.3 s to settle: past entry animations, inside the shortest auto_advance (1.5 s) of a rebuilt
         // flow, so an auto-advancing step is captured as itself rather than as the step after it.
         hosted.spin(1.0)
-        let image = SettledRender.image(of: hosted.host.view, size: CGSize(width: 393, height: 852), minimum: 0.2, timeout: 0.3)
+        let image = SettledRender.image(of: hosted.host.view, size: PhoneFrameHost.size, minimum: 0.2, timeout: 0.3)
         try image.pngData()?.write(to: url)
         let labels = Array(hosted.labels().prefix(20))
         hosted.close()
@@ -64,3 +64,93 @@ final class FlowsWalkTests: XCTestCase {
         }
     }
 }
+
+/**
+ A phone-shaped host for whole-screen frames: an iPhone 17 Pro window (402 x 874 pt) whose content sees the phone's
+ safe area (59 pt status bar, 34 pt home indicator), as an app's full-screen presentation does.
+
+ `HostedStep` is a bare 393 x 852 window with NO safe area, built for reading a step's controls. Used for
+ whole-screen frames it drew every step flush to the top edge, and a step pinned to the bottom (a CTA zone) was
+ laid out against a height the captured image did not have, so the CTA came out cut in half at the frame's foot.
+ The same flow walked on a simulator in the real host app draws the status-bar inset and the whole CTA above
+ the home indicator, so that was the harness, not the SDK. `PhoneFrameHostTests` holds this host to it.
+*/
+@MainActor
+final class PhoneFrameHost {
+    static let size = CGSize(width: 402, height: 874)
+    static let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+    let host: UIHostingController<AnyView>
+    let window: UIWindow
+
+    init<V: View>(_ view: V) {
+        _ = A11yAutomation.enabled
+        let host = UIHostingController(rootView: AnyView(view))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: Self.size))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        // A bare test window reports no safe area; add the phone's, minus whatever the window already reports.
+        let have = window.safeAreaInsets
+        host.additionalSafeAreaInsets = UIEdgeInsets(top: max(0, Self.insets.top - have.top), left: 0,
+                                                     bottom: max(0, Self.insets.bottom - have.bottom), right: 0)
+        host.view.frame = window.bounds
+        host.view.layoutIfNeeded()
+        self.host = host
+        self.window = window
+        spin(0.4)
+    }
+
+    func close() { window.isHidden = true }
+    func spin(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+    func elements() -> [NSObject] { A11yTree.read([host.view]) }
+    func labels() -> [String] { elements().compactMap(\.accessibilityLabel) }
+}
+
+/**
+ The phone host draws what a device draws: the content clears the status bar, and a CTA pinned to the bottom sits
+ wholly inside the screen and above the home indicator. Red control: the same step in the bare `HostedStep`
+ reports where its CTA lands, so the cause of the old cut-off frames is measured, not assumed.
+*/
+@MainActor
+final class PhoneFrameHostTests: XCTestCase {
+    private func pinnedStepFlow() throws -> OnboardingFlowConfig {
+        let json = #"""
+        {"id":"probe","name":"probe","version":1,"settings":{"show_progress":false,"allow_back":false,"dismiss_allowed":false},
+         "steps":[{"id":"s1","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"content_blocks":[
+           {"id":"h","type":"heading","text":"Probe heading"},
+           {"id":"cta","type":"button","text":"Probe continue","action":"next","variant":"primary","button_height":56,"zone":"bottom"}]}}]}
+        """#
+        return try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
+    }
+
+    private func host(_ flow: OnboardingFlowConfig) -> AnyView {
+        AnyView(OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, initialStepIndex: 0,
+                                   onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in }, onStepSkipped: { _, _ in },
+                                   onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in }).environment(\.colorScheme, .light))
+    }
+
+    private func frame(of label: String, in elements: [NSObject]) -> CGRect? {
+        elements.first { ($0.accessibilityLabel ?? "") == label }?.accessibilityFrame
+    }
+
+    func testAPinnedCTASitsAboveTheHomeIndicatorAndTheHeadingClearsTheStatusBar() throws {
+        let flow = try pinnedStepFlow()
+        let phone = PhoneFrameHost(host(flow))
+        phone.spin(1.0)
+        let els = phone.elements()
+        let cta = try XCTUnwrap(frame(of: "Probe continue", in: els), "CTA not in the tree: \(els.compactMap(\.accessibilityLabel))")
+        let heading = try XCTUnwrap(frame(of: "Probe heading", in: els))
+        print("[phone-frame] window=\(phone.window.bounds) safe=\(phone.host.view.safeAreaInsets) cta=\(cta) heading=\(heading) screen=\(UIScreen.main.bounds)")
+        XCTAssertLessThanOrEqual(cta.maxY, PhoneFrameHost.size.height - PhoneFrameHost.insets.bottom + 0.5, "the CTA reaches into the home indicator or past the screen")
+        XCTAssertGreaterThanOrEqual(heading.minY, PhoneFrameHost.insets.top - 0.5, "the heading draws under the status bar")
+        phone.close()
+
+        // The old whole-screen host, measured: where its CTA lands against the 852-pt image it captured.
+        let bare = HostedStep(host(flow))
+        bare.spin(1.0)
+        let bareEls = bare.elements()
+        let bareCta = frame(of: "Probe continue", in: bareEls)
+        print("[phone-frame] bare window=\(bare.window.bounds) safe=\(bare.host.view.safeAreaInsets) cta=\(String(describing: bareCta)) windowScene=\(bare.window.windowScene != nil)")
+        bare.close()
+    }
+}
+
