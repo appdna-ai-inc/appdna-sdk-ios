@@ -166,4 +166,99 @@ final class FlowsChromeRenderTests: XCTestCase {
             XCTAssertEqual(StepPresentation.resolve(settings: g.settings, step: g.steps[1]).summary, "swipe:0|sheet:#F5A623@12/r12/peek:default|band:-")
         }
     }
+
+    // MARK: header band behind the status bar (whole host, phone-shaped)
+
+    private func phonePixel(_ flowJSON: String, x: Int, y: Int) throws -> (UInt8, UInt8, UInt8) {
+        let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(flowJSON.utf8))
+        let view = AnyView(OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, initialStepIndex: 0,
+                                              onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in }, onStepSkipped: { _, _ in },
+                                              onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in }).environment(\.colorScheme, .light))
+        let hosted = PhoneFrameHost(view)
+        hosted.spin(1.0)
+        let image = SettledRender.image(of: hosted.host.view, size: PhoneFrameHost.size, minimum: 0.2, timeout: 0.3)
+        hosted.close()
+        let cg = try XCTUnwrap(image.cgImage)
+        let scale = CGFloat(cg.width) / PhoneFrameHost.size.width
+        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        _ = px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        }
+        let i = (Int(CGFloat(y) * scale) * cg.width + Int(CGFloat(x) * scale)) * 4
+        return (px[i], px[i + 1], px[i + 2])
+    }
+
+    private func bandFlow(_ band: String) -> String {
+        #"{"id":"f","name":"f","version":1,"settings":{"show_progress":true,"progress_style":"continuous_bar","allow_back":false,"dismiss_allowed":false},"steps":[{"id":"s","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"#"# + band + #""content_blocks":[{"id":"h","type":"heading","text":"Band probe"}]}}]}"#
+    }
+
+    /// The band runs from the screen's top edge: a pixel inside the 59 pt status bar is the band's colour, and so is
+    /// one inside the progress row. THE CONTROL: with no band the status bar shows the step's white.
+    func testTheHeaderBandFillsBehindTheStatusBar() throws {
+        let red = { (p: (UInt8, UInt8, UInt8)) in p.0 > 200 && p.1 < 60 && p.2 < 60 }
+        let withBand = bandFlow(#""header_band":{"color":"#FF0000","bottom_padding":16},"#)
+        XCTAssertTrue(red(try phonePixel(withBand, x: 200, y: 20)), "the status-bar strip must be the band's colour")
+        XCTAssertTrue(red(try phonePixel(withBand, x: 6, y: PhoneFrameHost.insets.top.toInt + 10)), "the chrome rows sit on the band")
+        XCTAssertFalse(red(try phonePixel(bandFlow(""), x: 200, y: 20)), "control: no band, no red")
+    }
+
+    // MARK: page indicator dash widths, drawn
+
+    /// The inactive dots draw `inactive_dot_width` wide (equal dashes with the rectangle shape). Measured as drawn
+    /// pixels of the inactive colour. THE CONTROL: without the key they are `dot_size` squares.
+    func testInactiveDotsDrawTheirAuthoredWidth() throws {
+        func indicator(_ extra: String) throws -> some View {
+            let blocks = try JSONDecoder().decode([ContentBlock].self, from: Data((#"[{"id":"d","type":"page_indicator","dot_count":3,"active_index":0,"dot_shape":"rectangle","dot_size":4,"dot_spacing":6,"active_dot_width":24,"active_color":"#000000","inactive_color":"#FF0000""# + extra + "}]").utf8))
+            return ContentBlockRendererView(blocks: blocks, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
+                .padding(16).frame(width: 300, height: 60).background(Color.white)
+                .environment(\.googleAttributionBackdrop, .plain(hex: "#FFFFFF"))
+        }
+        let size = CGSize(width: 300, height: 60)
+        let dashes = try pixels(indicator(#","inactive_dot_width":24"#), size: size, match: redPx)
+        let dots = try pixels(indicator(""), size: size, match: redPx)
+        NSLog("[page-dots] dashes=\(dashes) dots=\(dots)")
+        XCTAssertGreaterThan(dashes, dots * 4, "two 24-wide dashes must draw ~6x the red of two 4-wide dots")
+        XCTAssertGreaterThan(dots, 0, "control: the dots draw at all")
+    }
+
+    // MARK: back control on the first step (whole host)
+
+    private func redCount(_ flowJSON: String) throws -> Int {
+        let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(flowJSON.utf8))
+        let view = AnyView(OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, initialStepIndex: 0,
+                                              onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in }, onStepSkipped: { _, _ in },
+                                              onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in }).environment(\.colorScheme, .light))
+        let hosted = PhoneFrameHost(view)
+        hosted.spin(1.0)
+        let image = SettledRender.image(of: hosted.host.view, size: PhoneFrameHost.size, minimum: 0.2, timeout: 0.3)
+        hosted.close()
+        let cg = try XCTUnwrap(image.cgImage)
+        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        _ = px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        }
+        var n = 0
+        for i in stride(from: 0, to: px.count, by: 4) where redPx(px[i], px[i + 1], px[i + 2]) { n += 1 }
+        return n
+    }
+
+    private func firstStepFlow(showOnFirst: Bool) -> String {
+        #"{"id":"f","name":"f","version":1,"settings":{"show_progress":false,"allow_back":true,"dismiss_allowed":false,"back_button_style":{"icon":"‹","icon_color":"#FFFFFF","background_color":"#FF0000","background_size":34,"show_on_first":"# + (showOnFirst ? "true" : "false") + #"},"nav_title":{"text":"Title probe"}},"steps":[{"id":"a","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"content_blocks":[{"id":"h","type":"heading","text":"First"}]}},{"id":"b","type":"custom","layout":{"content_blocks":[{"id":"h2","type":"heading","text":"Second"}]}}]}"#
+    }
+
+    /// `show_on_first` draws the back disc on the flow's first step, beside a nav title. THE CONTROL: without it the
+    /// first step has nothing to go back to and draws no disc.
+    func testShowOnFirstDrawsTheBackDiscOnTheFirstStep() throws {
+        let with = try redCount(firstStepFlow(showOnFirst: true))
+        let without = try redCount(firstStepFlow(showOnFirst: false))
+        NSLog("[back-on-first] with=\(with) without=\(without)")
+        XCTAssertGreaterThan(with, 500, "the 34 pt red disc must draw on step 1")
+        XCTAssertEqual(without, 0, "control: no show_on_first, no disc on step 1")
+    }
 }
+
+private extension CGFloat { var toInt: Int { Int(self) } }
