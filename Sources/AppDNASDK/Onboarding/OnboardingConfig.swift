@@ -94,6 +94,82 @@ public struct BackButtonStyle: Codable {
     // (close_on_first: show the dismiss "✕" in the leading slot on the first/no-history step).
     public let icon: String?
     public let close_on_first: Bool?
+    /// flows10 — a text label beside the glyph ("Back"), its colour (default: the glyph's) and size (17).
+    public var label: String? = nil
+    public var label_color: String? = nil
+    public var label_size: CGFloat? = nil
+    /// flows10 — a filled disc behind the glyph, and its diameter (40). Unset draws none, as shipped.
+    public var background_color: String? = nil
+    public var background_size: CGFloat? = nil
+
+    public init(icon_size: CGFloat? = nil, icon_color: String? = nil, position: String? = nil, icon: String? = nil,
+                close_on_first: Bool? = nil, label: String? = nil, label_color: String? = nil, label_size: CGFloat? = nil,
+                background_color: String? = nil, background_size: CGFloat? = nil) {
+        self.icon_size = icon_size; self.icon_color = icon_color; self.position = position; self.icon = icon
+        self.close_on_first = close_on_first; self.label = label; self.label_color = label_color
+        self.label_size = label_size; self.background_color = background_color; self.background_size = background_size
+    }
+
+    /// Lenient per field (Android's semantics): a wrong-typed value is nil, never a failed flow.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        icon_size = c.lenient(CGFloat.self, .icon_size)
+        icon_color = c.lenient(String.self, .icon_color)
+        position = c.lenient(String.self, .position)
+        icon = c.lenient(String.self, .icon)
+        close_on_first = c.lenient(Bool.self, .close_on_first)
+        label = c.lenient(String.self, .label)
+        label_color = c.lenient(String.self, .label_color)
+        label_size = c.lenient(CGFloat.self, .label_size)
+        background_color = c.lenient(String.self, .background_color)
+        background_size = c.lenient(CGFloat.self, .background_size)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case icon_size, icon_color, position, icon, close_on_first, label, label_color, label_size, background_color, background_size
+    }
+}
+
+/**
+ flows10 — the trailing accessory in the onboarding nav row: a step counter, a text link with an emphasised run,
+ a small pill, or Skip. Flow-wide in `settings.nav_accessory`; a step's own (root → layout → config) replaces it,
+ and `type: "none"` hides it there. Resolved by `NavChrome`; shared fixture `dto_parsing/onboarding_nav_chrome`.
+ */
+public struct NavAccessory: Codable {
+    public var type: String?
+    public var text: String?
+    public var emphasis_text: String?
+    public var text_color: String?
+    public var emphasis_color: String?
+    public var font_size: CGFloat?
+    public var background_color: String?
+    public var action: String?
+    public var action_value: String?
+
+    public init(type: String? = nil, text: String? = nil, emphasis_text: String? = nil, text_color: String? = nil,
+                emphasis_color: String? = nil, font_size: CGFloat? = nil, background_color: String? = nil,
+                action: String? = nil, action_value: String? = nil) {
+        self.type = type; self.text = text; self.emphasis_text = emphasis_text; self.text_color = text_color
+        self.emphasis_color = emphasis_color; self.font_size = font_size; self.background_color = background_color
+        self.action = action; self.action_value = action_value
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        type = c.lenient(String.self, .type)
+        text = c.lenient(String.self, .text)
+        emphasis_text = c.lenient(String.self, .emphasis_text)
+        text_color = c.lenient(String.self, .text_color)
+        emphasis_color = c.lenient(String.self, .emphasis_color)
+        font_size = c.lenient(CGFloat.self, .font_size)
+        background_color = c.lenient(String.self, .background_color)
+        action = c.lenient(String.self, .action)
+        action_value = c.lenient(String.self, .action_value)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case type, text, emphasis_text, text_color, emphasis_color, font_size, background_color, action, action_value
+    }
 }
 
 /**
@@ -201,6 +277,13 @@ public struct OnboardingSettings: Codable {
      the one iOS context the stamp changes is a top / centre zone whose blocks all hug (`ThreeZoneStepLayout`).
      */
     public var placement_rules: Int? = nil
+    /// flows10 — "top" (unset: the bar above the nav row) | "nav_row" (inside it) | "below_nav" (under it).
+    public var progress_placement: String? = nil
+    /// flows10 — the nav row's trailing accessory, for every step that does not author its own.
+    public var nav_accessory: NavAccessory? = nil
+    /// flows10 — a logo centred in the nav row on every step, and its height (24).
+    public var nav_logo_url: String? = nil
+    public var nav_logo_height: CGFloat? = nil
 
     public init(show_progress: Bool = true, allow_back: Bool = true, skip_to_step: String? = nil,
                 progress_style: String? = nil, progress_color: String? = nil, progress_track_color: String? = nil,
@@ -253,12 +336,17 @@ public struct OnboardingSettings: Codable {
         // per-step backgrounds and the platform default, which is what shipped before it existed.
         self.background = try? c.decodeIfPresent(BackgroundStyleConfig.self, forKey: .background)
         self.placement_rules = c.lenient(Int.self, .placement_rules)
+        self.progress_placement = c.lenient(String.self, .progress_placement)
+        self.nav_accessory = try? c.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory)
+        self.nav_logo_url = c.lenient(String.self, .nav_logo_url)
+        self.nav_logo_height = c.lenient(CGFloat.self, .nav_logo_height)
     }
 
     enum CodingKeys: String, CodingKey {
         case show_progress, allow_back, skip_to_step, progress_style
         case progress_color, progress_track_color, progress_height, progress_gradient_colors, progress_skip_label, progress_flash_color, back_button_style, dismiss_allowed, dismiss_button_style
         case content_padding, block_spacing, haptic, particle_effect, background, placement_rules
+        case progress_placement, nav_accessory, nav_logo_url, nav_logo_height
     }
 }
 
@@ -346,8 +434,13 @@ public struct OnboardingStep: Codable, Identifiable {
     /// captured (a step built in code) → today's view-level template pass, unchanged.
     let rawContentBlocks: [HostJSON]?
 
+    /// flows10 — this step's own nav-row accessory (root → `layout` → `config`), replacing the flow's;
+    /// `type: "none"` hides it here. Nil = the flow's (`NavChrome.resolve`).
+    public internal(set) var nav_accessory: NavAccessory? = nil
+
     private enum CodingKeys: String, CodingKey {
         case id, name, type, config, layout, hook, hide_progress, hide_back, content_blocks, next_step_rules
+        case nav_accessory
         case request_store_review
         case auto_advance_seconds, wait_for_host, tap_anywhere_advances
         case auto_advance_indicator
@@ -357,6 +450,7 @@ public struct OnboardingStep: Codable, Identifiable {
     /// The step-root `sheets`, read only when the config source has none. Not a `CodingKeys` case: the
     /// decoded sheets live on `config`, which is what the cache encodes.
     private enum RootSheetsKey: String, CodingKey { case sheets }
+    private enum NavAccessoryKey: String, CodingKey { case nav_accessory }
 
     /// Only `content_blocks` of a `config` / `layout` object, as raw JSON.
     private struct RawBlocksOnly: Decodable {
@@ -379,6 +473,12 @@ public struct OnboardingStep: Codable, Identifiable {
         // Step-root first (legacy path), then the layout object where the console actually writes them.
         let rootHideProgress = c.lenient(Bool.self, .hide_progress)
         let rootHideBack = c.lenient(Bool.self, .hide_back)
+        // flows10 — the same root-then-layout ladder, then `config` (Android's configMap is config-or-layout).
+        self.nav_accessory = (try? c.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory))
+            ?? (try? c.nestedContainer(keyedBy: NavAccessoryKey.self, forKey: .layout))
+                .flatMap { try? $0.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory) }
+            ?? (try? c.nestedContainer(keyedBy: NavAccessoryKey.self, forKey: .config))
+                .flatMap { try? $0.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory) }
         // Same root-then-layout ladder as the two flags above, for the same reason: the
         // console has published per-step flags inside `layout` before.
         let rootRequestReview = c.lenient(Bool.self, .request_store_review)
@@ -483,6 +583,8 @@ public struct OnboardingStep: Codable, Identifiable {
         try c.encodeIfPresent(hook, forKey: .hook)
         try c.encodeIfPresent(hide_progress, forKey: .hide_progress)
         try c.encodeIfPresent(hide_back, forKey: .hide_back)
+        // At the root, which the decoder reads first, so a cold start from the cache keeps it.
+        try c.encodeIfPresent(nav_accessory, forKey: .nav_accessory)
         /*
          🔴 `request_store_review` was NOT encoded, and this encoder is the SDK's own onboarding
          cache. So a flow that asked for a review prompt lost the request on the next COLD START —
