@@ -512,7 +512,8 @@ struct OnboardingFlowHost: View {
             on: GoogleMapsAttribution.backdrop(ofStep: flow.steps[currentIndex].config, type: flow.steps[currentIndex].type),
             darkAppearance: hostScheme == .dark
         )
-        let backColor: Color = backStyle?.icon_color.flatMap { Color(hex: $0) } ?? (chromeOnDark ? UnstyledInk.darkChrome : Color(hex: "#6B7280"))
+        // The glyph's colour: a step's own `back_button_style.icon_color` over the flow's (`NavChrome`).
+        let backColor: Color = chrome.backIconColor.flatMap { Color(hex: $0) } ?? (chromeOnDark ? UnstyledInk.darkChrome : Color(hex: "#6B7280"))
         let hasBack = flow.settings.allow_back && !navigationHistory.isEmpty && !currentStepHidesBack
         let dismissAllowed = flow.settings.dismiss_allowed ?? true
         // The ✕'s own style. Unset resolves to the values that shipped hardcoded.

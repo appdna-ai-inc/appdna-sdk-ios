@@ -79,7 +79,7 @@ final class FlowsChromeRenderTests: XCTestCase {
         let a = NavChrome.resolve(settings: f.settings, step: f.steps[0], stepIndex: 0, totalSteps: 1)
         let b = NavChrome.resolve(settings: again.settings, step: again.steps[0], stepIndex: 0, totalSteps: 1)
         XCTAssertEqual(a, b, "a cold start from the cache must draw the same chrome")
-        XCTAssertEqual(b.summary, "nav_row|16|Back@17/#EEEEEE@40|skip:Skip@14>skip|https://example.com/l.png@30")
+        XCTAssertEqual(b.summary, "nav_row|16|Back@17/#EEEEEE@40|skip:Skip@14>skip|https://example.com/l.png@30|-|ink:-,-")
         XCTAssertEqual(NavChrome.resolve(settings: again.settings, step: nil, stepIndex: 0, totalSteps: 1).accessory?.type, "pill")
     }
 
@@ -160,7 +160,7 @@ final class FlowsChromeRenderTests: XCTestCase {
         let again = try JSONDecoder().decode(OnboardingFlowConfig.self, from: JSONEncoder().encode(f))
         for g in [f, again] {
             XCTAssertEqual(NavChrome.resolve(settings: g.settings, step: g.steps[0], stepIndex: 0, totalSteps: 2).summary,
-                           "top|4|-/-|icon:⋯@18#ring=#111111>none|-|Step 1@17/bold")
+                           "top|4|-/-|icon:⋯@18#ring=#111111>none|-|Step 1@17/bold|ink:-,-")
             XCTAssertNil(NavChrome.resolve(settings: g.settings, step: g.steps[1], stepIndex: 1, totalSteps: 2).title)
             XCTAssertEqual(StepPresentation.resolve(settings: g.settings, step: g.steps[0]).summary, "swipe:0|sheet:-|band:#EEEEEE@12")
             XCTAssertEqual(StepPresentation.resolve(settings: g.settings, step: g.steps[1]).summary, "swipe:0|sheet:#F5A623@12/r12/peek:default|band:-")

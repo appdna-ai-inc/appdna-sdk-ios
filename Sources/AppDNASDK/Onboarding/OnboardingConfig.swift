@@ -518,10 +518,14 @@ public struct OnboardingStep: Codable, Identifiable {
     public internal(set) var page_sheet: PageSheetStyle? = nil
     public internal(set) var header_band: HeaderBand? = nil
     public internal(set) var swipe_advances: Bool? = nil
+    /// This step's own `back_button_style`, overriding the flow's key by key (a blue step's white Back), and
+    /// `hide_nav_logo` (a splash that drops the flow's logo). Read root → `layout` → `config`.
+    public internal(set) var back_button_style: BackButtonStyle? = nil
+    public internal(set) var hide_nav_logo: Bool? = nil
 
     private enum CodingKeys: String, CodingKey {
         case id, name, type, config, layout, hook, hide_progress, hide_back, content_blocks, next_step_rules
-        case nav_accessory, nav_title, page_sheet, header_band, swipe_advances
+        case nav_accessory, nav_title, page_sheet, header_band, swipe_advances, back_button_style, hide_nav_logo
         case request_store_review
         case auto_advance_seconds, wait_for_host, tap_anywhere_advances
         case auto_advance_indicator
@@ -531,7 +535,7 @@ public struct OnboardingStep: Codable, Identifiable {
     /// The step-root `sheets`, read only when the config source has none. Not a `CodingKeys` case: the
     /// decoded sheets live on `config`, which is what the cache encodes.
     private enum RootSheetsKey: String, CodingKey { case sheets }
-    private enum NavAccessoryKey: String, CodingKey { case nav_accessory, nav_title, page_sheet, header_band, swipe_advances }
+    private enum NavAccessoryKey: String, CodingKey { case nav_accessory, nav_title, page_sheet, header_band, swipe_advances, back_button_style, hide_nav_logo }
 
     /// Only `content_blocks` of a `config` / `layout` object, as raw JSON.
     private struct RawBlocksOnly: Decodable {
@@ -572,6 +576,8 @@ public struct OnboardingStep: Codable, Identifiable {
         self.page_sheet = ladder(PageSheetStyle.self, .page_sheet, .page_sheet)
         self.header_band = ladder(HeaderBand.self, .header_band, .header_band)
         self.swipe_advances = ladder(Bool.self, .swipe_advances, .swipe_advances)
+        self.back_button_style = ladder(BackButtonStyle.self, .back_button_style, .back_button_style)
+        self.hide_nav_logo = ladder(Bool.self, .hide_nav_logo, .hide_nav_logo)
         // Same root-then-layout ladder as the two flags above, for the same reason: the
         // console has published per-step flags inside `layout` before.
         let rootRequestReview = c.lenient(Bool.self, .request_store_review)
@@ -682,6 +688,8 @@ public struct OnboardingStep: Codable, Identifiable {
         try c.encodeIfPresent(page_sheet, forKey: .page_sheet)
         try c.encodeIfPresent(header_band, forKey: .header_band)
         try c.encodeIfPresent(swipe_advances, forKey: .swipe_advances)
+        try c.encodeIfPresent(back_button_style, forKey: .back_button_style)
+        try c.encodeIfPresent(hide_nav_logo, forKey: .hide_nav_logo)
         /*
          🔴 `request_store_review` was NOT encoded, and this encoder is the SDK's own onboarding
          cache. So a flow that asked for a review prompt lost the request on the next COLD START —

@@ -28,6 +28,8 @@ struct NavChrome: Equatable {
     let backLabel: String?
     let backLabelColor: String?
     let backLabelSize: CGFloat
+    /// The back glyph's authored colour (a step's own over the flow's); nil = the host's ink for the step.
+    var backIconColor: String? = nil
     let backDiscColor: String?
     let backDiscSize: CGFloat
     let accessory: Accessory?
@@ -105,17 +107,28 @@ struct NavChrome: Equatable {
     static func resolve(settings: OnboardingSettings, step: OnboardingStep?, stepIndex: Int, totalSteps: Int) -> NavChrome {
         let placementRaw = settings.progress_placement
         let placement = (placementRaw == "nav_row" || placementRaw == "below_nav") ? placementRaw! : "top"
-        let bbs = settings.back_button_style
-        let disc = nonBlank(bbs?.background_color)
-        let logo = nonBlank(settings.nav_logo_url)
+        // A step's own `back_button_style` overrides the flow's key by key.
+        let own = step?.back_button_style
+        let flowBbs = settings.back_button_style
+        let bbs = BackButtonStyle(
+            icon_size: own?.icon_size ?? flowBbs?.icon_size, icon_color: own?.icon_color ?? flowBbs?.icon_color,
+            position: own?.position ?? flowBbs?.position, icon: own?.icon ?? flowBbs?.icon,
+            close_on_first: own?.close_on_first ?? flowBbs?.close_on_first, label: own?.label ?? flowBbs?.label,
+            label_color: own?.label_color ?? flowBbs?.label_color, label_size: own?.label_size ?? flowBbs?.label_size,
+            background_color: own?.background_color ?? flowBbs?.background_color,
+            background_size: own?.background_size ?? flowBbs?.background_size
+        )
+        let disc = nonBlank(bbs.background_color)
+        let logo = step?.hide_nav_logo == true ? nil : nonBlank(settings.nav_logo_url)
         return NavChrome(
             placement: placement,
             progressHeight: positive(settings.progress_height, defaultProgressHeight),
-            backLabel: nonBlank(bbs?.label)?.trimmingCharacters(in: .whitespacesAndNewlines),
-            backLabelColor: nonBlank(bbs?.label_color),
-            backLabelSize: positive(bbs?.label_size, defaultBackLabelSize),
+            backLabel: nonBlank(bbs.label)?.trimmingCharacters(in: .whitespacesAndNewlines),
+            backLabelColor: nonBlank(bbs.label_color),
+            backLabelSize: positive(bbs.label_size, defaultBackLabelSize),
+            backIconColor: nonBlank(bbs.icon_color),
             backDiscColor: disc,
-            backDiscSize: positive(bbs?.background_size, defaultBackDiscSize),
+            backDiscSize: positive(bbs.background_size, defaultBackDiscSize),
             accessory: resolveAccessory(step?.nav_accessory ?? settings.nav_accessory, stepIndex: stepIndex, totalSteps: totalSteps),
             logoURL: logo,
             logoHeight: positive(settings.nav_logo_height, defaultLogoHeight),
@@ -152,7 +165,7 @@ struct NavChrome: Equatable {
         }
         let logo = logoURL.map { "\($0)@\(fmt(logoHeight))" } ?? "-"
         let t = title.map { "\($0.text)@\(fmt($0.fontSize))/\($0.fontWeight)\($0.color.map { "/c=\($0)" } ?? "")" } ?? "-"
-        return [placement, fmt(progressHeight), back, acc, logo, t].joined(separator: "|")
+        return [placement, fmt(progressHeight), back, acc, logo, t, "ink:\(backIconColor ?? "-"),\(backLabelColor ?? "-")"].joined(separator: "|")
     }
 }
 
