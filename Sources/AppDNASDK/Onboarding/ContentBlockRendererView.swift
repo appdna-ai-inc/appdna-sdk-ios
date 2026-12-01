@@ -3348,6 +3348,11 @@ struct ContentBlockRendererView: View {
                         let sizing = RowChildSizing.mode(child.element_width, childFill: childFill)
                         renderBlock(child).applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
+                            // An `auto` child is as wide as its content. An icon block lays its glyph out in a
+                            // full-width frame (for `icon_alignment`), which made it as flexible as the fill column
+                            // and split the row in half; fixing it to its ideal width hugs the glyph. Text keeps
+                            // wrapping, so text-like children are left to the HStack.
+                            .fixedSize(horizontal: sizing == "hug" && !RowChildSizing.yieldsWidth(child.type.rawValue, mode: sizing), vertical: false)
                             .frame(maxWidth: sizing == "fill" || (sizing == "percent" && childFill) ? .infinity : nil)
                             .zIndex(child.overflow == "visible" ? 1 : 0)
                         // space_around → between gaps are 2 Spacers (= 2× the single-Spacer edge gap).
