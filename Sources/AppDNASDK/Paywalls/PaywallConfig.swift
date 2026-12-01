@@ -608,6 +608,31 @@ struct PaywallSectionData: Codable {
     // CTA gradient
     let ctaGradient: PaywallGradient?
 
+    /// A consent checkbox above the CTA (`cta` section). A non-blank `consent_text` draws the box unticked, and the CTA
+    /// stays disabled until it is ticked (`PaywallPurchaseElements`). The text may carry an inline markdown link.
+    let consentText: String?
+    let consentCheckboxColor: String?
+    let consentTextColor: String?
+    let consentLinkColor: String?
+    let consentFontSize: CGFloat?
+    /// A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections).
+    let ctaSubtitle: String?
+    let ctaSubtitleColor: String?
+    let ctaSubtitleFontSize: CGFloat?
+    /// Timeline: `icon_disc` draws each item as an icon in a filled disc joined by a solid (or gradient) connector,
+    /// with the title and subtitle beside it. Absent / anything else draws today's small dots.
+    let markerStyle: String?
+    let discSize: CGFloat?
+    /// The console's connector colour key; `line_color` wins when both are set.
+    let connectorColor: String?
+    let connectorGradient: PaywallGradient?
+    let connectorWidth: CGFloat?
+    /// The console's timeline title keys, honoured by the `icon_disc` look.
+    let titleTextColor: String?
+    let titleFontSize: CGFloat?
+    let titleFontWeight: String?
+    let subtitleTextColor: String?
+
     // Plan card/badge styling (Gap 11)
     let cardCornerRadius: CGFloat?
     let cardPadding: CGFloat?
@@ -823,6 +848,23 @@ struct PaywallSectionData: Codable {
         case featureColumns = "feature_columns"
         case featureGap = "feature_gap"
         case ctaGradient = "cta_gradient"
+        case consentText = "consent_text"
+        case consentCheckboxColor = "consent_checkbox_color"
+        case consentTextColor = "consent_text_color"
+        case consentLinkColor = "consent_link_color"
+        case consentFontSize = "consent_font_size"
+        case ctaSubtitle = "cta_subtitle"
+        case ctaSubtitleColor = "cta_subtitle_color"
+        case ctaSubtitleFontSize = "cta_subtitle_font_size"
+        case markerStyle = "marker_style"
+        case discSize = "disc_size"
+        case connectorColor = "connector_color"
+        case connectorGradient = "connector_gradient"
+        case connectorWidth = "connector_width"
+        case titleTextColor = "title_text_color"
+        case titleFontSize = "title_font_size"
+        case titleFontWeight = "title_font_weight"
+        case subtitleTextColor = "subtitle_text_color"
     }
 }
 
@@ -1375,6 +1417,8 @@ struct PaywallGenericItem: Codable {
     let included: Bool?        // features (false = excluded)
     let emoji: String?         // features
     let color: String?         // timeline item color
+    let icon_color: String?    // timeline `icon_disc`: the glyph's colour (default white)
+    let icon_bg_color: String? // timeline `icon_disc`: the disc's fill (default `color`, then the status colour)
 
     /// Display text — try text, title, label
     var displayText: String? { text ?? title ?? label }

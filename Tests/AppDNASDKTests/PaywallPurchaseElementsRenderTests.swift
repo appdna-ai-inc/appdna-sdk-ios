@@ -1,0 +1,150 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+
+/*
+ THE PURCHASE ELEMENTS, RENDERED through the real `PaywallRenderer` in a key window (`HostedStep`) and OPERATED
+ (activate = a VoiceOver double-tap, which runs the same action a touch does). Android has the same checks
+ (`PaywallPurchaseElementsRenderTest`); the decodes are pinned by the shared fixtures `paywall_purchase_elements` and
+ `paywall_plan_text_tokens`.
+
+ A consent checkbox gates the CTA (a tap before ticking buys nothing, after ticking buys the selected plan); the CTA
+ draws its second line; `{{plan.*}}` text names the selected plan and follows a plan tap; the icon-disc timeline draws
+ its discs (pixels, hosted directly: a ScrollView's contents are invisible to this harness's accessibility reader, so
+ the plans are pinned to the bottom zone and the timeline is hosted on its own). Each check carries its control.
+ Synthetic content only.
+*/
+@MainActor
+final class PaywallPurchaseElementsRenderTests: XCTestCase {
+
+    private final class Calls { var bought: [String] = [] }
+
+    private func button(_ h: HostedStep, _ match: (String) -> Bool) -> NSObject? {
+        h.elements().first { match($0.accessibilityLabel ?? "") && $0.accessibilityTraits.contains(.button) }
+            ?? h.elements().first { match($0.accessibilityLabel ?? "") }
+    }
+    private func press(_ h: HostedStep, _ match: (String) -> Bool) {
+        _ = h.wait(HostedStep.lookupTimeout) { self.button(h, match) != nil }
+        _ = button(h, match)?.accessibilityActivate()
+        h.spin(0.4)
+    }
+    private func shown(_ h: HostedStep, _ text: String) -> Bool { h.labels().contains { $0.contains(text) } }
+
+    private func paywall(cta: String) throws -> (HostedStep, Calls) {
+        let json = """
+        { "id": "pw_pe", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "zone": "bottom", "config": { "plans": [
+              { "id": "y", "product_id": "app.synthetic.year", "label": "Annual", "price_display": "$59.99", "period": "year",
+                "use_store_price": false, "is_default": true, "trial": { "duration_days": 14, "label": "14 days free" } },
+              { "id": "m", "product_id": "app.synthetic.month", "label": "Monthly", "price_display": "$9.99", "period": "month",
+                "use_store_price": false, "is_default": false } ] } },
+            { "id": "c", "type": "cta", "config": { \(cta) } } ] },
+          "cta": { "text": "Start trial", "style": { "bg_color": "#111111", "text_color": "#FFFFFF" } } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let calls = Calls()
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { plan, _ in calls.bought.append(plan.id) },
+                                           onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        h.spin(0.8)
+        _ = h.wait(HostedStep.lookupTimeout) { self.shown(h, "Start trial") }
+        return (h, calls)
+    }
+
+    func testTheConsentCheckboxGatesTheCTAUntilItIsTicked() throws {
+        let (h, calls) = try paywall(cta: #""consent_text": "I agree to the renewal terms", "cta_subtitle": "Cancel anytime""#)
+        defer { h.close() }
+        press(h) { $0.contains("Start trial") }
+        XCTAssertEqual(calls.bought, [], "a tap before ticking bought something")
+        press(h) { $0 == "I agree to the renewal terms" }
+        press(h) { $0.contains("Start trial") }
+        _ = h.wait(2) { !calls.bought.isEmpty }
+        XCTAssertEqual(calls.bought, ["y"], "after ticking, the CTA buys the selected plan: \(h.labels())")
+    }
+
+    func testControlWithoutConsentTheCTABuysAtOnce() throws {
+        let (h, calls) = try paywall(cta: #""cta_action": "purchase""#)
+        defer { h.close() }
+        XCTAssertFalse(shown(h, "I agree"))
+        press(h) { $0.contains("Start trial") }
+        _ = h.wait(2) { !calls.bought.isEmpty }
+        XCTAssertEqual(calls.bought, ["y"])
+    }
+
+    func testTheCTADrawsItsSecondLineAndPlanTokensFollowTheSelection() throws {
+        let (h, _) = try paywall(cta: #""cta_subtitle": "then {{plan.price}} per {{plan.period}}""#)
+        defer { h.close() }
+        XCTAssertTrue(shown(h, "then $59.99 per year"), "the default plan's subline: \(h.labels())")
+        XCTAssertFalse(shown(h, "{{plan."), "a literal token was drawn")
+        press(h) { $0.contains("Monthly") && !$0.contains("Start trial") }
+        _ = h.wait(2) { self.shown(h, "then $9.99 per month") }
+        XCTAssertTrue(shown(h, "then $9.99 per month"), "the subline follows the tap: \(h.labels())")
+    }
+
+    // MARK: - timeline
+
+    private func orangePixels(_ view: some View) -> Int {
+        let h = HostedStep(view.environment(\.colorScheme, .light).background(Color.white))
+        defer { h.close() }
+        h.spin(0.6)
+        let img = SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.6, timeout: 6)
+        guard let cg = img.cgImage else { return 0 }
+        let w = cg.width, hgt = cg.height
+        var buf = [UInt8](repeating: 0, count: w * hgt * 4)
+        guard let ctx = CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
+        var n = 0
+        for i in stride(from: 0, to: buf.count, by: 4) where abs(Int(buf[i]) - 0xF9) < 12 && abs(Int(buf[i + 1]) - 0x73) < 12 && abs(Int(buf[i + 2]) - 0x16) < 12 { n += 1 }
+        return n
+    }
+
+    private func timelineData(_ marker: String) throws -> PaywallSectionData {
+        let json = """
+        { \(marker) "items": [
+            { "title": "Today", "subtitle": "Full access", "icon": "lock", "icon_bg_color": "#F97316" },
+            { "title": "Day 12", "subtitle": "A reminder", "icon": "bell", "icon_bg_color": "#F97316" },
+            { "title": "Day 14", "subtitle": "You are charged", "icon": "star", "icon_bg_color": "#F97316" } ] }
+        """
+        return try JSONDecoder().decode(PaywallSectionData.self, from: Data(json.utf8))
+    }
+
+    func testAnIconDiscTimelineDrawsItsDiscs() throws {
+        let data = try timelineData(#""marker_style": "icon_disc", "disc_size": 40,"#)
+        XCTAssertTrue(PaywallPurchaseElements.isIconDisc(data))
+        let view = PaywallIconDiscTimeline(items: data.items ?? [], data: data, pageBackgroundHex: "#FFFFFF", text: { _, s in s })
+        let h = HostedStep(view); defer { h.close() }
+        h.spin(0.4)
+        XCTAssertTrue(shown(h, "You are charged"), "\(h.labels())")
+        // Three 40pt discs at the 2x-3x scale of the render are thousands of pixels of the authored fill.
+        XCTAssertGreaterThan(orangePixels(view), 1000)
+    }
+
+    func testControlTheDotTimelineDrawsNoDisc() throws {
+        let data = try timelineData("")
+        XCTAssertFalse(PaywallPurchaseElements.isIconDisc(data))
+        // The same items through the icon-disc view with no fill authored and no colour: nothing orange anywhere.
+        let plain = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{ "items": [ { "title": "Today" } ] }"#.utf8))
+        XCTAssertEqual(orangePixels(PaywallIconDiscTimeline(items: plain.items ?? [], data: plain, pageBackgroundHex: "#FFFFFF", text: { _, s in s })), 0)
+    }
+
+    // MARK: - legal emphasis
+
+    func testLegalTextDrawsItsBoldAndKeepsItsLink() {
+        let text = "**Auto-renews.** See the [Terms](https://example.com/terms)"
+        XCTAssertTrue(legalHasEmphasis(text))
+        let a = legalMarkdownLinks(text, linkColor: .blue)
+        XCTAssertEqual(String(a.characters), "Auto-renews. See the Terms", "the markers are not drawn")
+        XCTAssertTrue(a.runs.contains { $0.link?.absoluteString == "https://example.com/terms" }, "the link is kept")
+        XCTAssertTrue(a.runs.contains { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }, "a bold run")
+    }
+
+    func testControlLegalTextWithALinkAloneKeepsTheLegalParser() {
+        let text = "See the [Terms](terms) and 5 * 3"
+        XCTAssertFalse(legalHasEmphasis(text))
+        let a = legalMarkdownLinks(text)
+        XCTAssertEqual(String(a.characters), "See the Terms and 5 * 3")
+        XCTAssertTrue(a.runs.contains { $0.link?.absoluteString == "terms" })
+    }
+}

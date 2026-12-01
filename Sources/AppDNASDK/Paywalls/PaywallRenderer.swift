@@ -33,6 +33,8 @@ struct PaywallRenderer: View {
     /// The Back button has its OWN delay, so it cannot ride on `showDismiss`.
     @State private var showBack = false
     @State private var isPurchasing = false
+    /// Whether the CTA section's consent checkbox is ticked (`consent_text`); it starts unticked, every time.
+    @State private var consentGiven = false
     @State private var isDismissing = false
     @State private var dragOffset: CGFloat = 0
     // Particle effect state
@@ -52,7 +54,8 @@ struct PaywallRenderer: View {
     // Localization helper: Template variable interpolation
     private func loc(_ key: String, _ fallback: String) -> String {
         let localized = LocalizationEngine.resolve(key: key, localizations: config.localizations, defaultLocale: config.default_locale, fallback: fallback)
-        return TemplateEngine.shared.interpolate(localized, context: templateContext)
+        // `{{plan.*}}` from the SELECTED plan first: the template engine reads an unknown namespace as remote config.
+        return TemplateEngine.shared.interpolate(PaywallPlanTokens.fill(localized, plan: selectedPlan), context: templateContext)
     }
 
     // Cached template context (built once per render cycle)
@@ -159,6 +162,28 @@ struct PaywallRenderer: View {
         // A label carrying `{price}` already says what it buys: it is not also suffixed with the plan's name.
         return CTAPlanName.compose(base: PlanPack.fillCtaPrice(base, price: selectedPlan?.displayPrice),
                                    plan: PlanPack.hasToken(base) ? nil : planNameSuffix, format: planNameFormat)
+    }
+
+    /// True while the CTA section carries a consent line that is not yet ticked.
+    private var consentPending: Bool {
+        PaywallPurchaseElements.consentText(ctaSection?.data) != nil && !consentGiven
+    }
+
+    /// The CTA's second line, localised (plan tokens follow the selection); nil for a one-line button.
+    private func ctaSubtitleText(_ data: PaywallSectionData?, locKey: String) -> String? {
+        guard let raw = PaywallPurchaseElements.ctaSubtitle(data) else { return nil }
+        let text = loc(locKey, raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    /// The consent checkbox above the CTA, its text localised (`cta.consent_text`) with plan tokens filled.
+    private func consentRow(_ text: String, data: PaywallSectionData?) -> some View {
+        PaywallConsentRow(
+            text: loc("cta.consent_text", text),
+            checked: $consentGiven,
+            data: data,
+            accentHex: config.cta?.resolvedBgColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
+            pageBackgroundHex: pageBackgroundHex)
     }
 
     /// Where the CTA text and the plan's name go, localised so a locale can reorder them.
@@ -437,17 +462,24 @@ struct PaywallRenderer: View {
                         // budget ("unable to type-check this expression in reasonable time"), which is the same
                         // reason this file already type-erases its 45-case section switch with AnyView.
                         let restoreGapOuter: CGFloat = ctaSec.data?.restoreGap ?? 8
+                        let consentLine = PaywallPurchaseElements.consentText(ctaSec.data)
                         VStack(spacing: restoreGapOuter) {
                             if showRestore && restorePosition == "above" {
                                 restoreView
+                            }
+                            if let consentLine {
+                                consentRow(consentLine, data: ctaSec.data)
                             }
                             CTAButton(
                                 cta: config.cta,
                                 isPurchasing: isPurchasing,
                                 // The same condition the root-`cta` fallback has always
                                 // carried, and the one Android has always carried. Without it this
-                                // button accepted a tap it could do nothing with.
-                                canPurchase: selectedPlanId != nil,
+                                // button accepted a tap it could do nothing with. And a consent line
+                                // gates it until ticked.
+                                canPurchase: PaywallPurchaseElements.ctaEnabled(
+                                    isPurchasing: false, hasPlan: selectedPlanId != nil,
+                                    consentRequired: consentLine != nil, consentGiven: consentGiven),
                                 // The CTA's action is authorable; unset still purchases.
                                 onTap: { performButtonAction(ctaSec.data?.ctaAction, url: nil, default: "purchase") },
                                 loc: loc,
@@ -461,7 +493,10 @@ struct PaywallRenderer: View {
                                 ctaFontWeight: ctaSec.data?.ctaFontWeight,
                                 restoreText: nil,          // rendered outside
                                 showRestore: false,        // rendered outside
-                                onRestore: nil
+                                onRestore: nil,
+                                subtitle: ctaSubtitleText(ctaSec.data, locKey: "cta.subtitle"),
+                                subtitleColor: ctaSec.data?.ctaSubtitleColor,
+                                subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(ctaSec.data)
                             )
                             .ctaAnimation(config.animation?.cta_animation)
                             .applyContainerStyle(ctaSec.style?.container)
@@ -1202,9 +1237,14 @@ struct PaywallRenderer: View {
             let topLevelText = config.cta?.text
             let sectionText = section.data?.ctaText ?? section.data?.text
             let ctaText = ctaLabel(topLevelText ?? sectionText)
-            return AnyView(CTAButton(
+            let consentLine = PaywallPurchaseElements.consentText(section.data)
+            return AnyView(VStack(spacing: 8) {
+              if let consentLine { consentRow(consentLine, data: section.data) }
+              CTAButton(
                 cta: config.cta,
                 isPurchasing: isPurchasing,
+                // Unchanged without a consent line (this arm never gated on the plan); with one, ticked first.
+                canPurchase: consentLine == nil || consentGiven,
                 onTap: handleCTATap,
                 loc: loc,
                 sectionStyle: section.style,
@@ -1225,10 +1265,14 @@ struct PaywallRenderer: View {
                 // component) has to honour the same pair, or the control would work on one layout
                 // and silently do nothing on the other.
                 restoreBgColor: section.data?.restoreBgColor,
-                restoreCornerRadius: section.data?.restoreCornerRadius.map { CGFloat($0) }
-            )
-            .ctaAnimation(config.animation?.cta_animation)
-            .applyContainerStyle(section.style?.container))
+                restoreCornerRadius: section.data?.restoreCornerRadius.map { CGFloat($0) },
+                subtitle: ctaSubtitleText(section.data, locKey: "cta.subtitle"),
+                subtitleColor: section.data?.ctaSubtitleColor,
+                subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(section.data)
+              )
+              .ctaAnimation(config.animation?.cta_animation)
+              .applyContainerStyle(section.style?.container)
+            })
         case "social_proof":
             return AnyView(socialProofSection(data: section.data, style: section.style)
                 .applyContainerStyle(section.style?.container))
@@ -1695,7 +1739,7 @@ struct PaywallRenderer: View {
                 // Parse markdown-style links: [text](url)
                 Group {
                     if let ts = textElementStyle {
-                        Text(parseMarkdownLinks(text))
+                        Text(parseMarkdownLinks(text, linkColor: linkColor))
                             .applyTextStyle(ts, defaults: TextStyleDefaults(
                                 font: .system(size: size), size: Double(size), weight: 400,
                                 alignment: data?.alignment == "left" ? "left" : (data?.alignment == "right" ? "right" : "center"),
@@ -1703,7 +1747,7 @@ struct PaywallRenderer: View {
                             .multilineTextAlignment(textAlignment)
                             .tint(linkColor)
                     } else {
-                        Text(parseMarkdownLinks(text))
+                        Text(parseMarkdownLinks(text, linkColor: linkColor))
                             .font(.system(size: size))
                             .foregroundColor(textColor)
                             .multilineTextAlignment(textAlignment)
@@ -1781,8 +1825,8 @@ struct PaywallRenderer: View {
 
     /// Forwards to the shared parser in `LegalMarkdownLinks.swift`, so the
     /// Screens/Sections legal renderer uses the SAME one instead of a plain-Text copy.
-    private func parseMarkdownLinks(_ text: String) -> AttributedString {
-        legalMarkdownLinks(text)
+    private func parseMarkdownLinks(_ text: String, linkColor: Color? = nil) -> AttributedString {
+        legalMarkdownLinks(text, linkColor: linkColor)
     }
 
     // MARK: - Divider section
@@ -1865,9 +1909,14 @@ struct PaywallRenderer: View {
                         ProgressView()
                             .tint(.white)
                     } else {
-                        Text(ctaDisplayText(data?.ctaText, locKey: "sticky_footer.cta", fallback: ctaText))
-                            .font(.system(size: data?.ctaFontSize ?? 17, weight: resolveCTAFontWeight(data?.ctaFontWeight)))
-                            .foregroundColor(Color(hex: data?.ctaTextColor ?? "#FFFFFF"))
+                        PaywallCTALabel(
+                            title: Text(ctaDisplayText(data?.ctaText, locKey: "sticky_footer.cta", fallback: ctaText))
+                                .font(.system(size: data?.ctaFontSize ?? 17, weight: resolveCTAFontWeight(data?.ctaFontWeight)))
+                                .foregroundColor(Color(hex: data?.ctaTextColor ?? "#FFFFFF")),
+                            subtitle: ctaSubtitleText(data, locKey: "sticky_footer.cta_subtitle"),
+                            subtitleColor: data?.ctaSubtitleColor.map { Color(hex: $0) }
+                                ?? Color(hex: data?.ctaTextColor ?? "#FFFFFF").opacity(0.85),
+                            subtitleSize: PaywallPurchaseElements.ctaSubtitleFontSize(data))
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -1876,8 +1925,8 @@ struct PaywallRenderer: View {
                 .clipShape(RoundedRectangle(cornerRadius: data?.ctaCornerRadius ?? 14))
                 // The sticky footer's own CTA, under the same rule as the section one and
                 // Android's: a button that cannot resolve a plan refuses the tap and shows it.
-                .disabled(isPurchasing || selectedPlanId == nil)
-                .opacity(selectedPlanId == nil ? 0.5 : 1)
+                .disabled(isPurchasing || selectedPlanId == nil || consentPending)
+                .opacity(selectedPlanId == nil || consentPending ? 0.5 : 1)
             }
 
             // Secondary action
@@ -2029,7 +2078,9 @@ struct PaywallRenderer: View {
         let showLine = data?.showLine ?? true
         let isHorizontal = data?.orientation == "horizontal"
 
-        if isHorizontal {
+        if PaywallPurchaseElements.isIconDisc(data) {
+            PaywallIconDiscTimeline(items: items, data: data, pageBackgroundHex: pageBackgroundHex, text: loc)
+        } else if isHorizontal {
             // Horizontal timeline
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
@@ -3069,6 +3120,11 @@ struct PaywallRenderer: View {
          * did, whatever happens next.
          */
         onAction?(.ctaTapped)
+        // A consent line on the CTA section gates EVERY purchase path (sticky footer, an extra "purchase" button).
+        guard !consentPending else {
+            Log.warning("Paywall CTA tapped before the consent checkbox was ticked")
+            return
+        }
         guard let planId = selectedPlanId else {
             // A CTA that buys nothing used to be silent. Say which guard stopped it.
             Log.warning("Paywall CTA tapped with no plan selected — nothing to purchase")

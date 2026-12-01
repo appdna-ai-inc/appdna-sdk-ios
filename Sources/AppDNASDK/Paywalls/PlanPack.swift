@@ -69,7 +69,7 @@ enum PlanPack {
         return NumberShape(range: r, decimal: decimal, group: group, fraction: fraction, value: value)
     }
 
-    private static func writeLike(_ s: NumberShape, _ value: Double) -> String {
+    static func writeLike(_ s: NumberShape, _ value: Double) -> String {
         let factor = pow(10.0, Double(s.fraction))
         let rounded = (value * factor + 1e-9).rounded() / factor
         let fixed = String(format: "%.\(s.fraction)f", rounded)

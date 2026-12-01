@@ -70,6 +70,8 @@ extension SharedFixtureTests {
         case "resolve_survey_question_image_position": runSurveyQuestionImagePosition(f, h)
         case "resolve_ruler_slider": runRulerSlider(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
+        case "resolve_paywall_plan_text": runPaywallPlanText(f, h)
+        case "resolve_paywall_purchase_elements": runPaywallPurchaseElements(f, h)
         case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
         case "resolve_message_close_button_position": runMessageCloseButtonPosition(f, h)
         case "resolve_survey_pages": runSurveyPages(f, h)
@@ -669,6 +671,73 @@ extension SharedFixtureTests {
             let hl = t.columns.enumerated().filter { $0.element.highlighted }.map { String($0.offset) }
             let rows = ComparisonTableBlock.data(block)?.tableRows?.count ?? 0
             return "\(t.columns.map(\.label).joined(separator: ","))|\(hl.joined(separator: ","))|\(rows)|\(t.columns.first?.checkHex ?? "")"
+        }
+    }
+
+    // MARK: resolve_paywall_plan_text
+
+    /**
+     `{{plan.*}}` text filled from one plan, through the real plan decode (inside a `plans` section in
+     `layout.sections`), the presenter's real store substitutions and `PaywallPlanTokens.fill`, the call the renderer's
+     `loc` makes. `store_*` keys are what the store answered and are stripped from the published plan.
+     */
+    private func runPaywallPlanText(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_plan_text needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.objectValue?["value"]?.foundation as? [String: Any], let text = v["text"] as? String else {
+                XCTFail("[\(f.id)] a case had no value.text"); return NSNull()
+            }
+            guard let p = v["plan"] as? [String: Any] else { return PaywallPlanTokens.fill(text, plan: nil) }
+            let id = p["product_id"] as? String ?? ""
+            var prices: [String: String] = [:], periods: [String: String] = [:], trials: [String: String] = [:], amounts: [String: Double] = [:]
+            if let x = p["store_price"] as? String { prices[id] = x }
+            if let x = p["store_period"] as? String { periods[id] = x }
+            if let x = p["store_trial"] as? String { trials[id] = x }
+            if let x = p["store_amount"] as? NSNumber { amounts[id] = x.doubleValue }
+            let published = p.filter { !$0.key.hasPrefix("store_") }
+            let doc: [String: Any] = ["id": "fixture_paywall", "layout": ["type": "stack", "sections": [["type": "plans", "config": ["plans": [published]]]]]]
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else {
+                XCTFail("[\(f.id)] the paywall did not decode"); return NSNull()
+            }
+            let drawn = config.applyingStorePrices(prices).applyingStorePeriods(periods)
+                .applyingStoreTrials(trials).applyingStoreAmounts(amounts)
+            let plan = drawn.sections.first(where: { $0.type == "plans" })?.data?.plans?.first
+            return PaywallPlanTokens.fill(text, plan: plan)
+        }
+    }
+
+    // MARK: resolve_paywall_purchase_elements
+
+    /**
+     the consent gate, the CTA subline and the timeline's icon discs, through the REAL PaywallConfig decode and
+     `PaywallPurchaseElements`, the rule the renderer's arms draw from.
+     */
+    private func runPaywallPurchaseElements(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_purchase_elements needs action.cases"); return
+        }
+        func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(Double(v)) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue, let type = o["type"]?.foundation as? String, let cfg = o["config"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "p", "name": "p", "layout": ["type": "stack", "sections": [["id": "s", "type": type, "config": cfg]]]]),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                  let section = config.sections.first else {
+                XCTFail("[\(f.id)] a case did not decode"); return ""
+            }
+            let d = section.data
+            let E = PaywallPurchaseElements.self
+            if type == "cta" {
+                let consent = E.consentText(d)
+                let enabled = E.ctaEnabled(isPurchasing: false, hasPlan: true, consentRequired: consent != nil,
+                                           consentGiven: (o["consent_checked"]?.foundation as? Bool) ?? false)
+                return "\(consent ?? "")|\(enabled)|\(E.ctaSubtitle(d) ?? "")|\(n(E.ctaSubtitleFontSize(d)))"
+            }
+            let stops = E.connectorStops(d)?.map { "\($0.0)@\(n(CGFloat($0.1)))" }.joined(separator: ",") ?? ""
+            let items = (d?.items ?? []).map { "\(E.discFillHex($0, d)):\(E.discIconHex($0))" }.joined(separator: ",")
+            return "\(E.isIconDisc(d))|\(n(E.discSize(d)))|\(n(E.connectorWidth(d)))|\(stops)|\(E.connectorHex(d) ?? "")|\(items)"
         }
     }
 
