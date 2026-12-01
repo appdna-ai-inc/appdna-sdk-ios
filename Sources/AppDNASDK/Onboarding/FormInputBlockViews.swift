@@ -1994,7 +1994,7 @@ struct FormInputSelectBlock: View {
                     // inset 12pt from the trailing edge — the premium "notch on the card edge" look.
                     .overlay(alignment: badgeAlignment(option.badge?.position)) {
                         if let badge = option.badge, let bText = badge.text, !bText.isEmpty, OptionBadgeLook.isCornerTab(badge.position) {
-                            // A tab flush with the card's top-trailing corner (#2602): the card's radius on that corner.
+                            // A tab flush with the card's top-trailing corner: the card's radius on that corner.
                             Text(bText)
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundColor(badge.text_color.map { Color(hex: $0) } ?? .white)

@@ -143,7 +143,7 @@ public struct NavAccessory: Codable {
     public var emphasis_color: String?
     public var font_size: CGFloat?
     public var background_color: String?
-    /// #2586 — an `icon` button's ring.
+    /// an `icon` button's ring.
     public var border_color: String? = nil
     public var action: String?
     public var action_value: String?
@@ -175,7 +175,7 @@ public struct NavAccessory: Codable {
     }
 }
 
-/// #2586 — a title centred in the nav row (flow-wide `settings.nav_title`, or a step's own; a blank text hides it).
+/// a title centred in the nav row (flow-wide `settings.nav_title`, or a step's own; a blank text hides it).
 public struct NavTitle: Codable, Equatable {
     public var text: String?
     public var color: String?
@@ -197,7 +197,7 @@ public struct NavTitle: Codable, Equatable {
     enum CodingKeys: String, CodingKey { case text, color, font_size, font_weight }
 }
 
-/// #2585 — the step drawn on a rounded sheet over a backdrop (`StepPresentation`).
+/// the step drawn on a rounded sheet over a backdrop (`StepPresentation`).
 public struct PageSheetStyle: Codable, Equatable {
     public var backdrop_color: String?
     public var top_inset: CGFloat?
@@ -222,7 +222,7 @@ public struct PageSheetStyle: Codable, Equatable {
     enum CodingKeys: String, CodingKey { case backdrop_color, top_inset, corner_radius, peek, peek_color }
 }
 
-/// #2584 — a colour band behind the status bar and the chrome rows (`StepPresentation`).
+/// a colour band behind the status bar and the chrome rows (`StepPresentation`).
 public struct HeaderBand: Codable, Equatable {
     public var color: String?
     public var bottom_padding: CGFloat?
@@ -354,7 +354,7 @@ public struct OnboardingSettings: Codable {
     /// flows10 — a logo centred in the nav row on every step, and its height (24).
     public var nav_logo_url: String? = nil
     public var nav_logo_height: CGFloat? = nil
-    /// #2586 / #2584 — a centred nav-row title and a header band, for every step that does not author its own.
+    /// / a centred nav-row title and a header band, for every step that does not author its own.
     public var nav_title: NavTitle? = nil
     public var header_band: HeaderBand? = nil
 
@@ -512,8 +512,8 @@ public struct OnboardingStep: Codable, Identifiable {
     /// flows10 — this step's own nav-row accessory (root → `layout` → `config`), replacing the flow's;
     /// `type: "none"` hides it here. Nil = the flow's (`NavChrome.resolve`).
     public internal(set) var nav_accessory: NavAccessory? = nil
-    /// flows10 round 2 — this step's own title (#2586), page sheet (#2585), header band (#2584) and swipe paging
-    /// (#2604), each read root → `layout` → `config` like `nav_accessory`.
+    /// this step's own title, page sheet, header band and swipe paging
+    ///, each read root → `layout` → `config` like `nav_accessory`.
     public internal(set) var nav_title: NavTitle? = nil
     public internal(set) var page_sheet: PageSheetStyle? = nil
     public internal(set) var header_band: HeaderBand? = nil
@@ -564,7 +564,7 @@ public struct OnboardingStep: Codable, Identifiable {
                 .flatMap { try? $0.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory) }
             ?? (try? c.nestedContainer(keyedBy: NavAccessoryKey.self, forKey: .config))
                 .flatMap { try? $0.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory) }
-        // flows10 round 2 — the same root → layout → config ladder.
+        // the same root → layout → config ladder.
         let layoutKeys = try? c.nestedContainer(keyedBy: NavAccessoryKey.self, forKey: .layout)
         let configKeys = try? c.nestedContainer(keyedBy: NavAccessoryKey.self, forKey: .config)
         func ladder<T: Decodable>(_ type: T.Type, _ root: CodingKeys, _ nested: NavAccessoryKey) -> T? {

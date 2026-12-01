@@ -110,7 +110,7 @@ final class Flows10ElementsRenderTests: XCTestCase {
         XCTAssertEqual(try gradientCounts(##"{ "font_size": 48, "font_weight": 800, "color": "#000000" }"##).reduce(0, +), 0)
     }
 
-    // flows10 #2600 — an image block's gradient scrim. The photo URL does not resolve on the test host, so the drawn
+    // an image block's gradient scrim. The photo URL does not resolve on the test host, so the drawn
     // branch is the placeholder; the scrim itself is checked by rendering `OverlayGradientScrim` in a white box.
     func testTheOverlayGradientScrimDarkensTheFoot() throws {
         let og: [String: Any] = ["direction": "to_bottom", "stops": [["color": "#000000", "position": 0, "opacity": 0], ["color": "#000000", "position": 100, "opacity": 1]]]
@@ -135,7 +135,7 @@ final class Flows10ElementsRenderTests: XCTestCase {
         XCTAssertNil(TextGradient.resolve(nil, defaultAngle: 180))
     }
 
-    // flows10 #2609 — progress_rows: held at 30%, two equal rows read 60% and 0%.
+    // progress_rows: held at 30%, two equal rows read 60% and 0%.
     func testProgressRowsDrawEachRowsOwnPercent() throws {
         let h = try step(#"""
         { "id": "ld", "type": "animated_loading", "loading_variant": "progress_rows", "progress_value": 30,

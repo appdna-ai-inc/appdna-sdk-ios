@@ -124,7 +124,7 @@ final class FlowsChromeRenderTests: XCTestCase {
         XCTAssertGreaterThan(bold, light + 100, "the authored bold weight must draw heavier than light")
     }
 
-    // MARK: round 2 — swipe pager, page sheet, header band, title + icon
+    // MARK: — swipe pager, page sheet, header band, title + icon
 
     func testSwipeDecisionAndStepFlagsDecode() throws {
         let f = try flow("{}", steps: #"[{"id":"a","type":"info","layout":{"swipe_advances":true}},{"id":"b","type":"info","swipe_advances":true,"config":{}},{"id":"c","type":"info","config":{}}]"#)

@@ -132,7 +132,7 @@ struct PlanCard: View {
 
      🔴 An authored `unselected_bg_color` IS the tile — drawn opaque — so the ink is read off it directly. It used to be
      composited over the page at alpha 1, and over a page with no flat colour (a gradient, an image) `composite`
-     returns the page, nil, and `readable(on: nil)` is white: white text on a light authored tile (#2613). Android
+     returns the page, nil, and `readable(on: nil)` is white: white text on a light authored tile. Android
      reads the authored tile directly (`PaywallTextDefaults.readable(unselectedTileHex)`), and so does the console.
      With no authored tile the tile is white at 10% over the page, as before.
      */

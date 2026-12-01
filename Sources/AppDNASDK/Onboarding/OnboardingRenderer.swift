@@ -155,7 +155,7 @@ struct OnboardingFlowHost: View {
                 progressBar
             }
             }
-            // #2584 — a band from the screen's top edge (behind the status bar) to just below the chrome rows.
+            // a band from the screen's top edge (behind the status bar) to just below the chrome rows.
             .padding(.bottom, currentPresentation.headerBand?.bottomPadding ?? 0)
             .background(
                 (currentPresentation.headerBand.map { Color(hex: $0.color) } ?? Color.clear)
@@ -257,7 +257,7 @@ struct OnboardingFlowHost: View {
                      * index, and the guard re-reads the NEW step's flag.
                      */
                     .simultaneousGesture(TapGesture().onEnded { tapAnywhereAdvance() })
-                    // #2604 — a horizontal swipe pages a swipe step (`StepPresentation.swipeDecision`). Simultaneous,
+                    // a horizontal swipe pages a swipe step (`StepPresentation.swipeDecision`). Simultaneous,
                     // so the step's own scroll and buttons keep working; a mostly-vertical drag never counts.
                     .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
                         swipeEnded(dx: value.translation.width, dy: value.translation.height)
@@ -338,7 +338,7 @@ struct OnboardingFlowHost: View {
         // window they stop stretching edge to edge, while the background below still fills it.
         .appdnaSurfaceColumn()
         // Step background renders full-screen behind progress bar + nav bar + content
-        // #2585 — or, on a page-sheet step, on a rounded card over the backdrop (`PageSheetFrame`).
+        // or, on a page-sheet step, on a rounded card over the backdrop (`PageSheetFrame`).
         .modifier(PageSheetFrame(
             sheet: StepPresentation.resolve(settings: flow.settings, step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil).pageSheet,
             background: stepFullScreenBackground
@@ -599,7 +599,7 @@ struct OnboardingFlowHost: View {
         .padding(.horizontal, dismissStyle?.resolvedInset ?? 8)
         // flows10 — a logo centred in the row, over it (it takes no taps).
         .overlay {
-            // #2586 — a centred title takes the logo's place when both are set.
+            // a centred title takes the logo's place when both are set.
             if let title = chrome.title {
                 NavTitleView(title: title, fallbackColor: backColor)
             } else if let logo = chrome.logoURL {
@@ -609,7 +609,7 @@ struct OnboardingFlowHost: View {
     }
 
 
-    /// The back step the nav row's back control takes, and (#2604) a swipe towards the trailing edge on a swipe step.
+    /// The back step the nav row's back control takes, and a swipe towards the trailing edge on a swipe step.
     private func goBack() {
                     let previousIndex = navigationHistory.last ?? max(currentIndex - 1, 0)
                     Log.debug("[Onboarding] Back button tapped, going from \(currentIndex) to \(previousIndex)")
@@ -640,12 +640,12 @@ struct OnboardingFlowHost: View {
         )
     }
 
-    /// flows10 round 2 — how the step on screen is presented (`StepPresentation`; fixture `onboarding_step_presentation`).
+    /// how the step on screen is presented (`StepPresentation`; fixture `onboarding_step_presentation`).
     private var currentPresentation: StepPresentation {
         StepPresentation.resolve(settings: flow.settings, step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil)
     }
 
-    /// #2604 — a finished drag on the step. A leading-edge swipe takes the same guarded advance a tap-anywhere step
+    /// a finished drag on the step. A leading-edge swipe takes the same guarded advance a tap-anywhere step
     /// takes; a trailing-edge one goes back exactly as the back control does.
     private func swipeEnded(dx: CGFloat, dy: CGFloat) {
         guard currentIndex < flow.steps.count, !isProcessing else { return }

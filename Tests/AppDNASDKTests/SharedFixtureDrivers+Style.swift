@@ -1324,7 +1324,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_step_presentation
 
-    /// flows10 round 2 — every step through the REAL `OnboardingFlowConfig` decoder and the REAL `StepPresentation`,
+    /// every step through the REAL `OnboardingFlowConfig` decoder and the REAL `StepPresentation`,
     /// plus the REAL swipe decision for each finished drag.
     private func runStepPresentation(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue, let swipes = f.action.raw["swipe_cases"]?.arrayValue else {
@@ -2107,7 +2107,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_loading_progress_rows
 
-    /// flows10 #2609 — progress_rows through the REAL `ContentBlock` decode and `LoadingRows`.
+    /// progress_rows through the REAL `ContentBlock` decode and `LoadingRows`.
     private func runLoadingProgressRows(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_loading_progress_rows needs action.cases")
@@ -2129,7 +2129,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_overlay_gradient
 
-    /// flows10 #2600 — `overlay_gradient` on an image block (REAL `ContentBlock` decode) and on a step's image background
+    /// `overlay_gradient` on an image block (REAL `ContentBlock` decode) and on a step's image background
     /// (REAL `BackgroundStyleConfig` decode), resolved by `TextGradient.resolve(_, defaultAngle: 180)`.
     private func runOverlayGradient(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {

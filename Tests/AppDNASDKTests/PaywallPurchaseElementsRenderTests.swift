@@ -148,7 +148,7 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         XCTAssertTrue(a.runs.contains { $0.link?.absoluteString == "terms" })
     }
 
-    // MARK: - round 2: restore placement, footer row, trailing price
+    // MARK: - : restore placement, footer row, trailing price
 
     private final class Restores { var count = 0 }
 

@@ -168,7 +168,7 @@ final class BlockLooksRenderTests: XCTestCase {
         XCTAssertGreaterThan(withChevron.maxX, control.maxX + 150, "the chevron is drawn near the card's trailing edge")
     }
 
-    // MARK: round 2 — checkbox indicator
+    // MARK: — checkbox indicator
 
     func testASquareRadioShapeDrawsACheckboxBoxInItsOutlineColour() throws {
         func select(_ extra: [String: Any]) -> [String: Any] {

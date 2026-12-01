@@ -18,7 +18,7 @@ struct NavChrome: Equatable {
         let emphasisColor: String?
         let fontSize: CGFloat
         let backgroundColor: String?  // a pill's fill, or an icon button's disc
-        var borderColor: String? = nil // #2586 — an icon button's ring
+        var borderColor: String? = nil // an icon button's ring
         let action: String        // next | skip | link | go_to_step | dismiss | none
         let actionValue: String?
     }
@@ -35,7 +35,7 @@ struct NavChrome: Equatable {
     let accessory: Accessory?
     let logoURL: String?
     let logoHeight: CGFloat
-    /// #2586 — a title centred in the nav row (it takes the logo's place when both are set).
+    /// a title centred in the nav row (it takes the logo's place when both are set).
     var title: Title? = nil
 
     struct Title: Equatable {
@@ -136,7 +136,7 @@ struct NavChrome: Equatable {
         )
     }
 
-    /// #2586 — a blank text draws no title, so a step can hide the flow's with `{ "text": "" }`.
+    /// a blank text draws no title, so a step can hide the flow's with `{ "text": "" }`.
     static func resolveTitle(_ raw: NavTitle?, stepIndex: Int, totalSteps: Int) -> Title? {
         guard let raw, let text = nonBlank(raw.text) else { return nil }
         let weight = nonBlank(raw.font_weight).flatMap { ["regular", "medium", "semibold", "bold"].contains($0) ? $0 : nil }
@@ -278,7 +278,7 @@ struct NavLogoView: View {
     }
 }
 
-/// #2586 — the title centred in the nav row.
+/// the title centred in the nav row.
 struct NavTitleView: View {
     let title: NavChrome.Title
     let fallbackColor: Color
@@ -302,10 +302,10 @@ struct NavTitleView: View {
     }
 }
 
-// MARK: - Step presentation (#2604 swipe pager, #2585 page sheet, #2584 header band)
+// MARK: - Step presentation (swipe pager, page sheet, header band)
 
 /**
- flows10 round 2 — HOW THE HOST PRESENTS A STEP beyond its content. Twin of Android `StepPresentation` and the
+ HOW THE HOST PRESENTS A STEP beyond its content. Twin of Android `StepPresentation` and the
  console's `resolveStepPresentation` (src/lib/onboarding/step-presentation.ts); shared fixture
  `dto_parsing/onboarding_step_presentation`. Every key unset presents the step as it shipped.
  */
@@ -382,7 +382,7 @@ struct StepPresentation: Equatable {
 // The page sheet's card uses `TopRoundedRectangle` (Core/SurfacePresentation.swift).
 
 /**
- #2585 — the host's step background, as shipped (full-bleed) or, for a page-sheet step, on a card with rounded top
+ the host's step background, as shipped (full-bleed) or, for a page-sheet step, on a card with rounded top
  corners `topInset` below the top safe area over the backdrop colour, with an optional narrower card peeking above.
  */
 struct PageSheetFrame<Background: View>: ViewModifier {

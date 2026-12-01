@@ -279,10 +279,10 @@ enum OptionRowLook {
     }
 }
 
-// MARK: - Round 2 (flows10)
+// MARK: - More looks
 
 /**
- How a stacked select option shows that it is selected (#2599, #2601).
+ How a stacked select option shows that it is selected.
 
  - `selection_indicator`: `radio` (default), `border`, `both`, `none`, or `check` — no indicator on unselected rows
    and a trailing check mark (✓) on the selected one, in the check-mark colour.
@@ -343,7 +343,7 @@ enum BubbleRuns {
 }
 
 /**
- A button that stores an answer (#2605): `field_config.answer_field` + `answer_value`. A tap writes the value into the
+ A button that stores an answer: `field_config.answer_field` + `answer_value`. A tap writes the value into the
  step's answers under that field (as if a field of that id had been filled), then runs the button's action, so a
  Yes / No pair can store `yes` / `no` and next-step rules can route on it. Either key missing or blank: nil, and the
  button does what it always did.
@@ -369,7 +369,7 @@ enum InputTextTransform {
 }
 
 /// Whether an option badge is drawn as a tab flush with the card's top-trailing corner (`badge.position: "corner_tab"`,
-/// #2602): no offset, the card's corner radius on its top-trailing corner, 8 on its bottom-leading one, square elsewhere.
+/// ): no offset, the card's corner radius on its top-trailing corner, 8 on its bottom-leading one, square elsewhere.
 enum OptionBadgeLook {
     static func isCornerTab(_ position: String?) -> Bool { position == "corner_tab" }
 }

@@ -372,7 +372,7 @@ struct AnimatedLoadingBlockView: View {
     @State private var overallProgress: CGFloat = 0
     @State private var timerCancellable: Timer? = nil
     @State private var spinAngle: Double = 0
-    /// flows10 #2609 — when the block appeared, so the progress_rows variant can fill smoothly frame by frame.
+    /// when the block appeared, so the progress_rows variant can fill smoothly frame by frame.
     @State private var appearedAt: Date? = nil
 
     var body: some View {
@@ -481,7 +481,7 @@ struct AnimatedLoadingBlockView: View {
     private func loadingVariantView(variant: String, itemList: [LoadingItemConfig], progressCol: Color, checkCol: Color) -> AnyView {
         switch variant {
         case "progress_rows":
-            // flows10 #2609 — labelled rows, each with its own % and bar, filling one after another (LoadingRows).
+            // labelled rows, each with its own % and bar, filling one after another (LoadingRows).
             let totalMs = LoadingRows.durations(itemList).reduce(0, +)
             let held = block.progress_value.map { $0 > 1 ? $0 / 100 : $0 }
             let start = appearedAt

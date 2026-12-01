@@ -1,6 +1,6 @@
 // PlanCardUnselectedInkTests.swift
 //
-// #2613 — an UNSELECTED plan's name and price are read off the tile it sits on. An authored `unselected_bg_color`
+// an UNSELECTED plan's name and price are read off the tile it sits on. An authored `unselected_bg_color`
 // is that tile, drawn opaque, whatever the page behind it is.
 //
 // 🔴 RED before the fix: over a page with no flat colour (a gradient or an image, `pageBackground: nil`) the

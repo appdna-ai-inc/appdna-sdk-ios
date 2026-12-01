@@ -73,7 +73,7 @@ struct TextGradientFill: ViewModifier {
     }
 }
 
-/// flows10 #2600 — the scrim over an image block (`field_config.overlay_gradient`) and over a step's photo background
+/// the scrim over an image block (`field_config.overlay_gradient`) and over a step's photo background
 /// (`background.overlay_gradient`): the same gradient shape, default top → bottom, drawn over the photo and under the
 /// content. Absent or unusable (< 2 stops) = no scrim, today's look.
 struct OverlayGradientScrim: View {

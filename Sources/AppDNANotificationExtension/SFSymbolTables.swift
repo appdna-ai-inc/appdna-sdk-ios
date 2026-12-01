@@ -47,7 +47,7 @@ import Foundation
         "upload": "arrow.up.circle.fill",
         "lock": "lock.fill",
         "unlock": "lock.open.fill",
-        // Canonical lucide names that alias a symbol already here (flows10, #2614 family): authors write the
+        // Canonical lucide names that alias a symbol already here (, family): authors write the
         // lucide-react name, and a "?" for a name the console draws is a dead end.
         "lock-open": "lock.open.fill",
         "shield-check": "checkmark.shield.fill",
