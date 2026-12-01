@@ -634,6 +634,9 @@ struct PaywallSectionData: Codable {
     let footerNoteIcon: String?
     let footerNoteBgColor: String?
     let footerNoteTextColor: String?
+    /// An opaque panel behind the whole pinned group (`cta` section), with rounded top corners.
+    let pinnedPanelColor: String?
+    let pinnedPanelRadius: CGFloat?
     /// A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections).
     let ctaSubtitle: String?
     let ctaSubtitleColor: String?
@@ -884,6 +887,8 @@ struct PaywallSectionData: Codable {
         case footerNoteIcon = "footer_note_icon"
         case footerNoteBgColor = "footer_note_bg_color"
         case footerNoteTextColor = "footer_note_text_color"
+        case pinnedPanelColor = "pinned_panel_color"
+        case pinnedPanelRadius = "pinned_panel_radius"
         case ctaSubtitle = "cta_subtitle"
         case ctaSubtitleColor = "cta_subtitle_color"
         case ctaSubtitleFontSize = "cta_subtitle_font_size"

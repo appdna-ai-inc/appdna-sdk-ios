@@ -640,6 +640,8 @@ struct PaywallRenderer: View {
                         .accessibilityIdentifier("paywall.dismiss.text_link")
                     }
                 }
+                // Inside an authored panel the group starts a little below the panel's rounded top edge.
+                .padding(.top, pinnedPanelTopInset)
                 // The pinned group's own height: what the user loses body height to, and what the
                 // cap is measured on.
                 .background(GeometryReader { geo in
@@ -650,7 +652,7 @@ struct PaywallRenderer: View {
                 // A short fade from the page colour above the pinned group, so a body row that
                 // continues under it reads as "more below" rather than as a row cut in half.
                 .overlay(alignment: .top) {
-                    if pinnedZoneBackdrop != .clear {
+                    if pinnedZoneBackdrop != .clear && pinnedPanel == nil {
                         LinearGradient(colors: [pinnedZoneBackdrop.opacity(0), pinnedZoneBackdrop], startPoint: .top, endPoint: .bottom)
                             .frame(height: 20)
                             .offset(y: -20)
@@ -662,7 +664,8 @@ struct PaywallRenderer: View {
                 // and showed through them: a generated paywall drew its feature rows through the gap between the plan
                 // tiles and inside the unselected one (walked on a simulator). Android lays the body
                 // out above the pinned column and never had it. Nil (an image or a video page) keeps today's look.
-                .background { pinnedZoneBackdrop.ignoresSafeArea(edges: .bottom) }
+                // An authored panel (`pinned_panel_color` on the cta section) replaces it: opaque, rounded at the top.
+                .background { pinnedZoneBackground }
             }
             // In a split the trailing pane's top is the paywall's top corner, where the dismiss
             // control is drawn: start below it.
@@ -1239,8 +1242,22 @@ struct PaywallRenderer: View {
     /// How far above the bottom the scroll body ends: the pinned group's full height when nothing opaque sits
     /// behind it (an image or a video page), else 0 and the body scrolls under the backdrop as before.
     private var bodyEndsAbovePinnedZone: CGFloat {
-        guard pinnedZoneBackdrop == .clear, pinnedZoneHeight > 0 else { return 0 }
+        // Also above an authored panel, so its rounded corners show the page rather than a body row.
+        guard pinnedZoneBackdrop == .clear || pinnedPanel != nil, pinnedZoneHeight > 0 else { return 0 }
         return pinnedZoneHeight + (config.layout?.footer_padding ?? 8)
+    }
+
+    /// The authored panel behind the pinned group, if any (`pinned_panel_color` / `pinned_panel_radius`).
+    private var pinnedPanel: (hex: String, radius: CGFloat)? { PaywallPurchaseElements.pinnedPanel(ctaSection?.data) }
+    private var pinnedPanelTopInset: CGFloat { pinnedPanel == nil ? 0 : PaywallPurchaseElements.pinnedPanelTopInset }
+
+    @ViewBuilder
+    private var pinnedZoneBackground: some View {
+        if let panel = pinnedPanel {
+            TopRoundedRectangle(radius: panel.radius).fill(Color(hex: panel.hex)).ignoresSafeArea(edges: .bottom)
+        } else {
+            pinnedZoneBackdrop.ignoresSafeArea(edges: .bottom)
+        }
     }
 
     private var pageBackgroundHex: String? {

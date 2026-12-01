@@ -346,4 +346,18 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         XCTAssertLessThan(frame.height, 34, "one line of 15pt text plus its padding, not two: \(frame)")
         XCTAssertTrue(shown(h, "Use an eligible benefits card"), "the note is drawn beside it: \(h.labels())")
     }
+
+    // MARK: - the pinned panel
+
+    func testAnAuthoredPinnedPanelIsDrawnBehindThePinnedGroup() throws {
+        let (h, _) = try paywall2(plans: "", cta: "\"pinned_panel_color\": \"#E8D9B5\", \"pinned_panel_radius\": 24")
+        defer { h.close() }
+        XCTAssertGreaterThan(pixels(in: h, r: 0xE8, g: 0xD9, b: 0xB5), 20_000, "the panel fills behind the pinned plans and CTA")
+    }
+
+    func testControlNoPinnedPanelKeepsThePageBehindThePinnedGroup() throws {
+        let (h, _) = try paywall2(plans: "", cta: "\"cta_action\": \"purchase\"")
+        defer { h.close() }
+        XCTAssertLessThan(pixels(in: h, r: 0xE8, g: 0xD9, b: 0xB5), 50, "no panel colour without the key")
+    }
 }

@@ -7,6 +7,15 @@ import SwiftUI
 ///
 /// Absent keys draw exactly what was drawn before: no checkbox, a one-line CTA, the small dot timeline.
 enum PaywallPurchaseElements {
+    /// An opaque panel behind the whole pinned group, rounded at the top (`pinned_panel_color`, `pinned_panel_radius`
+    /// default 24). Nil = the page shows through, today's look.
+    static func pinnedPanel(_ data: PaywallSectionData?) -> (hex: String, radius: CGFloat)? {
+        guard let hex = data?.pinnedPanelColor?.trimmingCharacters(in: .whitespaces), !hex.isEmpty else { return nil }
+        return (hex, max(0, data?.pinnedPanelRadius ?? 24))
+    }
+    /// The space between the panel's top edge and the first pinned row.
+    static let pinnedPanelTopInset: CGFloat = 20
+
     static let defaultConsentFontSize: CGFloat = 13
     static let defaultSubtitleFontSize: CGFloat = 12
     static let defaultDiscSize: CGFloat = 32
