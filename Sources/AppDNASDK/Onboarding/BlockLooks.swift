@@ -415,6 +415,13 @@ enum RowChildSizing {
         case nil: return childFill ? "fill" : "content"
         }
     }
+
+    /// Whether a child takes only the width its siblings leave: a content-sized (`content` / `hug`) `text`, `heading`
+    /// or `rich_text`. SwiftUI's HStack already does this for text; Android has to say so (`Modifier.weight(fill =
+    /// false)`), or a full-width text measured first leaves a button beside it 0 wide.
+    static func yieldsWidth(_ type: String, mode: String) -> Bool {
+        ["text", "heading", "rich_text"].contains(type) && (mode == "content" || mode == "hug")
+    }
 }
 
 /// A button label's font, from its own `font_size`, then `style.font_size`, then 17; `style.font_weight`, then 600;

@@ -2052,7 +2052,8 @@ extension SharedFixtureTests {
                 guard let r = ButtonAnswer.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "field": r.field, "value": r.value] as [String: Any]
             case "row_child_sizing":
-                return ["mode": RowChildSizing.mode(v["element_width"] as? String, childFill: (v["child_fill"] as? Bool) ?? true)]
+                let mode = RowChildSizing.mode(v["element_width"] as? String, childFill: (v["child_fill"] as? Bool) ?? true)
+                return ["mode": mode, "yields": RowChildSizing.yieldsWidth((v["child_type"] as? String) ?? "", mode: mode)] as [String: Any]
             case "input_text_transform":
                 return ["value": InputTextTransform.apply((v["text"] as? String) ?? "", cfg?["text_transform"])]
             case "image_bleed":
