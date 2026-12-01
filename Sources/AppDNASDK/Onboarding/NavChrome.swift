@@ -17,7 +17,8 @@ struct NavChrome: Equatable {
         let textColor: String?
         let emphasisColor: String?
         let fontSize: CGFloat
-        let backgroundColor: String?  // a pill's fill
+        let backgroundColor: String?  // a pill's fill, or an icon button's disc
+        var borderColor: String? = nil // #2586 — an icon button's ring
         let action: String        // next | skip | link | go_to_step | dismiss | none
         let actionValue: String?
     }
@@ -32,6 +33,15 @@ struct NavChrome: Equatable {
     let accessory: Accessory?
     let logoURL: String?
     let logoHeight: CGFloat
+    /// #2586 — a title centred in the nav row (it takes the logo's place when both are set).
+    var title: Title? = nil
+
+    struct Title: Equatable {
+        let text: String
+        let color: String?
+        let fontSize: CGFloat
+        let fontWeight: String
+    }
 
     static let defaultProgressHeight: CGFloat = 4
     static let defaultBackLabelSize: CGFloat = 17
@@ -40,6 +50,10 @@ struct NavChrome: Equatable {
     static let defaultLogoHeight: CGFloat = 24
     static let defaultStepCounterText = "Step {current} of {total}"
     static let defaultPillBackground = "#F2F2F7"
+    static let defaultIconGlyph = "⋯"
+    static let defaultIconSize: CGFloat = 18
+    static let defaultTitleSize: CGFloat = 17
+    static let defaultTitleWeight = "semibold"
 
     private static func nonBlank(_ s: String?) -> String? {
         guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -52,11 +66,12 @@ struct NavChrome: Equatable {
 
     static func resolveAccessory(_ raw: NavAccessory?, stepIndex: Int, totalSteps: Int) -> Accessory? {
         guard let raw, let type = nonBlank(raw.type),
-              ["step_counter", "link", "pill", "skip"].contains(type) else { return nil }
+              ["step_counter", "link", "pill", "skip", "icon"].contains(type) else { return nil }
         var text: String
         switch type {
         case "step_counter": text = nonBlank(raw.text) ?? defaultStepCounterText
         case "skip": text = nonBlank(raw.text) ?? "Skip"
+        case "icon": text = nonBlank(raw.text) ?? defaultIconGlyph
         default: text = raw.text ?? ""
         }
         text = text.replacingOccurrences(of: "{current}", with: String(stepIndex + 1))
@@ -79,8 +94,10 @@ struct NavChrome: Equatable {
         return Accessory(
             type: type, text: text, emphasis: emphasis,
             textColor: nonBlank(raw.text_color), emphasisColor: nonBlank(raw.emphasis_color),
-            fontSize: positive(raw.font_size, defaultAccessoryFontSize),
-            backgroundColor: type == "pill" ? (nonBlank(raw.background_color) ?? defaultPillBackground) : nil,
+            fontSize: positive(raw.font_size, type == "icon" ? defaultIconSize : defaultAccessoryFontSize),
+            backgroundColor: type == "pill" ? (nonBlank(raw.background_color) ?? defaultPillBackground)
+                : type == "icon" ? nonBlank(raw.background_color) : nil,
+            borderColor: type == "icon" ? nonBlank(raw.border_color) : nil,
             action: action, actionValue: action == "none" ? nil : value
         )
     }
@@ -101,7 +118,21 @@ struct NavChrome: Equatable {
             backDiscSize: positive(bbs?.background_size, defaultBackDiscSize),
             accessory: resolveAccessory(step?.nav_accessory ?? settings.nav_accessory, stepIndex: stepIndex, totalSteps: totalSteps),
             logoURL: logo,
-            logoHeight: positive(settings.nav_logo_height, defaultLogoHeight)
+            logoHeight: positive(settings.nav_logo_height, defaultLogoHeight),
+            title: resolveTitle(step?.nav_title ?? settings.nav_title, stepIndex: stepIndex, totalSteps: totalSteps)
+        )
+    }
+
+    /// #2586 — a blank text draws no title, so a step can hide the flow's with `{ "text": "" }`.
+    static func resolveTitle(_ raw: NavTitle?, stepIndex: Int, totalSteps: Int) -> Title? {
+        guard let raw, let text = nonBlank(raw.text) else { return nil }
+        let weight = nonBlank(raw.font_weight).flatMap { ["regular", "medium", "semibold", "bold"].contains($0) ? $0 : nil }
+        return Title(
+            text: text.replacingOccurrences(of: "{current}", with: String(stepIndex + 1))
+                .replacingOccurrences(of: "{total}", with: String(max(totalSteps, 1))),
+            color: nonBlank(raw.color),
+            fontSize: positive(raw.font_size, defaultTitleSize),
+            fontWeight: weight ?? defaultTitleWeight
         )
     }
 
@@ -115,12 +146,13 @@ struct NavChrome: Equatable {
         let back = "\(backLabel.map { "\($0)@\(fmt(backLabelSize))" } ?? "-")/\(backDiscColor.map { "\($0)@\(fmt(backDiscSize))" } ?? "-")"
         let acc: String
         if let a = accessory {
-            acc = "\(a.type):\(a.text)\(a.emphasis.map { "+\($0)" } ?? "")@\(fmt(a.fontSize))\(a.backgroundColor.map { "#bg=\($0)" } ?? "")>\(a.action)\(a.actionValue.map { "=\($0)" } ?? "")"
+            acc = "\(a.type):\(a.text)\(a.emphasis.map { "+\($0)" } ?? "")@\(fmt(a.fontSize))\(a.backgroundColor.map { "#bg=\($0)" } ?? "")\(a.borderColor.map { "#ring=\($0)" } ?? "")>\(a.action)\(a.actionValue.map { "=\($0)" } ?? "")"
         } else {
             acc = "-"
         }
         let logo = logoURL.map { "\($0)@\(fmt(logoHeight))" } ?? "-"
-        return [placement, fmt(progressHeight), back, acc, logo].joined(separator: "|")
+        let t = title.map { "\($0.text)@\(fmt($0.fontSize))/\($0.fontWeight)\($0.color.map { "/c=\($0)" } ?? "")" } ?? "-"
+        return [placement, fmt(progressHeight), back, acc, logo, t].joined(separator: "|")
     }
 }
 
@@ -183,6 +215,13 @@ struct NavAccessoryView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(Capsule().fill(Color(hex: accessory.backgroundColor ?? NavChrome.defaultPillBackground)))
+            case "icon":
+                Text(accessory.text)
+                    .font(.system(size: accessory.fontSize, weight: .semibold))
+                    .foregroundColor(accessory.textColor.map { Color(hex: $0) } ?? plainInk)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(accessory.backgroundColor.map { Color(hex: $0) } ?? Color.clear))
+                    .overlay(Circle().stroke(accessory.borderColor.map { Color(hex: $0) } ?? Color.clear, lineWidth: 1.5))
             case "skip":
                 Text(accessory.text)
                     .font(.system(size: accessory.fontSize, weight: .medium))
@@ -223,5 +262,165 @@ struct NavLogoView: View {
         .frame(height: height)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// #2586 — the title centred in the nav row.
+struct NavTitleView: View {
+    let title: NavChrome.Title
+    let fallbackColor: Color
+
+    var body: some View {
+        Text(title.text)
+            .font(.system(size: title.fontSize, weight: weight))
+            .foregroundColor(title.color.map { Color(hex: $0) } ?? fallbackColor)
+            .lineLimit(1)
+            .frame(maxWidth: 240)
+            .allowsHitTesting(false)
+    }
+
+    private var weight: Font.Weight {
+        switch title.fontWeight {
+        case "regular": return .regular
+        case "medium": return .medium
+        case "bold": return .bold
+        default: return .semibold
+        }
+    }
+}
+
+// MARK: - Step presentation (#2604 swipe pager, #2585 page sheet, #2584 header band)
+
+/**
+ flows10 round 2 — HOW THE HOST PRESENTS A STEP beyond its content. Twin of Android `StepPresentation` and the
+ console's `resolveStepPresentation` (src/lib/onboarding/step-presentation.ts); shared fixture
+ `dto_parsing/onboarding_step_presentation`. Every key unset presents the step as it shipped.
+ */
+struct StepPresentation: Equatable {
+    struct Sheet: Equatable {
+        let backdropColor: String
+        let topInset: CGFloat
+        let cornerRadius: CGFloat
+        let peek: Bool
+        let peekColor: String?
+    }
+    struct Band: Equatable {
+        let color: String
+        let bottomPadding: CGFloat
+    }
+
+    let swipeAdvances: Bool
+    let pageSheet: Sheet?
+    let headerBand: Band?
+
+    static let defaultBackdrop = "#F2F2F7"
+    static let defaultTopInset: CGFloat = 12
+    static let defaultCornerRadius: CGFloat = 12
+    static let defaultBandPadding: CGFloat = 12
+    /// A swipe must travel this far, mostly sideways, to count.
+    static let swipeMinDistance: CGFloat = 60
+    static let swipeDominance: CGFloat = 1.5
+
+    private static func nonBlank(_ s: String?) -> String? {
+        guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return s
+    }
+    private static func nonNegative(_ v: CGFloat?, _ fallback: CGFloat) -> CGFloat {
+        guard let v, v.isFinite, v >= 0 else { return fallback }
+        return v
+    }
+
+    static func resolve(settings: OnboardingSettings, step: OnboardingStep?) -> StepPresentation {
+        let sheet = step?.page_sheet
+        let band = step?.header_band ?? settings.header_band
+        let bandColor = band?.hidden == true ? nil : nonBlank(band?.color)
+        return StepPresentation(
+            swipeAdvances: step?.swipe_advances == true,
+            pageSheet: sheet.map {
+                Sheet(
+                    backdropColor: nonBlank($0.backdrop_color) ?? defaultBackdrop,
+                    topInset: nonNegative($0.top_inset, defaultTopInset),
+                    cornerRadius: nonNegative($0.corner_radius, defaultCornerRadius),
+                    peek: $0.peek != false,
+                    peekColor: nonBlank($0.peek_color)
+                )
+            },
+            headerBand: bandColor.map { Band(color: $0, bottomPadding: nonNegative(band?.bottom_padding, defaultBandPadding)) }
+        )
+    }
+
+    /// What a finished drag does on a swipe step: `next` (leading edge), `back` (trailing edge, when there is a step
+    /// to go back to), else nil. Mostly-vertical and short drags never count.
+    static func swipeDecision(dx: CGFloat, dy: CGFloat, swipeAdvances: Bool, canGoBack: Bool) -> String? {
+        guard swipeAdvances else { return nil }
+        guard abs(dx) >= swipeMinDistance, abs(dx) >= swipeDominance * abs(dy) else { return nil }
+        if dx < 0 { return "next" }
+        return canGoBack ? "back" : nil
+    }
+
+    var summary: String {
+        func fmt(_ n: CGFloat) -> String { Double(n).rounded() == Double(n) ? String(Int(n)) : String(Double(n)) }
+        let s = pageSheet.map { "\($0.backdropColor)@\(fmt($0.topInset))/r\(fmt($0.cornerRadius))/peek:\($0.peek ? ($0.peekColor ?? "default") : "off")" } ?? "-"
+        let b = headerBand.map { "\($0.color)@\(fmt($0.bottomPadding))" } ?? "-"
+        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)"
+    }
+}
+
+/// A rectangle with only its top corners rounded (the page sheet's card).
+struct TopRoundedRectangle: Shape {
+    let radius: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let r = min(radius, rect.width / 2, rect.height / 2)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .degrees(270), endAngle: .degrees(0), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/**
+ #2585 — the host's step background, as shipped (full-bleed) or, for a page-sheet step, on a card with rounded top
+ corners `topInset` below the top safe area over the backdrop colour, with an optional narrower card peeking above.
+ */
+struct PageSheetFrame<Background: View>: ViewModifier {
+    let sheet: StepPresentation.Sheet?
+    let background: Background
+
+    func body(content: Content) -> some View {
+        if let sheet {
+            content
+                .background(
+                    background
+                        .clipShape(TopRoundedRectangle(radius: sheet.cornerRadius))
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                )
+                .padding(.top, sheet.topInset)
+                .background(
+                    ZStack(alignment: .top) {
+                        Color(hex: sheet.backdropColor).ignoresSafeArea()
+                        if sheet.peek {
+                            RoundedRectangle(cornerRadius: sheet.cornerRadius)
+                                .fill(sheet.peekColor.map { Color(hex: $0) } ?? Color.white.opacity(0.35))
+                                .frame(height: 24)
+                                .padding(.horizontal, 16)
+                                .padding(.top, max(sheet.topInset - 8, 0))
+                        }
+                    }
+                    .allowsHitTesting(false)
+                )
+        } else {
+            content
+                .background(
+                    background
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                )
+        }
     }
 }

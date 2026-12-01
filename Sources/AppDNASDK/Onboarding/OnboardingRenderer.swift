@@ -138,6 +138,7 @@ struct OnboardingFlowHost: View {
             // Progress bar (hidden per-step via hide_progress while still counting in total).
             // flows10 — `progress_placement` moves it into the nav row or under it; unset keeps it here.
             let chrome = currentNavChrome
+            VStack(spacing: 0) {
             if showsProgressBar && chrome.placement == "top" {
                 progressBar
             }
@@ -146,13 +147,21 @@ struct OnboardingFlowHost: View {
             // carries an accessory, a logo or the bar itself.
             // Per-step `hide_back` suppresses the back affordance on this step (mirrors hide_progress).
             if (flow.settings.allow_back && !navigationHistory.isEmpty && !currentStepHidesBack) || (flow.settings.dismiss_allowed ?? true)
-                || chrome.accessory != nil || chrome.logoURL != nil || (showsProgressBar && chrome.placement == "nav_row") {
+                || chrome.accessory != nil || chrome.logoURL != nil || chrome.title != nil || (showsProgressBar && chrome.placement == "nav_row") {
                 navigationBar
             }
 
             if showsProgressBar && chrome.placement == "below_nav" {
                 progressBar
             }
+            }
+            // #2584 — a band from the screen's top edge (behind the status bar) to just below the chrome rows.
+            .padding(.bottom, currentPresentation.headerBand?.bottomPadding ?? 0)
+            .background(
+                (currentPresentation.headerBand.map { Color(hex: $0.color) } ?? Color.clear)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+            )
 
             // Step content — fills remaining space
             if currentIndex < flow.steps.count {
@@ -248,6 +257,11 @@ struct OnboardingFlowHost: View {
                      * index, and the guard re-reads the NEW step's flag.
                      */
                     .simultaneousGesture(TapGesture().onEnded { tapAnywhereAdvance() })
+                    // #2604 — a horizontal swipe pages a swipe step (`StepPresentation.swipeDecision`). Simultaneous,
+                    // so the step's own scroll and buttons keep working; a mostly-vertical drag never counts.
+                    .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                        swipeEnded(dx: value.translation.width, dy: value.translation.height)
+                    })
                     .background(
                         Color.clear
                             .contentShape(Rectangle())
@@ -324,11 +338,11 @@ struct OnboardingFlowHost: View {
         // window they stop stretching edge to edge, while the background below still fills it.
         .appdnaSurfaceColumn()
         // Step background renders full-screen behind progress bar + nav bar + content
-        .background(
-            stepFullScreenBackground
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        )
+        // #2585 — or, on a page-sheet step, on a rounded card over the backdrop (`PageSheetFrame`).
+        .modifier(PageSheetFrame(
+            sheet: StepPresentation.resolve(settings: flow.settings, step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil).pageSheet,
+            background: stepFullScreenBackground
+        ))
         // Universal tap-to-dismiss keyboard. Taps are bubble-up in SwiftUI:
         // buttons, text fields, and list rows consume their own taps, so this
         // root-level handler only fires for taps on empty areas (progress bar
@@ -510,23 +524,7 @@ struct OnboardingFlowHost: View {
             let _ = Log.debug("[Onboarding] Nav bar: allow_back=\(flow.settings.allow_back), currentIndex=\(currentIndex), isProcessing=\(isProcessing)")
             if hasBack {
                 Button {
-                    let previousIndex = navigationHistory.last ?? max(currentIndex - 1, 0)
-                    Log.debug("[Onboarding] Back button tapped, going from \(currentIndex) to \(previousIndex)")
-                    // 🔴 DISCARD A COMPLETION WAITING ON A HOOK. Tapping Log-in arms
-                    // `pendingStepCompletion` and starts the hook (with a 300 ms grace before the spinner
-                    // shows, during which Back is still tappable). Going back means the user did NOT
-                    // complete this step — but the pending would otherwise be fired by the NEXT
-                    // `applyOutcome`, recording a completion for the step they just abandoned. Clear it.
-                    pendingStepCompletion = nil
-                    HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
-                    navigationHistory.removeLast()
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        let nextSerial = OnboardingPresentation.serial(presentationSerial, from: currentIndex, to: previousIndex)
-                        presentationSerial = nextSerial
-                        // The store's current presentation moves in the SAME transaction.
-                        interactionStore.setCurrentPresentation(nextSerial)
-                        currentIndex = previousIndex
-                    }
+                    goBack()
                 } label: {
                     // Custom back glyph (any char) when set, else the SF chevron; flows10 adds an optional
                     // label beside it and a filled disc behind it (`NavBackFace`, 44×44 minimum as before).
@@ -600,10 +598,35 @@ struct OnboardingFlowHost: View {
         .padding(.horizontal, dismissStyle?.resolvedInset ?? 8)
         // flows10 — a logo centred in the row, over it (it takes no taps).
         .overlay {
-            if let logo = chrome.logoURL {
+            // #2586 — a centred title takes the logo's place when both are set.
+            if let title = chrome.title {
+                NavTitleView(title: title, fallbackColor: backColor)
+            } else if let logo = chrome.logoURL {
                 NavLogoView(url: logo, height: chrome.logoHeight)
             }
         }
+    }
+
+
+    /// The back step the nav row's back control takes, and (#2604) a swipe towards the trailing edge on a swipe step.
+    private func goBack() {
+                    let previousIndex = navigationHistory.last ?? max(currentIndex - 1, 0)
+                    Log.debug("[Onboarding] Back button tapped, going from \(currentIndex) to \(previousIndex)")
+                    // 🔴 DISCARD A COMPLETION WAITING ON A HOOK. Tapping Log-in arms
+                    // `pendingStepCompletion` and starts the hook (with a 300 ms grace before the spinner
+                    // shows, during which Back is still tappable). Going back means the user did NOT
+                    // complete this step — but the pending would otherwise be fired by the NEXT
+                    // `applyOutcome`, recording a completion for the step they just abandoned. Clear it.
+                    pendingStepCompletion = nil
+                    HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
+                    navigationHistory.removeLast()
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        let nextSerial = OnboardingPresentation.serial(presentationSerial, from: currentIndex, to: previousIndex)
+                        presentationSerial = nextSerial
+                        // The store's current presentation moves in the SAME transaction.
+                        interactionStore.setCurrentPresentation(nextSerial)
+                        currentIndex = previousIndex
+                    }
     }
 
     /// flows10 — the chrome for the step on screen (`NavChrome`; shared fixture `onboarding_nav_chrome`).
@@ -614,6 +637,27 @@ struct OnboardingFlowHost: View {
             stepIndex: currentIndex,
             totalSteps: flow.steps.count
         )
+    }
+
+    /// flows10 round 2 — how the step on screen is presented (`StepPresentation`; fixture `onboarding_step_presentation`).
+    private var currentPresentation: StepPresentation {
+        StepPresentation.resolve(settings: flow.settings, step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil)
+    }
+
+    /// #2604 — a finished drag on the step. A leading-edge swipe takes the same guarded advance a tap-anywhere step
+    /// takes; a trailing-edge one goes back exactly as the back control does.
+    private func swipeEnded(dx: CGFloat, dy: CGFloat) {
+        guard currentIndex < flow.steps.count, !isProcessing else { return }
+        let canGoBack = flow.settings.allow_back && !navigationHistory.isEmpty
+        switch StepPresentation.swipeDecision(dx: dx, dy: dy, swipeAdvances: currentPresentation.swipeAdvances, canGoBack: canGoBack) {
+        case "next":
+            HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
+            advanceOrComplete()
+        case "back":
+            goBack()
+        default:
+            break
+        }
     }
 
     /// Whether this step shows the progress indicator at all (hidden per step via `hide_progress`).

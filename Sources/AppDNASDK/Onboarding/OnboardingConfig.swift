@@ -143,6 +143,8 @@ public struct NavAccessory: Codable {
     public var emphasis_color: String?
     public var font_size: CGFloat?
     public var background_color: String?
+    /// #2586 — an `icon` button's ring.
+    public var border_color: String? = nil
     public var action: String?
     public var action_value: String?
 
@@ -163,13 +165,81 @@ public struct NavAccessory: Codable {
         emphasis_color = c.lenient(String.self, .emphasis_color)
         font_size = c.lenient(CGFloat.self, .font_size)
         background_color = c.lenient(String.self, .background_color)
+        border_color = c.lenient(String.self, .border_color)
         action = c.lenient(String.self, .action)
         action_value = c.lenient(String.self, .action_value)
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, text, emphasis_text, text_color, emphasis_color, font_size, background_color, action, action_value
+        case type, text, emphasis_text, text_color, emphasis_color, font_size, background_color, border_color, action, action_value
     }
+}
+
+/// #2586 — a title centred in the nav row (flow-wide `settings.nav_title`, or a step's own; a blank text hides it).
+public struct NavTitle: Codable, Equatable {
+    public var text: String?
+    public var color: String?
+    public var font_size: CGFloat?
+    public var font_weight: String?
+
+    public init(text: String? = nil, color: String? = nil, font_size: CGFloat? = nil, font_weight: String? = nil) {
+        self.text = text; self.color = color; self.font_size = font_size; self.font_weight = font_weight
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        text = c.lenient(String.self, .text)
+        color = c.lenient(String.self, .color)
+        font_size = c.lenient(CGFloat.self, .font_size)
+        font_weight = c.lenient(String.self, .font_weight)
+    }
+
+    enum CodingKeys: String, CodingKey { case text, color, font_size, font_weight }
+}
+
+/// #2585 — the step drawn on a rounded sheet over a backdrop (`StepPresentation`).
+public struct PageSheetStyle: Codable, Equatable {
+    public var backdrop_color: String?
+    public var top_inset: CGFloat?
+    public var corner_radius: CGFloat?
+    public var peek: Bool?
+    public var peek_color: String?
+
+    public init(backdrop_color: String? = nil, top_inset: CGFloat? = nil, corner_radius: CGFloat? = nil, peek: Bool? = nil, peek_color: String? = nil) {
+        self.backdrop_color = backdrop_color; self.top_inset = top_inset; self.corner_radius = corner_radius
+        self.peek = peek; self.peek_color = peek_color
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        backdrop_color = c.lenient(String.self, .backdrop_color)
+        top_inset = c.lenient(CGFloat.self, .top_inset)
+        corner_radius = c.lenient(CGFloat.self, .corner_radius)
+        peek = c.lenient(Bool.self, .peek)
+        peek_color = c.lenient(String.self, .peek_color)
+    }
+
+    enum CodingKeys: String, CodingKey { case backdrop_color, top_inset, corner_radius, peek, peek_color }
+}
+
+/// #2584 — a colour band behind the status bar and the chrome rows (`StepPresentation`).
+public struct HeaderBand: Codable, Equatable {
+    public var color: String?
+    public var bottom_padding: CGFloat?
+    public var hidden: Bool?
+
+    public init(color: String? = nil, bottom_padding: CGFloat? = nil, hidden: Bool? = nil) {
+        self.color = color; self.bottom_padding = bottom_padding; self.hidden = hidden
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        color = c.lenient(String.self, .color)
+        bottom_padding = c.lenient(CGFloat.self, .bottom_padding)
+        hidden = c.lenient(Bool.self, .hidden)
+    }
+
+    enum CodingKeys: String, CodingKey { case color, bottom_padding, hidden }
 }
 
 /**
@@ -284,6 +354,9 @@ public struct OnboardingSettings: Codable {
     /// flows10 — a logo centred in the nav row on every step, and its height (24).
     public var nav_logo_url: String? = nil
     public var nav_logo_height: CGFloat? = nil
+    /// #2586 / #2584 — a centred nav-row title and a header band, for every step that does not author its own.
+    public var nav_title: NavTitle? = nil
+    public var header_band: HeaderBand? = nil
 
     public init(show_progress: Bool = true, allow_back: Bool = true, skip_to_step: String? = nil,
                 progress_style: String? = nil, progress_color: String? = nil, progress_track_color: String? = nil,
@@ -340,13 +413,15 @@ public struct OnboardingSettings: Codable {
         self.nav_accessory = try? c.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory)
         self.nav_logo_url = c.lenient(String.self, .nav_logo_url)
         self.nav_logo_height = c.lenient(CGFloat.self, .nav_logo_height)
+        self.nav_title = try? c.decodeIfPresent(NavTitle.self, forKey: .nav_title)
+        self.header_band = try? c.decodeIfPresent(HeaderBand.self, forKey: .header_band)
     }
 
     enum CodingKeys: String, CodingKey {
         case show_progress, allow_back, skip_to_step, progress_style
         case progress_color, progress_track_color, progress_height, progress_gradient_colors, progress_skip_label, progress_flash_color, back_button_style, dismiss_allowed, dismiss_button_style
         case content_padding, block_spacing, haptic, particle_effect, background, placement_rules
-        case progress_placement, nav_accessory, nav_logo_url, nav_logo_height
+        case progress_placement, nav_accessory, nav_logo_url, nav_logo_height, nav_title, header_band
     }
 }
 
@@ -437,10 +512,16 @@ public struct OnboardingStep: Codable, Identifiable {
     /// flows10 — this step's own nav-row accessory (root → `layout` → `config`), replacing the flow's;
     /// `type: "none"` hides it here. Nil = the flow's (`NavChrome.resolve`).
     public internal(set) var nav_accessory: NavAccessory? = nil
+    /// flows10 round 2 — this step's own title (#2586), page sheet (#2585), header band (#2584) and swipe paging
+    /// (#2604), each read root → `layout` → `config` like `nav_accessory`.
+    public internal(set) var nav_title: NavTitle? = nil
+    public internal(set) var page_sheet: PageSheetStyle? = nil
+    public internal(set) var header_band: HeaderBand? = nil
+    public internal(set) var swipe_advances: Bool? = nil
 
     private enum CodingKeys: String, CodingKey {
         case id, name, type, config, layout, hook, hide_progress, hide_back, content_blocks, next_step_rules
-        case nav_accessory
+        case nav_accessory, nav_title, page_sheet, header_band, swipe_advances
         case request_store_review
         case auto_advance_seconds, wait_for_host, tap_anywhere_advances
         case auto_advance_indicator
@@ -450,7 +531,7 @@ public struct OnboardingStep: Codable, Identifiable {
     /// The step-root `sheets`, read only when the config source has none. Not a `CodingKeys` case: the
     /// decoded sheets live on `config`, which is what the cache encodes.
     private enum RootSheetsKey: String, CodingKey { case sheets }
-    private enum NavAccessoryKey: String, CodingKey { case nav_accessory }
+    private enum NavAccessoryKey: String, CodingKey { case nav_accessory, nav_title, page_sheet, header_band, swipe_advances }
 
     /// Only `content_blocks` of a `config` / `layout` object, as raw JSON.
     private struct RawBlocksOnly: Decodable {
@@ -479,6 +560,18 @@ public struct OnboardingStep: Codable, Identifiable {
                 .flatMap { try? $0.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory) }
             ?? (try? c.nestedContainer(keyedBy: NavAccessoryKey.self, forKey: .config))
                 .flatMap { try? $0.decodeIfPresent(NavAccessory.self, forKey: .nav_accessory) }
+        // flows10 round 2 — the same root → layout → config ladder.
+        let layoutKeys = try? c.nestedContainer(keyedBy: NavAccessoryKey.self, forKey: .layout)
+        let configKeys = try? c.nestedContainer(keyedBy: NavAccessoryKey.self, forKey: .config)
+        func ladder<T: Decodable>(_ type: T.Type, _ root: CodingKeys, _ nested: NavAccessoryKey) -> T? {
+            (try? c.decodeIfPresent(T.self, forKey: root))
+                ?? layoutKeys.flatMap { try? $0.decodeIfPresent(T.self, forKey: nested) }
+                ?? configKeys.flatMap { try? $0.decodeIfPresent(T.self, forKey: nested) }
+        }
+        self.nav_title = ladder(NavTitle.self, .nav_title, .nav_title)
+        self.page_sheet = ladder(PageSheetStyle.self, .page_sheet, .page_sheet)
+        self.header_band = ladder(HeaderBand.self, .header_band, .header_band)
+        self.swipe_advances = ladder(Bool.self, .swipe_advances, .swipe_advances)
         // Same root-then-layout ladder as the two flags above, for the same reason: the
         // console has published per-step flags inside `layout` before.
         let rootRequestReview = c.lenient(Bool.self, .request_store_review)
@@ -585,6 +678,10 @@ public struct OnboardingStep: Codable, Identifiable {
         try c.encodeIfPresent(hide_back, forKey: .hide_back)
         // At the root, which the decoder reads first, so a cold start from the cache keeps it.
         try c.encodeIfPresent(nav_accessory, forKey: .nav_accessory)
+        try c.encodeIfPresent(nav_title, forKey: .nav_title)
+        try c.encodeIfPresent(page_sheet, forKey: .page_sheet)
+        try c.encodeIfPresent(header_band, forKey: .header_band)
+        try c.encodeIfPresent(swipe_advances, forKey: .swipe_advances)
         /*
          🔴 `request_store_review` was NOT encoded, and this encoder is the SDK's own onboarding
          cache. So a flow that asked for a review prompt lost the request on the next COLD START —

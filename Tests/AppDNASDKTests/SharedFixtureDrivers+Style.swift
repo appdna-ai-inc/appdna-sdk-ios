@@ -99,6 +99,7 @@ extension SharedFixtureTests {
         case "resolve_nav_chrome": runNavChrome(f, h)
         case "resolve_calendar_month": runCalendarMonth(f, h)
         case "resolve_toggle_label_style": runToggleLabelStyle(f, h)
+        case "resolve_step_presentation": runStepPresentation(f, h)
         case "resolve_guarantee_icon": runGuaranteeIcon(f, h)
         case "resolve_icon_name": runIconName(f, h)
         case "resolve_warning_banner_chrome": runWarningBannerChrome(f, h)
@@ -1277,6 +1278,33 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: resolve_step_presentation
+
+    /// flows10 round 2 — every step through the REAL `OnboardingFlowConfig` decoder and the REAL `StepPresentation`,
+    /// plus the REAL swipe decision for each finished drag.
+    private func runStepPresentation(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue, let swipes = f.action.raw["swipe_cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_step_presentation needs action.cases and action.swipe_cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let dict = c.objectValue?["flow"]?.foundation as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: dict),
+                  let flow = try? JSONDecoder().decode(OnboardingFlowConfig.self, from: data) else {
+                XCTFail("[\(f.id)] a flow did not decode")
+                return NSNull()
+            }
+            return flow.steps.map { StepPresentation.resolve(settings: flow.settings, step: $0).summary } as [Any]
+        }
+        h.state["swipe_results"] = swipes.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            return StepPresentation.swipeDecision(
+                dx: CGFloat(o["dx"]?.doubleValue ?? 0), dy: CGFloat(o["dy"]?.doubleValue ?? 0),
+                swipeAdvances: o["swipe"]?.boolValue ?? false, canGoBack: o["can_go_back"]?.boolValue ?? false
+            ) ?? "none"
+        }
+    }
+
     // MARK: resolve_toggle_label_style
 
     /// flows10 — each block through the REAL `ContentBlock` decoder, then the REAL `ToggleLabelStyle`.
@@ -1310,7 +1338,7 @@ extension SharedFixtureTests {
                let data = try? JSONSerialization.data(withJSONObject: dict) {
                 fieldConfig = try? JSONDecoder().decode([String: AnyCodable].self, from: data)
             }
-            let navs = (c.objectValue?["nav"]?.foundation as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue }
+            let navs = (c.objectValue?["nav"]?.arrayValue ?? []).compactMap { $0.doubleValue.map { Int($0) } }
             return navs.map { CalendarMonthModel(fieldConfig: fieldConfig, nav: $0).summary } as [Any]
         }
     }
