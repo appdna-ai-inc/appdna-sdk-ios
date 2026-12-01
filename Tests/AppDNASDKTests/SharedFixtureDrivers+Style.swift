@@ -739,6 +739,8 @@ extension SharedFixtureTests {
             }
             let d = section.data
             let E = PaywallPurchaseElements.self
+            if type == "features_look" { return "\(E.featuresTitle(d) ?? "")|\(E.isChipsLayout(d))" }
+            if type == "segmented" { return "\(d?.showSelectedPrice != false)" }
             if type == "cta_restore" {
                 return "\(E.restorePlacement(d))|\(E.hasFooterRow(d))|\(E.footerNoteText(d) ?? "")"
             }

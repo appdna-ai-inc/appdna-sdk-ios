@@ -100,6 +100,16 @@ enum PaywallPurchaseElements {
         }
     }
 
+    // MARK: features title + chips
+
+    /// A features section's heading ("What's included"), or nil for none.
+    static func featuresTitle(_ d: PaywallSectionData?) -> String? { nonBlank(d?.title) }
+
+    /// `layout_type: chips`: the rows as wrapping pills.
+    static func isChipsLayout(_ d: PaywallSectionData?) -> Bool {
+        d?.layoutType?.trimmingCharacters(in: .whitespaces).lowercased() == "chips"
+    }
+
     // MARK: timeline
 
     static func isIconDisc(_ d: PaywallSectionData?) -> Bool {
@@ -303,7 +313,8 @@ struct PaywallFooterNoteChip: View {
             if let ref = NamedIcon.reference(data?.footerNoteIcon, size: 16) {
                 IconView(ref: ref, size: 16).foregroundColor(textColor)
             }
-            Text(text).font(.system(size: 14)).foregroundColor(textColor).lineLimit(2)
+            // One line that hugs its text, as the chip is drawn in the original pattern; it never wraps or squeezes.
+            Text(text).font(.system(size: 14)).foregroundColor(textColor).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -319,5 +330,56 @@ extension PaywallGenericItem {
     init(excludedText text: String) {
         self.init(id: nil, title: nil, subtitle: nil, icon: nil, status: nil, label: nil, description: nil, text: text,
                   image_url: nil, included: false, emoji: nil, color: nil, icon_color: nil, icon_bg_color: nil)
+    }
+}
+
+/// A features section's heading: 15 semibold in the page's ink at 70%, unless `title_style` says otherwise.
+struct PaywallFeaturesTitle: View {
+    let text: String
+    let style: TextStyleConfig?
+    let pageBackgroundHex: String?
+
+    var body: some View {
+        let ink = PaywallTextDefaults.readable(on: pageBackgroundHex)
+        Text(text)
+            .applyTextStyle(style, defaults: TextStyleDefaults(font: .system(size: 15, weight: .semibold), size: 15, weight: 600,
+                                                               alignment: "left", color: ink.opacity(0.7)))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("paywall.features.title")
+    }
+}
+
+/// `layout_type: chips`: the heading, then every row as a pill that hugs its text, wrapping onto new lines.
+struct PaywallFeatureChips: View {
+    let title: String?
+    let chips: [String]
+    let data: PaywallSectionData?
+    let titleStyle: TextStyleConfig?
+    let pageBackgroundHex: String?
+
+    var body: some View {
+        let ink = PaywallTextDefaults.readable(on: pageBackgroundHex)
+        let textColor = data?.itemTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink
+        VStack(alignment: .leading, spacing: 12) {
+            if let title {
+                PaywallFeaturesTitle(text: title, style: titleStyle, pageBackgroundHex: pageBackgroundHex)
+            }
+            ChipFlowLayout(spacing: 8) {
+                ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
+                    Text(chip)
+                        .font(.system(size: data?.itemFontSize ?? 14))
+                        .foregroundColor(textColor)
+                        .lineLimit(1)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(ink.opacity(0.06)))
+                        .overlay(Capsule().stroke(ink.opacity(0.25), lineWidth: 1))
+                        .accessibilityIdentifier("paywall.features.chip")
+                }
+            }
+            .padding(.horizontal)
+        }
     }
 }

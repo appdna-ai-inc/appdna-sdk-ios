@@ -53,11 +53,11 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
     }
 
     func testTheConsentCheckboxGatesTheCTAUntilItIsTicked() throws {
-        let (h, calls) = try paywall(cta: #""consent_text": "I agree to the renewal terms", "cta_subtitle": "Cancel anytime""#)
+        let (h, calls) = try paywall(cta: #""consent_text": "I agree to the terms of renewal", "cta_subtitle": "Cancel anytime""#)
         defer { h.close() }
         press(h) { $0.contains("Start trial") }
         XCTAssertEqual(calls.bought, [], "a tap before ticking bought something")
-        press(h) { $0 == "I agree to the renewal terms" }
+        press(h) { $0 == "I agree to the terms of renewal" }
         press(h) { $0.contains("Start trial") }
         _ = h.wait(2) { !calls.bought.isEmpty }
         XCTAssertEqual(calls.bought, ["y"], "after ticking, the CTA buys the selected plan: \(h.labels())")
@@ -157,9 +157,9 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         { "id": "pw_r2", \(dismiss) "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
             { "id": "p", "type": "plans", "zone": "bottom", "config": { \(extra) "plans": [
               { "id": "w", "product_id": "app.synthetic.week", "label": "Weekly", "price_display": "$6.98", "period": "per week",
-                "use_store_price": false, "is_default": false, "features": ["Voice calls"] },
+                "use_store_price": false, "is_default": false, "features": ["Offline mode"] },
               { "id": "y", "product_id": "app.synthetic.year", "label": "Annually", "price_display": "$0.60", "period": "per week",
-                "use_store_price": false, "is_default": true, "badge": "15% DISCOUNT APPLIED", "features": ["Voice calls", "Daily gems"] } ] } },
+                "use_store_price": false, "is_default": true, "badge": "SPECIAL OFFER", "features": ["Offline mode", "Extra themes"] } ] } },
             { "id": "c", "type": "cta", "config": { \(cta) } } ] },
           "cta": { "text": "Start trial", "style": { "bg_color": "#111111", "text_color": "#FFFFFF" } } }
         """
@@ -185,9 +185,9 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
     }
 
     func testTheFooterRowHoldsTheNoteAndRestore() throws {
-        let (h, restores) = try paywall2(plans: "", cta: #""show_restore": true, "restore_text": "Restore purchase", "restore_position": "footer_row", "footer_note_text": "Pay with a health account", "footer_note_icon": "check-circle""#)
+        let (h, restores) = try paywall2(plans: "", cta: #""show_restore": true, "restore_text": "Restore purchase", "restore_position": "footer_row", "footer_note_text": "Pay with a benefits card", "footer_note_icon": "check-circle""#)
         defer { h.close() }
-        XCTAssertTrue(shown(h, "Pay with a health account"), "\(h.labels())")
+        XCTAssertTrue(shown(h, "Pay with a benefits card"), "\(h.labels())")
         press(h) { $0 == "Restore purchase" }
         _ = h.wait(2) { restores.count > 0 }
         XCTAssertEqual(restores.count, 1)
@@ -203,9 +203,9 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
 
     func testABottomBannerIsAPositionAndPlanBoundRowsFollowThePlan() {
         XCTAssertEqual(PaywallPlanBadge.cardPosition("bottom-banner"), "bottom_banner")
-        let rows = PaywallPurchaseElements.planFeatureRows(features: ["Voice calls", "Daily gems"], items: nil, filter: "excluded", planFeatures: ["voice calls "])
+        let rows = PaywallPurchaseElements.planFeatureRows(features: ["Offline mode", "Extra themes"], items: nil, filter: "excluded", planFeatures: ["offline mode "])
         XCTAssertEqual(rows.features, [])
-        XCTAssertEqual(rows.items?.map { $0.displayText ?? "" }, ["Daily gems"])
+        XCTAssertEqual(rows.items?.map { $0.displayText ?? "" }, ["Extra themes"])
         XCTAssertEqual(rows.items?.first?.included, false)
         let control = PaywallPurchaseElements.planFeatureRows(features: ["A"], items: nil, filter: nil, planFeatures: ["B"])
         XCTAssertEqual(control.features, ["A"])
@@ -237,5 +237,29 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         h.spin(0.8)
         _ = h.wait(HostedStep.lookupTimeout) { self.shown(h, "No thanks") }
         XCTAssertEqual(h.labels().filter { $0 == "No thanks" }.count, 1, "\(h.labels())")
+    }
+
+    // MARK: - re-judge fixes
+
+    func testFeaturesHeadingChipsAndTheSegmentedPriceLineDecode() throws {
+        let f = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{ "title": " What's included ", "layout_type": "chips", "show_selected_price": false, "card_bg_color": "#2C3AA8", "body": "A body" }"#.utf8))
+        XCTAssertEqual(PaywallPurchaseElements.featuresTitle(f), "What's included")
+        XCTAssertTrue(PaywallPurchaseElements.isChipsLayout(f))
+        XCTAssertEqual(f.showSelectedPrice, false)
+        XCTAssertEqual(f.cardBgColor, "#2C3AA8")
+        XCTAssertEqual(f.body, "A body")
+        let control = try JSONDecoder().decode(PaywallSectionData.self, from: Data("{}".utf8))
+        XCTAssertNil(PaywallPurchaseElements.featuresTitle(control))
+        XCTAssertFalse(PaywallPurchaseElements.isChipsLayout(control))
+    }
+
+    func testFeatureChipsDrawEveryRowAndTheHeading() {
+        let data = try? JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{ "item_text_color": "#111111" }"#.utf8))
+        let h = HostedStep(PaywallFeatureChips(title: "What's included", chips: ["First item", "Second item"], data: data,
+                                               titleStyle: nil, pageBackgroundHex: "#FFFFFF"))
+        defer { h.close() }
+        h.spin(0.4)
+        XCTAssertTrue(shown(h, "What's included"), "\(h.labels())")
+        XCTAssertTrue(shown(h, "First item") && shown(h, "Second item"), "\(h.labels())")
     }
 }
