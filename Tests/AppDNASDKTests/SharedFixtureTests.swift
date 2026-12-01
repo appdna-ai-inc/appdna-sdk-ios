@@ -465,7 +465,7 @@ final class SharedFixtureTests: XCTestCase {
         // Each fixture's failures, counted as XCTest records them: on the main thread the count moves as
         // a failure is raised, so the summary below names every failing fixture of the run.
         var failed: [String] = []
-        // #2414 — the time each fixture costs. The whole test took ~1,300 s on CI where a JSON replay should take
+        // the time each fixture costs. The whole test took ~1,300 s on CI where a JSON replay should take
         // seconds; the ten slowest fixtures are printed so the next run names where the time goes.
         var timings: [(id: String, seconds: Double)] = []
         for fixture in fixtures {
@@ -1903,7 +1903,7 @@ final class SharedFixtureTests: XCTestCase {
             h.state["parsed_label_position"] = SharedFixtureTests.orNull(block.field_style?.label_position)
             h.state["parsed_label_align"] = SharedFixtureTests.orNull(block.field_style?.label_align)
             h.state["parsed_label_font_family"] = SharedFixtureTests.orNull(block.field_style?.label_font_family)
-            // #2514 — a mistyped field_style key costs that key, not the block.
+            // a mistyped field_style key costs that key, not the block.
             h.state["parsed_field_option_count"] = block.field_options?.count ?? 0
             h.state["parsed_field_font_weight"] = SharedFixtureTests.orNull(block.field_style?.font_weight)
             h.state["parsed_field_border_width"] = SharedFixtureTests.orNull(block.field_style?.border_width)

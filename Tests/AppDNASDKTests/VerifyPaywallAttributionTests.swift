@@ -2,7 +2,7 @@ import XCTest
 @testable import AppDNASDK
 
 /*
- #2222 — an iOS purchase from a paywall reached `/billing/verify` with no `paywall_id` / `experiment_id`, so the
+ an iOS purchase from a paywall reached `/billing/verify` with no `paywall_id` / `experiment_id`, so the
  subscription row had no attribution (Android sends both). The paywall now records them before the StoreKit call, the
  queued entry for that product takes them, and the verify body carries them. The control: a purchase not started from
  a paywall (another product) carries neither, and an entry stored by an older build (no such keys) still decodes.

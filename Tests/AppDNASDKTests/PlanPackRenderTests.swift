@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2431 — RENDERED through the real `PaywallRenderer` and OPERATED: plans sold as packs draw their count over the unit,
+ RENDERED through the real `PaywallRenderer` and OPERATED: plans sold as packs draw their count over the unit,
  a per-unit line in the drawn price's own spelling and no radio circle; the CTA's `{price}` shows the selected pack's
  total and follows a tap on another pack. Read through the accessibility tree, so this runs against the previous
  renderer too, where every pack assertion fails. Each test carries its control. Android `PlanPackRenderTest` is the

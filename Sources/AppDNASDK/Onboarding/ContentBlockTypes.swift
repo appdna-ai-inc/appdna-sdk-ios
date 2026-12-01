@@ -24,9 +24,9 @@ public enum ContentBlockType: String, Codable {
     case media_gallery
     /// One long image scrolling in a seamless loop (left / right / up / down).
     case animated_image
-    /// #2430 — award laurels / big-number stats / a press-logo row (`field_config.sub_type`, `proof_items`).
+    /// award laurels / big-number stats / a press-logo row (`field_config.sub_type`, `proof_items`).
     case social_proof
-    /// #2429 — a line or bar graph of 2–12 labelled points (settings in field_config).
+    /// a line or bar graph of 2–12 labelled points (settings in field_config).
     case chart
     // EPIC-4b — section background (vertical color zones behind overlaid content)
     case section_background
@@ -50,7 +50,7 @@ public enum ContentBlockType: String, Codable {
     // rich label with [terms](url)/[privacy](url) links, persisting a Bool to inputValues; its
     // `field_required` gates the CTA via RequiredFieldGate.
     case agreement
-    // #2433 — a free-vs-premium comparison table (the paywall section's table, keys under `field_config`).
+    // a free-vs-premium comparison table (the paywall section's table, keys under `field_config`).
     case comparison_table
     // Form input block types (22 types)
     case input_text, input_textarea, input_number, input_email, input_phone
@@ -472,9 +472,9 @@ public struct FormFieldBlockStyle: Codable {
 }
 
 /*
- * #2514 — EVERY KEY LENIENT, so one mistyped style key costs that key, not the block.
+ * EVERY KEY LENIENT, so one mistyped style key costs that key, not the block.
  *
- * The synthesised decode threw on `font_weight: 600` (the #2409 generator recipe wrote the number; the key is a
+ * The synthesised decode threw on `font_weight: 600` (the generator recipe wrote the number; the key is a
  * word), and `ContentBlock` let the throw through, so iOS dropped the whole `input_select`: a generated question
  * rendered its heading and Continue and no options (simulator walk 2026-11-30). Android already reads each key as
  * `as? String` / `as? Number` and drew the options.

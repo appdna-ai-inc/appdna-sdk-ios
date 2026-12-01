@@ -117,7 +117,7 @@ struct FullscreenView: View {
 
     @ViewBuilder
     private var messageBody: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: content.closeButtonAlignment) {
             Color(hex: content.background_color ?? "#FFFFFF")
                 .ignoresSafeArea()
 

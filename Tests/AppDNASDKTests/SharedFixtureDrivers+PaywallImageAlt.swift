@@ -209,7 +209,7 @@ extension SharedFixtureTests {
             let r = PostPurchaseFailureConfig.effective(authored: authored, errorType: o["error_type"]?.stringValue ?? "")
             return r.map { $0.action as Any } ?? NSNull()
         }
-        // #2177 — and the message each case shows (nil = the default / the authored one, unchanged).
+        // and the message each case shows (nil = the default / the authored one, unchanged).
         h.state["messages"] = cases.map { c -> Any in
             let o = c.objectValue ?? [:]
             let authored = o["authored"]?.objectValue.map {

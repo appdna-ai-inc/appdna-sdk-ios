@@ -1,6 +1,6 @@
 import Foundation
 
-/// #2431 — a paywall plan that is a PACK (a consumable or add-on: "15 boosts"), not a subscription.
+/// a paywall plan that is a PACK (a consumable or add-on: "15 boosts"), not a subscription.
 ///
 /// Mirrors the console's `plan-pack.ts` and Android `PlanPack.kt`; pinned on all three by the shared fixture
 /// `billing/plan_pack_per_unit`.

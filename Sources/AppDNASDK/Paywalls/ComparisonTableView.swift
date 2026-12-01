@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The comparison table (free vs premium, with check / cross / partial cells), drawn from `PaywallSectionData`'s
 /// `table_columns` / `rows` and resolved by `PaywallComparisonTableStyle`. Used by the paywall `comparison_table` section
-/// and, since #2433, by the onboarding / message `comparison_table` content block (same keys under `field_config`).
+/// and, since, by the onboarding / message `comparison_table` content block (same keys under `field_config`).
 struct ComparisonTableView: View {
     let data: PaywallSectionData?
     let pageBackgroundHex: String?
@@ -105,7 +105,7 @@ struct ComparisonTableView: View {
     }
 }
 
-/// #2433 — a `comparison_table` content block's `field_config`, read as the paywall section's data (same keys).
+/// a `comparison_table` content block's `field_config`, read as the paywall section's data (same keys).
 enum ComparisonTableBlock {
     static func data(_ block: ContentBlock) -> PaywallSectionData? {
         // Re-encoded through AnyCodable's own Codable, so nested arrays / objects survive as they were decoded.

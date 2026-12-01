@@ -42,7 +42,7 @@ final class StoreKit2Bridge: BillingBridgeProtocol {
         Task.detached { await queue.submit(entry) }
     }
 
-    /// The queued entry for one transaction (pure but for `PurchaseAttribution`, which it consumes): #2222 — a purchase
+    /// The queued entry for one transaction (pure but for `PurchaseAttribution`, which it consumes): a purchase
     /// started from a paywall carries that paywall and experiment to `/billing/verify`.
     static func verificationEntry(
         transactionId: String,

@@ -610,7 +610,7 @@ struct ContentBlockRendererView: View {
         case .otp_input: return AnyView(OTPInputBlockView(block: block, inputValues: $inputValues, onInteract: onInteract))
         case .warning_banner: return AnyView(warningBannerBlock(block))
         case .comparison_table:
-            // #2433 — the paywall's comparison table, from the same keys under `field_config` (`table_columns`, `rows`,
+            // the paywall's comparison table, from the same keys under `field_config` (`table_columns`, `rows`,
             // `check_color`, …), drawn by the shared `ComparisonTableView` against the step's page colour.
             return AnyView(ComparisonTableView(data: ComparisonTableBlock.data(block), pageBackgroundHex: ComparisonTableBlock.pageHex(inkBackdrop, dark: inkScheme == .dark))
                 .accessibilityIdentifier("block.comparison_table.\(block.id)"))
@@ -874,7 +874,7 @@ struct ContentBlockRendererView: View {
         }
     }
 
-    // MARK: - Social proof (#2430)
+    // MARK: - Social proof
 
     /// Award laurels, big-number stats or a press-logo row. Unset colours follow the backdrop ink, as text does.
     @ViewBuilder

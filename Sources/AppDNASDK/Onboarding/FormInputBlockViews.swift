@@ -2386,7 +2386,7 @@ struct FormInputSliderBlock: View {
         let fillCol = Color(hex: block.field_style?.fill_color ?? block.active_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
 
         VStack(alignment: .leading, spacing: 6) {
-            // #2433 — `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.swift).
+            // `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.swift).
             if RulerSlider.isRuler(block) {
                 RulerSliderBody(
                     value: $value, minVal: minVal, maxVal: maxVal, step: stepVal, unit: unitStr,
