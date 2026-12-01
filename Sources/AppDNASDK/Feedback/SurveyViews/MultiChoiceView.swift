@@ -77,12 +77,8 @@ struct MultiChoiceView: View {
     }
 
     private func toggleOption(_ id: String) {
-        var current = selectedIds
-        if let index = current.firstIndex(of: id) {
-            current.remove(at: index)
-        } else {
-            current.append(id)
-        }
+        // #2557 — once `max_selections` are picked, a tap on another option is ignored.
+        let current = SurveySelectionLimit.toggle(selectedIds, id, limit: question.maxSelections)
         answer = SurveyAnswer(question_id: question.id ?? "", answer: current)
     }
 }

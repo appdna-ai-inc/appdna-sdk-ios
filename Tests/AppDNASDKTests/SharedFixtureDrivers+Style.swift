@@ -60,6 +60,7 @@ extension SharedFixtureTests {
         case "resolve_survey_emoji_labels": runSurveyEmojiLabels(f, h)
         case "resolve_survey_question_subtitle": runSurveyQuestionSubtitle(f, h)
         case "resolve_survey_choice_display_style": runSurveyChoiceDisplayStyle(f, h)
+        case "resolve_survey_content_items": runSurveyContentItems(f, h)
         case "resolve_ruler_slider": runRulerSlider(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
         case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
@@ -728,6 +729,31 @@ extension SharedFixtureTests {
                 return ""
             }
             return "\(question.choiceDisplayStyle.rawValue)|\(question.options?.count ?? 0)"
+        }
+    }
+
+    // MARK: resolve_survey_content_items
+
+    /// #2557 — info items, the selection limit (through the real `SurveySelectionLimit.toggle`) and the header bar,
+    /// through the REAL `SurveyQuestion` / `SurveyAppearance` decode.
+    private func runSurveyContentItems(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_content_items needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let obj = c.objectValue else { XCTFail("[\(f.id)] bad case"); return "" }
+            if let ap = obj["appearance"]?.foundation {
+                guard let d = try? JSONSerialization.data(withJSONObject: ap),
+                      let a = try? JSONDecoder().decode(SurveyAppearance.self, from: d) else { XCTFail("[\(f.id)] appearance did not decode"); return "" }
+                return "header:\(a.headerTitle ?? "-")|\(a.header_back ?? true)"
+            }
+            guard let q = obj["question"]?.foundation, let d = try? JSONSerialization.data(withJSONObject: q),
+                  let question = try? JSONDecoder().decode(SurveyQuestion.self, from: d) else { XCTFail("[\(f.id)] question did not decode"); return "" }
+            var picks: [String] = []
+            for t in (obj["taps"]?.foundation as? [String]) ?? [] { picks = SurveySelectionLimit.toggle(picks, t, limit: question.maxSelections) }
+            let cap = question.choice_config?.selection_caption?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return "\(question.isInfo)|\(question.maxSelections.map(String.init) ?? "-")|\(picks.isEmpty ? "-" : picks.joined(separator: ","))|\((cap?.isEmpty ?? true) ? "-" : cap!)"
         }
     }
 
