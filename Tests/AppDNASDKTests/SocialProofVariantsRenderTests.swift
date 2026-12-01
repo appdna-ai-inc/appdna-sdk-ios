@@ -38,14 +38,27 @@ final class SocialProofVariantsRenderTests: XCTestCase {
         return host(PaywallRenderer(config: decoded, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in }))
     }
 
+    /// The section's accessibility tree, read from the view `PaywallRenderer` draws for the section, fed the decoded
+    /// section data exactly as the renderer feeds it. Hosted directly: `PaywallRenderer` draws its sections in a ScrollView,
+    /// whose contents this harness cannot read (it exposes only the close and the CTA), so the pixels above go through
+    /// the whole renderer and the tree goes through the section.
     private func paywallTree(_ config: String) throws -> HostedStep {
         let json = """
         { "id": "render_sp", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" },
-          "sections": [ { "id": "sp", "type": "social_proof", "config": \(config) } ] },
-          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+          "sections": [ { "id": "sp", "type": "social_proof", "config": \(config) } ] } }
         """
         let decoded = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
-        let h = HostedStep(PaywallRenderer(config: decoded, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in }).environment(\.colorScheme, .light))
+        let section = try XCTUnwrap(decoded.sections.first { $0.type == "social_proof" })
+        let data = section.data
+        let view: AnyView
+        if let resolved = SocialProofVariants.resolve(subType: data?.subType, proofItems: data?.proofItems?.value) {
+            // what `PaywallRenderer` draws for award / stats / logos, with the arguments it passes.
+            view = AnyView(SocialProofVariantView(resolved: resolved, caption: data?.text, ink: PaywallTextDefaults.readable(on: "#FFFFFF"),
+                                                  accentHex: data?.accentColor, textHex: data?.textColor))
+        } else {
+            view = AnyView(SocialProof(data: data, sectionStyle: section.style))  // app_rating, as the renderer's default
+        }
+        let h = HostedStep(view.padding(20).background(Color.white).environment(\.colorScheme, .light))
         h.spin(0.6)
         return h
     }
