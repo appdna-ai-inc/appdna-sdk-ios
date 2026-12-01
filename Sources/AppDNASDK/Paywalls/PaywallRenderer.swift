@@ -1250,7 +1250,19 @@ struct PaywallRenderer: View {
             let planBound = PaywallPurchaseElements.planFeatureRows(
                 features: section.data?.features ?? [], items: section.data?.items,
                 filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
-            return AnyView(FeatureList(
+            // A features section may carry a `title` above its rows, and `layout_type: chips` draws the rows as pills.
+            let featureTitle = PaywallPurchaseElements.featuresTitle(section.data).map { loc("features.title", $0) }
+            if PaywallPurchaseElements.isChipsLayout(section.data) {
+                let chipTexts = (planBound.features + (planBound.items ?? []).compactMap(\.displayText)).enumerated().map { i, f in loc("feature.\(i)", f) }
+                return AnyView(PaywallFeatureChips(title: featureTitle, chips: chipTexts, data: section.data, titleStyle: section.data?.title_style,
+                                                   pageBackgroundHex: pageBackgroundHex)
+                    .applyContainerStyle(section.style?.container))
+            }
+            return AnyView(VStack(alignment: .leading, spacing: 12) {
+              if let featureTitle {
+                  PaywallFeaturesTitle(text: featureTitle, style: section.data?.title_style, pageBackgroundHex: pageBackgroundHex)
+              }
+              FeatureList(
                 features: planBound.features.enumerated().map { i, f in loc("feature.\(i)", f) },
                 // A feature row now reports that the user tapped it.
                 onFeatureSelected: { onAction?(.featureSelected) },
@@ -1267,6 +1279,7 @@ struct PaywallRenderer: View {
                 iconBgColor: section.data?.iconBgColor,
                 iconBgOpacity: section.data?.iconBgOpacity ?? 0.15,
                 iconBgSize: section.data?.iconBgSize ?? 32)
+            }
                 .applyContainerStyle(section.style?.container))
         case "plans":
             // Plans can be in section.data.plans OR top-level config.plans
@@ -2062,23 +2075,27 @@ struct PaywallRenderer: View {
             .padding(.horizontal)
             .applyContainerStyle(style?.container)
         } else {
-            // Single card (legacy)
+            // Single card (legacy). The console's keys first (`card_bg_color`, `card_text_color`, `card_border_radius`,
+            // `card_padding`, `body`): they were written by its controls and read by no renderer, so an authored dark
+            // card drew white with white text on a dark page.
+            let cardInk = data?.cardTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex)
+            let cardRadius = data?.cardBorderRadius ?? radius
             VStack(alignment: .leading, spacing: 12) {
                 if let title = data?.title {
-                    Text(loc("card.title", title)).font(.headline).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
+                    Text(loc("card.title", title)).font(.headline).foregroundColor(cardInk)
                 }
                 if let subtitle = data?.subtitle {
-                    Text(loc("card.subtitle", subtitle)).font(.subheadline).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                    Text(loc("card.subtitle", subtitle)).font(.subheadline).foregroundColor(cardInk.opacity(0.7))
                 }
-                if let text = data?.text {
-                    Text(loc("card.body", text)).font(.body).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                if let text = data?.text ?? data?.body {
+                    Text(loc("card.body", text)).font(.body).foregroundColor(cardInk.opacity(0.7))
                 }
             }
-            .padding(data?.padding ?? 16)
+            .padding(data?.cardPadding ?? data?.padding ?? 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(hex: data?.backgroundColor ?? "#FFFFFF"))
-            .clipShape(RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).stroke(Color(hex: data?.borderColor ?? "#E5E7EB"), lineWidth: 1))
+            .background(Color(hex: data?.cardBgColor ?? data?.backgroundColor ?? "#FFFFFF"))
+            .clipShape(RoundedRectangle(cornerRadius: cardRadius))
+            .overlay(RoundedRectangle(cornerRadius: cardRadius).stroke(Color(hex: data?.borderColor ?? "#E5E7EB"), lineWidth: 1))
             .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
             .applyContainerStyle(style?.container)
         }
@@ -2712,8 +2729,8 @@ struct PaywallRenderer: View {
                 }
                 .pickerStyle(.segmented)
 
-                // Show price for selected plan
-                if let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
+                // Show price for selected plan (`show_selected_price: false` leaves it to the page's own text)
+                if config.sections.first(where: { $0.type == "plans" })?.data?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
                     HStack(spacing: 4) {
                         Text(loc("plan.\(idx).price", selected.displayPrice)).font(.title3.bold())
                         if let period = selected.displayPeriod {

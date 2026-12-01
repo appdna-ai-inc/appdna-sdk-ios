@@ -620,6 +620,16 @@ struct PaywallSectionData: Codable {
     /// A features section bound to the SELECTED plan's `features`: `included` shows the rows it names, `excluded` the
     /// rows it lacks (drawn as excluded). Absent shows every row as authored.
     let planFilter: String?
+    /// A features section's rows as pills (`chips`) instead of the check list; anything else draws the list.
+    let layoutType: String?
+    /// `segmented_toggle`: `false` hides the selected plan's price line under the toggle (the page states the price).
+    let showSelectedPrice: Bool?
+    /// The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling).
+    let cardBgColor: String?
+    let cardTextColor: String?
+    let cardBorderRadius: CGFloat?
+    let body: String?
+    let itemFontSize: CGFloat?
     let footerNoteText: String?
     let footerNoteIcon: String?
     let footerNoteBgColor: String?
@@ -863,6 +873,13 @@ struct PaywallSectionData: Codable {
         case consentLinkColor = "consent_link_color"
         case consentFontSize = "consent_font_size"
         case planFilter = "plan_filter"
+        case layoutType = "layout_type"
+        case showSelectedPrice = "show_selected_price"
+        case cardBgColor = "card_bg_color"
+        case cardTextColor = "card_text_color"
+        case cardBorderRadius = "card_border_radius"
+        case body
+        case itemFontSize = "item_font_size"
         case footerNoteText = "footer_note_text"
         case footerNoteIcon = "footer_note_icon"
         case footerNoteBgColor = "footer_note_bg_color"
