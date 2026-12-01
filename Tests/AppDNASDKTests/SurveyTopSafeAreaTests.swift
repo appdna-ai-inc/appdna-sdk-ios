@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2376 — a full-screen survey's TOP safe area (under the status bar) drew BLACK: the survey keeps its background out of
+ a full-screen survey's TOP safe area (under the status bar) drew BLACK: the survey keeps its background out of
  the top inset on purpose (a gradient must not run under the status bar), the hosting view is clear, and a full-screen
  presentation leaves nothing behind it. It now takes the survey's solid surface colour.
 

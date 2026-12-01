@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2433 — the onboarding / message `comparison_table` block inside the real `ContentBlockRendererView`: it draws the
+ the onboarding / message `comparison_table` block inside the real `ContentBlockRendererView`: it draws the
  paywall's table from `field_config` (headers and feature rows, a text cell in its column). CONTROL: with no columns it
  draws nothing, as the paywall section does. Decode is pinned by `dto_parsing/comparison_table_block`.
 */

@@ -79,7 +79,7 @@ struct CTAButton: View {
     var planNameSuffix: String? = nil
     /// The localised `{cta}` / `{plan}` format; nil = the default.
     var planNameFormat: String? = nil
-    /// #2431 — the selected plan's drawn price, filling a `{price}` in the label ("Get 15 boosts for {price}").
+    /// the selected plan's drawn price, filling a `{price}` in the label ("Get 15 boosts for {price}").
     var selectedPrice: String? = nil
     /// CTA text font size (console "Section Font Size" = cta_font_size). Applied only when no
     /// Style-tab button text_style is set. Parity with Android (PaywallActivity.kt:2548, 17f

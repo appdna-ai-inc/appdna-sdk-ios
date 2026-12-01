@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2433 — OPERATES the real `input_slider` with `field_config.slider_style: "ruler"` inside `ContentBlockRendererView`
+ OPERATES the real `input_slider` with `field_config.slider_style: "ruler"` inside `ContentBlockRendererView`
  (`HostedStep`): it draws the large value, and VoiceOver's adjust action on the ruler moves the value one step and
  stores it at `field_id`. The drag arithmetic itself is pinned by the shared fixture `dto_parsing/ruler_slider_model`.
  CONTROL: the same block without the style draws the ordinary "70 kg" value label and no large value.

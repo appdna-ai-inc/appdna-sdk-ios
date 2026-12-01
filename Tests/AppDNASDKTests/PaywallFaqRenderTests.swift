@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2433 — OPERATES the paywall `faq` section (`PaywallFaqSection`, fed by `PaywallFaqSection.items` exactly as the
+ OPERATES the paywall `faq` section (`PaywallFaqSection`, fed by `PaywallFaqSection.items` exactly as the
  renderer feeds it) in a real key window: `expand_first` shows the first answer, activating a question (a VoiceOver
  double-tap runs the button's action) toggles its answer. The decode is pinned by `dto_parsing/paywall_faq_section`.
  CONTROL: before any tap the second answer is not drawn. Synthetic content.

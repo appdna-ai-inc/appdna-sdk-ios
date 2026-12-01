@@ -1,6 +1,6 @@
 // SocialProofVariantsRenderTests.swift
 //
-// #2430 — RENDERED through the real `PaywallRenderer` and the real `ContentBlockRendererView`, read back as pixels and
+// RENDERED through the real `PaywallRenderer` and the real `ContentBlockRendererView`, read back as pixels and
 // through the accessibility tree: a paywall social_proof section with sub_type award draws its awards between laurel
 // branches in the authored laurel colour; stats draw their figures; a social_proof content block draws a press-logo
 // row of wordmarks. Controls in the same tests: the same awards in black draw no magenta (the harness can see the

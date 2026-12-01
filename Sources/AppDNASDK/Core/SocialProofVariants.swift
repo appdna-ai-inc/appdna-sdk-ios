@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Award laurels, big-number stats and a press-logo row (#2430).
+/// Award laurels, big-number stats and a press-logo row.
 ///
 /// One shape on every surface: the `social_proof` content block (onboarding, and a message's content blocks) carries
 /// `field_config.sub_type` + `field_config.proof_items`, and a paywall `social_proof` section carries the same keys in

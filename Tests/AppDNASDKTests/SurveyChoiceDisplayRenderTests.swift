@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2434 — DOES A CHOICE QUESTION DRAW ITS OPTIONS AS CHIPS / A GRID, AND DO THEY STILL SELECT?
+ DOES A CHOICE QUESTION DRAW ITS OPTIONS AS CHIPS / A GRID, AND DO THEY STILL SELECT?
 
  The shared fixture `dto_parsing/survey_choice_display_style` pins the decode. This is the render half: the REAL
  `SurveyContainerView`, decoded from the JSON the console publishes, hosted in a real key window, read back through

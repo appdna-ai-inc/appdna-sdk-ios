@@ -25,7 +25,7 @@ struct MultiChoiceView: View {
             SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
                 .padding(.bottom, 4)
 
-            // #2434 — chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
+            // chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
             if question.choiceDisplayStyle != .rows {
                 SurveyChoiceStyledOptions(
                     options: question.options ?? [], style: question.choiceDisplayStyle, multi: true,
@@ -77,7 +77,7 @@ struct MultiChoiceView: View {
     }
 
     private func toggleOption(_ id: String) {
-        // #2557 — once `max_selections` are picked, a tap on another option is ignored.
+        // once `max_selections` are picked, a tap on another option is ignored.
         let current = SurveySelectionLimit.toggle(selectedIds, id, limit: question.maxSelections)
         answer = SurveyAnswer(question_id: question.id ?? "", answer: current)
     }
