@@ -79,7 +79,7 @@ final class FlowsChromeRenderTests: XCTestCase {
         let a = NavChrome.resolve(settings: f.settings, step: f.steps[0], stepIndex: 0, totalSteps: 1)
         let b = NavChrome.resolve(settings: again.settings, step: again.steps[0], stepIndex: 0, totalSteps: 1)
         XCTAssertEqual(a, b, "a cold start from the cache must draw the same chrome")
-        XCTAssertEqual(b.summary, "nav_row|16|Back@17/#EEEEEE@40|skip:Skip@14>skip|https://example.com/l.png@30")
+        XCTAssertEqual(b.summary, "nav_row|16|Back@17/#EEEEEE@40|skip:Skip@14>skip|https://example.com/l.png@30|-|ink:-,-")
         XCTAssertEqual(NavChrome.resolve(settings: again.settings, step: nil, stepIndex: 0, totalSteps: 1).accessory?.type, "pill")
     }
 
@@ -122,5 +122,48 @@ final class FlowsChromeRenderTests: XCTestCase {
         let bold = try pixels(toggle("bold"), size: size, match: darkPx)
         let light = try pixels(toggle("light"), size: size, match: darkPx)
         XCTAssertGreaterThan(bold, light + 100, "the authored bold weight must draw heavier than light")
+    }
+
+    // MARK: round 2 — swipe pager, page sheet, header band, title + icon
+
+    func testSwipeDecisionAndStepFlagsDecode() throws {
+        let f = try flow("{}", steps: #"[{"id":"a","type":"info","layout":{"swipe_advances":true}},{"id":"b","type":"info","swipe_advances":true,"config":{}},{"id":"c","type":"info","config":{}}]"#)
+        let flags = f.steps.map { StepPresentation.resolve(settings: f.settings, step: $0).swipeAdvances }
+        XCTAssertEqual(flags, [true, true, false])
+        XCTAssertEqual(StepPresentation.swipeDecision(dx: -120, dy: 10, swipeAdvances: true, canGoBack: false), "next")
+        XCTAssertEqual(StepPresentation.swipeDecision(dx: 120, dy: 10, swipeAdvances: true, canGoBack: true), "back")
+        XCTAssertNil(StepPresentation.swipeDecision(dx: -90, dy: 80, swipeAdvances: true, canGoBack: true), "a scroll is not a page")
+        XCTAssertNil(StepPresentation.swipeDecision(dx: -200, dy: 0, swipeAdvances: false, canGoBack: true))
+        // The cache keeps the flags (a cold start pages the same).
+        let again = try JSONDecoder().decode(OnboardingFlowConfig.self, from: JSONEncoder().encode(f))
+        XCTAssertEqual(again.steps.map { $0.swipe_advances == true }, [true, true, false])
+    }
+
+    func testPageSheetDrawsTheBackdropAboveARoundedCard() throws {
+        let sheet = StepPresentation.Sheet(backdropColor: "#FF0000", topInset: 40, cornerRadius: 16, peek: false, peekColor: nil)
+        func framed(_ s: StepPresentation.Sheet?) -> some View {
+            Color.clear.frame(width: 200, height: 200)
+                .modifier(PageSheetFrame(sheet: s, background: Color.white))
+        }
+        let size = CGSize(width: 200, height: 260)
+        let withSheet = try pixels(framed(sheet), size: size, match: redPx)
+        let without = try pixels(framed(nil), size: size, match: redPx)
+        XCTAssertGreaterThan(withSheet, 200 * 30, "the backdrop must show above the sheet")
+        XCTAssertEqual(without, 0, "no sheet, no backdrop")
+    }
+
+    func testTitleIconAndBandResolveAndPersist() throws {
+        let f = try flow(
+            #"{"nav_title":{"text":"Step {current}","font_weight":"bold"},"nav_accessory":{"type":"icon","border_color":"#111111"},"header_band":{"color":"#EEEEEE"}}"#,
+            steps: #"[{"id":"a","type":"info","config":{}},{"id":"b","type":"info","layout":{"nav_title":{"text":""},"header_band":{"hidden":true},"page_sheet":{"backdrop_color":"#F5A623"}}}]"#
+        )
+        let again = try JSONDecoder().decode(OnboardingFlowConfig.self, from: JSONEncoder().encode(f))
+        for g in [f, again] {
+            XCTAssertEqual(NavChrome.resolve(settings: g.settings, step: g.steps[0], stepIndex: 0, totalSteps: 2).summary,
+                           "top|4|-/-|icon:⋯@18#ring=#111111>none|-|Step 1@17/bold|ink:-,-")
+            XCTAssertNil(NavChrome.resolve(settings: g.settings, step: g.steps[1], stepIndex: 1, totalSteps: 2).title)
+            XCTAssertEqual(StepPresentation.resolve(settings: g.settings, step: g.steps[0]).summary, "swipe:0|sheet:-|band:#EEEEEE@12")
+            XCTAssertEqual(StepPresentation.resolve(settings: g.settings, step: g.steps[1]).summary, "swipe:0|sheet:#F5A623@12/r12/peek:default|band:-")
+        }
     }
 }
