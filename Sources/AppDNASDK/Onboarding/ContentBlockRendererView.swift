@@ -655,7 +655,7 @@ struct ContentBlockRendererView: View {
         case .row: return AnyView(rowBlock(block))
         case .multi_buttons: return AnyView(multiButtonsBlock(block))
         case .pricing_card: return AnyView(PricingCardBlockView(block: block, onAction: onAction, inputValues: $inputValues))
-        case .input_text: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .default, loc: loc))
+        case .input_text: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .default, loc: loc, onAction: onAction))
         case .input_textarea: return AnyView(FormInputTextAreaBlock(block: block, inputValues: $inputValues))
         case .input_number: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .numberPad, loc: loc))
         case .input_email: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .emailAddress, loc: loc))
@@ -790,7 +790,8 @@ struct ContentBlockRendererView: View {
             }
         }
             .font(styleFont)
-            .foregroundColor(authoredColor ?? ink)
+            // flows10 — `style.text_gradient` fills the heading with a gradient over its own bounds; else the flat colour.
+            .modifier(TextGradientFill(gradient: TextGradient.resolve(block.style?.text_gradient?.value), fallback: authoredColor ?? ink))
             .applyTextStyleDecorations(block.style)
             .multilineTextAlignment(textAlignment)
             // SPEC — honor max_lines on heading/text (only rich_text did before);
@@ -855,7 +856,8 @@ struct ContentBlockRendererView: View {
         UnstyledInkReader { ink in
         let base = Text(loc?("block.\(block.id).text", text) ?? text)
             .font(styleFont)
-            .foregroundColor(authoredColor ?? ink)
+            // flows10 — `style.text_gradient` fills the text with a gradient over its own bounds; else the flat colour.
+            .modifier(TextGradientFill(gradient: TextGradient.resolve(block.style?.text_gradient?.value), fallback: authoredColor ?? ink))
             .applyTextStyleDecorations(block.style)
             .multilineTextAlignment(textAlignment)
             // SPEC — honor max_lines on heading/text (only rich_text did before);
@@ -888,7 +890,9 @@ struct ContentBlockRendererView: View {
                     caption: block.text.map { loc?("block.\(block.id).text", $0) ?? $0 },
                     ink: ink,
                     accentHex: fc?["accent_color"] as? String,
-                    textHex: fc?["text_color"] as? String
+                    textHex: fc?["text_color"] as? String,
+                    avatarSizeValue: fc?["avatar_size"],
+                    ringHex: fc?["ring_color"] as? String
                 )
             }
         }

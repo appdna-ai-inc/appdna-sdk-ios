@@ -124,4 +124,45 @@ final class SocialProofVariantsRenderTests: XCTestCase {
         XCTAssertTrue(h.has(label: "Tech Weekly"), "logo wordmark not drawn: \(h.labels())")
         XCTAssertTrue(h.labels().contains { $0.contains("AS FEATURED IN") }, "caption not drawn: \(h.labels())")
     }
+
+    // flows10 — avatars: up to five round photos overlapping, a 2pt ring in the ring colour, the caption BELOW the row
+    // in sentence case; an item without a photo is not drawn. Android `SocialProofAvatarsRenderTest` is the same check.
+    func testASocialProofBlockDrawsOverlappingAvatarsWithTheCaptionBelow() throws {
+        let json = #"""
+        { "id": "sp_av", "type": "social_proof", "text": "Joined by many people",
+          "field_config": { "sub_type": "avatars", "avatar_size": 64, "ring_color": "#FF00FF", "proof_items": [
+            { "title": "Member A", "image_url": "https://cdn.example.com/p1.jpg" }, { "title": "no photo" },
+            { "title": "Member B", "image_url": "https://cdn.example.com/p2.jpg" } ] } }
+        """#
+        let block = try JSONDecoder().decode(ContentBlock.self, from: Data(json.utf8))
+        let h = HostedStep(ContentBlockRendererView(blocks: [block], onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
+            .background(Color.white).environment(\.colorScheme, .light))
+        defer { h.close() }
+        XCTAssertTrue(h.wait(4) { h.has(label: "Member A") }, "avatar not drawn: \(h.labels())")
+        XCTAssertTrue(h.has(label: "Member B"), "avatar not drawn: \(h.labels())")
+        XCTAssertFalse(h.has(label: "no photo"), "an item without a photo was drawn: \(h.labels())")
+        XCTAssertTrue(h.labels().contains { $0.contains("Joined by many people") }, "caption not drawn in sentence case: \(h.labels())")
+        XCTAssertEqual(SocialProofVariants.avatarSize(64), 64)
+        XCTAssertEqual(SocialProofVariants.avatarSize(nil), 44)
+        XCTAssertEqual(SocialProofVariants.avatarSize(200), 96)
+        XCTAssertEqual(SocialProofVariants.avatarOverlap(44), 12)
+        XCTAssertEqual(SocialProofVariants.avatarOverlap(64), 17)
+    }
+
+    func testTheAvatarRingIsDrawnInTheRingColour() throws {
+        let resolved = try XCTUnwrap(SocialProofVariants.resolve(subType: "avatars", proofItems: [
+            ["title": "Member A", "image_url": "https://cdn.example.com/p1.jpg"],
+            ["title": "Member B", "image_url": "https://cdn.example.com/p2.jpg"],
+            ["title": "Member C", "image_url": "https://cdn.example.com/p3.jpg"],
+        ]))
+        func row(_ ring: String?) -> some View {
+            SocialProofVariantView(resolved: resolved, caption: "Joined by many people", ink: Color(hex: "#111111"), ringHex: ring)
+                .padding(.top, 80).frame(maxHeight: .infinity, alignment: .top).background(Color.white)
+        }
+        let pink = try magenta(host(row("#FF00FF")))
+        print("[social-proof] ios avatar ring magenta=\(pink)")
+        XCTAssertGreaterThan(pink, 300, "the avatar ring is not drawn in the ring colour")
+        // CONTROL: unset, the ring is white under dark ink, so no magenta.
+        XCTAssertEqual(try magenta(host(row(nil))), 0)
+    }
 }

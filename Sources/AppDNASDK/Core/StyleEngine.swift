@@ -20,6 +20,8 @@ public struct TextStyleConfig: Codable {
     public let letter_spacing: Double?
     public let opacity: Double?
     public let text_transform: String?  // "none", "uppercase", "lowercase"
+    /// flows10 — `{ type, angle, stops: [{ color, position }] }`, read by `TextGradient.resolve` (heading / text blocks).
+    public var text_gradient: AnyCodable? = nil
 }
 
 /// Background style (color, gradient, image, or animation).

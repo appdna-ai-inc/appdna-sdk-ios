@@ -218,7 +218,7 @@ private struct SocialProofSectionView: View {
                 .background(Color(hex: "#6366F1").opacity(0.15))
                 .foregroundColor(Color(hex: "#6366F1"))
                 .clipShape(Capsule())
-        case "award", "stats", "logos":
+        case "award", "stats", "logos", "avatars":
             if let resolved = SocialProofVariants.resolve(subType: data?.subType, proofItems: data?.proofItems?.value) {
                 SocialProofVariantView(resolved: resolved, caption: data?.text, ink: .primary,
                                        accentHex: data?.accentColor, textHex: data?.textColor)

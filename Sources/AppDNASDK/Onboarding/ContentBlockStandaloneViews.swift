@@ -399,7 +399,7 @@ struct AnimatedLoadingBlockView: View {
             let orderOwnsMessage = (variant == "linear" && loadingOrder != nil)
             if let loadingMsg, loadingMsgPos == "above", !orderOwnsMessage {
                 Text(loadingMsg)
-                    .font(.system(size: loadingMsgSize))
+                    .font(.system(size: loadingMsgSize, weight: loadingMsgWeight))
                     .foregroundColor(loadingMsgColor)
                     .multilineTextAlignment(loadingMsgTextAlign)
                     .frame(maxWidth: .infinity, alignment: loadingMsgFrameAlign)
@@ -407,7 +407,7 @@ struct AnimatedLoadingBlockView: View {
             loadingVariantView(variant: variant, itemList: itemList, progressCol: progressCol, checkCol: checkCol)
             if let loadingMsg, loadingMsgPos == "below", !orderOwnsMessage {
                 Text(loadingMsg)
-                    .font(.system(size: loadingMsgSize))
+                    .font(.system(size: loadingMsgSize, weight: loadingMsgWeight))
                     .foregroundColor(loadingMsgColor)
                     .multilineTextAlignment(loadingMsgTextAlign)
                     .frame(maxWidth: .infinity, alignment: loadingMsgFrameAlign)
@@ -450,6 +450,22 @@ struct AnimatedLoadingBlockView: View {
     /// unchanged. Applies to the `linear` variant, the one with all three sub-elements.
     private var loadingOrder: [String]? {
         (block.field_config?["loading_order"]?.value as? [Any])?.compactMap { $0 as? String }
+    }
+
+    /// flows10 — the message's weight (`field_config.loading_text_weight`, default regular), so the message can be the
+    /// bold title under the big percentage headline.
+    private var loadingMsgWeight: Font.Weight {
+        switch LoadingPercent.messageWeight(block.field_config?.mapValues { $0.value }) {
+        case 100: return .ultraLight
+        case 200: return .thin
+        case 300: return .light
+        case 500: return .medium
+        case 600: return .semibold
+        case 700: return .bold
+        case 800: return .heavy
+        case 900: return .black
+        default: return .regular
+        }
     }
 
     // The variant builders run outside `body`, so these mirror the locals it computes.
@@ -593,11 +609,22 @@ struct AnimatedLoadingBlockView: View {
                             .frame(height: loadingBarHeight)
                         case "message":
                             if let msg = block.loading_text, !msg.isEmpty, loadingOrder != nil {
+                                let align = block.loading_text_align ?? "center"
                                 Text(msg)
-                                    .font(.system(size: loadingMsgSizeValue))
+                                    .font(.system(size: loadingMsgSizeValue, weight: loadingMsgWeight))
                                     .foregroundColor(loadingMsgColorValue)
-                                    .frame(maxWidth: .infinity)
+                                    .multilineTextAlignment(align == "left" ? .leading : align == "right" ? .trailing : .center)
+                                    .frame(maxWidth: .infinity, alignment: align == "left" ? .leading : align == "right" ? .trailing : .center)
                             }
+                        case "percent":
+                            // flows10 — the big percentage headline ("18%"), bold, in its authored slot.
+                            let fc = block.field_config?.mapValues { $0.value }
+                            Text(LoadingPercent.text(Double(overallProgress)))
+                                .font(.system(size: CGFloat(LoadingPercent.fontSize(fc)), weight: .bold))
+                                .monospacedDigit()
+                                .foregroundColor(LoadingPercent.colorHex(fc, textColor: block.text_color).map { Color(hex: $0) } ?? .primary)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("animated_loading.percent")
                         case "items":
                             if let current = itemList.indices.contains(min(1, itemList.count - 1))
                                 ? itemList[min(1, itemList.count - 1)].label : nil {

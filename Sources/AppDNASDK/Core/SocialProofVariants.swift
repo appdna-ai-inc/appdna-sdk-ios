@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Award laurels, big-number stats and a press-logo row.
 ///
@@ -7,7 +8,7 @@ import SwiftUI
 /// its config. Each item is `{ title, subtitle, image_url }`. The rules are pinned on every platform by the shared
 /// fixture `dto_parsing/social_proof_variants` (Android `SocialProofVariants`, console `social-proof-variants.ts`).
 enum SocialProofVariants {
-    static let variants = ["award", "stats", "logos"]
+    static let variants = ["award", "stats", "logos", "avatars"]
 
     struct Item: Equatable {
         let title: String?
@@ -20,7 +21,17 @@ enum SocialProofVariants {
         let items: [Item]
     }
 
-    static func maxItems(_ variant: String) -> Int { variant == "logos" ? 5 : 3 }
+    static func maxItems(_ variant: String) -> Int { variant == "logos" || variant == "avatars" ? 5 : 3 }
+
+    /// avatars: the photo diameter, `field_config.avatar_size` clamped 24…96, default 44 (console `avatarSize`).
+    static func avatarSize(_ v: Any?) -> CGFloat {
+        let n: Double
+        if let d = v as? Double, d.isFinite { n = d } else if let i = v as? Int { n = Double(i) } else { n = 44 }
+        return CGFloat(min(96, max(24, n)))
+    }
+
+    /// avatars: how far each photo overlaps the previous one (console `avatarOverlap`).
+    static func avatarOverlap(_ size: CGFloat) -> CGFloat { (size * 12 / 44).rounded() }
 
     private static func text(_ v: Any?) -> String? {
         guard let s = v as? String else { return nil }
@@ -34,9 +45,10 @@ enum SocialProofVariants {
         return (lower.hasPrefix("http://") || lower.hasPrefix("https://")) ? t : nil
     }
 
-    /// The variant and the items to draw, or nil when `subType` is not award / stats / logos.
+    /// The variant and the items to draw, or nil when `subType` is not award / stats / logos / avatars.
     /// Object entries only; strings trimmed, blank = absent; an image URL must be http(s); award and stats keep an
-    /// item with a title, logos one with an image or a title; the first `maxItems` kept items are drawn.
+    /// item with a title, logos one with an image or a title, avatars one with an image; the first `maxItems` kept items
+    /// are drawn.
     static func resolve(subType: Any?, proofItems: Any?) -> Resolved? {
         guard let v = subType as? String, variants.contains(v) else { return nil }
         let raw = proofItems as? [Any] ?? []
@@ -44,7 +56,12 @@ enum SocialProofVariants {
         for entry in raw {
             guard let e = entry as? [String: Any] else { continue }
             let item = Item(title: text(e["title"]), subtitle: text(e["subtitle"]), imageUrl: imageUrl(e["image_url"]))
-            let keep = v == "logos" ? (item.imageUrl != nil || item.title != nil) : item.title != nil
+            let keep: Bool
+            switch v {
+            case "logos": keep = item.imageUrl != nil || item.title != nil
+            case "avatars": keep = item.imageUrl != nil
+            default: keep = item.title != nil
+            }
             if keep { items.append(item) }
             if items.count >= maxItems(v) { break }
         }
@@ -104,6 +121,11 @@ struct SocialProofVariantView: View {
     let ink: Color
     var accentHex: String? = nil
     var textHex: String? = nil
+    /// avatars: `field_config.avatar_size` (a block; a paywall leaves it nil = 44).
+    var avatarSizeValue: Any? = nil
+    /// avatars: `field_config.ring_color`, else `surfaceHex` (a paywall's page), else white under dark ink / black under light.
+    var ringHex: String? = nil
+    var surfaceHex: String? = nil
 
     private var fg: Color { textHex.map { Color(hex: $0) } ?? ink }
     private var strong: Color { accentHex.map { Color(hex: $0) } ?? fg }
@@ -111,7 +133,7 @@ struct SocialProofVariantView: View {
     var body: some View {
         if !resolved.items.isEmpty {
             VStack(spacing: 8) {
-                if let caption = caption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty {
+                if resolved.variant != "avatars", let caption = caption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty {
                     Text(caption.uppercased())
                         .font(.system(size: 12, weight: .medium))
                         .tracking(0.6)
@@ -121,7 +143,16 @@ struct SocialProofVariantView: View {
                 switch resolved.variant {
                 case "award": awards
                 case "stats": stats
+                case "avatars": avatars
                 default: logos
+                }
+                // avatars: the caption sits BELOW the row, sentence case.
+                if resolved.variant == "avatars", let caption = caption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty {
+                    Text(caption)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(fg)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("social_proof.avatar_caption")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -166,6 +197,37 @@ struct SocialProofVariantView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([item.title, item.subtitle].compactMap { $0 }.joined(separator: " "))
                 .accessibilityIdentifier("social_proof.stat_item")
+            }
+        }
+    }
+
+    /// The ring colour: authored, else the surface, else white under dark ink / black under light ink.
+    private var ringColor: Color {
+        if let h = ringHex?.trimmingCharacters(in: .whitespaces), !h.isEmpty { return Color(hex: h) }
+        if let h = surfaceHex?.trimmingCharacters(in: .whitespaces), !h.isEmpty { return Color(hex: h) }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(fg).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (0.299 * r + 0.587 * g + 0.114 * b) < 0.5 ? .white : .black
+    }
+
+    private var avatars: some View {
+        let size = SocialProofVariants.avatarSize(avatarSizeValue)
+        let ring = ringColor
+        return HStack(spacing: -SocialProofVariants.avatarOverlap(size)) {
+            ForEach(Array(resolved.items.enumerated()), id: \.offset) { _, item in
+                AsyncImage(url: item.imageUrl.flatMap(URL.init(string:))) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        fg.opacity(0.12)
+                    }
+                }
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(ring, lineWidth: 2))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.title ?? "")
+                .accessibilityIdentifier("social_proof.avatar_item")
             }
         }
     }
