@@ -1503,6 +1503,9 @@ public struct ContentBlock: Codable, Identifiable {
     public let dot_size: Double?
     public let dot_spacing: Double?
     public let active_dot_width: Double?
+    /// The width of every dot but the active one; unset = `dot_size` (round dots, as shipped). With the rectangle
+    /// shape it makes equal-width dashes.
+    public var inactive_dot_width: Double? = nil
     public let dot_shape: String?   // "circle" (default) | "triangle" | "rectangle" | "star"
     public let alignment: String?
 
@@ -1798,7 +1801,7 @@ public struct ContentBlock: Codable, Identifiable {
         case zone, vertical_align, horizontal_align, vertical_offset, horizontal_offset
         // Phase A: new block fields
         case dot_count, active_index, active_color, inactive_color
-        case dot_size, dot_spacing, active_dot_width, dot_shape, alignment
+        case dot_size, dot_spacing, active_dot_width, inactive_dot_width, dot_shape, alignment
         case providers, button_style, button_height, spacing
         case show_divider, divider_text
         // Social-Login styling v2
@@ -1932,6 +1935,7 @@ public struct ContentBlock: Codable, Identifiable {
         self.dot_size = c.lenient(Double.self, .dot_size)
         self.dot_spacing = c.lenient(Double.self, .dot_spacing)
         self.active_dot_width = c.lenient(Double.self, .active_dot_width)
+        self.inactive_dot_width = c.lenient(Double.self, .inactive_dot_width)
         self.dot_shape = c.lenient(String.self, .dot_shape)
         self.alignment = c.lenient(String.self, .alignment)
         self.providers = try c.decodeIfPresent([SocialProviderConfig].self, forKey: .providers)

@@ -147,7 +147,7 @@ struct OnboardingFlowHost: View {
             // carries an accessory, a logo or the bar itself.
             // Per-step `hide_back` suppresses the back affordance on this step (mirrors hide_progress).
             if (flow.settings.allow_back && !navigationHistory.isEmpty && !currentStepHidesBack) || (flow.settings.dismiss_allowed ?? true)
-                || chrome.accessory != nil || chrome.logoURL != nil || chrome.title != nil || (showsProgressBar && chrome.placement == "nav_row") {
+                || chrome.accessory != nil || chrome.logoURL != nil || chrome.title != nil || (chrome.backOnFirst && !currentStepHidesBack) || (showsProgressBar && chrome.placement == "nav_row") {
                 navigationBar
             }
 
@@ -549,6 +549,19 @@ struct OnboardingFlowHost: View {
                     // The same affordance in the other corner, so it takes the same authored
                     // style when one is set and the back control's look when it is not.
                     DismissGlyph(style: dismissStyle, fallbackSize: backSize, fallbackColor: backColor)
+                }
+                .disabled(isProcessing)
+            } else if chrome.backOnFirst && !currentStepHidesBack && currentIndex < flow.steps.count {
+                // `show_on_first`: the back control on a step with nothing behind it; it leaves the onboarding.
+                Button {
+                    let step = flow.steps[currentIndex]
+                    pendingStepCompletion = nil
+                    HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
+                    interactionStore.setCurrentPresentation(-1)
+                    onFlowDismissed(step.id, currentIndex)
+                } label: {
+                    NavBackFace(chrome: chrome, glyph: backStyle?.icon, color: backColor, size: backSize)
+                        .contentShape(Rectangle())
                 }
                 .disabled(isProcessing)
             } else {

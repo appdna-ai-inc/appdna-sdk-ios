@@ -30,6 +30,8 @@ struct NavChrome: Equatable {
     let backLabelSize: CGFloat
     /// The back glyph's authored colour (a step's own over the flow's); nil = the host's ink for the step.
     var backIconColor: String? = nil
+    /// The back control is drawn on a step with nothing to go back to, and closes the flow there.
+    var backOnFirst: Bool = false
     let backDiscColor: String?
     let backDiscSize: CGFloat
     let accessory: Accessory?
@@ -116,7 +118,8 @@ struct NavChrome: Equatable {
             close_on_first: own?.close_on_first ?? flowBbs?.close_on_first, label: own?.label ?? flowBbs?.label,
             label_color: own?.label_color ?? flowBbs?.label_color, label_size: own?.label_size ?? flowBbs?.label_size,
             background_color: own?.background_color ?? flowBbs?.background_color,
-            background_size: own?.background_size ?? flowBbs?.background_size
+            background_size: own?.background_size ?? flowBbs?.background_size,
+            show_on_first: own?.show_on_first ?? flowBbs?.show_on_first
         )
         let disc = nonBlank(bbs.background_color)
         let logo = step?.hide_nav_logo == true ? nil : nonBlank(settings.nav_logo_url)
@@ -127,6 +130,7 @@ struct NavChrome: Equatable {
             backLabelColor: nonBlank(bbs.label_color),
             backLabelSize: positive(bbs.label_size, defaultBackLabelSize),
             backIconColor: nonBlank(bbs.icon_color),
+            backOnFirst: bbs.show_on_first == true,
             backDiscColor: disc,
             backDiscSize: positive(bbs.background_size, defaultBackDiscSize),
             accessory: resolveAccessory(step?.nav_accessory ?? settings.nav_accessory, stepIndex: stepIndex, totalSteps: totalSteps),
@@ -136,10 +140,21 @@ struct NavChrome: Equatable {
         )
     }
 
+    /// 400 and below → regular, 500 → medium, 600 → semibold, 700 and above → bold.
+    static func titleWeight(ofNumber n: Int) -> String {
+        if n >= 700 { return "bold" }
+        if n >= 600 { return "semibold" }
+        if n >= 500 { return "medium" }
+        return "regular"
+    }
+
     /// a blank text draws no title, so a step can hide the flow's with `{ "text": "" }`.
     static func resolveTitle(_ raw: NavTitle?, stepIndex: Int, totalSteps: Int) -> Title? {
         guard let raw, let text = nonBlank(raw.text) else { return nil }
-        let weight = nonBlank(raw.font_weight).flatMap { ["regular", "medium", "semibold", "bold"].contains($0) ? $0 : nil }
+        let weight = nonBlank(raw.font_weight).flatMap { w -> String? in
+            if let n = Int(w) { return titleWeight(ofNumber: n) }
+            return ["regular", "medium", "semibold", "bold"].contains(w) ? w : nil
+        }
         return Title(
             text: text.replacingOccurrences(of: "{current}", with: String(stepIndex + 1))
                 .replacingOccurrences(of: "{total}", with: String(max(totalSteps, 1))),
@@ -165,7 +180,7 @@ struct NavChrome: Equatable {
         }
         let logo = logoURL.map { "\($0)@\(fmt(logoHeight))" } ?? "-"
         let t = title.map { "\($0.text)@\(fmt($0.fontSize))/\($0.fontWeight)\($0.color.map { "/c=\($0)" } ?? "")" } ?? "-"
-        return [placement, fmt(progressHeight), back, acc, logo, t, "ink:\(backIconColor ?? "-"),\(backLabelColor ?? "-")"].joined(separator: "|")
+        return [placement, fmt(progressHeight), back, acc, logo, t, "ink:\(backIconColor ?? "-"),\(backLabelColor ?? "-")"].joined(separator: "|") + (backOnFirst ? "|first" : "")
     }
 }
 
@@ -284,7 +299,8 @@ struct NavTitleView: View {
     let fallbackColor: Color
 
     var body: some View {
-        Text(title.text)
+        // Resolved as a step's own text is (`{{responses.name | friend}}`, the fallback after `|` when unanswered).
+        Text(title.text.interpolated())
             .font(.system(size: title.fontSize, weight: weight))
             .foregroundColor(title.color.map { Color(hex: $0) } ?? fallbackColor)
             .lineLimit(1)
@@ -420,5 +436,16 @@ struct PageSheetFrame<Background: View>: ViewModifier {
                         .allowsHitTesting(false)
                 )
         }
+    }
+}
+
+/// A page indicator dot's width: the active one `active_dot_width` (else `dot_size`), every other one
+/// `inactive_dot_width` (else `dot_size`). A non-positive width is unset. Twin of Android `PageDotWidth` and the
+/// console's `pageDotWidth`; shared fixture `dto_parsing/page_indicator_widths`.
+enum PageDotWidth {
+    static func width(isActive: Bool, dotSize: CGFloat, activeWidth: CGFloat?, inactiveWidth: CGFloat?) -> CGFloat {
+        let w = isActive ? activeWidth : inactiveWidth
+        guard let w, w.isFinite, w > 0 else { return dotSize }
+        return w
     }
 }

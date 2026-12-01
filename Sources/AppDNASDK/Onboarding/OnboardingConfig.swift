@@ -101,13 +101,17 @@ public struct BackButtonStyle: Codable {
     /// flows10 — a filled disc behind the glyph, and its diameter (40). Unset draws none, as shipped.
     public var background_color: String? = nil
     public var background_size: CGFloat? = nil
+    /// Draw the back control on a step with nothing to go back to (the flow's first); a tap there closes the flow,
+    /// as leaving the onboarding back to the app. Unset: no back control there, as shipped.
+    public var show_on_first: Bool? = nil
 
     public init(icon_size: CGFloat? = nil, icon_color: String? = nil, position: String? = nil, icon: String? = nil,
                 close_on_first: Bool? = nil, label: String? = nil, label_color: String? = nil, label_size: CGFloat? = nil,
-                background_color: String? = nil, background_size: CGFloat? = nil) {
+                background_color: String? = nil, background_size: CGFloat? = nil, show_on_first: Bool? = nil) {
         self.icon_size = icon_size; self.icon_color = icon_color; self.position = position; self.icon = icon
         self.close_on_first = close_on_first; self.label = label; self.label_color = label_color
         self.label_size = label_size; self.background_color = background_color; self.background_size = background_size
+        self.show_on_first = show_on_first
     }
 
     /// Lenient per field (Android's semantics): a wrong-typed value is nil, never a failed flow.
@@ -123,10 +127,11 @@ public struct BackButtonStyle: Codable {
         label_size = c.lenient(CGFloat.self, .label_size)
         background_color = c.lenient(String.self, .background_color)
         background_size = c.lenient(CGFloat.self, .background_size)
+        show_on_first = c.lenient(Bool.self, .show_on_first)
     }
 
     enum CodingKeys: String, CodingKey {
-        case icon_size, icon_color, position, icon, close_on_first, label, label_color, label_size, background_color, background_size
+        case icon_size, icon_color, position, icon, close_on_first, label, label_color, label_size, background_color, background_size, show_on_first
     }
 }
 
@@ -191,7 +196,8 @@ public struct NavTitle: Codable, Equatable {
         text = c.lenient(String.self, .text)
         color = c.lenient(String.self, .color)
         font_size = c.lenient(CGFloat.self, .font_size)
-        font_weight = c.lenient(String.self, .font_weight)
+        // A name, or a weight number read as its digits (`700` → "700"), as a form field's weight is read.
+        font_weight = c.lenientSize(.font_weight)
     }
 
     enum CodingKeys: String, CodingKey { case text, color, font_size, font_weight }

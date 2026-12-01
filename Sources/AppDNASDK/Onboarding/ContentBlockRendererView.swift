@@ -2318,7 +2318,8 @@ struct ContentBlockRendererView: View {
             ForEach(0..<dotCount, id: \.self) { index in
                 let isActive = index == activeIdx
                 let color = isActive ? activeColor : inactiveColor
-                let w = isActive ? (activeW ?? dotSize) : dotSize
+                let w = PageDotWidth.width(isActive: isActive, dotSize: dotSize, activeWidth: activeW,
+                                           inactiveWidth: block.inactive_dot_width.map { CGFloat($0) })
                 pageDot(shape: dotShape, color: color, width: w, height: dotSize, isActive: isActive)
             }
         }
@@ -2343,7 +2344,7 @@ struct ContentBlockRendererView: View {
                 .foregroundColor(color)
                 .frame(width: width, height: height)
         default: // "circle"
-            if isActive && width != height {
+            if width != height {
                 Capsule().fill(color).frame(width: width, height: height)
             } else {
                 Circle().fill(color).frame(width: width, height: height)
