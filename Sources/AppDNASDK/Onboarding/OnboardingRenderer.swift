@@ -135,15 +135,23 @@ struct OnboardingFlowHost: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            // Progress bar (hidden per-step via hide_progress while still counting in total)
-            if flow.settings.show_progress && !(currentIndex < flow.steps.count && flow.steps[currentIndex].hide_progress == true) {
+            // Progress bar (hidden per-step via hide_progress while still counting in total).
+            // flows10 — `progress_placement` moves it into the nav row or under it; unset keeps it here.
+            let chrome = currentNavChrome
+            if showsProgressBar && chrome.placement == "top" {
                 progressBar
             }
 
-            // Navigation bar — only render when back button or dismiss button is visible.
+            // Navigation bar — only render when back button or dismiss button is visible, or (flows10) when it
+            // carries an accessory, a logo or the bar itself.
             // Per-step `hide_back` suppresses the back affordance on this step (mirrors hide_progress).
-            if (flow.settings.allow_back && !navigationHistory.isEmpty && !currentStepHidesBack) || (flow.settings.dismiss_allowed ?? true) {
+            if (flow.settings.allow_back && !navigationHistory.isEmpty && !currentStepHidesBack) || (flow.settings.dismiss_allowed ?? true)
+                || chrome.accessory != nil || chrome.logoURL != nil || (showsProgressBar && chrome.placement == "nav_row") {
                 navigationBar
+            }
+
+            if showsProgressBar && chrome.placement == "below_nav" {
+                progressBar
             }
 
             // Step content — fills remaining space
@@ -481,6 +489,7 @@ struct OnboardingFlowHost: View {
     // MARK: - Navigation bar
 
     private var navigationBar: some View {
+        let chrome = currentNavChrome
         let backStyle = flow.settings.back_button_style
         let backSize = backStyle?.icon_size ?? 16
         // The chrome sits on the current step's background: on a dark, gradient or image step an unstyled
@@ -519,18 +528,10 @@ struct OnboardingFlowHost: View {
                         currentIndex = previousIndex
                     }
                 } label: {
-                    Group {
-                        // Custom back glyph (any char) when set, else the SF chevron.
-                        if let glyph = backStyle?.icon, !glyph.isEmpty {
-                            NavGlyph(glyph: glyph, color: backColor, size: backSize)
-                        } else {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: backSize, weight: .semibold))
-                                .foregroundColor(backColor)
-                        }
-                    }
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                    // Custom back glyph (any char) when set, else the SF chevron; flows10 adds an optional
+                    // label beside it and a filled disc behind it (`NavBackFace`, 44×44 minimum as before).
+                    NavBackFace(chrome: chrome, glyph: backStyle?.icon, color: backColor, size: backSize)
+                        .contentShape(Rectangle())
                 }
                 .disabled(isProcessing)
             } else if leadingIsClose {
@@ -555,7 +556,28 @@ struct OnboardingFlowHost: View {
                 Spacer().frame(width: 44)
             }
 
-            Spacer()
+            // flows10 — the bar inside the nav row when `progress_placement: nav_row`, else the gap as before.
+            if showsProgressBar && chrome.placement == "nav_row" {
+                progressBar.frame(maxWidth: .infinity)
+            } else {
+                Spacer()
+            }
+
+            // flows10 — the trailing accessory (step counter, link, pill, Skip), before the ✕.
+            if let accessory = chrome.accessory {
+                let face = NavAccessoryView(
+                    accessory: accessory,
+                    // Unstyled accessory text takes the back control's ink, so the two ends of the row match.
+                    plainInk: backColor,
+                    accent: navAccent
+                )
+                if accessory.action == "none" {
+                    face.accessibilityAddTraits(.isStaticText)
+                } else {
+                    Button { navAccessoryTapped(accessory) } label: { face }
+                        .disabled(isProcessing)
+                }
+            }
 
             // Dismiss button
             if dismissAllowed && !leadingIsClose {
@@ -576,6 +598,71 @@ struct OnboardingFlowHost: View {
         // "pushed as far as possible into the top-right corner, which makes it hard to
         // tap". 8 is what shipped; an author can now move it in.
         .padding(.horizontal, dismissStyle?.resolvedInset ?? 8)
+        // flows10 — a logo centred in the row, over it (it takes no taps).
+        .overlay {
+            if let logo = chrome.logoURL {
+                NavLogoView(url: logo, height: chrome.logoHeight)
+            }
+        }
+    }
+
+    /// flows10 — the chrome for the step on screen (`NavChrome`; shared fixture `onboarding_nav_chrome`).
+    var currentNavChrome: NavChrome {
+        NavChrome.resolve(
+            settings: flow.settings,
+            step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil,
+            stepIndex: currentIndex,
+            totalSteps: flow.steps.count
+        )
+    }
+
+    /// Whether this step shows the progress indicator at all (hidden per step via `hide_progress`).
+    private var showsProgressBar: Bool {
+        flow.settings.show_progress && !(currentIndex < flow.steps.count && flow.steps[currentIndex].hide_progress == true)
+    }
+
+    /// The colour an emphasised link run and Skip default to: the flow's progress colour, else the brand accent.
+    private var navAccent: Color {
+        Color(hex: flow.settings.progress_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+    }
+
+    /// flows10 — what a tap on the nav row's accessory does. The same moves the chrome already makes: Skip is the
+    /// progress Skip (honouring `skip_to_step`), Next advances, Go-to-step jumps like a `skip_to`, a link opens in
+    /// the in-app browser and the step stays, Close is the ✕.
+    private func navAccessoryTapped(_ accessory: NavChrome.Accessory) {
+        guard currentIndex < flow.steps.count, !isProcessing else { return }
+        switch accessory.action {
+        case "next":
+            pendingStepCompletion = nil
+            advanceOrComplete()
+        case "skip":
+            pendingStepCompletion = nil
+            skipFromProgress()
+        case "go_to_step":
+            guard let target = accessory.actionValue else { return }
+            pendingStepCompletion = nil
+            HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
+            applyOutcome(OnboardingAdvance.skipTo(
+                flow: flow,
+                currentIndex: currentIndex,
+                targetStepId: target,
+                responses: responses,
+                configOverrides: configOverrides,
+                previousStepId: previousStepId
+            ))
+        case "link":
+            if let value = accessory.actionValue, let url = URL(string: value) {
+                DispatchQueue.main.async { InAppBrowser.present(url: url) }
+            }
+        case "dismiss":
+            let step = flow.steps[currentIndex]
+            pendingStepCompletion = nil
+            HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
+            interactionStore.setCurrentPresentation(-1)
+            onFlowDismissed(step.id, currentIndex)
+        default:
+            break
+        }
     }
 
     // MARK: - Loading overlay

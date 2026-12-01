@@ -134,7 +134,12 @@ func fieldInputFontSize(_ block: ContentBlock) -> CGFloat {
 /// The input text's weight from `field_style.font_weight`. `nil` means "leave the system
 /// default", which is not the same as `.regular` for a UIFont.
 func fieldInputFontWeight(_ block: ContentBlock) -> UIFont.Weight? {
-    switch block.field_style?.font_weight?.lowercased() {
+    formFontWeight(block.field_style?.font_weight)
+}
+
+/// A form weight name or number (`semibold`, `600`) as a font weight; nil when unset or unknown.
+func formFontWeight(_ raw: String?) -> UIFont.Weight? {
+    switch raw?.lowercased() {
     case "thin": return .thin
     case "light": return .light
     case "regular", "normal", "400": return .regular
@@ -2508,6 +2513,61 @@ struct FormInputSliderBlock: View {
 }
 
 /// Toggle (switch) input.
+/**
+ flows10 — the input_toggle's inline label: `field_style.label_font_size` (15, the size `.subheadline` draws),
+ `label_font_weight` and `label_color`. Unset draws the label as it shipped (`.subheadline`, the platform's text
+ colour). Twin of Android `ToggleLabelStyle` and the console's `toggleLabelStyle`; shared fixture
+ `dto_parsing/toggle_label_style`.
+ */
+struct ToggleLabelStyle: Equatable {
+    static let defaultSize: Double = 15
+    let size: Double
+    /// The canonical weight name, nil = the platform's regular.
+    let weight: String?
+    let color: String?
+    /// Whether anything is authored (else the shipped `.subheadline` is drawn untouched).
+    var isAuthored: Bool { size != Self.defaultSize || weight != nil || color != nil }
+
+    init(_ style: FormFieldBlockStyle?) {
+        size = style?.label_font_size.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? Self.defaultSize
+        weight = Self.canonical(formFontWeight(style?.label_font_weight))
+        color = style?.label_color.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+    }
+
+    static func canonical(_ w: UIFont.Weight?) -> String? {
+        switch w {
+        case .thin?: return "thin"
+        case .light?: return "light"
+        case .regular?: return "regular"
+        case .medium?: return "medium"
+        case .semibold?: return "semibold"
+        case .bold?: return "bold"
+        case .heavy?: return "heavy"
+        case .black?: return "black"
+        default: return nil
+        }
+    }
+
+    var fontWeight: Font.Weight {
+        switch weight {
+        case "thin": return .thin
+        case "light": return .light
+        case "medium": return .medium
+        case "semibold": return .semibold
+        case "bold": return .bold
+        case "heavy": return .heavy
+        case "black": return .black
+        default: return .regular
+        }
+    }
+
+    /// The one-line summary the shared fixture compares across the three renderers.
+    var summary: String {
+        let sz = size.rounded() == size ? String(Int(size)) : String(size)
+        return "\(sz)|\(weight ?? "-")|\(color ?? "-")"
+    }
+}
+
 struct FormInputToggleBlock: View {
     let block: ContentBlock
     @Binding var inputValues: [String: Any]
@@ -2525,9 +2585,18 @@ struct FormInputToggleBlock: View {
         let thumbColor = Color(hex: block.field_style?.thumb_color ?? "#FFFFFF")
         let label = block.field_label ?? block.toggle_label ?? ""
 
+        let labelStyle = ToggleLabelStyle(block.field_style)
+
         HStack {
-            Text(label)
-                .font(.subheadline)
+            // flows10 — the label's authored size / weight / colour; unset is the shipped `.subheadline`.
+            if labelStyle.isAuthored {
+                Text(label)
+                    .font(.system(size: CGFloat(labelStyle.size), weight: labelStyle.fontWeight))
+                    .foregroundColor(labelStyle.color.map { Color(hex: $0) } ?? Color.primary)
+            } else {
+                Text(label)
+                    .font(.subheadline)
+            }
             Spacer()
             ZStack(alignment: isOn ? .trailing : .leading) {
                 Capsule().fill(isOn ? onColor : offColor).frame(width: 51, height: 31)

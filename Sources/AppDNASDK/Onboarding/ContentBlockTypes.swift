@@ -444,6 +444,8 @@ public struct FormFieldBlockStyle: Codable {
     public let focused_background_color: String?
     public let label_color: String?
     public let label_font_size: Double?
+    /// flows10 — the label's weight (`regular` … `black`, or `400` … `900`). Read by the toggle's inline label.
+    public let label_font_weight: String?
     // `label_position` has been settable in the console (and honoured by
     // the web preview) since it shipped, but NEITHER native decoded it, so authors were
     // setting a control that did nothing on device. "hidden" is the value with a defined
@@ -498,6 +500,7 @@ extension FormFieldBlockStyle {
         self.focused_background_color = c.lenient(String.self, .focused_background_color)
         self.label_color = c.lenient(String.self, .label_color)
         self.label_font_size = c.lenient(Double.self, .label_font_size)
+        self.label_font_weight = c.lenientSize(.label_font_weight)
         self.label_position = c.lenient(String.self, .label_position)
         self.label_align = c.lenient(String.self, .label_align)
         self.label_font_family = c.lenient(String.self, .label_font_family)

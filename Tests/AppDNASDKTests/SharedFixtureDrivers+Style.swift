@@ -90,6 +90,9 @@ extension SharedFixtureTests {
         case "resolve_likert_bounds": runLikertBounds(f, h)
         case "resolve_compact_picker_height": runCompactPickerHeight(f, h)
         case "resolve_flow_background": runFlowBackground(f, h)
+        case "resolve_nav_chrome": runNavChrome(f, h)
+        case "resolve_calendar_month": runCalendarMonth(f, h)
+        case "resolve_toggle_label_style": runToggleLabelStyle(f, h)
         case "resolve_guarantee_icon": runGuaranteeIcon(f, h)
         case "resolve_icon_name": runIconName(f, h)
         case "resolve_warning_banner_chrome": runWarningBannerChrome(f, h)
@@ -1193,6 +1196,74 @@ extension SharedFixtureTests {
                     guard let bg = step.config.background else { return "none" }
                     let colour = bg.type == "gradient" ? bg.gradient?.stops?.first?.color : bg.color
                     return "\(bg.type ?? "?"):\(colour ?? "?")"
+                } as [Any]
+            } catch {
+                XCTFail("[\(f.id)] a flow did not decode: \(error)")
+                return NSNull()
+            }
+        }
+    }
+
+    // MARK: resolve_toggle_label_style
+
+    /// flows10 — each block through the REAL `ContentBlock` decoder, then the REAL `ToggleLabelStyle`.
+    private func runToggleLabelStyle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_toggle_label_style needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let dict = c.objectValue?["block"]?.foundation as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: dict),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] a block did not decode")
+                return NSNull()
+            }
+            return ToggleLabelStyle(block.field_style).summary
+        }
+    }
+
+    // MARK: resolve_calendar_month
+
+    /// flows10 — the REAL `CalendarMonthModel` the calendar block draws, at each arrow position.
+    private func runCalendarMonth(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_calendar_month needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            var fieldConfig: [String: AnyCodable]? = nil
+            if let dict = c.objectValue?["field_config"]?.foundation as? [String: Any],
+               let data = try? JSONSerialization.data(withJSONObject: dict) {
+                fieldConfig = try? JSONDecoder().decode([String: AnyCodable].self, from: data)
+            }
+            let navs = (c.objectValue?["nav"]?.foundation as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue }
+            return navs.map { CalendarMonthModel(fieldConfig: fieldConfig, nav: $0).summary } as [Any]
+        }
+    }
+
+    // MARK: resolve_nav_chrome
+
+    /**
+     flows10 — the onboarding host's top chrome on every step, through the REAL `OnboardingFlowConfig` decoder and
+     the REAL `NavChrome.resolve` the host draws from (never re-stated here, Rule 25).
+     */
+    private func runNavChrome(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_nav_chrome needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let dict = c.objectValue?["flow"]?.foundation as? [String: Any],
+                  JSONSerialization.isValidJSONObject(dict),
+                  let data = try? JSONSerialization.data(withJSONObject: dict) else {
+                XCTFail("[\(f.id)] a flow is not JSON")
+                return NSNull()
+            }
+            do {
+                let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: data)
+                return flow.steps.enumerated().map { idx, step -> String in
+                    NavChrome.resolve(settings: flow.settings, step: step, stepIndex: idx, totalSteps: flow.steps.count).summary
                 } as [Any]
             } catch {
                 XCTFail("[\(f.id)] a flow did not decode: \(error)")
