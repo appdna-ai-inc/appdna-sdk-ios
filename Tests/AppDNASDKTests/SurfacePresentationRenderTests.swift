@@ -148,4 +148,68 @@ final class SurfacePresentationRenderTests: XCTestCase {
         let (r, g, b) = px(size.width / 2, size.height - 2)
         XCTAssertTrue(r > 240 && g > 240 && b > 240, "the sheet's white fill runs under the home indicator; it reads (\(r),\(g),\(b))")
     }
+
+    /**
+     A `fit` sheet is as tall as its content (G6 walk, 2026-12-01): a generated message-shaped sheet (a rich title, a
+     body, a three-row check list, a CTA and a quiet link) opened at the full cap on wcp-sim, its content at the top and
+     the lower half an empty white band. Hosted the way an app hosts it. The sheet's white fill must start no more
+     than the grab handle's band above the title, and the bottom of the sheet must be the content's (the quiet link
+     sits near the bottom edge). Control: the same content authored `large` IS the tall sheet, so the harness can see
+     the defect.
+     */
+    func testAFitSheetIsAsTallAsItsContent() throws {
+        func host(_ height: String) throws -> (UIWindow, UIHostingController<AnyView>) {
+            let json = """
+            { "name": "synthetic", "message_type": "modal",
+              "content": { "title": "Tonight's [ritual](color:C9A35B) is ready", "body": "Take a few quiet minutes to look back and set one intention for the days ahead.",
+                           "cta_text": "Start now", "secondary_cta_text": "Not now", "button_color": "#C9A35B", "button_text_color": "#0B1026",
+                           "corner_radius": 28, "title_font_size": 22, "body_font_size": 17, "dismiss_allowed": true,
+                           "content_blocks": [ { "id": "list_1", "type": "list", "list_style": "check",
+                                                 "items": ["First synthetic row", "Second synthetic row", "Third synthetic row"] } ],
+                           "presentation": { "style": "bottom_sheet", "height": "\(height)", "backdrop": "dim", "corner_radius": 28, "backdrop_opacity": 0.5 } },
+              "trigger_rules": { "event": "e" } }
+            """
+            let config = try JSONDecoder().decode(MessageConfig.self, from: Data(json.utf8))
+            let host = UIHostingController(rootView: AnyView(MessageRenderer(messageId: "m", config: config, onCTATap: {}, onDismiss: {})
+                .environment(\.colorScheme, .light)))
+            host.view.backgroundColor = .clear
+            let window = UIWindow(frame: UIScreen.main.bounds)
+            window.backgroundColor = .black
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            return (window, host)
+        }
+        /// The first row, scanning down the left margin, that is the sheet's white fill.
+        func whiteTop(_ host: UIViewController, _ size: CGSize) throws -> CGFloat {
+            let image = SettledRender.image(of: host.view, size: size, minimum: 0.4, timeout: 4)
+            let cg = try XCTUnwrap(image.cgImage)
+            var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+            _ = bytes.withUnsafeMutableBytes { buf in
+                CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                    .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            }
+            var y: CGFloat = 0
+            while y < size.height {
+                let i = (Int(y * image.scale) * cg.width + Int(40 * image.scale)) * 4
+                if bytes[i] > 235 && bytes[i + 1] > 235 && bytes[i + 2] > 235 { return y }
+                y += 1
+            }
+            return size.height
+        }
+        let (fw, fh) = try host("fit"); defer { fw.isHidden = true }
+        let size = fw.bounds.size
+        let fitTop = try whiteTop(fh, size)
+        let labels = A11yTree.read([fh.view]).map { "\($0.accessibilityLabel ?? "-")@\($0.accessibilityFrame)" }
+        print("[sheet-fit] window \(size) fit white top \(fitTop) \(labels)")
+        let link = try XCTUnwrap(A11yTree.read([fh.view]).first { $0.accessibilityLabel == "Not now" }?.accessibilityFrame, "labels: \(labels)")
+        XCTAssertGreaterThan(link.maxY, size.height - fw.safeAreaInsets.bottom - 40, "the quiet link is at the bottom of a fit sheet: \(link)")
+        XCTAssertGreaterThan(fitTop, size.height * 0.3, "a fit sheet starts where its content starts, not near the top of the screen (white from \(fitTop))")
+
+        let (lw, lh) = try host("large"); defer { lw.isHidden = true }
+        let largeTop = try whiteTop(lh, size)
+        print("[sheet-fit] large white top \(largeTop)")
+        XCTAssertLessThan(largeTop, size.height * 0.2, "control: a large sheet is the tall one (white from \(largeTop))")
+    }
 }

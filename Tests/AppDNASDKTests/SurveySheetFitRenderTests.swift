@@ -41,8 +41,11 @@ final class SurveySheetFitRenderTests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         }
         func frame(_ label: String) -> CGRect? {
-            A11yTree.read([host.view]).first { $0.accessibilityLabel == label }?.accessibilityFrame
+            A11yTree.read([host.view]).first {
+                $0.accessibilityLabel == label || ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == label
+            }?.accessibilityFrame
         }
+        func labels() -> [String] { A11yTree.read([host.view]).compactMap(\.accessibilityLabel) }
         func close() { window.isHidden = true }
     }
 
@@ -58,8 +61,9 @@ final class SurveySheetFitRenderTests: XCTestCase {
 
         let fit = Hosted(SurveyContainerView(config: cfg, completion: { _ in }).environment(\.colorScheme, .dark), height: fitted)
         defer { fit.close() }
-        for label in ["Option number 1", "Option number 4", "Next"] {
-            let f = try XCTUnwrap(fit.frame(label), "\(label) is drawn")
+        // The CTA by its identifier (its label reads "Next" or the a11y "Next question").
+        for label in ["Option number 1", "Option number 4", "survey.next"] {
+            let f = try XCTUnwrap(fit.frame(label), "\(label) is drawn: \(fit.labels())")
             XCTAssertLessThanOrEqual(f.maxY, fitted + 0.5, "\(label) is inside the fitted sheet (\(f) in \(fitted))")
         }
 
