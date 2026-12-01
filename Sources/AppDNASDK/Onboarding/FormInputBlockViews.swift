@@ -195,6 +195,8 @@ struct FormInputTextBlock: View {
     @SwiftUI.Environment(\.appdnaRemoteValidation) private var remoteValidation
     /// The step's localiser, for the field's validation texts.
     var loc: ((String, String) -> String)? = nil
+    /// flows10 — the step's action sink, for a `field_config.trailing_button` whose action is "next".
+    var onAction: ((_ action: String, _ actionValue: String?) -> Void)? = nil
 
     @State private var text: String = ""
     // SPEC — focus tracking so focused_background_color can swap the field fill
@@ -229,9 +231,13 @@ struct FormInputTextBlock: View {
         let baseBg = Color(hex: block.field_style?.background_color ?? "transparent")
         let focusedBg = block.field_style?.focused_background_color.map { Color(hex: $0) } ?? baseBg
 
+        // flows10 — a button inside the field at its trailing edge (InputTrailingButton).
+        let trailing = InputTrailingButton.resolve(block.field_config?.mapValues { $0.value })
+
         VStack(alignment: .leading, spacing: 6) {
             formFieldLabel(block)
 
+            HStack(spacing: 8) {
             UIKitTextField(
                 text: $text,
                 placeholder: placeholder,
@@ -247,7 +253,18 @@ struct FormInputTextBlock: View {
             )
             .frame(height: max(24, inputFontSize + 6))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
+                // The live-validation mark takes the trailing edge when it shows (Android's trailingIcon slot does the same).
+                if let trailing, !(live != nil && config != nil) {
+                    InputTrailingButtonView(config: trailing, enabled: InputTrailingButton.enabled(text)) {
+                        // "submit" confirms the field and stays; "next" also advances, as the step's CTA does.
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        if trailing.action == "next" { onAction?("next", nil) }
+                    }
+                }
+            }
+            .padding(.leading, 12)
+            .padding(.vertical, trailing == nil ? 12 : 6)
+            .padding(.trailing, trailing == nil ? 12 : 6)
             .frame(minHeight: fieldHeight(block), alignment: .center)
             .background(isFocused ? focusedBg : baseBg)
             .cornerRadius(cornerRadius)
@@ -2395,6 +2412,39 @@ struct FormInputSliderBlock: View {
                     onStep: { sliderHaptic.selectionChanged(); sliderHaptic.prepare() }
                 )
             } else {
+            if SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value }) {
+                // flows10 — `slider_style: "headline"`: the label and the value large and centred above the track,
+                // then up to three stop icons, the one nearest the value highlighted (SliderHeadline).
+                let fc = block.field_config?.mapValues { $0.value }
+                let stops = SliderHeadline.stopIcons(fc)
+                let active = SliderHeadline.activeStop(value: value, min: minVal, max: maxVal, count: stops.count)
+                let activeHex = (fc?["stop_icon_active_color"] as? String) ?? block.field_style?.fill_color ?? block.active_color ?? (AppDNA.brandAccentHex ?? "#6366F1")
+                VStack(spacing: 12) {
+                    formFieldLabel(block).frame(maxWidth: .infinity, alignment: .center)
+                    Text(SliderHeadline.valueText(value, step: stepVal, unit: unitStr))
+                        .font(.system(size: CGFloat(SliderHeadline.valueFontSize(fc)), weight: .bold))
+                        .monospacedDigit()
+                        .foregroundColor((fc?["value_color"] as? String).map { Color(hex: $0) } ?? .primary)
+                        .accessibilityIdentifier("slider.headline_value")
+                    if !stops.isEmpty {
+                        HStack(spacing: 0) {
+                            ForEach(Array(stops.enumerated()), id: \.offset) { i, ref in
+                                if i > 0 { Spacer(minLength: 0) }
+                                let on = i == active
+                                IconView(ref: IconReference(library: ref.library, name: ref.name, color: on ? activeHex : nil),
+                                         size: SliderHeadline.stopIconSize)
+                                    .foregroundColor(.primary)
+                                    .opacity(on ? 1 : SliderHeadline.inactiveOpacity)
+                                    .frame(width: SliderHeadline.stopIconSize + 8, height: SliderHeadline.stopIconSize + 8)
+                                    .accessibilityIdentifier(on ? "slider.stop_active" : "slider.stop")
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 4)
+            } else {
             HStack {
                 formFieldLabel(block)
                 Spacer()
@@ -2411,6 +2461,7 @@ struct FormInputSliderBlock: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(fillCol)
                 }
+            }
             }
 
             GeometryReader { geo in

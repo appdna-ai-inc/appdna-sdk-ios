@@ -53,6 +53,10 @@ extension SharedFixtureTests {
         case "resolve_auto_advance_indicator": runAutoAdvanceIndicator(f, h)
         case "resolve_animated_image": runAnimatedImage(f, h)
         case "resolve_social_proof_variants": runSocialProofVariants(f, h)
+        case "resolve_animated_loading_percent": runAnimatedLoadingPercent(f, h)
+        case "resolve_slider_headline": runSliderHeadline(f, h)
+        case "resolve_input_trailing_button": runInputTrailingButton(f, h)
+        case "resolve_text_gradient": runTextGradient(f, h)
         case "resolve_chart": runChart(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
@@ -1781,6 +1785,112 @@ extension SharedFixtureTests {
                 [i.title as Any? ?? NSNull(), i.subtitle as Any? ?? NSNull(), i.imageUrl as Any? ?? NSNull()] as [Any]
             }
             return [resolved?.variant as Any? ?? NSNull(), items] as [Any]
+        }
+    }
+
+    // MARK: resolve_text_gradient
+
+    /// flows10 — a heading's `style.text_gradient` through the REAL `ContentBlock` decode and `TextGradient`.
+    private func runTextGradient(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_text_gradient needs action.cases")
+            return
+        }
+        func fmt(_ v: Double) -> String {
+            let r = (v * 1000).rounded() / 1000
+            return String(format: "%g", r == 0 ? 0 : r)
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any] else { XCTFail("[\(f.id)] a case is not an object"); return "" }
+            var style: [String: Any] = ["font_size": 40]
+            if let g = o["text_gradient"] as? [String: Any] { style["text_gradient"] = g }
+            let json: [String: Any] = ["id": "hd", "type": "heading", "text": "Sample", "style": style]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            guard let g = TextGradient.resolve(block.style?.text_gradient?.value) else { return "-" }
+            let p = TextGradient.points(g.angle)
+            let stops = g.stops.map { "\($0.color)@\(fmt($0.position))" }.joined(separator: ",")
+            return "\(fmt(g.angle))|\(stops)|\([p.start.x, p.start.y, p.end.x, p.end.y].map { fmt(Double($0)) }.joined(separator: ","))"
+        }
+    }
+
+    // MARK: resolve_input_trailing_button
+
+    /// flows10 — a button inside an input_text field, through the REAL `ContentBlock` decode and `InputTrailingButton`.
+    private func runInputTrailingButton(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_input_trailing_button needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            let json: [String: Any] = ["id": "tx", "type": "input_text", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let enabled = InputTrailingButton.enabled(o["value"] as? String ?? "")
+            guard let r = InputTrailingButton.resolve(block.field_config?.mapValues { $0.value }) else { return "-|\(enabled)" }
+            return "\(r.text)|\(r.action)|\(r.bgHex)|\(r.textHex)|\(enabled)"
+        }
+    }
+
+    // MARK: resolve_slider_headline
+
+    /// flows10 — the input_slider headline style through the REAL `ContentBlock` decode and `SliderHeadline`.
+    private func runSliderHeadline(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_slider_headline needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            let json: [String: Any] = ["id": "sl", "type": "input_slider", "unit": o["unit"] as? String ?? "", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let num = { (k: String) -> Double in (o[k] as? NSNumber)?.doubleValue ?? 0 }
+            let fc = block.field_config?.mapValues { $0.value }
+            let size = SliderHeadline.valueFontSize(fc)
+            let sizeText = size == size.rounded(.down) ? "\(Int(size))" : "\(size)"
+            let stops = SliderHeadline.stopIcons(fc)
+            let active = SliderHeadline.activeStop(value: num("value"), min: num("min"), max: num("max"), count: stops.count)
+            return "\(SliderHeadline.isHeadline(fc))|\(sizeText)|\(stops.count)|\(stops.map { $0.name ?? "" }.joined(separator: ","))|\(active)|\(SliderHeadline.valueText(num("value"), step: num("step"), unit: block.unit))"
+        }
+    }
+
+    // MARK: resolve_animated_loading_percent
+
+    /// flows10 — the animated_loading big percentage headline's order / size / colour, the message weight and the
+    /// headline text, through the REAL `ContentBlock` decode and `LoadingPercent`.
+    private func runAnimatedLoadingPercent(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_animated_loading_percent needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            var json: [String: Any] = ["id": "ld", "type": "animated_loading", "loading_variant": "linear", "field_config": fcIn]
+            if let t = o["text_color"] as? String { json["text_color"] = t }
+            if let p = o["loading_text_position"] as? String { json["loading_text_position"] = p }
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let fc = block.field_config?.mapValues { $0.value }
+            let size = LoadingPercent.fontSize(fc)
+            let sizeText = size == size.rounded(.down) ? "\(Int(size))" : "\(size)"
+            let progress = (o["progress"] as? NSNumber)?.doubleValue ?? 0
+            return "\(LoadingPercent.order(fc, messagePosition: block.loading_text_position).joined(separator: ","))|\(sizeText)|\(LoadingPercent.colorHex(fc, textColor: block.text_color) ?? "-")|\(LoadingPercent.messageWeight(fc))|\(LoadingPercent.text(progress))"
         }
     }
 

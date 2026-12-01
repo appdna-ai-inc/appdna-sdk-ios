@@ -463,6 +463,7 @@ enum BlockKeyTypes {
             "letter_spacing": "number",
             "line_height": "number",
             "opacity": "number",
+            "text_gradient": "any",
             "text_transform": "string",
         ],
         "TimelineItemConfig": [
