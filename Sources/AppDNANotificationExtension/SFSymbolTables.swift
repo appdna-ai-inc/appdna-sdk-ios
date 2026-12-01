@@ -47,6 +47,16 @@ import Foundation
         "upload": "arrow.up.circle.fill",
         "lock": "lock.fill",
         "unlock": "lock.open.fill",
+        // Canonical lucide names that alias a symbol already here (flows10, #2614 family): authors write the
+        // lucide-react name, and a "?" for a name the console draws is a dead end.
+        "lock-open": "lock.open.fill",
+        "shield-check": "checkmark.shield.fill",
+        "calendar-days": "calendar",
+        "bar-chart-2": "chart.bar.fill",
+        "toggle-left": "switch.2",
+        "toggle-right": "switch.2",
+        "circle-check": "checkmark.circle.fill",
+        "circle-arrow-out-up-right": "arrow.up.right.circle",
         "eye": "eye.fill",
         "eye-off": "eye.slash.fill",
         "sun": "sun.max.fill",
