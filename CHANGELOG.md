@@ -35,6 +35,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   page colour to put behind the pinned group, the body scrolled beneath it and its rows showed through the gaps
   around the CTA and between pinned sections. The body now ends above the pinned group, as on Android. A colour or
   gradient page is unchanged.
+- A paywall header below another section (a hero image, a chart) keeps the full width: the close control's footprint
+  is reserved only when the header is the first section, because below that the close floats over the section above.
+  The header also no longer adds a 16pt margin on each side, so a large title wraps where it does on Android.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
   settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
 - A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;

@@ -2624,8 +2624,9 @@ extension SharedFixtureTests {
         }
         h.state["results"] = cases.map { c -> Any in
             let raw = c.objectValue?["value"]
+            let first = (c.objectValue?["first_section"]?.foundation as? Bool) ?? true
             if raw == nil || raw?.foundation is NSNull {
-                return Double(PaywallHeaderInset.resolve(nil))
+                return Double(PaywallHeaderInset.resolve(nil, isFirstSection: first))
             }
             guard let dict = raw?.foundation as? [String: Any],
                   JSONSerialization.isValidJSONObject(dict),
@@ -2634,7 +2635,7 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] a dismiss case did not decode")
                 return NSNull()
             }
-            return Double(PaywallHeaderInset.resolve(dismiss))
+            return Double(PaywallHeaderInset.resolve(dismiss, isFirstSection: first))
         }
     }
 
