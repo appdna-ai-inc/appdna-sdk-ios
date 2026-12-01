@@ -210,7 +210,8 @@ struct PaywallRenderer: View {
             }
             Spacer(minLength: 8)
             if PaywallPurchaseElements.restorePlacement(data) == "footer_row" && (data?.showRestore ?? false) {
-                restore.accessibilityIdentifier("paywall.restore.footer")
+                // One line, never wrapped: Restore takes its ideal width and the note gives way first.
+                restore.fixedSize().layoutPriority(1).accessibilityIdentifier("paywall.restore.footer")
             }
         }
         .padding(.horizontal)
@@ -457,6 +458,11 @@ struct PaywallRenderer: View {
                 }
                 .padding(config.layout?.padding ?? 20)
             }
+            // An image or a video page has no colour to put behind the pinned group, so the body must END above it
+            // instead of scrolling under it: a body row drawn through the gaps between pinned plans or around the
+            // CTA reads as one element overlapping another. Android lays the body out above the pinned column the
+            // same way. A page with a colour or a gradient keeps today's look (an opaque backdrop already hides it).
+            .padding(.bottom, bodyEndsAbovePinnedZone)
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
                 scrollOffset = value
@@ -1225,6 +1231,13 @@ struct PaywallRenderer: View {
         return .clear
     }
 
+    /// How far above the bottom the scroll body ends: the pinned group's full height when nothing opaque sits
+    /// behind it (an image or a video page), else 0 and the body scrolls under the backdrop as before.
+    private var bodyEndsAbovePinnedZone: CGFloat {
+        guard pinnedZoneBackdrop == .clear, pinnedZoneHeight > 0 else { return 0 }
+        return pinnedZoneHeight + (config.layout?.footer_padding ?? 8)
+    }
+
     private var pageBackgroundHex: String? {
         let bg = config.background ?? config.layout?.background
         switch bg?.type {
@@ -1250,6 +1263,10 @@ struct PaywallRenderer: View {
             let planBound = PaywallPurchaseElements.planFeatureRows(
                 features: section.data?.features ?? [], items: section.data?.items,
                 filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
+            // A plan-bound list the selected plan leaves empty draws nothing at all, its heading included.
+            if section.data?.planFilter != nil, planBound.features.isEmpty, (planBound.items ?? []).isEmpty {
+                return AnyView(EmptyView())
+            }
             // A features section may carry a `title` above its rows, and `layout_type: chips` draws the rows as pills.
             let featureTitle = PaywallPurchaseElements.featuresTitle(section.data).map { loc("features.title", $0) }
             if PaywallPurchaseElements.isChipsLayout(section.data) {
