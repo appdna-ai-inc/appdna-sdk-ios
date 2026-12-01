@@ -458,6 +458,11 @@ struct PaywallRenderer: View {
                 }
                 .padding(config.layout?.padding ?? 20)
             }
+            // An image or a video page has no colour to put behind the pinned group, so the body must END above it
+            // instead of scrolling under it: a body row drawn through the gaps between pinned plans or around the
+            // CTA reads as one element overlapping another. Android lays the body out above the pinned column the
+            // same way. A page with a colour or a gradient keeps today's look (an opaque backdrop already hides it).
+            .padding(.bottom, bodyEndsAbovePinnedZone)
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
                 scrollOffset = value
@@ -1224,6 +1229,13 @@ struct PaywallRenderer: View {
         }
         if let hex = pageBackgroundHex { return Color(hex: hex) }
         return .clear
+    }
+
+    /// How far above the bottom the scroll body ends: the pinned group's full height when nothing opaque sits
+    /// behind it (an image or a video page), else 0 and the body scrolls under the backdrop as before.
+    private var bodyEndsAbovePinnedZone: CGFloat {
+        guard pinnedZoneBackdrop == .clear, pinnedZoneHeight > 0 else { return 0 }
+        return pinnedZoneHeight + (config.layout?.footer_padding ?? 8)
     }
 
     private var pageBackgroundHex: String? {

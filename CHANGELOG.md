@@ -29,6 +29,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A button gated on an Agreement that holds several consents (`cta_dependencies` with `all_selected`, `answered` or
   `min_selected`) now turns active as its consents are ticked. Each consent is stored under `<field_id>.<consent_id>`, and
   the gate read `field_id` alone, so the button stayed inactive with every box ticked and the step could not be passed.
+- A paywall with an image or a video background no longer draws its body under the pinned CTA group. With no
+  page colour to put behind the pinned group, the body scrolled beneath it and its rows showed through the gaps
+  around the CTA and between pinned sections. The body now ends above the pinned group, as on Android. A colour or
+  gradient page is unchanged.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
   settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
 - A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;
