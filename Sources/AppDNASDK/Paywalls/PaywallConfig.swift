@@ -378,6 +378,10 @@ struct PaywallSectionData: Codable {
     // Image section
     let height: CGFloat?
     let cornerRadius: CGFloat?
+    /// the image runs edge to edge (no side inset, no corner radius): `PaywallImageBleed`.
+    let bleed: Bool?
+    /// with `bleed`, the photo fades into the page at its foot so a following header can overlap it.
+    let fadeBottom: Bool?
 
     // Spacer section
     let spacerHeight: CGFloat?
@@ -662,6 +666,8 @@ struct PaywallSectionData: Codable {
         case countdownSeconds = "countdown_seconds"
         case proofItems = "proof_items"
         case cornerRadius = "corner_radius"
+        case bleed
+        case fadeBottom = "fade_bottom"
         case spacerHeight = "spacer_height"
         case authorName = "author_name"
         case authorRole = "author_role"

@@ -34,6 +34,8 @@ extension SharedFixtureTests {
         case "normalise_markdown": runUnfoldBlockquotes(f, h)
         case "resolve_shadow": runResolveShadow(f, h)
         case "resolve_header_inset": runHeaderCloseInset(f, h)
+        case "resolve_close_first_section": runCloseFirstSection(f, h)
+        case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
         case "resolve_surface_column": runSurfaceColumn(f, h)
         case "resolve_surface_layout": runSurfaceLayout(f, h)
@@ -1946,6 +1948,52 @@ extension SharedFixtureTests {
             let angle = (c.objectValue?["angle"]?.foundation as? NSNumber)?.doubleValue ?? 180
             let p = PaywallRenderer.pageGradientPoints(angle: angle)
             return [p.start.x, p.start.y, p.end.x, p.end.y].map { (Double($0) * 1000).rounded() / 1000 + 0 }
+        }
+    }
+
+    /// the plan card badge placement and the image bleed, through the REAL section decode and resolvers.
+    private func runPaywallRebuildLooks(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_rebuild_looks needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let v = c.objectValue?["value"]?.foundation as? [String: Any] ?? [:]
+            if let img = v["image"] as? [String: Any] {
+                let doc: [String: Any] = ["id": "fx", "layout": ["type": "stack", "sections": [["type": "image", "config": img]]]]
+                guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                      let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                      let d = config.sections.first?.data else {
+                    XCTFail("[\(f.id)] the image section did not decode")
+                    return NSNull()
+                }
+                let pad = (v["layout_padding"] as? NSNumber)?.doubleValue ?? 20
+                let r = PaywallImageBleed.resolve(bleed: d.bleed, fadeBottom: d.fadeBottom, cornerRadius: d.cornerRadius.map(Double.init), layoutPadding: pad)
+                func n(_ x: Double) -> String { x == x.rounded() ? String(Int(x)) : String(x) }
+                return "image:\(n(r.outdent))|\(n(r.cornerRadius))|\(r.fade)"
+            }
+            return "badge:\(PaywallPlanBadge.cardPosition(v["badge_position"] as? String))"
+        }
+    }
+
+    /// whether the body reserves room for the close control, through the REAL dismiss decode and rule.
+    private func runCloseFirstSection(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_close_first_section needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let v = c.objectValue?["value"]?.foundation as? [String: Any] ?? [:]
+            var dismiss: PaywallDismiss? = nil
+            if let d = v["dismiss"] as? [String: Any] {
+                guard let data = try? JSONSerialization.data(withJSONObject: d),
+                      let decoded = try? JSONDecoder().decode(PaywallDismiss.self, from: data) else {
+                    XCTFail("[\(f.id)] a dismiss case did not decode")
+                    return NSNull()
+                }
+                dismiss = decoded
+            }
+            return PaywallHeaderInset.reservesTopForFirstSection(dismiss, firstSectionType: v["first"] as? String)
         }
     }
 
