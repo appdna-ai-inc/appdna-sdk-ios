@@ -2060,7 +2060,10 @@ extension SharedFixtureTests {
             guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
                 XCTFail("[\(f.id)] a case has no extra"); return ""
             }
-            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler"]
+            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler", "units": [
+                ["id": "kg", "label": "kg", "min": 30, "max": 200, "step": 0.1, "decimals": 1, "factor": 1, "offset": 0],
+                ["id": "lb", "label": "lb", "min": 66, "max": 441, "step": 0.2, "decimals": 1, "factor": 2.20462, "offset": 0],
+            ]]
             for (k, v) in extra { fc[k] = v }
             let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
             guard let data = try? JSONSerialization.data(withJSONObject: json),
