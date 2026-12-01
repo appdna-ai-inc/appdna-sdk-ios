@@ -13,7 +13,9 @@ final class AttachmentRedirectStubProtocol: URLProtocol {
     static var signedMode = "ok"
     static var requested: [String] = []
     static let png: Data = {
-        UIGraphicsImageRenderer(size: CGSize(width: 4, height: 2)).image { ctx in
+        // Scale 1, so the file is 4x2 PIXELS: the default format takes the screen scale (3x on a phone simulator).
+        let format = UIGraphicsImageRendererFormat.default(); format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 4, height: 2), format: format).image { ctx in
             UIColor.systemTeal.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 2))
         }.pngData()!
     }()
