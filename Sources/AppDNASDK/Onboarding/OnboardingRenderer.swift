@@ -7,6 +7,9 @@ struct OnboardingFlowHost: View {
     let eventTracker: EventTracker?
     /// The SERVED flow's content keys (`ContentStamp`), applied to every flow event this host emits.
     var contentStamp: [String: Any] = [:]
+    /// Where the flow opens. Always 0 in production; a render harness passes N to draw step N inside the real
+    /// host (progress bar, back chevron and chrome exactly as a user who walked to it would see them).
+    var initialStepIndex: Int = 0
     let onStepViewed: (_ stepId: String, _ stepIndex: Int) -> Void
     let onStepCompleted: (_ stepId: String, _ stepIndex: Int, _ data: [String: Any]?) -> Void
     let onStepSkipped: (_ stepId: String, _ stepIndex: Int) -> Void
@@ -276,6 +279,11 @@ struct OnboardingFlowHost: View {
                 }
                 .frame(maxHeight: .infinity)
                 .onAppear {
+                    if initialStepIndex > 0, currentIndex == 0, initialStepIndex < flow.steps.count {
+                        navigationHistory = Array(0..<initialStepIndex)
+                        currentIndex = initialStepIndex
+                        return
+                    }
                     handleStepAppear(step: step)
                     // The container's `onAppear` fires once, for the first step — which is exactly
                     // what `on_appear` means for a FLOW.
