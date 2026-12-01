@@ -210,7 +210,21 @@ struct PaywallRenderer: View {
             }
             Spacer(minLength: 8)
             if PaywallPurchaseElements.restorePlacement(data) == "footer_row" && (data?.showRestore ?? false) {
-                restore.accessibilityIdentifier("paywall.restore.footer")
+                // One line, never wrapped: the label sits flush right with no inner padding, and the note gives way
+                // (it may shrink a little) before Restore does.
+                Button { performButtonAction(data?.restoreAction, url: nil, default: "restore") } label: {
+                    Text(loc("cta.restore_text", data?.restoreText ?? "Restore"))
+                        .font(.system(size: data?.restoreFontSize.map { CGFloat($0) } ?? 15))
+                        .foregroundColor(data?.restoreTextColor.map { Color(hex: $0) }
+                            ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.6))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .layoutPriority(1)
+                .accessibilityIdentifier("paywall.restore.footer")
             }
         }
         .padding(.horizontal)
@@ -1250,6 +1264,10 @@ struct PaywallRenderer: View {
             let planBound = PaywallPurchaseElements.planFeatureRows(
                 features: section.data?.features ?? [], items: section.data?.items,
                 filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
+            // A plan-bound list the selected plan leaves empty draws nothing at all, its heading included.
+            if section.data?.planFilter != nil, planBound.features.isEmpty, (planBound.items ?? []).isEmpty {
+                return AnyView(EmptyView())
+            }
             // A features section may carry a `title` above its rows, and `layout_type: chips` draws the rows as pills.
             let featureTitle = PaywallPurchaseElements.featuresTitle(section.data).map { loc("features.title", $0) }
             if PaywallPurchaseElements.isChipsLayout(section.data) {

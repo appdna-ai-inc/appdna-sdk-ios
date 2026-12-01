@@ -314,7 +314,7 @@ struct PaywallFooterNoteChip: View {
                 IconView(ref: ref, size: 16).foregroundColor(textColor)
             }
             // One line that hugs its text, as the chip is drawn in the original pattern; it never wraps or squeezes.
-            Text(text).font(.system(size: 14)).foregroundColor(textColor).lineLimit(1).fixedSize()
+            Text(text).font(.system(size: 14)).foregroundColor(textColor).lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)

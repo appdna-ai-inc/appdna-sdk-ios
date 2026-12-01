@@ -312,4 +312,38 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         XCTAssertLessThan(pixels(in: h, r: 0x3C, g: 0x3A, b: 0x3B), 50, "CONTROL: the native picker draws no authored pill colour")
         XCTAssertEqual(PaywallSegmentedLook.resolve(nil, accent: "#6366F1").custom, false)
     }
+
+    // MARK: - v6 fixes: an empty plan-bound list, a one-line footer Restore
+
+    func testAPlanBoundListTheSelectedPlanLeavesEmptyDrawsNoHeading() throws {
+        let json = """
+        { "id": "pw_empty", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "zone": "bottom", "config": { "plans": [
+              { "id": "y", "product_id": "app.synthetic.year", "label": "Annually", "price_display": "$59.99", "use_store_price": false,
+                "is_default": true, "features": ["First item", "Second item"] } ] } },
+            { "id": "fx", "type": "features", "zone": "bottom", "config": { "title": "Not included heading", "plan_filter": "excluded",
+              "items": [ { "text": "First item" }, { "text": "Second item" } ] } },
+            { "id": "fi", "type": "features", "zone": "bottom", "config": { "title": "Included heading", "plan_filter": "included",
+              "items": [ { "text": "First item" }, { "text": "Second item" } ] } },
+            { "id": "c", "type": "cta", "config": {} } ] },
+          "cta": { "text": "Start trial", "style": { "bg_color": "#111111", "text_color": "#FFFFFF" } } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        defer { h.close() }
+        h.spin(0.8)
+        _ = h.wait(HostedStep.lookupTimeout) { self.shown(h, "Included heading") }
+        XCTAssertTrue(shown(h, "Included heading"), "CONTROL: the list with rows draws its heading: \(h.labels())")
+        XCTAssertFalse(shown(h, "Not included heading"), "the empty excluded list draws no heading: \(h.labels())")
+    }
+
+    func testTheFooterRowRestoreStaysOnOneLine() throws {
+        let (h, _) = try paywall2(plans: "", cta: #""show_restore": true, "restore_text": "Restore purchase", "restore_position": "footer_row", "footer_note_text": "Use an eligible benefits card", "footer_note_icon": "check-circle""#)
+        defer { h.close() }
+        _ = h.wait(HostedStep.lookupTimeout) { self.button(h, { $0 == "Restore purchase" }) != nil }
+        let frame = try XCTUnwrap(button(h, { $0 == "Restore purchase" })?.accessibilityFrame, "\(h.labels())")
+        XCTAssertLessThan(frame.height, 34, "one line of 15pt text plus its padding, not two: \(frame)")
+        XCTAssertTrue(shown(h, "Use an eligible benefits card"), "the note is drawn beside it: \(h.labels())")
+    }
 }
