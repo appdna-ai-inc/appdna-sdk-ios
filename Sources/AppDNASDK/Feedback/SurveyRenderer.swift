@@ -21,6 +21,9 @@ final class SurveyRenderer {
 
             var view = SurveyContainerView(config: config, completion: completion)
             view.onQuestionAnswered = onQuestionAnswered
+            // A bottom sheet takes the height the survey on screen needs; the view reports it.
+            let fit = SurveySheetFit()
+            view.onNeededHeight = { fit.update($0) }
             let hostingVC = UIHostingController(rootView: view)
 
             switch config.appearance?.presentation ?? "modal" {
@@ -32,8 +35,13 @@ final class SurveyRenderer {
                 if #available(iOS 16.0, *) {
                     hostingVC.modalPresentationStyle = .pageSheet
                     if let sheet = hostingVC.sheetPresentationController {
-                        sheet.detents = [.medium(), .large()]
+                        // ONE detent, the survey's own height (capped at the sheet's maximum), re-fitted as the
+                        // question changes. `[.medium(), .large()]` opened every survey at half the screen: a
+                        // four-option question showed 2½ options until the sheet was dragged up, and at large a
+                        // short question sat in a tall empty band (G6 walk, 2026-12-01).
+                        sheet.detents = [fit.detent]
                         sheet.prefersGrabberVisible = true
+                        fit.sheet = sheet
                     }
                 } else {
                     hostingVC.modalPresentationStyle = .pageSheet
@@ -52,6 +60,12 @@ struct SurveyContainerView: View {
     let config: SurveyConfig
     let completion: (SurveyResult) -> Void
     var onQuestionAnswered: ((String, SurveyQuestion, SurveyAnswer) -> Void)?
+    /// The height the survey needs to show what is on screen without scrolling (a bottom sheet fits itself to it).
+    var onNeededHeight: ((CGFloat) -> Void)?
+    /// Measured: the whole column, the question slot it gave the question, and the question's own height.
+    @State private var columnHeight: CGFloat = 0
+    @State private var slotHeight: CGFloat = 0
+    @State private var questionHeight: CGFloat = 0
 
     @State private var currentQuestionIndex = 0
     @State private var answers: [String: SurveyAnswer] = [:] // keyed by question_id
@@ -64,6 +78,8 @@ struct SurveyContainerView: View {
     // Rich media state
     @State private var showIntro = true
     @State private var showThankYou = false
+    /// The thank-you's text, chosen at submit from the respondent's branch (`SurveyThankYou`).
+    @State private var thankYouText: String?
     @State private var showConfetti = false
 
     /// Resolved theme for the current color scheme. In dark
@@ -224,7 +240,14 @@ struct SurveyContainerView: View {
     /// ScrollView when it does not.
     @ViewBuilder
     private var questionArea: some View {
-        // Every question on the screen, in order, 28pt apart (one question: exactly the single-question layout).
+        questionAreaContent
+            // Its own height wherever it is laid out (centred, or inside the scroll view): what the sheet fits to.
+            .background(SurveyHeightReader { questionHeight = $0; reportNeededHeight() })
+    }
+
+    /// Every question on the screen, in order, 28pt apart (one question: exactly the single-question layout).
+    @ViewBuilder
+    private var questionAreaContent: some View {
         VStack(spacing: 28) {
             ForEach(pageQuestions, id: \.id) { question in
                 questionBlock(question)
@@ -286,6 +309,14 @@ struct SurveyContainerView: View {
         .resolve(headerTitle: config.appearance?.headerTitle, showProgress: config.appearance?.show_progress)
     }
 
+    /// What the survey needs to show without scrolling: everything around the question slot as laid out, plus the
+    /// question at its own height and the room the centring spacers keep. The sheet is fitted to it.
+    private func reportNeededHeight() {
+        guard columnHeight > 0 else { return }
+        let question = slotHeight > 0 ? questionHeight + SurveySheetFit.centringAllowance : 0
+        onNeededHeight?(columnHeight - slotHeight + question)
+    }
+
     /// The layout of every question that fits: centred between two Spacers, or at the top over one.
     private var centredQuestion: some View {
         VStack(spacing: 16) {
@@ -337,15 +368,26 @@ struct SurveyContainerView: View {
                                 width: nil, height: 140, alignment: "center",
                                 play_on_scroll: nil, play_on_tap: nil
                             ))
+                        } else {
+                            // No authored animation: a check in the survey's accent, so the thank-you reads as done.
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 44))
+                                .foregroundColor(accentColor)
+                                .accessibilityHidden(true)
                         }
                         // Interpolate thank-you text
                         Text(TemplateEngine.shared.interpolate(
-                            theme?.thank_you_text ?? "Thank you!",
+                            thankYouText ?? theme?.thank_you_text ?? SurveyThankYou.defaultText,
                             context: TemplateEngine.shared.buildContext(surface: .other)
                         ))
                             .font(.title2.bold())
                             .foregroundColor(textColor)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("survey.thank_you")
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
                 } else if !showIntro || theme?.intro_lottie_url == nil {
                     // the optional header bar: Back, the title, ✕.
                     if let headerTitle = config.appearance?.headerTitle {
@@ -385,6 +427,9 @@ struct SurveyContainerView: View {
                             questionArea
                                 .padding(.vertical, 8)
                         }
+                        // the sheet fits to a several-question screen exactly as to a single question.
+                        .background(SurveyHeightReader { slotHeight = $0; reportNeededHeight() })
+                        .onDisappear { slotHeight = 0; questionHeight = 0; reportNeededHeight() }
                     } else if isTypedQuestion {
                         centredQuestion
                     } else {
@@ -395,6 +440,8 @@ struct SurveyContainerView: View {
                                     .padding(.vertical, 8)
                             }
                         }
+                        .background(SurveyHeightReader { slotHeight = $0; reportNeededHeight() })
+                        .onDisappear { slotHeight = 0; questionHeight = 0; reportNeededHeight() }
                     }
 
                     // Navigation: the full-width primary CTA, Back beside it once past the first question, and a
@@ -447,6 +494,9 @@ struct SurveyContainerView: View {
                 }
             }
             .padding()
+            .background(SurveyHeightReader { columnHeight = $0; reportNeededHeight() })
+            // The survey's fill takes the whole sheet even while a short thank-you is measured and the sheet re-fits.
+            .frame(maxHeight: .infinity)
             // The questions and buttons lay out in the surface column; the background below still
             // fills the sheet or the screen on a wide window.
             .appdnaSurfaceColumn()
@@ -697,19 +747,16 @@ struct SurveyContainerView: View {
 
         let allAnswers = visibleQuestions.compactMap { answers[$0.id ?? ""] }
 
-        // Show thank-you animation + confetti if configured
-        if theme?.thankyou_lottie_url != nil || theme?.thankyou_particle_effect != nil {
-            withAnimation { showThankYou = true }
-            if theme?.thankyou_particle_effect != nil {
-                showConfetti = true
-                HapticEngine.triggerIfEnabled(.success, config: theme?.haptic)
-            }
-            // Dismiss after thank-you animation
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                dismiss()
-                completion(.completed(answers: allAnswers))
-            }
-        } else {
+        // EVERY submit shows a thank-you before the survey closes. Only a survey with a thank-you
+        // animation used to; every other one dismissed in this frame, with no acknowledgement at all.
+        let animated = theme?.thankyou_lottie_url != nil || theme?.thankyou_particle_effect != nil
+        thankYouText = SurveyThankYou.text(config: config, answers: allAnswers, themeText: theme?.thank_you_text)
+        withAnimation { showThankYou = true }
+        if theme?.thankyou_particle_effect != nil {
+            showConfetti = true
+            HapticEngine.triggerIfEnabled(.success, config: theme?.haptic)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + SurveyThankYou.hold(hasAnimation: animated)) {
             dismiss()
             completion(.completed(answers: allAnswers))
         }
@@ -758,3 +805,93 @@ struct SurveyContainerView: View {
     }
 }
 
+
+/// Reports a view's laid-out height, now and whenever it changes.
+struct SurveyHeightReader: View {
+    let onHeight: (CGFloat) -> Void
+    var body: some View {
+        GeometryReader { geo in
+            Color.clear
+                .onAppear { onHeight(geo.size.height) }
+                .onChange(of: geo.size.height) { onHeight($0) }
+        }
+    }
+}
+
+/**
+ A bottom-sheet survey's one detent: the height the survey on screen needs, capped at the sheet's maximum.
+
+ Until the first measurement it answers half the maximum, which is where the old medium detent opened, so the
+ sheet never presents at zero. A change of more than a point re-fits the sheet with UIKit's own animation.
+ */
+final class SurveySheetFit {
+    static let identifier = UISheetPresentationController.Detent.Identifier("ai.appdna.survey.fit")
+    /// The room `centredQuestion` keeps around the question: its two 16pt gaps and the Spacers' 8pt minimums.
+    static let centringAllowance: CGFloat = 48
+
+    private(set) var height: CGFloat?
+    weak var sheet: UISheetPresentationController?
+
+    var detent: UISheetPresentationController.Detent {
+        .custom(identifier: Self.identifier) { [weak self] ctx in
+            Self.resolve(needed: self?.height, maximum: ctx.maximumDetentValue)
+        }
+    }
+
+    /// The detent's height for a survey that needs `needed` points in a sheet whose maximum is `maximum`.
+    static func resolve(needed: CGFloat?, maximum: CGFloat) -> CGFloat {
+        guard let needed, needed > 0 else { return maximum * 0.5 }
+        return min(ceil(needed), maximum)
+    }
+
+    /// The height before the current one, and when the current one was taken: the flip damper's memory.
+    private var previousHeight: CGFloat?
+    private var changedAt: TimeInterval = 0
+    /// The latest report, applied once the reports go quiet.
+    private var latest: CGFloat?
+    private var pending: DispatchWorkItem?
+    /// How long the reports must be quiet before the sheet re-fits.
+    static let settle: TimeInterval = 0.2
+
+    /**
+     Whether a settled `needed` height should re-fit the sheet.
+
+     🔴 THE MEASUREMENT FEEDS BACK INTO WHAT IT MEASURES. The column the survey reports is laid out inside the sheet,
+     so re-fitting the sheet re-lays the column and reports again. Walked on a simulator: re-fitting synchronously,
+     inside the sheet's own layout pass, on every report made the second question's reports alternate and the loop
+     never yielded — the app froze at 100% CPU on "Next". So reports are SETTLED first (the latest one after a short
+     quiet period wins, which also drops the half-laid-out heights a question change reports on its way), the re-fit
+     runs outside the layout pass, and a settled height that only returns to the one the sheet just left, within half
+     a second of leaving it, is the loop and is ignored.
+     */
+    static func shouldRefit(needed: CGFloat, current: CGFloat?, previous: CGFloat?, secondsSinceChange: TimeInterval) -> Bool {
+        guard needed > 0, abs((current ?? 0) - needed) > 1 else { return false }
+        if let previous, abs(previous - needed) <= 1, secondsSinceChange < 0.5 { return false }
+        return true
+    }
+
+    func update(_ needed: CGFloat) {
+        guard needed > 0 else { return }
+        latest = needed
+        // The first report sizes the sheet at once, so it never opens at the placeholder height.
+        if height == nil { apply(needed); return }
+        pending?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let value = self.latest else { return }
+            self.apply(value)
+        }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settle, execute: work)
+    }
+
+    private func apply(_ needed: CGFloat) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard Self.shouldRefit(needed: needed, current: height, previous: previousHeight, secondsSinceChange: now - changedAt) else { return }
+        previousHeight = height
+        height = needed
+        changedAt = now
+        guard let sheet else { return }
+        // Outside the current layout pass.
+        DispatchQueue.main.async { sheet.animateChanges { sheet.invalidateDetents() } }
+    }
+}

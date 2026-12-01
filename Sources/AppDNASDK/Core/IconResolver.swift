@@ -67,6 +67,22 @@ public struct IconReference: Codable {
 }
 
 /// 3-tier icon resolution: SF Symbols -> Lucide mapping -> emoji fallback
+/**
+ An icon's own colour, or nothing — so the CALLER's colour reaches the glyph.
+
+ 🔴 `.foregroundColor(nil)` is not "no opinion": the innermost modifier wins, and nil means the
+ environment's default ink. A reference with no colour of its own therefore drew in the system's
+ primary colour and ignored the tint its container set: a paywall's feature icons, which
+ `FeatureList` tints with `icon_color` (else the brand accent), came out black on a dark page.
+ Android passes the same colour into the reference; this lets the container's own modifier apply.
+ */
+struct IconTint: ViewModifier {
+    let color: Color?
+    func body(content: Content) -> some View {
+        if let color { content.foregroundColor(color) } else { content }
+    }
+}
+
 public struct IconView: View {
     let ref: IconReference
     let defaultSize: CGFloat
@@ -91,21 +107,21 @@ public struct IconView: View {
             case "sf-symbols":
                 Image(systemName: iconName)
                     .font(.system(size: iconSize))
-                    .foregroundColor(iconColor)
+                    .modifier(IconTint(color: iconColor))
 
             case "lucide":
                 // Map common Lucide names to SF Symbols (a component name such as `CheckCircle` reads as `check-circle`)
                 if let sfName = IconMapping.lucideToSFSymbol[IconMapping.lucideKey(iconName)] {
                     Image(systemName: sfName)
                         .font(.system(size: iconSize))
-                        .foregroundColor(iconColor)
+                        .modifier(IconTint(color: iconColor))
                 } else if let emoji = IconMapping.lucideToEmoji[IconMapping.lucideKey(iconName)] {
                     Text(emoji)
                         .font(.system(size: iconSize))
                 } else {
                     Image(systemName: "questionmark.circle")
                         .font(.system(size: iconSize))
-                        .foregroundColor(iconColor)
+                        .modifier(IconTint(color: iconColor))
                 }
 
             case "material":
@@ -113,14 +129,14 @@ public struct IconView: View {
                 if let sfName = IconMapping.materialToSFSymbol[iconName] {
                     Image(systemName: sfName)
                         .font(.system(size: iconSize))
-                        .foregroundColor(iconColor)
+                        .modifier(IconTint(color: iconColor))
                 } else if let emoji = IconMapping.materialToEmoji[iconName] {
                     Text(emoji)
                         .font(.system(size: iconSize))
                 } else {
                     Image(systemName: "questionmark.circle")
                         .font(.system(size: iconSize))
-                        .foregroundColor(iconColor)
+                        .modifier(IconTint(color: iconColor))
                 }
 
             case "emoji":

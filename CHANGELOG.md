@@ -22,11 +22,25 @@ the project uses [Semantic Versioning](https://semver.org/).
   hero, title, body and content blocks, and keeps its buttons pinned and tappable at the foot. It used to grow past
   the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
   [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages#long-content).
+- A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
+  settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
+- A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;
+  it stayed where the finger had dragged it, half off the screen, neither closed nor open. A swipe down that ends
+  normally still closes it.
+- A named icon (a feature row's `icon: "sparkles"`, any `IconView` without a colour of its own) takes the colour its
+  container sets, as on Android. It drew in the system's default ink, so a paywall's feature icons came out black on a
+  dark page instead of in `icon_color` (else the brand accent).
 - A paywall whose plans are pinned to the bottom zone (`zone: "bottom"`) no longer hides the body behind them. The
   pinned group's height was measured ~60 pt short on a phone with a status bar, so it stayed pinned past the cap and
   the feature rows above it sat under the plan cards. It is now measured as Android measures it. When the group is too
   tall, the plans go back into the body first while a line authored after the CTA (a "Cancel anytime" guarantee) stays
   pinned with it, and a short fade above the pinned group shows the body continues.
+- A bottom-sheet survey opens at the height the question on screen needs (up to the sheet's maximum) and re-fits as
+  the respondent moves between questions; it opened at half the screen, cutting a four-option question to 2½ options
+  until the sheet was dragged up.
+- Every survey Submit shows a thank-you screen before the survey closes, with the respondent's `show_message`
+  follow-up text when authored, else `thank_you_text`, else "Thank you!". Without a thank-you animation the survey
+  closed with no acknowledgement.
 - A medium / large sheet whose content is shorter than the sheet keeps its grab handle and content at the top edge; they were centred halfway down the sheet.
 - Survey rating and CSAT stars read "Rating 4 of 5" to VoiceOver (they read "Favourite" five times), as on Android.
 - An onboarding input whose `field_style` carries a key of the wrong type (for example `font_weight: 600`, a number
