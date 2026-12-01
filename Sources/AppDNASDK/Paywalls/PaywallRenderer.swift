@@ -301,6 +301,19 @@ struct PaywallRenderer: View {
             })
     }
 
+    /// The type of the first section the scrolling body draws (the same filter as its `ForEach`).
+    private func firstBodySectionType(splits: Bool) -> String? {
+        for (idx, section) in orderedSections.enumerated() {
+            let isPinnedLegal = section.type == "legal" && pinnedFooterLegalIds.contains(section.id ?? "")
+            let isBottomZone = bottomZoneIds.contains(section.id ?? "") && section.zone == "bottom"
+            let inLeadPane = splits && paywallSplit.pitch.contains(idx)
+            if section.type != "cta" && section.type != "sticky_footer" && !isPinnedLegal && !isBottomZone && !inLeadPane {
+                return section.type
+            }
+        }
+        return nil
+    }
+
     private var content: some View {
         ZStack(alignment: .topTrailing) {
             // Scrollable content with pinned bottom CTA
@@ -328,6 +341,13 @@ struct PaywallRenderer: View {
                         )
                     }
                     .frame(height: 0)
+
+                    // the close control floats over the top corner; when the first section does not own
+                    // the top (a plan card first, on a sheet), the body starts below the control, not under it.
+                    if !splits, PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, firstSectionType: firstBodySectionType(splits: splits)) {
+                        Color.clear
+                            .frame(height: max(0, PaywallHeaderInset.resolve(config.dismiss) + 8 - (config.layout?.padding ?? 20)))
+                    }
 
                     // CTA and sticky_footer are pinned outside scroll via safeAreaInset.
                     // Sections are bucket-sorted by position.vertical_align so
@@ -1071,6 +1091,8 @@ struct PaywallRenderer: View {
      header has no `dismiss` field of its own.
      */
     private var headerCloseInset: CGFloat { PaywallHeaderInset.resolve(config.dismiss) }
+    /// the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels.
+    private var pagePadding: CGFloat { config.layout?.padding ?? 20 }
 
     /**
      The page's own background, so text nobody authored can be read against IT rather than
@@ -1387,9 +1409,10 @@ struct PaywallRenderer: View {
 
     // MARK: - Image section
 
+
     @ViewBuilder
     private func imageSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> some View {
-        PaywallImageSectionView(data: data, style: style)
+        PaywallImageSectionView(data: data, style: style, layoutPadding: pagePadding, pageBackgroundHex: pageBackgroundHex)
     }
 
     // MARK: - Testimonial section
@@ -2472,6 +2495,14 @@ struct PaywallRenderer: View {
                 }
             })
 
+        // grouped list: every plan a row inside ONE card, hairline dividers between rows, the label and
+        // subtitle on the left, the price on the right and a check on the selected row (a token-pack sheet).
+        case "grouped_list":
+            return AnyView(GroupedPlanListView(
+                plans: plans, selectedPlanId: selectedPlanId, selectPlan: { self.selectPlan($0) },
+                loc: loc, cardStyle: cardStyle, pageBackgroundHex: pageBackgroundHex
+            ))
+
         // Pill selector: horizontal pill-shaped buttons
         case "pill_selector":
             return AnyView(ScrollView(.horizontal, showsIndicators: false) {
@@ -3327,6 +3358,21 @@ enum PaywallHeaderInset {
         // Mirrors the control itself: `.padding(16)` + `.frame(width: glyphSize * 2)`.
         return 16 + glyphSize * 2
     }
+
+    /// The sections that own the top of the page: the close control floats over them by design.
+    static let topOwningSections: Set<String> = ["header", "image", "video_background", "lottie", "rive"]
+
+    /**
+     whether the body reserves room at its top for the close control, because its FIRST section does not own
+     the top of the page. A `header` reserves its own inset beside the title, and a hero image / video / animation is
+     meant to sit under a floating ✕; anything else (a plan card first, on a sheet) would have the ✕ drawn over its
+     corner. Pinned by `dto_parsing/paywall_close_first_section` on both platforms. The height is this platform's
+     control bottom: `.padding(16)` + the `glyphSize * 2` frame, which is `resolve`'s figure.
+     */
+    static func reservesTopForFirstSection(_ dismiss: PaywallDismiss?, firstSectionType: String?) -> Bool {
+        guard resolve(dismiss) > 0, let t = firstSectionType else { return false }
+        return !topOwningSections.contains(t)
+    }
 }
 
 /// The paywall's own background colour, for any view choosing a default text colour.
@@ -3357,25 +3403,62 @@ extension EnvironmentValues {
 struct PaywallImageSectionView: View {
     let data: PaywallSectionData?
     let style: SectionStyleConfig?
+    /// The page's side padding, which a bleeding image cancels.
+    var layoutPadding: CGFloat = 20
+    /// The page colour a bleeding image fades into.
+    var pageBackgroundHex: String? = nil
+
+    private var bleed: PaywallImageBleed.Resolved {
+        PaywallImageBleed.resolve(bleed: data?.bleed, fadeBottom: data?.fadeBottom, cornerRadius: data?.cornerRadius.map(Double.init), layoutPadding: Double(layoutPadding))
+    }
 
     @ViewBuilder
     var body: some View {
         if let urlString = data?.imageUrl, let url = URL(string: urlString) {
+            let b = bleed
             BundledAsyncPhaseImage(url: url) { phase in
                 switch phase {
                 case .success(let image):
                     image
                         .resizable()
                         .aspectRatio(contentMode: .fill)
-                        .frame(maxHeight: data?.height ?? 240)
-                        .clipShape(RoundedRectangle(cornerRadius: data?.cornerRadius ?? 12))
+                        .frame(maxWidth: b.outdent > 0 ? .infinity : nil, maxHeight: data?.height ?? 240)
+                        .clipped()
+                        .overlay(alignment: .bottom) {
+                            if b.fade {
+                                // into the page colour, so a following header can overlap the photo.
+                                LinearGradient(colors: [Color(hex: pageBackgroundHex ?? PaywallTextDefaults.light).opacity(0), Color(hex: pageBackgroundHex ?? PaywallTextDefaults.light)],
+                                               startPoint: .top, endPoint: .bottom)
+                                    .frame(height: (data?.height ?? 240) * 0.4)
+                                    .allowsHitTesting(false)
+                                    .accessibilityIdentifier("paywall.image.fade")
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: CGFloat(b.cornerRadius)))
                 default:
                     ProgressView().frame(height: data?.height ?? 240)
                 }
             }
             .authoredImageAccessibility(PaywallImageAccessibility.label(data))
             .applyContainerStyle(style?.container)
+            // edge to edge: cancel the page's side padding (and the top padding when it is first).
+            .padding(.horizontal, -CGFloat(b.outdent))
         }
+    }
+}
+
+/**
+ an image section that BLEEDS: edge to edge, with no side inset and no corner radius, and optionally fading
+ into the page at its foot (`fade_bottom`) so the header after it can overlap the photo. Without `bleed` it is the inset,
+ rounded image it always was (`corner_radius`, default 12). Pinned by `dto_parsing/paywall_rebuild_looks` (Android
+ `PaywallImageBleed`, console `paywall-rebuild-looks.ts`).
+ */
+enum PaywallImageBleed {
+    struct Resolved: Equatable { let outdent: Double; let cornerRadius: Double; let fade: Bool }
+
+    static func resolve(bleed: Bool?, fadeBottom: Bool?, cornerRadius: Double?, layoutPadding: Double) -> Resolved {
+        guard bleed == true else { return Resolved(outdent: 0, cornerRadius: cornerRadius ?? 12, fade: false) }
+        return Resolved(outdent: max(0, layoutPadding), cornerRadius: 0, fade: fadeBottom == true)
     }
 }
 

@@ -44,6 +44,20 @@ enum PaywallPlanBadge {
         }
     }
 
+    /**
+     where a plan CARD draws its badge, from the authored `badge_position` (the console writes hyphens).
+     `top_left` / `top_center` / `top_right` straddle the top edge, `inline` sits beside the name, and `top_banner` is a
+     strip the full width of the card across its top (the card's top radius, square bottom corners). Anything else is
+     `top_right`. Pinned by `dto_parsing/paywall_rebuild_looks` (Android `PaywallPlanBadge.cardPosition`).
+     */
+    static func cardPosition(_ raw: String?) -> String {
+        let p = (raw ?? "top_right").replacingOccurrences(of: "-", with: "_").lowercased()
+        switch p {
+        case "top_left", "top_center", "top_right", "inline", "top_banner": return p
+        default: return "top_right"
+        }
+    }
+
     /// How far a straddling badge rises above the edge it sits on: half its estimated height
     /// (font + 4 + 4 vertical padding), the same figure `PlanCard` uses.
     static func overhang(_ style: PlanCardStyle) -> CGFloat {
@@ -162,6 +176,24 @@ private struct RibbonBadgeShape: Shape {
         p.addLine(to: CGPoint(x: rect.minX + rect.width * 0.92, y: rect.midY))
         p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+
+/// a rectangle with only its TOP corners rounded: the plan card's `top_banner` badge strip.
+struct TopRoundedRectangle: Shape {
+    var radius: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let r = min(radius, rect.height, rect.width / 2)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .degrees(270), endAngle: .degrees(0), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         p.closeSubpath()
         return p
     }

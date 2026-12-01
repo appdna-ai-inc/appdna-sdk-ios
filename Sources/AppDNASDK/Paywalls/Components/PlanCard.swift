@@ -191,6 +191,11 @@ struct PlanCard: View {
             onSelect()
         }) {
             VStack(spacing: 0) {
+                // `badge_position: top_banner`: the badge as a strip the card's full width across its top,
+                // in the card's top radius with square bottom corners.
+                if badgeIsBanner, let badge = PaywallPlanBadge.text(plan.badge) {
+                    topBanner(badge)
+                }
                 // Plan image (if enabled)
                 if showImage, let imgUrl = plan.image_url, let url = URL(string: imgUrl) {
                     BundledAsyncImage(url: url) { img in
@@ -393,7 +398,7 @@ struct PlanCard: View {
             // constrained). .allowsHitTesting(false) so tapping the badge still
             // registers as a card tap.
             .overlay(alignment: badgeAlignment) {
-                if let badge = plan.badge, badgePositionValue != "inline" {
+                if let badge = plan.badge, badgePositionValue != "inline", !badgeIsBanner {
                     badgeView(badge)
                         .fixedSize()
                         // Keep the pill sitting ON the card's top edge — half
@@ -413,7 +418,7 @@ struct PlanCard: View {
         // Reserve vertical space for the badge's overhang so it doesn't get
         // clipped by the parent cell / section. Matches the offset above +
         // a small buffer for the border / shadow.
-        .padding(.top, plan.badge != nil && badgePositionValue != "inline"
+        .padding(.top, plan.badge != nil && badgePositionValue != "inline" && !badgeIsBanner
             ? max(12, ((cardStyle.badgeFontSize ?? 11) + 8) / 2 + 2)
             : 0)
         // scaleEffect removed — it created a compositing layer that allowed
@@ -625,9 +630,9 @@ struct PlanCard: View {
     // hyphen→underscore. Also: the default was `.topLeading` while the nil-fallback is "top_right"
     // (`.topTrailing`) and Android's `else` is TopEnd (top-right) — so an authored "top-right" landed on
     // the OPPOSITE corner per platform. Default is now `.topTrailing` (top-right) on both; top_center added.
-    private var badgePositionValue: String {
-        (cardStyle.badgePosition ?? "top_right").replacingOccurrences(of: "-", with: "_").lowercased()
-    }
+    private var badgePositionValue: String { PaywallPlanBadge.cardPosition(cardStyle.badgePosition) }
+    /// the badge is the full-width strip across the card's top, not a straddling pill.
+    private var badgeIsBanner: Bool { badgePositionValue == "top_banner" }
 
     private var badgeAlignment: Alignment {
         switch badgePositionValue {
@@ -636,6 +641,19 @@ struct PlanCard: View {
         case "top_right": return .topTrailing
         default: return .topTrailing
         }
+    }
+
+    /// the full-width badge strip. The badge's own fill and text colour, so it matches the pill it replaces.
+    private func topBanner(_ badge: String) -> some View {
+        Text(loc?("plan.\(planIndex).badge", badge) ?? badge)
+            .font(.system(size: cardStyle.badgeFontSize ?? 12, weight: .bold))
+            .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(PaywallBadgeFill.view(cardStyle))
+            .clipShape(TopRoundedRectangle(radius: cornerRadius))
+            .accessibilityIdentifier("paywall.plan.badge_banner")
     }
 
     /// The card's badge: the one shared `PlanBadgeView`, which the plan layouts that are not cards

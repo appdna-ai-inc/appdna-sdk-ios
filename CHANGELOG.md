@@ -7,6 +7,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- The paywall close button no longer covers the first section when that section is not a header or a hero image
+  (for example the plans first, on a sheet): the content starts below it.
+  See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#the-close-button-never-covers-the-first-section).
 - A **modal or fullscreen in-app message taller than the screen** (or than its bottom sheet or card) scrolls its
   hero, title, body and content blocks, and keeps its buttons pinned and tappable at the foot. It used to grow past
   the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
@@ -24,6 +27,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   verification, as Android does, so the subscription is attributed to the paywall.
 
 ### Added
+- **Paywall looks**: a plan badge as a full-width strip across the top of its card (`badge_position: top-banner`), a
+  `grouped_list` plan layout (every plan a row in one card, hairline dividers, a check on the selected row), and an
+  image section that runs edge to edge (`bleed`) and can fade into the page (`fade_bottom`).
+  See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#full-width-plan-badge-grouped-plan-list-and-edge-to-edge-image).
 - **A comparison table content block** (`comparison_table`) for onboarding steps and in-app messages, drawn by the
   paywall's comparison table from the same keys. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#comparison-table-block).
 - **A paywall FAQ section** (`faq`): questions that expand to their answers on a tap, the first optionally open,
