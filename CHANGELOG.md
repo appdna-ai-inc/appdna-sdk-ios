@@ -7,6 +7,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- A paywall whose plans are pinned to the bottom zone (`zone: "bottom"`) no longer hides the body behind them. The
+  pinned group's height was measured ~60 pt short on a phone with a status bar, so it stayed pinned past the cap and
+  the feature rows above it sat under the plan cards. It is now measured as Android measures it. When the group is too
+  tall, the plans go back into the body first while a line authored after the CTA (a "Cancel anytime" guarantee) stays
+  pinned with it, and a short fade above the pinned group shows the body continues.
 - A medium / large sheet whose content is shorter than the sheet keeps its grab handle and content at the top edge; they were centred halfway down the sheet.
 - Survey rating and CSAT stars read "Rating 4 of 5" to VoiceOver (they read "Favourite" five times), as on Android.
 - An onboarding input whose `field_style` carries a key of the wrong type (for example `font_weight: 600`, a number
