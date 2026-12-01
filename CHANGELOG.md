@@ -14,6 +14,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- A `speech_bubble` with `element_width: "auto"` hugs its text instead of spanning the width.
 - The paywall close button no longer covers the first section when that section is not a header or a hero image
   (for example the plans first, on a sheet): the content starts below it.
   See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#the-close-button-never-covers-the-first-section).
