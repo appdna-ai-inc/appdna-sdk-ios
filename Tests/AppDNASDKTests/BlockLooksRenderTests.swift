@@ -102,10 +102,10 @@ final class BlockLooksRenderTests: XCTestCase {
         let blueBox = try XCTUnwrap(box(r, blue), "harness: the face is visible")
         // Read straight down the middle of the button: the rounded corners legitimately show a sliver of the lowered
         // copy beside the face, so a bounding box over the whole edge is taller than the band.
-        let face = try XCTUnwrap(columnRun(r, x: blueBox.midX, blue))
+        let faceRun = try XCTUnwrap(columnRun(r, x: blueBox.midX, blue))
         let band = try XCTUnwrap(columnRun(r, x: blueBox.midX, magenta), "the edge is drawn")
-        NSLog("[chunky] face=\(face) band=\(band)")
-        XCTAssertEqual(band.minY, face.maxY, accuracy: 2, "the band starts where the face ends")
+        NSLog("[chunky] face=\(faceRun) band=\(band)")
+        XCTAssertEqual(band.minY, faceRun.maxY, accuracy: 2, "the band starts where the face ends")
         XCTAssertEqual(band.maxY - band.minY, 6, accuracy: 2, "the band is the authored width")
     }
 
