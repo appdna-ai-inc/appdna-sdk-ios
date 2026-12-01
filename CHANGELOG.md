@@ -6,6 +6,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A paywall whose body is longer than the screen draws a scroll cue just above the pinned group (the CTA and anything
+  pinned with it): a short fade in the page colour with a small down chevron. It shows only while more than 8 pt of the
+  body remain below the visible area and goes away at the end; a paywall that fits shows none. No configuration. The
+  fade used to be drawn whether or not anything was below.
+
 ### Fixed
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
   settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.

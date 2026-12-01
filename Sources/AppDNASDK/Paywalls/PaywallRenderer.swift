@@ -277,6 +277,13 @@ struct PaywallRenderer: View {
     @State private var toggleStates: [String: Bool] = [:]
     // Scroll offset for collapse-on-scroll sections
     @State private var scrollOffset: CGFloat = 0
+    /// The scroll body's content bottom and its visible bottom (both in the scroll view's own space), so the
+    /// overflow scroll cue knows how much body is still below the pinned zone (`PaywallScrollCue`).
+    @State private var scrollContentBottom: CGFloat = 0
+    @State private var scrollVisibleBottom: CGFloat = 0
+    private var showsScrollCue: Bool {
+        PaywallScrollCue.visible(remainingBelow: Double(scrollContentBottom - scrollVisibleBottom))
+    }
     // Promo input state
     @State private var promoCode: String = ""
     @State private var promoState: PromoState = .idle
@@ -361,7 +368,19 @@ struct PaywallRenderer: View {
                     }
                 }
                 .padding(config.layout?.padding ?? 20)
+                // Where the body ends, for the overflow scroll cue.
+                .background(GeometryReader { geo in
+                    let bottom = geo.frame(in: .named("paywallScroll")).maxY
+                    Color.clear.onAppear { scrollContentBottom = bottom }
+                        .onChange(of: bottom) { scrollContentBottom = $0 }
+                })
             }
+            // Where the visible body ends: the scroll view's height less the pinned group (`safeAreaInset`).
+            .background(GeometryReader { geo in
+                let bottom = geo.size.height - geo.safeAreaInsets.bottom
+                Color.clear.onAppear { scrollVisibleBottom = bottom }
+                    .onChange(of: bottom) { scrollVisibleBottom = $0 }
+            })
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
                 scrollOffset = value
@@ -518,14 +537,28 @@ struct PaywallRenderer: View {
                 .padding(.bottom, config.layout?.footer_padding ?? 8)
                 // A short fade from the page colour above the pinned group, so a body row that
                 // continues under it reads as "more below" rather than as a row cut in half.
+                // The overflow scroll cue: drawn only while the body continues below (`PaywallScrollCue`), with a small
+                // chevron, so a paywall whose author content outgrows one screen says so instead of looking finished.
                 .overlay(alignment: .top) {
-                    if pinnedZoneBackdrop != .clear {
-                        LinearGradient(colors: [pinnedZoneBackdrop.opacity(0), pinnedZoneBackdrop], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 20)
-                            .offset(y: -20)
-                            .allowsHitTesting(false)
+                    if showsScrollCue {
+                        ZStack(alignment: .bottom) {
+                            if pinnedZoneBackdrop != .clear {
+                                LinearGradient(colors: [pinnedZoneBackdrop.opacity(0), pinnedZoneBackdrop], startPoint: .top, endPoint: .bottom)
+                            }
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(PaywallScrollCue.inkAlpha))
+                                .padding(.bottom, 2)
+                                .accessibilityIdentifier("paywall-scroll-cue")
+                                .accessibilityHidden(true)
+                        }
+                        .frame(height: 20)
+                        .offset(y: -20)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
                     }
                 }
+                .animation(.easeInOut(duration: 0.2), value: showsScrollCue)
                 // The page's colour behind the pinned group, edge to edge and under the home indicator. A
                 // `safeAreaInset` floats over the scroll body, so without it the body scrolled UNDER the pinned plans
                 // and showed through them: a generated paywall drew its feature rows through the gap between the plan
