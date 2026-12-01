@@ -466,9 +466,9 @@ public struct FormFieldBlockStyle: Codable {
 }
 
 /*
- * #2514 — EVERY KEY LENIENT, so one mistyped style key costs that key, not the block.
+ * EVERY KEY LENIENT, so one mistyped style key costs that key, not the block.
  *
- * The synthesised decode threw on `font_weight: 600` (the #2409 generator recipe wrote the number; the key is a
+ * The synthesised decode threw on `font_weight: 600` (the generator recipe wrote the number; the key is a
  * word), and `ContentBlock` let the throw through, so iOS dropped the whole `input_select`: a generated question
  * rendered its heading and Continue and no options (simulator walk 2026-11-30). Android already reads each key as
  * `as? String` / `as? Number` and drew the options.

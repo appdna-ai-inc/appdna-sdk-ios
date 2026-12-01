@@ -14,13 +14,13 @@ struct PendingVerification: Codable, Equatable {
     /// Epoch milliseconds.
     let queuedAt: Int64
     var attempts: Int = 0
-    /// #2222 — the paywall (and the experiment) the purchase was made from, for the subscription row's attribution, as
+    /// the paywall (and the experiment) the purchase was made from, for the subscription row's attribution, as
     /// Android sends them. Optional, so an entry stored by an older build still decodes (to nil).
     var paywallId: String? = nil
     var experimentId: String? = nil
 }
 
-/// #2222 — which paywall (and experiment) a purchase in flight was started from. `PaywallManager` records it just before
+/// which paywall (and experiment) a purchase in flight was started from. `PaywallManager` records it just before
 /// the StoreKit call; the verification entry for that product takes it, once. A late transaction for the same product
 /// (Ask to Buy, an interrupted purchase) takes it too while it is still unclaimed; any other product never does.
 enum PurchaseAttribution {

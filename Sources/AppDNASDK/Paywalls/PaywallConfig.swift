@@ -1512,7 +1512,7 @@ public struct PostPurchaseFailureConfig: Codable {
             if errorType == "userCancelled" || errorType == "pending" || errorType == "providerNotAvailable" { return nil }
             base = PostPurchaseFailureConfig(action: "show_error", message: nil, retry_text: nil, allow_dismiss: nil)
         }
-        // #2177 — the store has no such product, so nothing was ever charged and a retry can never work: say the plan is
+        // the store has no such product, so nothing was ever charged and a retry can never work: say the plan is
         // unavailable, with no retry button, whatever the authored message says. A "dismiss" stays a dismiss.
         if errorType == "productNotFound", base.action == "show_error" || base.action == "retry" {
             return PostPurchaseFailureConfig(action: "show_error", message: unavailableMessage, retry_text: nil, allow_dismiss: base.allow_dismiss)
@@ -1520,7 +1520,7 @@ public struct PostPurchaseFailureConfig: Codable {
         return base
     }
 
-    /// #2177 — what a paywall says when the plan's product is not in the store. Mirrors Android.
+    /// what a paywall says when the plan's product is not in the store. Mirrors Android.
     static let unavailableMessage = "This plan isn't available right now."
 }
 

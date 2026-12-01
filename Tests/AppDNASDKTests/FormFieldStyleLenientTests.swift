@@ -2,7 +2,7 @@ import XCTest
 @testable import AppDNASDK
 
 /*
- #2514 — the shape a production generation shipped (`field_style.font_weight: 600`) dropped the whole input_select on
+ the shape a production generation shipped (`field_style.font_weight: 600`) dropped the whole input_select on
  iOS. Decoded here through the real `ContentBlock`: the block, its options and the well-typed style keys survive; the
  weight reads as its digits; a key of the wrong type is nil. Mirrors `dto_parsing/form_field_style_lenient`.
 */
