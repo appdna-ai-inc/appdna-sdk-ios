@@ -106,6 +106,11 @@ struct CTAButton: View {
     var restoreCornerRadius: CGFloat? = nil
     /// Restore action
     var onRestore: (() -> Void)? = nil
+    /// A second, smaller line under the label (`cta_subtitle`, already localised); nil keeps the one-line button.
+    var subtitle: String? = nil
+    /// Its colour (default: the label's colour at 85%) and size (default 12).
+    var subtitleColor: String? = nil
+    var subtitleFontSize: CGFloat? = nil
 
     private var buttonElement: SectionElementConfig? {
         sectionStyle?.elements?["button"]
@@ -177,16 +182,24 @@ struct CTAButton: View {
                 if let ts = buttonTextStyle {
                     // Merged over the unstyled label below: a colour-only button style
                     // keeps the authored/17pt semibold label.
-                    Text(isPurchasing ? "Processing..." : displayText)
-                        .applyTextStyle(ts, defaults: TextStyleDefaults(
-                            font: .system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)),
-                            size: Double(ctaFontSize ?? 17),
-                            weight: paywallFontWeightValue(ctaFontWeight, default: 600),
-                            color: buttonTextColor))
+                    PaywallCTALabel(
+                        title: Text(isPurchasing ? "Processing..." : displayText)
+                            .applyTextStyle(ts, defaults: TextStyleDefaults(
+                                font: .system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)),
+                                size: Double(ctaFontSize ?? 17),
+                                weight: paywallFontWeightValue(ctaFontWeight, default: 600),
+                                color: buttonTextColor)),
+                        subtitle: isPurchasing ? nil : subtitle,
+                        subtitleColor: subtitleColor.map { Color(hex: $0) } ?? buttonTextColor.opacity(0.85),
+                        subtitleSize: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize)
                 } else {
-                    Text(isPurchasing ? "Processing..." : displayText)
-                        .font(.system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)))
-                        .foregroundColor(buttonTextColor)
+                    PaywallCTALabel(
+                        title: Text(isPurchasing ? "Processing..." : displayText)
+                            .font(.system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)))
+                            .foregroundColor(buttonTextColor),
+                        subtitle: isPurchasing ? nil : subtitle,
+                        subtitleColor: subtitleColor.map { Color(hex: $0) } ?? buttonTextColor.opacity(0.85),
+                        subtitleSize: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize)
                 }
             }
             .frame(maxWidth: .infinity)
