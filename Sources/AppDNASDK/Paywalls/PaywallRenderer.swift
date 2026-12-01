@@ -368,19 +368,15 @@ struct PaywallRenderer: View {
                     }
                 }
                 .padding(config.layout?.padding ?? 20)
-                // Where the body ends, for the overflow scroll cue.
+                // Where the body ends (window coordinates), for the overflow scroll cue. Read INSIDE the scroll
+                // content; nothing is wrapped around the ScrollView itself, which must stay the direct child of
+                // `.safeAreaInset` below or it stops insetting the scroll content for the pinned group.
                 .background(GeometryReader { geo in
-                    let bottom = geo.frame(in: .named("paywallScroll")).maxY
+                    let bottom = geo.frame(in: .global).maxY
                     Color.clear.onAppear { scrollContentBottom = bottom }
                         .onChange(of: bottom) { scrollContentBottom = $0 }
                 })
             }
-            // Where the visible body ends: the scroll view's height less the pinned group (`safeAreaInset`).
-            .background(GeometryReader { geo in
-                let bottom = geo.size.height - geo.safeAreaInsets.bottom
-                Color.clear.onAppear { scrollVisibleBottom = bottom }
-                    .onChange(of: bottom) { scrollVisibleBottom = $0 }
-            })
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
                 scrollOffset = value
@@ -531,8 +527,11 @@ struct PaywallRenderer: View {
                 // The pinned group's own height: what the user loses body height to, and what the
                 // cap is measured on.
                 .background(GeometryReader { geo in
-                    Color.clear.onAppear { recordPinnedHeight(geo.size.height) }
+                    // …and where the visible body ends: this group's top edge (window coordinates).
+                    let top = geo.frame(in: .global).minY
+                    Color.clear.onAppear { recordPinnedHeight(geo.size.height); scrollVisibleBottom = top }
                         .onChange(of: geo.size.height) { recordPinnedHeight($0) }
+                        .onChange(of: top) { scrollVisibleBottom = $0 }
                 })
                 .padding(.bottom, config.layout?.footer_padding ?? 8)
                 // A short fade from the page colour above the pinned group, so a body row that
