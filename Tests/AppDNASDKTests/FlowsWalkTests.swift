@@ -20,8 +20,10 @@ final class FlowsWalkTests: XCTestCase {
 
     private func shoot(_ view: AnyView, to url: URL) throws -> [String] {
         let hosted = HostedStep(view.environment(\.colorScheme, .light))
-        hosted.spin(1.5)
-        let image = SettledRender.image(of: hosted.host.view, size: CGSize(width: 393, height: 852), minimum: 0.4, timeout: 6)
+        // 1.0 s + at most 0.3 s to settle: past entry animations, inside the shortest auto_advance (1.5 s) of a rebuilt
+        // flow, so an auto-advancing step is captured as itself rather than as the step after it.
+        hosted.spin(1.0)
+        let image = SettledRender.image(of: hosted.host.view, size: CGSize(width: 393, height: 852), minimum: 0.2, timeout: 0.3)
         try image.pngData()?.write(to: url)
         let labels = Array(hosted.labels().prefix(20))
         hosted.close()
