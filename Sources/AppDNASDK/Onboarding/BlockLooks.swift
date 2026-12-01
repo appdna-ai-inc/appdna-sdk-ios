@@ -1,0 +1,265 @@
+import Foundation
+import SwiftUI
+
+/**
+ Small, pure decisions behind four block looks, in ONE place each platform can be held to.
+
+ Each look reads the block's `field_config` (the block is at the JVM 255-argument ceiling on
+ Android, so new settings ride there) and returns a plain value the renderer draws. Android mirrors
+ them in `BlockLooks.kt` and the console in `src/lib/onboarding/block-looks.ts`; the shared fixtures
+ `dto_parsing/block_look_*` drive all three through the real block decode, so they cannot drift.
+
+ Every look returns "nothing authored" for a block that sets none of its keys, and the renderers draw
+ exactly what they drew before in that case.
+ */
+enum BlockLooks {
+    /// A number as the console or an import may write it: Int, Double, NSNumber or a numeric string.
+    static func number(_ raw: Any?) -> Double? {
+        switch raw {
+        case let d as Double: return d.isFinite ? d : nil
+        case let i as Int: return Double(i)
+        case let n as NSNumber: return n.doubleValue
+        case let s as String:
+            let t = s.trimmingCharacters(in: .whitespaces)
+            guard !t.isEmpty, let d = Double(t), d.isFinite else { return nil }
+            return d
+        default: return nil
+        }
+    }
+
+    /// A non-empty string, else nil (the console writes "" when a picker is cleared).
+    static func string(_ raw: Any?) -> String? {
+        guard let s = raw as? String, !s.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return s
+    }
+
+    static func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { min(max(v, lo), hi) }
+}
+
+/**
+ A button's icon from an icon library (`field_config.button_icon`, the `IconReference` shape the
+ Icon block uses: `{ library, name, color?, size? }`), drawn before the label or after it
+ (`button_icon_position`: `leading` | `trailing`, default `leading`).
+
+ Before this a button could only carry an emoji (`icon_emoji`) or an uploaded image (`image_url`), so
+ a "Continue" pill with a circled arrow could not be built. Absent, or with a library the SDK does not
+ know, or with no name: nil, and the button draws exactly as before. Size defaults to 20 and is
+ clamped to 8...64; colour nil means "the label's colour".
+ */
+enum ButtonIconLook {
+    struct Resolved: Equatable {
+        let library: String
+        let name: String
+        let color: String?
+        let size: Double
+        let trailing: Bool
+    }
+
+    static let libraries: Set<String> = ["lucide", "sf-symbols", "material", "emoji"]
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved? {
+        guard let ref = fc?["button_icon"] as? [String: Any],
+              let library = BlockLooks.string(ref["library"]), libraries.contains(library),
+              let name = BlockLooks.string(ref["name"]) else { return nil }
+        let size = BlockLooks.number(ref["size"]).map { BlockLooks.clamp($0, 8, 64) } ?? 20
+        let trailing = (fc?["button_icon_position"] as? String) == "trailing"
+        return Resolved(library: library, name: name, color: BlockLooks.string(ref["color"]), size: size, trailing: trailing)
+    }
+
+    /// The `IconReference` `IconView` draws, tinted with the label colour when the icon sets none.
+    static func reference(_ r: Resolved, labelHex: String) -> IconReference {
+        IconReference(library: r.library, name: r.name, color: r.color ?? labelHex, size: r.size)
+    }
+}
+
+/**
+ A chunky "3D" bottom edge: the face of a button or a stacked select option sits on a copy of its own shape, shifted
+ down by `border_bottom_width` points and drawn in `border_bottom_color`, so a thicker, darker band shows under it.
+ The edge takes layout space (the block grows by the width) so nothing it is drawn over can clip it.
+
+ Button: `border_bottom_color`, else the fill darkened by 20%. Stacked option: `border_bottom_color` (unselected) /
+ `selected_border_bottom_color` (selected), else the colour the option's own border is drawn in (`color == nil`).
+ Width absent, zero, negative or unreadable: nil, and the look is exactly what it was. Clamped to 16.
+ */
+enum ChunkyEdge {
+    struct Resolved: Equatable {
+        let width: Double
+        /// nil = the option's drawn border colour (the renderer knows it).
+        let color: String?
+    }
+
+    static func width(_ fc: [String: Any]?) -> Double? {
+        guard let w = BlockLooks.number(fc?["border_bottom_width"]), w > 0 else { return nil }
+        return min(w, 16)
+    }
+
+    static func button(_ fc: [String: Any]?, fillHex: String) -> Resolved? {
+        guard let w = width(fc) else { return nil }
+        return Resolved(width: w, color: BlockLooks.string(fc?["border_bottom_color"]) ?? darken(fillHex))
+    }
+
+    static func option(_ fc: [String: Any]?, selected: Bool) -> Resolved? {
+        guard let w = width(fc) else { return nil }
+        let key = selected ? "selected_border_bottom_color" : "border_bottom_color"
+        return Resolved(width: w, color: BlockLooks.string(fc?[key]))
+    }
+
+    /// `#RGB` / `#RRGGBB` / `#RRGGBBAA` darkened by 20% as `#RRGGBB` (alpha dropped); anything else → `#374151`.
+    static func darken(_ hex: String) -> String {
+        var h = hex.trimmingCharacters(in: .whitespaces)
+        if h.hasPrefix("#") { h.removeFirst() }
+        if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
+        if h.count == 8 { h = String(h.prefix(6)) }
+        let parsed: UInt32? = h.count == 6 ? UInt32(h, radix: 16) : nil
+        return parsed.map { v in
+            let c = [(v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF].map { UInt32((Double($0) * 0.8).rounded()) }
+            return String(format: "#%02X%02X%02X", c[0], c[1], c[2])
+        } ?? "#374151"
+    }
+}
+
+/// Draws `ChunkyEdge`: the face's own rounded shape, `width` points lower, behind it, plus that much room below.
+struct ChunkyBottomEdge: ViewModifier {
+    let width: CGFloat
+    let color: Color
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .background(RoundedRectangle(cornerRadius: cornerRadius).fill(color).offset(y: width))
+            .padding(.bottom, width)
+    }
+}
+
+extension View {
+    /// `ChunkyBottomEdge` when an edge is authored, else the view untouched.
+    @ViewBuilder
+    func chunkyBottomEdge(_ width: Double?, color: Color, cornerRadius: CGFloat) -> some View {
+        if let width, width > 0 {
+            modifier(ChunkyBottomEdge(width: CGFloat(width), color: color, cornerRadius: cornerRadius))
+        } else {
+            self
+        }
+    }
+}
+
+/**
+ A speech bubble's look (`speech_bubble`). `bubble_tail`: `left` / `center` / `right` put the tail under the bubble as
+ before; `leading` puts it on the bubble's leading side, vertically centred, pointing at a mascot drawn to its left (a
+ `row` holding an image and the bubble). `bubble_border_width` (0–8) and `bubble_border_color` (default `#E5E5E5`)
+ outline the bubble and its tail; `bubble_font_size` (8–48, default 15) and `bubble_font_weight` (100–900, default 500)
+ set the copy. Tail geometry stays `tail_width` (18) × `tail_length` (9). Nothing authored: the bubble as it was.
+ A `[word](color:HEX)` run in the copy draws that word in its colour, as a heading does (`HeadingColorRuns`).
+ */
+enum SpeechBubbleLook {
+    struct Resolved: Equatable {
+        let tail: String
+        let tailWidth: Double
+        let tailLength: Double
+        let borderWidth: Double
+        let borderColor: String
+        let fontSize: Double
+        let fontWeight: Int
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        let rawTail = fc?["bubble_tail"] as? String
+        let tail = ["left", "center", "right", "leading"].contains(rawTail ?? "") ? rawTail! : "left"
+        let tw = BlockLooks.number(fc?["tail_width"]).map { max(0, $0) } ?? 18
+        let tl = BlockLooks.number(fc?["tail_length"]).map { max(0, $0) } ?? 9
+        let bw = BlockLooks.number(fc?["bubble_border_width"]).map { BlockLooks.clamp($0, 0, 8) } ?? 0
+        let size = BlockLooks.number(fc?["bubble_font_size"]).map { BlockLooks.clamp($0, 8, 48) } ?? 15
+        let weight = BlockLooks.number(fc?["bubble_font_weight"]).map { Int((BlockLooks.clamp($0, 100, 900) / 100).rounded()) * 100 } ?? 500
+        return Resolved(
+            tail: tail, tailWidth: tw, tailLength: tl, borderWidth: bw,
+            borderColor: BlockLooks.string(fc?["bubble_border_color"]) ?? "#E5E5E5",
+            fontSize: size, fontWeight: weight
+        )
+    }
+}
+
+/**
+ A speech bubble's tail, filled in the bubble colour and, with a border, stroked on its two outer edges. It overlaps
+ the bubble by the border width so it covers the bubble's border where they join. `leading`: a box `tail_length +
+ border` wide and `tail_width` tall, apex on the left; otherwise a box `tail_width` wide and `tail_length + border`
+ tall, apex at the bottom. Mirrors Android `SpeechBubbleTail` and the console's SVG point for point.
+ */
+struct SpeechBubbleTail: View {
+    let leading: Bool
+    let tailWidth: CGFloat
+    let tailLength: CGFloat
+    let border: CGFloat
+    let fill: Color
+    let stroke: Color
+
+    var body: some View {
+        let reach = tailLength + border
+        let inset = reach > 0 ? (tailWidth / 2) * border / reach : 0
+        ZStack {
+            Path { p in
+                if leading {
+                    p.move(to: CGPoint(x: reach, y: 0)); p.addLine(to: CGPoint(x: reach, y: tailWidth)); p.addLine(to: CGPoint(x: 0, y: tailWidth / 2))
+                } else {
+                    p.move(to: CGPoint(x: 0, y: 0)); p.addLine(to: CGPoint(x: tailWidth, y: 0)); p.addLine(to: CGPoint(x: tailWidth / 2, y: reach))
+                }
+                p.closeSubpath()
+            }
+            .fill(fill)
+            if border > 0 {
+                Path { p in
+                    if leading {
+                        p.move(to: CGPoint(x: tailLength, y: inset)); p.addLine(to: CGPoint(x: 0, y: tailWidth / 2)); p.addLine(to: CGPoint(x: tailLength, y: tailWidth - inset))
+                    } else {
+                        p.move(to: CGPoint(x: inset, y: border)); p.addLine(to: CGPoint(x: tailWidth / 2, y: reach)); p.addLine(to: CGPoint(x: tailWidth - inset, y: border))
+                    }
+                }
+                .stroke(stroke, style: StrokeStyle(lineWidth: border, lineJoin: .round))
+            }
+        }
+        .frame(width: leading ? reach : tailWidth, height: leading ? tailWidth : reach)
+    }
+}
+
+/**
+ An `image` that reaches both side edges of the screen (`field_config.bleed_sides: true`), as a hero photo does. It is
+ the block background bleed applied to the image itself: the side "edge" cancels the step's horizontal inset
+ (`BlockFullBleed`), the image fills the wider box, its corner radius goes to 0, and the blocks around it do not move.
+ Absent or false: the image as it was. Top and bottom bleed are NOT part of this look (they need the step host to
+ draw the image outside the scrolling content and under the status bar).
+ */
+enum ImageBleed {
+    static func sides(_ fc: [String: Any]?) -> Bool { BlockFullBleed.isOn(fc?["bleed_sides"]) }
+
+    /// The field_config `BlockFullBleed.resolve` reads for this block: an image's `bleed_sides` is its two-sided bleed.
+    static func blockBleedConfig(type: String, _ fc: [String: Any]?) -> [String: Any]? {
+        guard type == "image", sides(fc) else { return fc }
+        var out = fc ?? [:]
+        out["background_bleed_left"] = "edge"
+        out["background_bleed_right"] = "edge"
+        return out
+    }
+}
+
+/**
+ Two looks for a stacked select option row (`display_style: "stacked"`).
+
+ - `option_image_position: "trailing_flush"` draws the option's image on the TRAILING side, flush with the card's top,
+   bottom and trailing edges (no inset), filling the row's height, cropped, clipped by the card's corner radius. Its
+   width is `option_image_size` (default 88), so a row authored `option_height` 88 shows a square photo. Anything
+   else keeps the leading image as it was.
+ - `option_accessory: "chevron"` draws a trailing chevron (">") in the option's title colour, for rows that move on
+   when tapped. Anything else draws none.
+ */
+enum OptionRowLook {
+    struct Resolved: Equatable {
+        let trailingFlushImage: Bool
+        let flushImageWidth: Double
+        let chevron: Bool
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        let flush = (fc?["option_image_position"] as? String) == "trailing_flush"
+        let width = BlockLooks.number(fc?["option_image_size"]).map { BlockLooks.clamp($0, 24, 200) } ?? 88
+        return Resolved(trailingFlushImage: flush, flushImageWidth: width, chevron: (fc?["option_accessory"] as? String) == "chevron")
+    }
+}

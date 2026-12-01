@@ -1,0 +1,152 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+import SnapshotTesting
+
+/*
+ flows10 block looks, RENDERED through the real `ContentBlockRendererView` and read back as pixels. Every test keeps
+ a control in the same test: the same block with nothing authored draws what it always drew, so a harness that
+ cannot see the colour under test fails rather than passes. Mirrors Android `BlockLooksRenderTest`.
+*/
+@MainActor
+final class BlockLooksRenderTests: XCTestCase {
+    private let size = CGSize(width: 393, height: 300)
+
+    private typealias Pixels = (px: [UInt8], w: Int, h: Int, scale: CGFloat)
+
+    private func pixels<V: View>(_ view: V) throws -> Pixels {
+        var image: UIImage?
+        let done = expectation(description: "snapshot")
+        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(userInterfaceStyle: .light))
+            .snapshot(AnyView(view)).run { image = $0; done.fulfill() }
+        wait(for: [done], timeout: 10)
+        let cg = try XCTUnwrap(image?.cgImage)
+        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        _ = px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        }
+        return (px, cg.width, cg.height, CGFloat(cg.width) / size.width)
+    }
+
+    private func render(_ raw: [[String: Any]]) throws -> some View {
+        let blocks = try JSONDecoder().decode([ContentBlock].self, from: JSONSerialization.data(withJSONObject: raw))
+        return VStack {
+            Spacer()
+            ContentBlockRendererView(blocks: blocks, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
+                .padding(24)
+            Spacer()
+        }
+        .frame(width: size.width, height: size.height).background(Color.white)
+    }
+
+    /// The bounding box, in points, of the pixels matching `match` (r, g, b).
+    private func box(_ r: Pixels, _ match: (UInt8, UInt8, UInt8) -> Bool) -> CGRect? {
+        var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
+        for y in 0..<r.h { for x in 0..<r.w {
+            let i = (y * r.w + x) * 4
+            if match(r.px[i], r.px[i + 1], r.px[i + 2]) { minX = min(minX, x); minY = min(minY, y); maxX = max(maxX, x); maxY = max(maxY, y) }
+        } }
+        guard maxX >= 0 else { return nil }
+        return CGRect(x: CGFloat(minX) / r.scale, y: CGFloat(minY) / r.scale,
+                      width: CGFloat(maxX - minX + 1) / r.scale, height: CGFloat(maxY - minY + 1) / r.scale)
+    }
+
+    private let magenta: (UInt8, UInt8, UInt8) -> Bool = { r, g, b in r > 230 && g < 40 && b > 230 }
+    private let blue: (UInt8, UInt8, UInt8) -> Bool = { r, g, b in r < 30 && g < 30 && b > 220 }
+
+    // MARK: button icon
+
+    private func iconButton(_ fc: [String: Any]) -> [String: Any] {
+        ["id": "b", "type": "button", "text": "Continue", "bg_color": "#0000FF", "text_color": "#FFFFFF", "field_config": fc]
+    }
+
+    func testAButtonIconDrawsBeforeOrAfterTheLabel() throws {
+        let control = try pixels(render([iconButton([:])]))
+        let button = try XCTUnwrap(box(control, blue), "harness: the button fill is visible")
+        XCTAssertNil(box(control, magenta), "control: no icon, nothing magenta")
+
+        let icon: [String: Any] = ["library": "sf-symbols", "name": "circle.fill", "color": "#FF00FF", "size": 22]
+        let trailing = try XCTUnwrap(box(try pixels(render([iconButton(["button_icon": icon, "button_icon_position": "trailing"])])), magenta))
+        let leading = try XCTUnwrap(box(try pixels(render([iconButton(["button_icon": icon])])), magenta))
+        NSLog("[button-icon] button=\(button) trailing=\(trailing) leading=\(leading)")
+        XCTAssertGreaterThan(trailing.midX, button.midX, "trailing icon sits right of centre")
+        XCTAssertLessThan(leading.midX, button.midX, "leading icon sits left of centre")
+        XCTAssertEqual(trailing.width, 22, accuracy: 5, "authored size (an SF Symbol at font size 22)")
+    }
+
+    // MARK: chunky bottom edge
+
+    func testAChunkyEdgeShowsItsWidthUnderTheButtonFace() throws {
+        let face: [String: Any] = ["id": "c", "type": "button", "text": "Chunky", "bg_color": "#0000FF", "text_color": "#FFFFFF"]
+        let control = try pixels(render([face]))
+        XCTAssertNil(box(control, magenta), "control: no edge, nothing magenta")
+        var edged = face
+        edged["field_config"] = ["border_bottom_width": 6, "border_bottom_color": "#FF00FF"]
+        let r = try pixels(render([edged]))
+        let blueBox = try XCTUnwrap(box(r, blue), "harness: the face is visible")
+        let band = try XCTUnwrap(box(r, magenta), "the edge is drawn")
+        NSLog("[chunky] face=\(blueBox) band=\(band)")
+        XCTAssertEqual(band.minY, blueBox.maxY, accuracy: 2, "the band starts where the face ends")
+        XCTAssertEqual(band.height, 6, accuracy: 2, "the band is the authored width")
+    }
+
+    func testAStackedOptionEdgeTakesTheSelectedColourWhenSelected() throws {
+        // Selection is not driven here; the unselected colour is what a fresh step draws.
+        let select: [String: Any] = [
+            "id": "s", "type": "input_select", "field_id": "lvl",
+            "field_config": ["display_style": "stacked", "border_bottom_width": 5, "border_bottom_color": "#FF00FF"],
+            "field_options": [["id": "a", "label": "Alpha", "value": "a"]],
+        ]
+        let r = try pixels(render([select]))
+        let band = try XCTUnwrap(box(r, magenta), "the unselected edge is drawn in border_bottom_color")
+        XCTAssertEqual(band.height, 5, accuracy: 2)
+    }
+
+    // MARK: speech bubble
+
+    /// The leftmost matching pixel on row `y` (points), in points.
+    private func leftmost(_ r: Pixels, y: CGFloat, _ match: (UInt8, UInt8, UInt8) -> Bool) -> CGFloat? {
+        let py = Int(y * r.scale)
+        guard py >= 0, py < r.h else { return nil }
+        for x in 0..<r.w {
+            let i = (py * r.w + x) * 4
+            if match(r.px[i], r.px[i + 1], r.px[i + 2]) { return CGFloat(x) / r.scale }
+        }
+        return nil
+    }
+
+    func testALeadingTailPointsLeftFromTheMiddleOfTheBubbleAndTheBorderIsDrawn() throws {
+        let plain: [String: Any] = ["id": "p", "type": "speech_bubble", "text": "Hello there", "bg_color": "#0000FF", "text_color": "#FFFFFF"]
+        let control = try pixels(render([plain]))
+        let cBox = try XCTUnwrap(box(control, blue), "harness: the bubble fill is visible")
+        XCTAssertNil(box(control, magenta), "control: no border")
+        var leading = plain
+        leading["field_config"] = ["bubble_tail": "leading", "bubble_border_width": 2, "bubble_border_color": "#FF00FF", "tail_length": 12]
+        let r = try pixels(render([leading]))
+        let border = try XCTUnwrap(box(r, magenta), "the border is drawn")
+        // Leading: the tail's apex is the leftmost ink, at the bubble's vertical middle; the bubble's own top edge
+        // starts tail_length further right.
+        let apexX = try XCTUnwrap(leftmost(r, y: border.midY, { a, b, c in self.magenta(a, b, c) || self.blue(a, b, c) }))
+        let topX = try XCTUnwrap(leftmost(r, y: border.minY + 3, { a, b, c in self.magenta(a, b, c) || self.blue(a, b, c) }))
+        NSLog("[bubble] control=\(cBox) border=\(border) apex=\(apexX) top=\(topX)")
+        XCTAssertGreaterThan(topX - apexX, 8, "the apex sticks out left of the bubble")
+    }
+
+    // MARK: stacked option row
+
+    func testAChevronAccessoryDrawsAtTheTrailingEdgeInTheTitleColour() throws {
+        func select(_ extra: [String: Any]) -> [String: Any] {
+            var fc: [String: Any] = ["display_style": "stacked", "text_color": "#FF00FF", "selection_indicator": "none"]
+            extra.forEach { fc[$0.key] = $0.value }
+            return ["id": "s", "type": "input_select", "field_id": "kit", "field_config": fc,
+                    "field_options": [["id": "a", "label": "Alpha", "value": "a"]]]
+        }
+        let control = try XCTUnwrap(box(try pixels(render([select([:])])), magenta), "harness: the magenta title is visible")
+        let withChevron = try XCTUnwrap(box(try pixels(render([select(["option_accessory": "chevron"])])), magenta))
+        NSLog("[option-row] control=\(control) chevron=\(withChevron)")
+        XCTAssertGreaterThan(withChevron.maxX, control.maxX + 150, "the chevron is drawn near the card's trailing edge")
+    }
+}

@@ -549,7 +549,8 @@ struct ContentBlockRendererView: View {
 
     /// How far this block's background reaches past it on each side (`BlockFullBleed.resolve`).
     private func bleedInsets(_ block: ContentBlock) -> BlockFullBleed.Insets {
-        let fc = block.field_config?.mapValues { $0.value }
+        // An image's `bleed_sides` is its own two-sided bleed (`ImageBleed`): the image fills the wider box.
+        let fc = ImageBleed.blockBleedConfig(type: block.type.rawValue, block.field_config?.mapValues { $0.value })
         let edges = bleedEdges[block.id] ?? BleedEdgeDistances(top: 0, bottom: 0)
         return BlockFullBleed.resolve(
             fieldConfig: fc,
@@ -1088,8 +1089,10 @@ struct ContentBlockRendererView: View {
     }
 
     private func imageBlock(_ block: ContentBlock) -> some View {
-        let cr = CGFloat(block.corner_radius ?? 0)
-        let isCircle = (block.corner_radius ?? 0) >= 9999
+        // An image bled to both side edges (`ImageBleed`) has square corners: a radius there would cut the screen edge.
+        let bledSides = ImageBleed.sides(block.field_config?.mapValues { $0.value })
+        let cr = bledSides ? 0 : CGFloat(block.corner_radius ?? 0)
+        let isCircle = !bledSides && (block.corner_radius ?? 0) >= 9999
         let imgHeight = CGFloat(block.height ?? 200)
         // image_fit. Match preview objectFit values + Android ContentScale:
         // contain/fit → .fit; fill → .fill (stretch-fill); none → no resize (intrinsic); else cover → .fill.
@@ -1304,6 +1307,8 @@ struct ContentBlockRendererView: View {
 
         let fadesInactive = hasDependencies && !dependenciesMet
             && (block.field_config?["cta_disabled_bg_color"]?.value as? String) == nil
+        let buttonIcon = ButtonIconLook.resolve(block.field_config?.mapValues { $0.value })
+        let chunkyEdge = ChunkyEdge.button(block.field_config?.mapValues { $0.value }, fillHex: fillHex)
 
         return Button {
             // Inactive until its dependencies hold: the tap is not an action.
@@ -1350,6 +1355,11 @@ struct ContentBlockRendererView: View {
             // The icon and its spacing are authored. `sound_icon_gap` defaults to the 8 the
             // button has always used, so a button with no icon settings lays out identically.
             HStack(spacing: CGFloat(numFromConfig(block, "sound_icon_gap") ?? 8)) {
+                // A library icon (`button_icon`), before the label unless authored `trailing`. Tinted
+                // with the label colour when it sets none. Absent: nothing drawn, the old layout.
+                if let icon = buttonIcon, !icon.trailing {
+                    IconView(ref: ButtonIconLook.reference(icon, labelHex: labelHex), size: CGFloat(icon.size))
+                }
                 // Gap 6: icon_emoji
                 if let emoji = block.icon_emoji, !emoji.isEmpty {
                     Text(emoji)
@@ -1397,6 +1407,9 @@ struct ContentBlockRendererView: View {
                     .applyTextStyle(labelStyle)
                     .applyButtonFontSize(block.font_size)
                     .foregroundColor(labelColor)
+                if let icon = buttonIcon, icon.trailing {
+                    IconView(ref: ButtonIconLook.reference(icon, labelHex: labelHex), size: CGFloat(icon.size))
+                }
             }
             .foregroundColor(fgColor)
             // The tapped refresh button, while its call is in flight: label and
@@ -1431,6 +1444,8 @@ struct ContentBlockRendererView: View {
                     ? RoundedRectangle(cornerRadius: radius).stroke(borderColor, lineWidth: borderWidth)
                     : nil
             )
+            // A chunky "3D" bottom edge (`border_bottom_width` / `border_bottom_color`). Absent: untouched.
+            .chunkyBottomEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? fillHex), cornerRadius: radius)
         }
         .applyPressedStyle(block.pressed_style)
         // The loading button is not tappable: no pressed-style feedback, no tap.
@@ -1695,41 +1710,59 @@ struct ContentBlockRendererView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // Speech bubble (mascot dialogue): rounded card + downward tail triangle. Parity with Android.
+    // Speech bubble (mascot dialogue): rounded card + a tail under it, or on its leading side pointing at a mascot.
+    // `SpeechBubbleLook` decides the tail, border and type; nothing authored draws the bubble as it always was.
+    // Parity with Android `SpeechBubbleBlock` + the console preview.
     private func speechBubbleBlock(_ block: ContentBlock) -> some View {
-        let bubbleColor = Color(hex: block.bg_color ?? "#FFFFFF")
+        let bubbleHex = block.bg_color ?? "#FFFFFF"
+        let bubbleColor = Color(hex: bubbleHex)
         let textColor = Color(hex: block.text_color ?? "#111827")
-        let tailPos = (block.field_config?["bubble_tail"]?.value as? String) ?? "left"
+        let look = SpeechBubbleLook.resolve(block.field_config?.mapValues { $0.value })
+        let tailPos = look.tail
         // Device QA — bubble interior font family (bubble_font_family; nil → system) + tail geometry
-        // (tail_width/tail_length; default 18×9). Parity w/ Android SpeechBubbleBlock + console preview.
+        // (tail_width/tail_length; default 18×9).
         let bubbleFont = FontResolver.font(
             family: block.field_config?["bubble_font_family"]?.value as? String,
-            size: 15, weight: 500)
-        let tailWidth = CGFloat(cfgDouble(block.field_config?["tail_width"]) ?? 18)
-        let tailLength = CGFloat(cfgDouble(block.field_config?["tail_length"]) ?? 9)
+            size: look.fontSize, weight: look.fontWeight)
+        let tailWidth = CGFloat(look.tailWidth)
+        let tailLength = CGFloat(look.tailLength)
+        let border = CGFloat(look.borderWidth)
+        let borderColor = Color(hex: look.borderColor)
         let text = loc?("block.\(block.id).text", block.text ?? "") ?? block.text ?? ""
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(text)
-                .font(bubbleFont)
-                .foregroundColor(textColor)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(bubbleColor)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            HStack(spacing: 0) {
-                if tailPos == "left" { Spacer().frame(width: 24) }
-                if tailPos == "center" || tailPos == "right" { Spacer() }
-                Path { p in
-                    p.move(to: CGPoint(x: 0, y: 0))
-                    p.addLine(to: CGPoint(x: tailWidth, y: 0))
-                    p.addLine(to: CGPoint(x: tailWidth / 2, y: tailLength))
-                    p.closeSubpath()
+        // A `[word](color:HEX)` run colours that word, as in a heading; any other text draws exactly as before.
+        let copy: Text = HeadingColorRuns.has(text)
+            ? Text(MarkdownText.attributed(text, linkColor: textColor, textColor: nil, underlineMarkers: false))
+            : Text(text)
+        let bubble = copy
+            .font(bubbleFont)
+            .foregroundColor(textColor)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(bubbleColor)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(border > 0 ? RoundedRectangle(cornerRadius: 16).strokeBorder(borderColor, lineWidth: border) : nil)
+        let tail = SpeechBubbleTail(
+            leading: tailPos == "leading", tailWidth: tailWidth, tailLength: tailLength,
+            border: border, fill: bubbleColor, stroke: borderColor)
+        return Group {
+            if tailPos == "leading" {
+                HStack(alignment: .center, spacing: 0) {
+                    tail.padding(.trailing, -border).zIndex(1)
+                    bubble
                 }
-                .fill(bubbleColor)
-                .frame(width: tailWidth, height: tailLength)
-                if tailPos == "right" { Spacer().frame(width: 24) }
-                if tailPos == "center" || tailPos == "left" { Spacer() }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    bubble
+                    HStack(spacing: 0) {
+                        if tailPos == "left" { Spacer().frame(width: 24) }
+                        if tailPos == "center" || tailPos == "right" { Spacer() }
+                        tail
+                        if tailPos == "right" { Spacer().frame(width: 24) }
+                        if tailPos == "center" || tailPos == "left" { Spacer() }
+                    }
+                    .padding(.top, -border)
+                }
             }
         }
         .frame(maxWidth: .infinity)
