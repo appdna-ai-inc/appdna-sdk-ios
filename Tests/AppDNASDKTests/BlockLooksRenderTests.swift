@@ -215,4 +215,14 @@ final class BlockLooksRenderTests: XCTestCase {
         NSLog("[row-hug] icon=\(icon) text=\(text)")
         XCTAssertLessThan(text.minX - icon.maxX, 30, "the text starts right after the icon, not half the row away")
     }
+
+    // MARK: bubble bold runs
+
+    func testABoldRunInABubbleCarriesAnExplicitBoldFont() throws {
+        let attr = SpeechBubbleRuns.attributed("Just **7 quick** questions", linkColor: .blue, boldFont: .system(size: 17, weight: .bold))
+        XCTAssertEqual(SpeechBubbleRuns.boldRanges(attr), ["7 quick"], "the ** run carries the bold font")
+        // Control: the plain markdown parse leaves the run fontless, which a weighted Text font then draws regular.
+        let plain = MarkdownText.attributed("Just **7 quick** questions", linkColor: .blue, textColor: nil, underlineMarkers: false)
+        XCTAssertEqual(SpeechBubbleRuns.boldRanges(plain), [])
+    }
 }

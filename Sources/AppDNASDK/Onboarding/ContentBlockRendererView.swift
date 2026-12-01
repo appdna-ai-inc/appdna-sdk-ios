@@ -1761,7 +1761,11 @@ struct ContentBlockRendererView: View {
         // A `[word](color:HEX)` run colours that word and a `**bold**` run bolds it (`BubbleRuns`); any other text draws
         // exactly as before.
         let copy: Text = BubbleRuns.has(text)
-            ? Text(MarkdownText.attributed(text, linkColor: textColor, textColor: nil, underlineMarkers: false))
+            ? Text(SpeechBubbleRuns.attributed(
+                text, linkColor: textColor,
+                boldFont: FontResolver.font(
+                    family: block.field_config?["bubble_font_family"]?.value as? String,
+                    size: look.fontSize, weight: max(look.fontWeight, 700))))
             : Text(text)
         // `element_width: "auto"` hugs the copy (the bubble is as wide as its text, up to the width offered); otherwise it
         // spans the width, as it always has.

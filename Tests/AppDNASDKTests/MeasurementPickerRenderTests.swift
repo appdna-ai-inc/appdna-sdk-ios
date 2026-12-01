@@ -103,4 +103,25 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertGreaterThan(track, 200, "the linear track is drawn in track_color")
         XCTAssertLessThanOrEqual(count(ruler, 255, 0, 0), 15, "control: a ruler draws no thumb")
     }
+    /// Ruler ticks (`tick_color` magenta) left and right of the frame's middle column.
+    private func ticksEachSide(_ px: [UInt8]) -> (left: Int, right: Int) {
+        let w = Int(size.width * UIScreen.main.scale)
+        var left = 0, right = 0
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let r = Int(px[i]), g = Int(px[i + 1]), b = Int(px[i + 2])
+            guard r > 200, g < 60, b > 200 else { continue }
+            if (i / 4) % w < w / 2 { left += 1 } else { right += 1 }
+        }
+        return (left, right)
+    }
+
+    /// The ruler opens centred on its default: ticks on BOTH sides of the needle. On iOS 17 the tape opened on its
+    /// first tick (every tick to the right) because nothing scrolled it to the selection on appear.
+    func testTheRulerOpensCentredOnItsDefault() throws {
+        let ruler = ##"{"measurement_type":"weight","measurement_style":"ruler","measurement_default":115,"unit_default":"kg","tick_color":"#FF00FF","units":\##(units)}"##
+        let sides = ticksEachSide(try frame(ruler))
+        NSLog("[ruler] left=\(sides.left) right=\(sides.right)")
+        XCTAssertGreaterThan(sides.right, 0, "harness: ticks are drawn")
+        XCTAssertGreaterThan(sides.left, sides.right / 3, "ticks on the left of the needle too")
+    }
 }

@@ -14,6 +14,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- On iOS 17 and later, a ruler measurement picker opens centred on its default value. It could open with the needle on the first tick, every tick to its right.
 - A button with `element_width: "auto"` pads its label 20pt on each side, so its rounded corners no longer clip the first and last letters.
 - A button's `style.font_size` / `font_weight` / `font_family` (and its own `font_size`) set its label; they were drawn as the default semibold body.
 - In a `row`, a child with `element_width: "auto"` or a fixed width keeps its own width under `row_child_fill`, so the text beside a small icon gets the rest of the row.
