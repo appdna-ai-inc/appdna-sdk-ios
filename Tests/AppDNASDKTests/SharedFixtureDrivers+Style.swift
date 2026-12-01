@@ -41,6 +41,7 @@ extension SharedFixtureTests {
         case "resolve_surface_layout": runSurfaceLayout(f, h)
         case "resolve_default_text_colour": runDefaultTextColour(f, h)
         case "bottom_zone_overflows": runBottomZoneOverflows(f, h)
+        case "bottom_zone_degrade": runBottomZoneDegrade(f, h)
         case "resolve_element_container": runElementContainer(f, h)
         case "resolve_plan_period": runPlanPeriod(f, h)
         case "resolve_location_search": runLocationSearch(f, h)
@@ -1886,6 +1887,32 @@ extension SharedFixtureTests {
                 return NSNull()
             }
             return PaywallBottomZone.overflows(pinned: pinned, viewport: viewport)
+        }
+    }
+
+    // MARK: bottom_zone_degrade
+
+    /**
+     Which sections the pinned zone keeps at each degrade level, and how a level rises, through the
+     REAL `PaywallBottomZone.pinnedIndices` and `nextLevel`.
+     */
+    private func runBottomZoneDegrade(_ f: Fixture, _ h: Harness) {
+        guard let pinned = f.action.raw["pinned"]?.arrayValue, let levels = f.action.raw["levels"]?.arrayValue else {
+            XCTFail("[\(f.id)] bottom_zone_degrade needs action.pinned and action.levels")
+            return
+        }
+        h.state["pinned"] = pinned.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let types = (o["types"]?.arrayValue ?? []).map { $0.stringValue ?? "" }
+            let zones = (o["zones"]?.arrayValue ?? []).map { $0.stringValue }
+            let level = (o["level"]?.foundation as? NSNumber)?.intValue ?? 0
+            return PaywallBottomZone.pinnedIndices(types: types, zones: zones, level: level)
+        }
+        h.state["levels"] = levels.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let level = (o["level"]?.foundation as? NSNumber)?.intValue ?? 0
+            let pair = o["value"]?.arrayValue ?? []
+            return PaywallBottomZone.nextLevel(level, pinned: pair.first?.doubleValue ?? 0, viewport: pair.last?.doubleValue ?? 0)
         }
     }
 
