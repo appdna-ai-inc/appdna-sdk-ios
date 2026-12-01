@@ -1591,7 +1591,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_testimonial_card
 
-    /// #2645 — an unstyled testimonial card's fill and stroke, through the REAL `PaywallTextDefaults.testimonialCard`.
+    /// An unstyled testimonial card's fill and stroke, through the REAL `PaywallTextDefaults.testimonialCard`.
     private func runTestimonialCard(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_testimonial_card needs action.cases")

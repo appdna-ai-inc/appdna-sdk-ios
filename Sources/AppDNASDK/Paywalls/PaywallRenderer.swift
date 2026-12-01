@@ -1519,7 +1519,7 @@ struct PaywallRenderer: View {
         return Group {
             if layout == "card" {
                 content
-                    // #2645 — the card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
+                    // The card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: testimonialCard.fill).opacity(testimonialCard.fillAlpha)))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: testimonialCard.border).opacity(testimonialCard.borderAlpha), lineWidth: 1))
                     .padding(.horizontal)

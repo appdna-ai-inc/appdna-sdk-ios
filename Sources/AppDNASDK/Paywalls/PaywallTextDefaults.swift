@@ -37,7 +37,7 @@ enum PaywallTextDefaults {
         Color(hex: readableHex(on: background))
     }
 
-    /// #2645 — an unstyled testimonial card's fill and stroke (hex + alpha). The card's text is `readable(on: page)`, so
+    /// An unstyled testimonial card's fill and stroke (hex + alpha). The card's text is `readable(on: page)`, so
     /// the card follows the same answer: the light card where that ink is dark, a faint white tint otherwise (a dark,
     /// unknown, image or gradient page). It was always the light card: white text on a near-white card on a dark page.
     /// Shared fixture `dto_parsing/paywall_testimonial_card`.
