@@ -37,6 +37,7 @@ extension SharedFixtureTests {
     func driveBillingFixtures(_ f: Fixture, _ h: Harness) async -> Bool {
         switch f.action.kind {
         case "billing_ownership":           runBillingOwnership(f, h)
+        case "billing_setup_report":        runBillingSetupReport(f, h)
         case "derive_app_account_token":    runDeriveAppAccountToken(f, h)
         case "subscription_snapshot_diff":  await runSubscriptionSnapshotDiff(f, h)
         case "trial_price":                 runTrialPrice(f, h)
@@ -187,6 +188,39 @@ extension SharedFixtureTests {
         // that block so a reader of the delegate call cannot race ahead of the route.
         await MainActor.run {}
         return true
+    }
+
+    // MARK: - SPEC-557 §7.3: the purchase-setup report on session_start
+
+    final class NoopPurchaseController: AppDNAPurchaseController {
+        func purchase(productId: String, context: AppDNAPurchaseContext) async -> AppDNAPurchaseOutcome { .cancelled }
+        func restorePurchases() async -> AppDNARestoreOutcome { .restored(productIds: []) }
+    }
+
+    /// REAL: the provider set exactly as `configure` sets it, the controller through the public
+    /// `AppDNA.billing.setPurchaseController`, then a REAL `SessionManager` cold start (no recent activity).
+    @MainActor
+    private func runBillingSetupReport(_ f: Fixture, _ h: Harness) {
+        guard let provider = Self.billingProvider(from: f.action.raw["provider"]) else {
+            return XCTFail("[\(f.id)] billing_setup_report needs action.provider")
+        }
+        let defaults = UserDefaults.standard
+        let lastActiveKey = "ai.appdna.sdk.lastActiveAt"
+        let savedLastActive = defaults.object(forKey: lastActiveKey)
+        let savedCount = defaults.object(forKey: SessionManager.sessionCountKey)
+        let savedProvider = BillingSetupReport.requestedProvider
+        let savedController = PurchaseControllerRegistry.current
+        defer {
+            defaults.set(savedLastActive, forKey: lastActiveKey)
+            defaults.set(savedCount, forKey: SessionManager.sessionCountKey)
+            BillingSetupReport.requestedProvider = savedProvider
+            PurchaseControllerRegistry.current = savedController
+        }
+        BillingSetupReport.requestedProvider = provider.type
+        AppDNA.billing.setPurchaseController(f.action.raw["controller_set"]?.boolValue == true ? NoopPurchaseController() : nil)
+        defaults.removeObject(forKey: lastActiveKey)
+        let session = SessionManager(eventTracker: h.tracker, isApplicationInBackground: { false })
+        _ = session
     }
 
     // MARK: - SPEC-557: a host purchase controller

@@ -169,3 +169,23 @@ enum ControllerStoreFactsReader {
         return ids
     }
 }
+
+/// SPEC-557 §7.3 — what the SDK says about its purchase setup, on `sdk_initialized` and every `session_start`:
+/// the configured `billingProvider` wire name and whether a purchase controller is set. The console compares it with
+/// "Purchases handled by" and warns on a mismatch (e.g. RevenueCat chosen, no controller installed).
+enum BillingSetupReport {
+    private static let lock = NSLock()
+    private static var _requestedProvider: String?
+
+    /// Set by `configure` from `AppDNAOptions.billingProvider` (before the first session starts).
+    static var requestedProvider: String? {
+        get { lock.lock(); defer { lock.unlock() }; return _requestedProvider }
+        set { lock.lock(); _requestedProvider = newValue; lock.unlock() }
+    }
+
+    /// The properties both events carry. Nil before `configure` (nothing to report).
+    static func properties(controllerSet: Bool = PurchaseControllerRegistry.current != nil) -> [String: Any]? {
+        guard let provider = requestedProvider else { return nil }
+        return ["billing_provider": provider, "purchase_controller": controllerSet]
+    }
+}
