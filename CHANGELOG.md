@@ -24,6 +24,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   verification, as Android does, so the subscription is attributed to the paywall.
 
 ### Added
+- **Survey info text, selection limits and a header bar** (#2557). A question of `type: "info"` draws static content (heading, paragraph, optional icon or image) that takes no answer and can share a screen with questions; `choice_config.max_selections` caps a `multi_choice` and draws an `n/max` counter (with an optional `selection_caption`) beside the CTA; `appearance.header_title` / `header_back` draw a header bar (Back, title, ✕). See [Surveys](https://docs.appdna.ai/sdks/ios/surveys#info-text-selection-limits-and-a-header-bar).
 - **A comparison table content block** (`comparison_table`) for onboarding steps and in-app messages, drawn by the
   paywall's comparison table from the same keys. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#comparison-table-block).
 - **A paywall FAQ section** (`faq`): questions that expand to their answers on a tap, the first optionally open,

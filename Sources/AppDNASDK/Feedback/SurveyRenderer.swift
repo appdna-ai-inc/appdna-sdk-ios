@@ -338,6 +338,10 @@ struct SurveyContainerView: View {
                             .foregroundColor(textColor)
                     }
                 } else if !showIntro || theme?.intro_lottie_url == nil {
+                    // #2557 — the optional header bar: Back, the title, ✕.
+                    if let headerTitle = config.appearance?.headerTitle {
+                        surveyHeader(headerTitle)
+                    }
                     // Progress indicator
                     if (config.appearance?.show_progress ?? false) && !visibleQuestions.isEmpty {
                         // a 4pt track in the survey's own ink blended into its background, the fill in the accent.
@@ -387,7 +391,12 @@ struct SurveyContainerView: View {
                     // Navigation: the full-width primary CTA, Back beside it once past the first question, and a
                     // quiet "Not now" text link under it when dismissal is allowed.
                     HStack(spacing: 12) {
-                        if pageRange.lowerBound > 0 {
+                        // #2557 — the selection counter beside the CTA ("Choose up to 3  2/3").
+                        if let limited = pageQuestions.first(where: { $0.type == "multi_choice" && $0.maxSelections != nil }),
+                           let max = limited.maxSelections {
+                            selectionCounter(limited, max: max)
+                        }
+                        if pageRange.lowerBound > 0 && !headerDrawsBack {
                             Button("Back") {
                                 // To the first question of the previous screen.
                                 currentQuestionIndex = SurveyPages.start(visibleQuestions, containing: pageRange.lowerBound - 1)
@@ -414,8 +423,8 @@ struct SurveyContainerView: View {
                         }
                     }
 
-                    // Dismiss link
-                    if config.appearance?.dismiss_allowed ?? true {
+                    // Dismiss link (the header's ✕ replaces it when there is a header)
+                    if (config.appearance?.dismiss_allowed ?? true) && config.appearance?.headerTitle == nil {
                         Button("Not now") {
                             let answered = answers.count
                             dismiss()
@@ -466,6 +475,68 @@ struct SurveyContainerView: View {
         }
     }
 
+    // MARK: - Header bar and selection counter (#2557)
+
+    /// The header draws Back (so the navigation row does not).
+    private var headerDrawsBack: Bool {
+        config.appearance?.headerTitle != nil && (config.appearance?.header_back ?? true)
+    }
+
+    private func surveyHeader(_ title: String) -> some View {
+        ZStack {
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(textColor)
+                .lineLimit(1)
+                .padding(.horizontal, 48)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("survey.header.title")
+            HStack {
+                if headerDrawsBack && pageRange.lowerBound > 0 {
+                    Button {
+                        currentQuestionIndex = SurveyPages.start(visibleQuestions, containing: pageRange.lowerBound - 1)
+                    } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
+                    }
+                    .foregroundColor(textColor)
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("survey.header.back")
+                }
+                Spacer()
+                if config.appearance?.dismiss_allowed ?? true {
+                    Button {
+                        let answered = answers.count
+                        dismiss()
+                        completion(.dismissed(answeredCount: answered))
+                    } label: {
+                        Image(systemName: "xmark").font(.system(size: 16, weight: .semibold))
+                    }
+                    .foregroundColor(textColor)
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("survey.header.close")
+                }
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func selectionCounter(_ question: SurveyQuestion, max: Int) -> some View {
+        let n = (answers[question.id ?? ""]?.answer as? [String])?.count ?? 0
+        let caption = question.choice_config?.selection_caption?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return HStack(spacing: 6) {
+            if let caption, !caption.isEmpty {
+                Text(caption).font(.system(size: 13)).foregroundColor(tokens.ink2Color).lineLimit(2)
+            }
+            Text("\(n)/\(max)")
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .foregroundColor(n >= max ? accentColor : textColor)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("survey.selection.counter")
+    }
+
     // MARK: - Question routing
 
     @ViewBuilder
@@ -504,6 +575,9 @@ struct SurveyContainerView: View {
          question may carry either. A type this switch does not name falls to `default:` and draws
          NOTHING, which is exactly how a likert question reached a respondent as empty space.
         */
+        case "info":
+            // #2557 — static content on the screen: no answer.
+            SurveyInfoItemView(question: q)
         case "likert", "scale":
             LikertQuestionView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor)
         default:
@@ -563,6 +637,10 @@ struct SurveyContainerView: View {
             subtitle: question.subtitle.map { e.interpolate($0, context: ctx) },
             // #2434 — passed explicitly for the same reason: chips / grid would otherwise draw as rows.
             display_style: question.choice_config?.display_style,
+            // #2557 — the selection limit, its caption and an info item's icon ride on the copy too.
+            max_selections: question.choice_config?.max_selections,
+            selection_caption: question.choice_config?.selection_caption.map { e.interpolate($0, context: ctx) },
+            icon: question.icon,
             // and the page, for the same reason (questionView only draws; grouping reads the decoded question).
             page: question.page
         )
@@ -573,7 +651,8 @@ struct SurveyContainerView: View {
     /// Every required question on the screen is answered.
     private var canAdvance: Bool {
         guard currentQuestionIndex < visibleQuestions.count else { return false }
-        return pageQuestions.allSatisfy { q in !(q.required ?? false) || answers[q.id ?? ""] != nil }
+        // #2557 — an info item is never required and never answered.
+        return pageQuestions.allSatisfy { q in q.isInfo || !(q.required ?? false) || answers[q.id ?? ""] != nil }
     }
 
     /// The questions on screen, left forward (Next / Submit): each typed answer is tracked now, once.
