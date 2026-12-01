@@ -148,6 +148,12 @@ struct MeasurementConfig {
     let majorTickInterval: Int
     let valueFontSize: Double
     let unitFontSize: Double
+    /// flows10 (DEFECTS calai-09) — the ruler's numbers under its major ticks: drawn unless
+    /// `field_config.ruler_labels` is `false` (absent = today's look). `measurementRulerLabels`,
+    /// fixture `dto_parsing/measurement_ruler_labels`.
+    var rulerLabels: Bool = true
+    /// flows10 — `field_config.unit_toggle_style: "pill"`: a small hugging pill; anything else = today's segmented bar.
+    var unitTogglePill: Bool = false
 }
 
 /// Coerce a JSON-decoded value (Int/Double/String) to Double. `field_config`
@@ -253,9 +259,17 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
         toggleActiveColorHex: cfg["toggle_active_color"]?.value as? String,
         majorTickInterval: major,
         valueFontSize: vfs,
-        unitFontSize: ufs
+        unitFontSize: ufs,
+        rulerLabels: measurementRulerLabels(cfg.mapValues { $0.value }),
+        unitTogglePill: measurementUnitTogglePill(cfg.mapValues { $0.value })
     )
 }
+
+/// `field_config.ruler_labels`: only a real `false` hides the ruler's numbers (absent = drawn, today's look).
+func measurementRulerLabels(_ cfg: [String: Any]?) -> Bool { (cfg?["ruler_labels"] as? Bool) != false }
+
+/// `field_config.unit_toggle_style`: only `"pill"` draws the hugging pill; anything else is the segmented bar.
+func measurementUnitTogglePill(_ cfg: [String: Any]?) -> Bool { (cfg?["unit_toggle_style"] as? String) == "pill" }
 
 // MARK: Palette — every colour the measurement picker draws, one key each
 
@@ -443,26 +457,52 @@ struct MeasurementWheelBlockView: View {
 
     // MARK: Unit toggle
 
+    /// The unit toggle: today's segmented bar, or with `unit_toggle_style: "pill"` a small pill that hugs its labels,
+    /// the active unit a filled capsule inside it (the console's look, DEFECTS calai-09). Android `MeasurementWheel` is
+    /// the same.
+    @ViewBuilder
     private var unitToggle: some View {
-        HStack(spacing: 0) {
-            ForEach(config.units.indices, id: \.self) { i in
-                let selected = i == unitIndex
-                Button {
-                    selectUnit(i)
-                } label: {
-                    Text(config.units[i].label)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color(hex: selected ? palette.toggleActiveText : palette.toggleText))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(selected ? toggleColor : Color.clear)
+        if config.unitTogglePill {
+            HStack(spacing: 0) {
+                ForEach(config.units.indices, id: \.self) { i in
+                    let selected = i == unitIndex
+                    Button {
+                        selectUnit(i)
+                    } label: {
+                        Text(config.units[i].label)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Color(hex: selected ? palette.toggleActiveText : palette.toggleText))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(selected ? toggleColor : Color.clear))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
+            .padding(2)
+            .background(Capsule().fill(trackColor))
+            .accessibilityIdentifier("measurement.unit_toggle")
+        } else {
+            HStack(spacing: 0) {
+                ForEach(config.units.indices, id: \.self) { i in
+                    let selected = i == unitIndex
+                    Button {
+                        selectUnit(i)
+                    } label: {
+                        Text(config.units[i].label)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color(hex: selected ? palette.toggleActiveText : palette.toggleText))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(selected ? toggleColor : Color.clear)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .background(trackColor)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .frame(maxWidth: 220)
         }
-        .background(trackColor)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .frame(maxWidth: 220)
     }
 
     // MARK: Style visuals
@@ -532,7 +572,7 @@ struct MeasurementWheelBlockView: View {
             Rectangle()
                 .fill(i == sel ? accentColor : tickColor)
                 .frame(width: 2, height: isMajor ? 32 : 18)
-            if isMajor {
+            if isMajor && config.rulerLabels {
                 Text(formattedDisplay(vals[i]))
                     .font(.system(size: 10))
                     .foregroundColor(tickColor)

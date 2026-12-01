@@ -37,8 +37,16 @@ enum LoadingPercent {
     }
 
     /// The message's weight, 100–900, default 400.
+    /// Weight words a flow may carry instead of a number (the console schema's FONT_WEIGHT_WORDS).
+    static let weightWords: [String: Double] = [
+        "thin": 100, "extralight": 200, "light": 300, "regular": 400, "normal": 400, "medium": 500,
+        "semibold": 600, "bold": 700, "extrabold": 800, "heavy": 800, "black": 900,
+    ]
+
     static func messageWeight(_ fc: [String: Any]?) -> Int {
-        guard let n = number(fc?["loading_text_weight"]) else { return 400 }
+        let raw = fc?["loading_text_weight"]
+        let word = (raw as? String).flatMap { weightWords[$0.trimmingCharacters(in: .whitespaces).lowercased()] }
+        guard let n = word ?? number(raw) else { return 400 }
         return Int(min(900, max(100, (n / 100).rounded() * 100)))
     }
 

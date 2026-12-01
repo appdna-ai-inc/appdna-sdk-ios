@@ -41,6 +41,8 @@ public struct BackgroundStyleConfig: Codable {
     public let lottie_url: String?   // Lottie animation URL for fullscreen bg
     public let rive_url: String?     // Rive animation URL for fullscreen bg
     public let animation_loop: Bool? // Loop animation (default true)
+    /// flows10 #2600 — a gradient scrim over an image background, above `overlay` (`OverlayGradientScrim`).
+    public var overlay_gradient: AnyCodable? = nil
 }
 
 public struct GradientConfig: Codable {
@@ -658,6 +660,8 @@ enum StyleEngine {
                         Color(hex: overlay)
                     }
                 }
+                // flows10 #2600 — a gradient scrim (keeps white text readable, or fades the photo into a colour).
+                OverlayGradientScrim(raw: bg?.overlay_gradient?.value)
             }
         case "lottie":
             // Full-screen Lottie animation background (item #1)
@@ -690,6 +694,7 @@ enum StyleEngine {
                         Color(hex: overlay)
                     }
                 }
+                OverlayGradientScrim(raw: bg?.overlay_gradient?.value)
             }
         case "rive":
             // Full-screen Rive animation background (item #1)
@@ -723,6 +728,7 @@ enum StyleEngine {
                         Color(hex: overlay)
                     }
                 }
+                OverlayGradientScrim(raw: bg?.overlay_gradient?.value)
             }
         default:
             Color.clear
