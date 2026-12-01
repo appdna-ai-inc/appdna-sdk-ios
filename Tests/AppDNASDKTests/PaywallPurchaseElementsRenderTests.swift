@@ -147,4 +147,95 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         XCTAssertEqual(String(a.characters), "See the Terms and 5 * 3")
         XCTAssertTrue(a.runs.contains { $0.link?.absoluteString == "terms" })
     }
+
+    // MARK: - round 2: restore placement, footer row, trailing price
+
+    private final class Restores { var count = 0 }
+
+    private func paywall2(plans extra: String, cta: String, dismiss: String = "") throws -> (HostedStep, Restores) {
+        let json = """
+        { "id": "pw_r2", \(dismiss) "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "zone": "bottom", "config": { \(extra) "plans": [
+              { "id": "w", "product_id": "app.synthetic.week", "label": "Weekly", "price_display": "$6.98", "period": "per week",
+                "use_store_price": false, "is_default": false, "features": ["Voice calls"] },
+              { "id": "y", "product_id": "app.synthetic.year", "label": "Annually", "price_display": "$0.60", "period": "per week",
+                "use_store_price": false, "is_default": true, "badge": "15% DISCOUNT APPLIED", "features": ["Voice calls", "Daily gems"] } ] } },
+            { "id": "c", "type": "cta", "config": { \(cta) } } ] },
+          "cta": { "text": "Start trial", "style": { "bg_color": "#111111", "text_color": "#FFFFFF" } } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let restores = Restores()
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: { restores.count += 1 },
+                                           onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        h.spin(0.8)
+        _ = h.wait(HostedStep.lookupTimeout) { self.shown(h, "Start trial") }
+        return (h, restores)
+    }
+
+    func testRestoreAtTheTopRightIsDrawnOnceAndRestores() throws {
+        let (h, restores) = try paywall2(plans: "", cta: #""show_restore": true, "restore_text": "Restore", "restore_position": "top_right""#,
+                                         dismiss: #""dismiss": { "allowed": true, "position": "top_right" },"#)
+        defer { h.close() }
+        _ = h.wait(3) { self.shown(h, "Restore") }
+        XCTAssertEqual(h.labels().filter { $0 == "Restore" }.count, 1, "one Restore, in the corner: \(h.labels())")
+        press(h) { $0 == "Restore" }
+        _ = h.wait(2) { restores.count > 0 }
+        XCTAssertEqual(restores.count, 1)
+    }
+
+    func testTheFooterRowHoldsTheNoteAndRestore() throws {
+        let (h, restores) = try paywall2(plans: "", cta: #""show_restore": true, "restore_text": "Restore purchase", "restore_position": "footer_row", "footer_note_text": "Pay with a health account", "footer_note_icon": "check-circle""#)
+        defer { h.close() }
+        XCTAssertTrue(shown(h, "Pay with a health account"), "\(h.labels())")
+        press(h) { $0 == "Restore purchase" }
+        _ = h.wait(2) { restores.count > 0 }
+        XCTAssertEqual(restores.count, 1)
+    }
+
+    func testATrailingStackedPriceDrawsItsPeriodAndControlInlineDoesToo() throws {
+        let (h, _) = try paywall2(plans: #""price_layout": "trailing_stacked", "plan_display_style": "grouped_list","#, cta: #""cta_action": "purchase""#)
+        defer { h.close() }
+        XCTAssertTrue(shown(h, "per week"), "\(h.labels())")
+        XCTAssertTrue(PaywallPurchaseElements.isTrailingStackedPrice("trailing-stacked"))
+        XCTAssertFalse(PaywallPurchaseElements.isTrailingStackedPrice("headline_stacked"))
+    }
+
+    func testABottomBannerIsAPositionAndPlanBoundRowsFollowThePlan() {
+        XCTAssertEqual(PaywallPlanBadge.cardPosition("bottom-banner"), "bottom_banner")
+        let rows = PaywallPurchaseElements.planFeatureRows(features: ["Voice calls", "Daily gems"], items: nil, filter: "excluded", planFeatures: ["voice calls "])
+        XCTAssertEqual(rows.features, [])
+        XCTAssertEqual(rows.items?.map { $0.displayText ?? "" }, ["Daily gems"])
+        XCTAssertEqual(rows.items?.first?.included, false)
+        let control = PaywallPurchaseElements.planFeatureRows(features: ["A"], items: nil, filter: nil, planFeatures: ["B"])
+        XCTAssertEqual(control.features, ["A"])
+    }
+
+    // MARK: - judging defects: header alignment, one text_link dismiss
+
+    func testALeftHeaderTitleIsABlockAtTheLeftEdgeAndCentreIsUnchanged() {
+        XCTAssertEqual(PaywallBlockAlignment.edge("left"), .leading)
+        XCTAssertEqual(PaywallBlockAlignment.edge("Right"), .trailing)
+        XCTAssertNil(PaywallBlockAlignment.edge("center"))
+        XCTAssertNil(PaywallBlockAlignment.edge(nil))
+    }
+
+    func testTheTextLinkDismissIsDrawnOnceUnderTheCTA() throws {
+        let withExtra = try JSONDecoder().decode(PaywallConfig.self, from: Data("""
+        { "id": "p", "dismiss": { "allowed": true, "style": "text_link" }, "layout": { "type": "stack", "sections": [
+          { "id": "c", "type": "cta", "config": { "extra_buttons": [ { "text": "NO THANKS", "action": "dismiss", "style": "text" } ] } } ] } }
+        """.utf8))
+        XCTAssertFalse(PaywallPurchaseElements.drawsTextLinkDismiss(style: withExtra.dismiss?.style, config: withExtra))
+        let alone = try JSONDecoder().decode(PaywallConfig.self, from: Data("""
+        { "id": "p", "dismiss": { "allowed": true, "style": "text_link", "text": "No thanks" }, "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+          { "id": "c", "type": "cta", "config": {} } ] }, "cta": { "text": "Start trial" } }
+        """.utf8))
+        XCTAssertTrue(PaywallPurchaseElements.drawsTextLinkDismiss(style: alone.dismiss?.style, config: alone))
+        let h = HostedStep(PaywallRenderer(config: alone, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        defer { h.close() }
+        h.spin(0.8)
+        _ = h.wait(HostedStep.lookupTimeout) { self.shown(h, "No thanks") }
+        XCTAssertEqual(h.labels().filter { $0 == "No thanks" }.count, 1, "\(h.labels())")
+    }
 }

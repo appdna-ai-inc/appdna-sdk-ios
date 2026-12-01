@@ -736,6 +736,17 @@ extension SharedFixtureTests {
             }
             let d = section.data
             let E = PaywallPurchaseElements.self
+            if type == "cta_restore" {
+                return "\(E.restorePlacement(d))|\(E.hasFooterRow(d))|\(E.footerNoteText(d) ?? "")"
+            }
+            if type == "plans" {
+                return "\(PaywallPlanBadge.cardPosition(d?.badgePosition))|\(E.isTrailingStackedPrice(d?.priceLayout))"
+            }
+            if type == "features" {
+                let named = o["plan_features"]?.foundation as? [String]
+                let rows = E.planFeatureRows(features: d?.features ?? [], items: d?.items, filter: d?.planFilter, planFeatures: named)
+                return (rows.items ?? []).map { "\($0.displayText ?? ""):\($0.included == false ? "out" : "in")" }.joined(separator: ",")
+            }
             if type == "cta" {
                 let consent = E.consentText(d)
                 let enabled = E.ctaEnabled(isPurchasing: false, hasPlan: true, consentRequired: consent != nil,

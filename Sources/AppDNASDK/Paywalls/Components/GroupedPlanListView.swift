@@ -71,11 +71,19 @@ struct GroupedPlanListView: View {
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
+                    if PaywallPurchaseElements.isTrailingStackedPrice(cardStyle.priceLayout) {
+                        // `price_layout: trailing_stacked`: the period on its own line under the price.
+                        Text(loc("plan.\(index).price", plan.displayPrice)).font(.body.weight(.bold)).foregroundColor(ink)
+                        if let period = plan.displayPeriod {
+                            Text(loc("plan.\(index).period", period)).font(.caption).foregroundColor(ink.opacity(0.65))
+                        }
+                    } else {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text(loc("plan.\(index).price", plan.displayPrice)).font(.body.weight(.bold)).foregroundColor(ink)
                         if let period = plan.displayPeriod {
                             Text(period).font(.caption).foregroundColor(ink.opacity(0.65))
                         }
+                    }
                     }
                     if let line = PlanPack.perUnitLine(plan.perUnitPrice, format: plan.per_unit_format) {
                         Text(line).font(.caption).foregroundColor(ink.opacity(0.65))

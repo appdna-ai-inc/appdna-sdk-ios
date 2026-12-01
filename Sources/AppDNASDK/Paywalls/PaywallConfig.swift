@@ -615,6 +615,15 @@ struct PaywallSectionData: Codable {
     let consentTextColor: String?
     let consentLinkColor: String?
     let consentFontSize: CGFloat?
+    /// The row under the CTA: a note chip on the left ("Pay with qualifying FSA/HSA"), Restore on the right with
+    /// `restore_position: footer_row`.
+    /// A features section bound to the SELECTED plan's `features`: `included` shows the rows it names, `excluded` the
+    /// rows it lacks (drawn as excluded). Absent shows every row as authored.
+    let planFilter: String?
+    let footerNoteText: String?
+    let footerNoteIcon: String?
+    let footerNoteBgColor: String?
+    let footerNoteTextColor: String?
     /// A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections).
     let ctaSubtitle: String?
     let ctaSubtitleColor: String?
@@ -853,6 +862,11 @@ struct PaywallSectionData: Codable {
         case consentTextColor = "consent_text_color"
         case consentLinkColor = "consent_link_color"
         case consentFontSize = "consent_font_size"
+        case planFilter = "plan_filter"
+        case footerNoteText = "footer_note_text"
+        case footerNoteIcon = "footer_note_icon"
+        case footerNoteBgColor = "footer_note_bg_color"
+        case footerNoteTextColor = "footer_note_text_color"
         case ctaSubtitle = "cta_subtitle"
         case ctaSubtitleColor = "cta_subtitle_color"
         case ctaSubtitleFontSize = "cta_subtitle_font_size"
@@ -1414,7 +1428,7 @@ struct PaywallGenericItem: Codable {
     let description: String?   // icon_grid
     let text: String?          // features
     let image_url: String?     // features
-    let included: Bool?        // features (false = excluded)
+    var included: Bool?        // features (false = excluded); `var` so a plan-bound list can mark an item excluded
     let emoji: String?         // features
     let color: String?         // timeline item color
     let icon_color: String?    // timeline `icon_disc`: the glyph's colour (default white)
