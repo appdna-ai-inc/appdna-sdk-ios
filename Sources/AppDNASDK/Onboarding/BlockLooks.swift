@@ -263,3 +263,118 @@ enum OptionRowLook {
         return Resolved(trailingFlushImage: flush, flushImageWidth: width, chevron: (fc?["option_accessory"] as? String) == "chevron")
     }
 }
+
+// MARK: - Round 2 (flows10)
+
+/**
+ How a stacked select option shows that it is selected (#2599, #2601).
+
+ - `selection_indicator`: `radio` (default), `border`, `both`, `none`, or `check` — no indicator on unselected rows
+   and a trailing check mark (✓) on the selected one, in the check-mark colour.
+ - `radio_shape`: `square` / `rounded` draws the indicator as a checkbox (a square or rounded-square box, outlined in
+   `radio_border_color`, default `#374151`; filled in the check-mark colour with a white ✓ when selected) instead of
+   a circle. `circle` or absent: the indicator as it was.
+ */
+enum OptionIndicatorLook {
+    struct Resolved: Equatable {
+        let indicator: String
+        let box: Bool
+        let boxRadius: Double
+        let boxBorder: String
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        let raw = fc?["selection_indicator"] as? String ?? "radio"
+        let indicator = ["radio", "border", "both", "none", "check"].contains(raw) ? raw : "radio"
+        let shape = fc?["radio_shape"] as? String
+        return Resolved(
+            indicator: indicator,
+            box: shape == "square" || shape == "rounded",
+            boxRadius: shape == "rounded" ? 6 : 0,
+            boxBorder: BlockLooks.string(fc?["radio_border_color"]) ?? "#374151"
+        )
+    }
+}
+
+/**
+ An option's icon from an icon library (`option.icon_ref`, `{ library, name, color? }`), drawn as a monochrome glyph
+ in its own colour or the option's title colour, `option_icon_size` points (default 20, 12–48), optionally centred in
+ a tinted disc (`option_icon_disc_color`; the disc is the icon size + 16). No `icon_ref`: the `icon` emoji as before.
+ */
+enum OptionIconLook {
+    struct Resolved: Equatable {
+        let library: String
+        let name: String
+        let color: String?
+        let size: Double
+        let disc: String?
+    }
+
+    static func resolve(_ ref: IconReference?, _ fc: [String: Any]?) -> Resolved? {
+        guard let ref, let library = ref.library, ButtonIconLook.libraries.contains(library),
+              let name = ref.name, !name.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let size = BlockLooks.number(fc?["option_icon_size"]).map { BlockLooks.clamp($0, 12, 48) } ?? 20
+        return Resolved(library: library, name: name, color: BlockLooks.string(ref.color), size: size,
+                        disc: BlockLooks.string(fc?["option_icon_disc_color"]))
+    }
+}
+
+/// Whether a speech bubble's copy carries inline runs — a `[word](color:HEX)` colour run or a `**bold**` run — and so is
+/// drawn through the markdown parser. Copy with neither draws exactly as before.
+enum BubbleRuns {
+    static func has(_ text: String) -> Bool {
+        HeadingColorRuns.has(text) || text.range(of: #"\*\*[^*\n]+\*\*"#, options: .regularExpression) != nil
+    }
+}
+
+/**
+ A button that stores an answer (#2605): `field_config.answer_field` + `answer_value`. A tap writes the value into the
+ step's answers under that field (as if a field of that id had been filled), then runs the button's action, so a
+ Yes / No pair can store `yes` / `no` and next-step rules can route on it. Either key missing or blank: nil, and the
+ button does what it always did.
+ */
+enum ButtonAnswer {
+    static func resolve(_ fc: [String: Any]?) -> (field: String, value: String)? {
+        guard let field = BlockLooks.string(fc?["answer_field"])?.trimmingCharacters(in: .whitespaces),
+              let value = BlockLooks.string(fc?["answer_value"]) else { return nil }
+        return (field, value)
+    }
+}
+
+/// `field_config.text_transform` on a text input: `uppercase` / `lowercase` applied to what the user types (the stored
+/// answer and what the field shows). Anything else: the text as typed.
+enum InputTextTransform {
+    static func apply(_ text: String, _ mode: Any?) -> String {
+        switch mode as? String {
+        case "uppercase": return text.uppercased()
+        case "lowercase": return text.lowercased()
+        default: return text
+        }
+    }
+}
+
+/// Whether an option badge is drawn as a tab flush with the card's top-trailing corner (`badge.position: "corner_tab"`,
+/// #2602): no offset, the card's corner radius on its top-trailing corner, 8 on its bottom-leading one, square elsewhere.
+enum OptionBadgeLook {
+    static func isCornerTab(_ position: String?) -> Bool { position == "corner_tab" }
+}
+
+/// A rectangle with its own radius per corner (iOS 16 has no `UnevenRoundedRectangle`).
+struct CornerTabShape: Shape {
+    let topTrailing: CGFloat
+    let bottomLeading: CGFloat
+
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let tt = min(topTrailing, r.width / 2, r.height / 2)
+        let bl = min(bottomLeading, r.width / 2, r.height / 2)
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX - tt, y: r.minY))
+        p.addArc(center: CGPoint(x: r.maxX - tt, y: r.minY + tt), radius: tt, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX + bl, y: r.maxY))
+        p.addArc(center: CGPoint(x: r.minX + bl, y: r.maxY - bl), radius: bl, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
+        p.closeSubpath()
+        return p
+    }
+}
