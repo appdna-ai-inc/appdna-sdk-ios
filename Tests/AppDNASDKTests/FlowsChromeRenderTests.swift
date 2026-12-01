@@ -191,14 +191,14 @@ final class FlowsChromeRenderTests: XCTestCase {
     }
 
     private func bandFlow(_ band: String) -> String {
-        #"{"id":"f","name":"f","version":1,"settings":{"show_progress":true,"progress_style":"continuous_bar","allow_back":false,"dismiss_allowed":false},"steps":[{"id":"s","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"#"# + band + #""content_blocks":[{"id":"h","type":"heading","text":"Band probe"}]}}]}"#
+        ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":true,"progress_style":"continuous_bar","allow_back":false,"dismiss_allowed":false},"steps":[{"id":"s","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"##"# + band + #""content_blocks":[{"id":"h","type":"heading","text":"Band probe"}]}}]}"#
     }
 
     /// The band runs from the screen's top edge: a pixel inside the 59 pt status bar is the band's colour, and so is
     /// one inside the progress row. THE CONTROL: with no band the status bar shows the step's white.
     func testTheHeaderBandFillsBehindTheStatusBar() throws {
         let red = { (p: (UInt8, UInt8, UInt8)) in p.0 > 200 && p.1 < 60 && p.2 < 60 }
-        let withBand = bandFlow(#""header_band":{"color":"#FF0000","bottom_padding":16},"#)
+        let withBand = bandFlow(##""header_band":{"color":"#FF0000","bottom_padding":16},"##)
         XCTAssertTrue(red(try phonePixel(withBand, x: 200, y: 20)), "the status-bar strip must be the band's colour")
         XCTAssertTrue(red(try phonePixel(withBand, x: 6, y: PhoneFrameHost.insets.top.toInt + 10)), "the chrome rows sit on the band")
         XCTAssertFalse(red(try phonePixel(bandFlow(""), x: 200, y: 20)), "control: no band, no red")
@@ -210,7 +210,7 @@ final class FlowsChromeRenderTests: XCTestCase {
     /// pixels of the inactive colour. THE CONTROL: without the key they are `dot_size` squares.
     func testInactiveDotsDrawTheirAuthoredWidth() throws {
         func indicator(_ extra: String) throws -> some View {
-            let blocks = try JSONDecoder().decode([ContentBlock].self, from: Data((#"[{"id":"d","type":"page_indicator","dot_count":3,"active_index":0,"dot_shape":"rectangle","dot_size":4,"dot_spacing":6,"active_dot_width":24,"active_color":"#000000","inactive_color":"#FF0000""# + extra + "}]").utf8))
+            let blocks = try JSONDecoder().decode([ContentBlock].self, from: Data((##"[{"id":"d","type":"page_indicator","dot_count":3,"active_index":0,"dot_shape":"rectangle","dot_size":4,"dot_spacing":6,"active_dot_width":24,"active_color":"#000000","inactive_color":"#FF0000""## + extra + "}]").utf8))
             return ContentBlockRendererView(blocks: blocks, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
                 .padding(16).frame(width: 300, height: 60).background(Color.white)
                 .environment(\.googleAttributionBackdrop, .plain(hex: "#FFFFFF"))
@@ -247,7 +247,7 @@ final class FlowsChromeRenderTests: XCTestCase {
     }
 
     private func firstStepFlow(showOnFirst: Bool) -> String {
-        #"{"id":"f","name":"f","version":1,"settings":{"show_progress":false,"allow_back":true,"dismiss_allowed":false,"back_button_style":{"icon":"‹","icon_color":"#FFFFFF","background_color":"#FF0000","background_size":34,"show_on_first":"# + (showOnFirst ? "true" : "false") + #"},"nav_title":{"text":"Title probe"}},"steps":[{"id":"a","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"content_blocks":[{"id":"h","type":"heading","text":"First"}]}},{"id":"b","type":"custom","layout":{"content_blocks":[{"id":"h2","type":"heading","text":"Second"}]}}]}"#
+        ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":false,"allow_back":true,"dismiss_allowed":false,"back_button_style":{"icon":"‹","icon_color":"#FFFFFF","background_color":"#FF0000","background_size":34,"show_on_first":"## + (showOnFirst ? "true" : "false") + ##"},"nav_title":{"text":"Title probe"}},"steps":[{"id":"a","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"content_blocks":[{"id":"h","type":"heading","text":"First"}]}},{"id":"b","type":"custom","layout":{"content_blocks":[{"id":"h2","type":"heading","text":"Second"}]}}]}"##
     }
 
     /// `show_on_first` draws the back disc on the flow's first step, beside a nav title. THE CONTROL: without it the
