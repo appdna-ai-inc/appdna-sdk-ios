@@ -26,6 +26,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   hero, title, body and content blocks, and keeps its buttons pinned and tappable at the foot. It used to grow past
   the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
   [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages#long-content).
+- A button gated on an Agreement that holds several consents (`cta_dependencies` with `all_selected`, `answered` or
+  `min_selected`) now turns active as its consents are ticked. Each consent is stored under `<field_id>.<consent_id>`, and
+  the gate read `field_id` alone, so the button stayed inactive with every box ticked and the step could not be passed.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
   settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
 - A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;
