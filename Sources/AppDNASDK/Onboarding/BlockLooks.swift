@@ -439,3 +439,25 @@ enum ButtonLabelFont {
         return FontResolver.font(family: r.family, size: r.size, weight: r.weight)
     }
 }
+
+/**
+ A speech bubble's copy with its inline runs. A `**bold**` run is given the bubble's own font at bold weight as an
+ explicit run font: the bubble's font is set with a weight, and a weighted font on the Text beats the markdown's
+ bold intent, so the run drew regular.
+ */
+enum SpeechBubbleRuns {
+    @available(iOS 15.0, *)
+    static func attributed(_ text: String, linkColor: Color, boldFont: Font) -> AttributedString {
+        var attr = MarkdownText.attributed(text, linkColor: linkColor, textColor: nil, underlineMarkers: false)
+        for run in attr.runs where run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
+            attr[run.range].font = boldFont
+        }
+        return attr
+    }
+
+    /// Whether a run of the attributed copy is drawn bold (tests read it back).
+    @available(iOS 15.0, *)
+    static func boldRanges(_ attr: AttributedString) -> [String] {
+        attr.runs.filter { $0.font != nil }.map { String(attr[$0.range].characters) }
+    }
+}
