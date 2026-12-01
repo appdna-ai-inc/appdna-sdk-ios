@@ -7,6 +7,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;
+  it stayed where the finger had dragged it, half off the screen, neither closed nor open. A swipe down that ends
+  normally still closes it.
+- A named icon (a feature row's `icon: "sparkles"`, any `IconView` without a colour of its own) takes the colour its
+  container sets, as on Android. It drew in the system's default ink, so a paywall's feature icons came out black on a
+  dark page instead of in `icon_color` (else the brand accent).
 - A paywall whose plans are pinned to the bottom zone (`zone: "bottom"`) no longer hides the body behind them. The
   pinned group's height was measured ~60 pt short on a phone with a status bar, so it stayed pinned past the cap and
   the feature rows above it sat under the plan cards. It is now measured as Android measures it. When the group is too
