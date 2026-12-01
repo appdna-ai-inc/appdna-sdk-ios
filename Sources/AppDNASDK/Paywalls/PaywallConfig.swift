@@ -1385,6 +1385,24 @@ struct PaywallTableColumn: Codable {
     let highlighted: Bool?
     /// this column's header text and check marks (a "Premium" column in the brand colour).
     let color: String?
+
+    private enum CodingKeys: String, CodingKey { case label, highlighted, color }
+
+    init(label: String?, highlighted: Bool?, color: String?) {
+        self.label = label; self.highlighted = highlighted; self.color = color
+    }
+
+    /// a bare string is a column with that label (as Android reads it); an object reads its keys.
+    init(from decoder: Decoder) throws {
+        if let single = try? decoder.singleValueContainer(), let text = try? single.decode(String.self) {
+            self.init(label: text, highlighted: nil, color: nil)
+            return
+        }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(label: try? c.decodeIfPresent(String.self, forKey: .label),
+                  highlighted: try? c.decodeIfPresent(Bool.self, forKey: .highlighted),
+                  color: try? c.decodeIfPresent(String.self, forKey: .color))
+    }
 }
 
 /// one FAQ row: a question that expands to its answer.
