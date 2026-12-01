@@ -69,7 +69,7 @@ final class SocialProofVariantsRenderTests: XCTestCase {
         return n
     }
 
-    private let awards = #"{ "sub_type": "award", "proof_items": [ { "title": "Synthetic Award", "subtitle": "Featured" }, { "title": "Second Prize", "subtitle": "2026" } ], "accent_color": "#COLOUR" }"#
+    private let awards = ##"{ "sub_type": "award", "proof_items": [ { "title": "Synthetic Award", "subtitle": "Featured" }, { "title": "Second Prize", "subtitle": "2026" } ], "accent_color": "#COLOUR" }"##
 
     func testAnAwardSectionDrawsLaurelsInTheLaurelColour() throws {
         let pink = try paywallHost(awards.replacingOccurrences(of: "#COLOUR", with: "#FF00FF"))
