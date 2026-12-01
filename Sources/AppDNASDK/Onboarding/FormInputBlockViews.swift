@@ -284,7 +284,10 @@ struct FormInputTextBlock: View {
                         .padding(.trailing, 12)
                 }
             }
-            .onChange(of: text) { newValue in
+            .onChange(of: text) { typed in
+                // `field_config.text_transform` (uppercase / lowercase) applies to what is shown and stored.
+                let newValue = InputTextTransform.apply(typed, block.field_config?["text_transform"]?.value)
+                if newValue != typed { text = newValue; return }
                 inputValues[fieldId] = newValue
                 if let config { remoteValidation?.coordinator.valueChanged(fieldId, newValue, config: config) }
             }
@@ -1780,6 +1783,8 @@ struct FormInputSelectBlock: View {
         let chunkyOption: (Bool) -> ChunkyEdge.Resolved? = { ChunkyEdge.option(chunkyCfg, selected: $0) }
         // A trailing image flush with the card, and a trailing chevron (`OptionRowLook`). Absent: the row as it was.
         let rowLook = OptionRowLook.resolve(chunkyCfg)
+        // A checkbox box instead of a circle, and a trailing ✓ on the selected row only (`OptionIndicatorLook`).
+        let indicatorLook = OptionIndicatorLook.resolve(chunkyCfg)
         let flushW = CGFloat(rowLook.flushImageWidth)
 
         // Select v2 — resolve the option font family once (falls back to the system font when
@@ -1843,7 +1848,7 @@ struct FormInputSelectBlock: View {
                     HStack(spacing: 12) {
                         // Radio on left — indicator tint uses checkmark_color when set (else fillCol).
                         if showRadio && radioOnLeft {
-                            radioIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill)
+                            optionIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill, look: indicatorLook)
                         }
                         // Image with optional overlay circle — swaps between
                         // selected/unselected variants when the option defines
@@ -1851,7 +1856,11 @@ struct FormInputSelectBlock: View {
                         if !rowLook.trailingFlushImage, let imgUrl = option.resolvedImageURL(isSelected: isSelected), let url = URL(string: imgUrl) {
                             imageWithOverlay(url: url, option: option, isSelected: isSelected, size: stackedImageSize, imageScale: optionImageScale)
                         }
-                        if let icon = option.icon, !icon.isEmpty {
+                        // An icon-library glyph (`icon_ref`, `OptionIconLook`) wins over the `icon` emoji.
+                        if let iconLook = OptionIconLook.resolve(option.icon_ref, chunkyCfg) {
+                            optionLibraryIcon(iconLook, titleColor: optTitleColor)
+                                .accessibilityIdentifier("option.\(oi).icon")
+                        } else if let icon = option.icon, !icon.isEmpty {
                             Text(icon)
                         }
                         // Leading label at the START of the row
@@ -1902,7 +1911,13 @@ struct FormInputSelectBlock: View {
                         }
                         // Radio on right — indicator tint uses checkmark_color when set (else fillCol).
                         if showRadio && !radioOnLeft {
-                            radioIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill)
+                            optionIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill, look: indicatorLook)
+                        }
+                        if indicatorLook.indicator == "check" && isSelected {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(checkmarkCol)
+                                .accessibilityIdentifier("option.\(oi).check")
                         }
                         if rowLook.chevron {
                             Image(systemName: "chevron.right")
@@ -1923,7 +1938,7 @@ struct FormInputSelectBlock: View {
                             }
                             RoundedRectangle(cornerRadius: cornerR)
                                 .fill((isSelected ? optSelectedBg : optUnselectedBg).opacity(bgOpacity))
-                            if showBorderHighlight || selectionIndicator == "radio" || selectionIndicator == "none" {
+                            if showBorderHighlight || selectionIndicator == "radio" || selectionIndicator == "none" || selectionIndicator == "check" {
                                 RoundedRectangle(cornerRadius: cornerR)
                                     .strokeBorder(
                                         isSelected ? optBorderCol : optUnselBorderCol,
@@ -1978,7 +1993,16 @@ struct FormInputSelectBlock: View {
                     // top border: vertical center on the border line (half above / half below),
                     // inset 12pt from the trailing edge — the premium "notch on the card edge" look.
                     .overlay(alignment: badgeAlignment(option.badge?.position)) {
-                        if let badge = option.badge, let bText = badge.text, !bText.isEmpty {
+                        if let badge = option.badge, let bText = badge.text, !bText.isEmpty, OptionBadgeLook.isCornerTab(badge.position) {
+                            // A tab flush with the card's top-trailing corner (#2602): the card's radius on that corner.
+                            Text(bText)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(badge.text_color.map { Color(hex: $0) } ?? .white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(CornerTabShape(topTrailing: cornerR, bottomLeading: 8).fill(badge.bg_color.map { Color(hex: $0) } ?? Color.green))
+                                .accessibilityIdentifier("option.\(oi).badge")
+                        } else if let badge = option.badge, let bText = badge.text, !bText.isEmpty {
                             Text(bText)
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(badge.text_color.map { Color(hex: $0) } ?? .white)
@@ -2047,6 +2071,49 @@ struct FormInputSelectBlock: View {
             return Text(MarkdownText.attributed(markdown, linkColor: linkColor, textColor: titleColor, underlineMarkers: false))
         }
         return Text(option.label ?? "")
+    }
+
+    /// The stacked option's indicator: a checkbox box when `radio_shape` asks for one, else the radio as it was.
+    @ViewBuilder
+    private func optionIndicator(isSelected: Bool, fillCol: Color, radioFill: String, look: OptionIndicatorLook.Resolved) -> some View {
+        if look.box {
+            ZStack {
+                RoundedRectangle(cornerRadius: CGFloat(look.boxRadius))
+                    .fill(isSelected ? fillCol : Color.clear)
+                RoundedRectangle(cornerRadius: CGFloat(look.boxRadius))
+                    .strokeBorder(isSelected ? fillCol : Color(hex: look.boxBorder), lineWidth: 2)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                }
+            }
+            .frame(width: 22, height: 22)
+        } else {
+            radioIndicator(isSelected: isSelected, fillCol: fillCol, radioFill: radioFill)
+        }
+    }
+
+    /// An option's icon-library glyph (`OptionIconLook`), in its own colour or the title's, optionally in a tinted disc.
+    @ViewBuilder
+    private func optionLibraryIcon(_ look: OptionIconLook.Resolved, titleColor: Color) -> some View {
+        // A symbol is drawn here so it can take the title's colour (`IconView` resets a nil colour); an emoji or an
+        // unmapped name goes through `IconView` as everywhere else.
+        let glyph: AnyView = {
+            if let symbol = IconMapping.symbolName(library: look.library, name: look.name) {
+                return AnyView(Image(systemName: symbol)
+                    .font(.system(size: CGFloat(look.size)))
+                    .foregroundColor(look.color.map { Color(hex: $0) } ?? titleColor))
+            }
+            return AnyView(IconView(ref: IconReference(library: look.library, name: look.name, color: look.color, size: look.size), size: CGFloat(look.size)))
+        }()
+        if let disc = look.disc {
+            glyph
+                .frame(width: CGFloat(look.size + 16), height: CGFloat(look.size + 16))
+                .background(Circle().fill(Color(hex: disc)))
+        } else {
+            glyph
+        }
     }
 
     @ViewBuilder

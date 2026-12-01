@@ -1934,6 +1934,7 @@ extension SharedFixtureTests {
                   let data = try? JSONSerialization.data(withJSONObject: [
                       "id": "look", "type": (v["block_type"] as? String) ?? "button", "field_config": fc,
                       "text": (v["text"] as? String) ?? "",
+                      "field_options": (v["field_options"] as? [[String: Any]]) ?? [],
                   ]),
                   let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
                 XCTFail("[\(f.id)] a case did not decode")
@@ -1960,7 +1961,22 @@ extension SharedFixtureTests {
                     "border_width": r.borderWidth, "border_color": r.borderColor,
                     "font_size": r.fontSize, "font_weight": r.fontWeight,
                     "color_runs": HeadingColorRuns.has(block.text ?? ""),
+                    "rich": BubbleRuns.has(block.text ?? ""),
                 ] as [String: Any]
+            case "option_indicator":
+                let r = OptionIndicatorLook.resolve(cfg)
+                return ["indicator": r.indicator, "box": r.box, "box_radius": r.boxRadius, "box_border": r.boxBorder] as [String: Any]
+            case "option_extras":
+                let option = block.field_options?.first
+                let cornerTab = OptionBadgeLook.isCornerTab(option?.badge?.position)
+                guard let r = OptionIconLook.resolve(option?.icon_ref, cfg) else { return ["icon": false, "corner_tab": cornerTab] as [String: Any] }
+                return ["icon": true, "library": r.library, "name": r.name, "color": r.color ?? "title", "size": r.size,
+                        "disc": r.disc ?? "none", "corner_tab": cornerTab] as [String: Any]
+            case "button_answer":
+                guard let r = ButtonAnswer.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "field": r.field, "value": r.value] as [String: Any]
+            case "input_text_transform":
+                return ["value": InputTextTransform.apply((v["text"] as? String) ?? "", cfg?["text_transform"])]
             case "image_bleed":
                 let r = BlockFullBleed.resolve(
                     fieldConfig: ImageBleed.blockBleedConfig(type: block.type.rawValue, cfg),

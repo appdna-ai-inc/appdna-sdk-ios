@@ -149,4 +149,20 @@ final class BlockLooksRenderTests: XCTestCase {
         NSLog("[option-row] control=\(control) chevron=\(withChevron)")
         XCTAssertGreaterThan(withChevron.maxX, control.maxX + 150, "the chevron is drawn near the card's trailing edge")
     }
+
+    // MARK: round 2 — checkbox indicator
+
+    func testASquareRadioShapeDrawsACheckboxBoxInItsOutlineColour() throws {
+        func select(_ extra: [String: Any]) -> [String: Any] {
+            var fc: [String: Any] = ["display_style": "stacked", "radio_border_color": "#FF00FF"]
+            extra.forEach { fc[$0.key] = $0.value }
+            return ["id": "s", "type": "input_select", "field_id": "kit", "field_config": fc,
+                    "field_options": [["id": "a", "label": "Alpha", "value": "a"]]]
+        }
+        XCTAssertNil(box(try pixels(render([select([:])])), magenta), "control: the circle ignores radio_border_color")
+        let square = try XCTUnwrap(box(try pixels(render([select(["radio_shape": "square"])])), magenta), "the box outline is drawn")
+        NSLog("[checkbox] \(square)")
+        XCTAssertEqual(square.width, 22, accuracy: 2)
+        XCTAssertEqual(square.height, 22, accuracy: 2)
+    }
 }
