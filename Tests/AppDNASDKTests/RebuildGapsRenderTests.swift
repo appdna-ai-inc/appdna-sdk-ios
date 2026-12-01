@@ -233,6 +233,38 @@ final class RebuildGapsRenderTests: XCTestCase {
         XCTAssertLessThan(run, 200, "the pill hugs its text: \(run)pt")
     }
 
+    /// Plans as the FIRST section with an x_button: the close control floats over the top corner, and the body
+    /// reserves room so the first plan card (its green badge pill) starts below the close button. Through the whole
+    /// renderer: the close frame from the accessibility tree (it sits outside the ScrollView), the badge as pixels.
+    func testTheCloseControlIsNotOverAFirstPlanCard() throws {
+        let json = """
+        { "id": "pw_close", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [\(plans(##""plan_display_style": "vertical_stack", "badge_position": "top-right", "badge_bg_color": "#00FF00", "badge_text_color": "#00FF00","##))] },
+          "dismiss": { "allowed": true, "style": "x_button" },
+          "cta": { "text": "Continue", "style": { "bg_color": "#111111", "text_color": "#FFFFFF" } } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        defer { h.close() }
+        h.spin(0.8)
+        _ = h.wait(HostedStep.lookupTimeout) { self.button(h, { $0.lowercased().contains("close") }) != nil }
+        let close = try XCTUnwrap(button(h, { $0.lowercased().contains("close") })?.accessibilityFrame, "no close: \(h.labels())")
+        let img = SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.6, timeout: 6)
+        let cg = try XCTUnwrap(img.cgImage)
+        let w = cg.width, hgt = cg.height
+        var buf = [UInt8](repeating: 0, count: w * hgt * 4)
+        let ctx = try XCTUnwrap(CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
+        var firstGreen: Int?
+        outer: for y in 0..<hgt { for x in 0..<w { let i = (y * w + x) * 4
+            if buf[i] < 40 && buf[i + 1] > 215 && buf[i + 2] < 40 { firstGreen = y; break outer } } }
+        let badgeTop = CGFloat(try XCTUnwrap(firstGreen, "control harness: the badge pill is seen")) * 852 / CGFloat(hgt)
+        print("[close-first] ios close=\(close) firstBadgeY=\(badgeTop)")
+        XCTAssertGreaterThanOrEqual(badgeTop, close.minY + close.height * 0.5,
+                                    "the first plan's badge (top \(badgeTop)pt) is not under the close button \(close)")
+    }
+
     private static let imageURL = "https://cdn.example.com/synthetic/rebuild-gap-red.png"
 
     private func seedRedImage() {
