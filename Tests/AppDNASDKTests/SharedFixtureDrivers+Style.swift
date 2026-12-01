@@ -71,6 +71,7 @@ extension SharedFixtureTests {
         case "resolve_heading_color_runs": runHeadingColorRuns(f, h)
         case "resolve_agreement_consents": runAgreementConsents(f, h)
         case "resolve_survey_sentiment": runSurveySentiment(f, h)
+        case "resolve_survey_thank_you": runSurveyThankYou(f, h)
         case "resolve_likert_bounds": runLikertBounds(f, h)
         case "resolve_compact_picker_height": runCompactPickerHeight(f, h)
         case "resolve_flow_background": runFlowBackground(f, h)
@@ -862,6 +863,35 @@ extension SharedFixtureTests {
         }
     }
 
+
+    // MARK: resolve_survey_thank_you
+
+    /// #2570: what a submitted survey says, and how long, through the REAL `SurveyThankYou` the survey view calls.
+    private func runSurveyThankYou(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_thank_you needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let v = c.objectValue ?? [:]
+            let sentiment: SurveySentiment
+            switch v["sentiment"]?.stringValue {
+            case "positive": sentiment = .positive
+            case "negative": sentiment = .negative
+            default: sentiment = .neutral
+            }
+            let actions = v["follow_up_actions"].flatMap { raw -> SurveyFollowUpActions? in
+                guard let data = try? JSONSerialization.data(withJSONObject: raw.foundation as Any) else { return nil }
+                return try? JSONDecoder().decode(SurveyFollowUpActions.self, from: data)
+            }
+            return SurveyThankYou.text(sentiment: sentiment, actions: actions, themeText: v["thank_you_text"]?.stringValue)
+        }
+        if let holds = f.action.raw["hold_cases"]?.arrayValue {
+            h.state["holds_ms"] = holds.map { c -> Any in
+                Int((SurveyThankYou.hold(hasAnimation: c.objectValue?["has_animation"]?.boolValue ?? false) * 1000).rounded())
+            }
+        }
+    }
 
     // MARK: resolve_survey_sentiment
 
