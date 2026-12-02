@@ -110,6 +110,15 @@ enum PaywallPurchaseElements {
         d?.segmentedWidth?.trimmingCharacters(in: .whitespaces).lowercased() == "hug" ? "hug" : "fill"
     }
 
+    /// #2736 — the segmented capsule control's size: `segmented_height` 24-64 (the whole control; each segment fills it
+    /// inside the 3pt track inset) and `segmented_font_size` 10-24 (the plan names). Nil each when unset. The native
+    /// picker is not resized. Android / console same; pinned by `paywall_purchase_elements` (`segmented_size`).
+    static func segmentedSize(_ d: PaywallSectionData?) -> (height: CGFloat?, fontSize: CGFloat?) {
+        let h = d?.segmentedHeight.flatMap { $0.isFinite ? min(max($0, 24), 64) : nil }
+        let f = d?.segmentedFontSize.flatMap { $0.isFinite ? min(max($0, 10), 24) : nil }
+        return (h, f)
+    }
+
     /// Whether the row under the CTA draws: a note chip, or Restore placed there.
     static func hasFooterRow(_ d: PaywallSectionData?) -> Bool {
         footerNoteText(d) != nil || (restorePlacement(d) == "footer_row" && (d?.showRestore ?? false))
@@ -525,6 +534,9 @@ struct PaywallSegmentedControl: View {
     let pageBackgroundHex: String?
     /// `segmented_width: hug`: each name is padded to its own width and the control is as wide as they are.
     var hug: Bool = false
+    /// #2736 — `segmented_height` / `segmented_font_size`; nil = the padding-driven height and `.subheadline`.
+    var height: CGFloat? = nil
+    var fontSize: CGFloat? = nil
     @Namespace private var pill
 
     var body: some View {
@@ -538,12 +550,13 @@ struct PaywallSegmentedControl: View {
                 let selected = plan.id == selectedPlanId
                 Button { withAnimation(.easeInOut(duration: 0.2)) { select(plan.id) } } label: {
                     Text(label(index, plan))
-                        .font(.subheadline.weight(selected ? .semibold : .medium))
+                        .font(fontSize.map { Font.system(size: $0, weight: selected ? .semibold : .medium) } ?? Font.subheadline.weight(selected ? .semibold : .medium))
                         .foregroundColor(selected ? selectedInk : ink.opacity(0.8))
                         .lineLimit(1)
                         .padding(.horizontal, hug ? 18 : 0)
                         .frame(maxWidth: hug ? nil : .infinity)
-                        .padding(.vertical, 9)
+                        .padding(.vertical, height == nil ? 9 : 0)
+                        .frame(height: height.map { max(0, $0 - 6) })
                         .background {
                             if selected {
                                 Capsule().fill(Color(hex: look.pillHex).opacity(look.pillAlpha))

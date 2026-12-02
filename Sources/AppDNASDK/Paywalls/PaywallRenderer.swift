@@ -2929,7 +2929,9 @@ struct PaywallRenderer: View {
                                             select: { selectPlan($0) },
                                             label: { i, p in loc("plan.\(i).name", p.displayName) },
                                             look: segLook, pageBackgroundHex: pageBackgroundHex,
-                                            hug: segHug)
+                                            hug: segHug,
+                                            height: PaywallPurchaseElements.segmentedSize(config.sections.first(where: { $0.type == "plans" })?.data).height,
+                                            fontSize: PaywallPurchaseElements.segmentedSize(config.sections.first(where: { $0.type == "plans" })?.data).fontSize)
                 } else {
                 Picker("Plan", selection: Binding(
                     get: { selectedPlanId ?? plans.first?.id ?? "" },

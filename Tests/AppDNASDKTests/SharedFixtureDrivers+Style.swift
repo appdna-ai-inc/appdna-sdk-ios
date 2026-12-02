@@ -762,6 +762,7 @@ extension SharedFixtureTests {
             if type == "features_look" { return "\(E.featuresTitle(d) ?? "")|\(E.isChipsLayout(d))" }
             if type == "segmented" { return "\(d?.showSelectedPrice != false)" }
             if type == "segmented_width" { return E.segmentedWidth(d) }
+            if type == "segmented_size" { let z = E.segmentedSize(d); return "\(z.height.map(n) ?? "")|\(z.fontSize.map(n) ?? "")" }
             if type == "plans_indicator" {
                 guard let look = PaywallPlanIndicator.resolve(d) else { return "none" }
                 func enc(_ p: (disc: String?, ring: String?, dot: String?, check: String?)) -> String {
