@@ -2134,8 +2134,7 @@ struct WheelPickerBlockView: View {
         // SPEC — honor wheel_height / visible_items as the drum height (was the
         // system default). ~34pt per visible row; nil → natural sizing (unchanged).
         // Parity with Android's drumHeightDp.
-        let wheelHeightPt: CGFloat? = block.wheel_height.map { CGFloat($0) }
-            ?? block.visible_items.map { CGFloat(max(1, min(9, $0))) * 34 }
+        let wheelHeightPt: CGFloat? = NumberWheelRows.drumHeight(wheelHeight: block.wheel_height, visibleItems: block.visible_items)
 
         VStack(spacing: 8) {
             if let label = block.rating_label ?? block.text {
@@ -2160,7 +2159,7 @@ struct WheelPickerBlockView: View {
                     ink: numberInk,
                     fontSize: CGFloat(block.style?.font_size ?? 21),
                     height: wheelHeightPt,
-                    authoredRowHeight: block.visible_items == nil ? nil : 34,
+                    authoredRowHeight: NumberWheelRows.rowPitch(visibleItems: block.visible_items),
                     name: block.rating_label ?? block.text ?? "Value",
                     haptic: block.haptic_on_scroll != false,
                     onPick: { index in

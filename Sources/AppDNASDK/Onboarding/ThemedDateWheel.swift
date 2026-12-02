@@ -466,7 +466,7 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let inset = max(0, (bounds.height - rowHeight) / 2)
+        let inset = NumberWheelRows.endPadding(drum: bounds.height, row: rowHeight)
         if contentInset.top != inset { contentInset = UIEdgeInsets(top: inset, left: 0, bottom: inset, right: 0) }
         contentSize = CGSize(width: bounds.width, height: rowHeight * CGFloat(rows.count))
         for (i, label) in labels.enumerated() {
