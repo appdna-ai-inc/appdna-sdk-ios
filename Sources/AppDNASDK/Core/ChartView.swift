@@ -254,7 +254,10 @@ struct ChartBlockView: View {
     let block: ContentBlock
 
     var body: some View {
-        if let model = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) {
+        let fc = block.field_config?.mapValues { $0.value }
+        if let pair = StackedPairModel.from(fc, blockHeight: block.height) {
+            StackedPairView(model: pair)
+        } else if let model = ChartModel.from(fc, blockHeight: block.height) {
             ChartView(model: model)
         }
     }
@@ -464,7 +467,7 @@ struct ChartView: View {
 }
 
 /// Places a label so its baseline sits at `baseline`, centred on `x` or pinned to it by its leading / trailing edge.
-private struct ChartLabelAnchor: ViewModifier {
+struct ChartLabelAnchor: ViewModifier {
     let x: CGFloat
     let baseline: CGFloat
     let edge: HorizontalAlignment

@@ -1510,7 +1510,13 @@ struct PaywallRenderer: View {
             )
             .applyContainerStyle(section.style?.container))
         case "chart":
-            // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
+            // a line or bar graph, or the before/after pair; nothing to draw draws nothing.
+            if let pair = StackedPairModel.from(section.chartConfig) {
+                return AnyView(StackedPairView(model: pair)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 8)
+                    .applyContainerStyle(section.style?.container))
+            }
             if let model = ChartModel.from(section.chartConfig) {
                 return AnyView(ChartView(model: model)
                     .padding(.horizontal, 24)
