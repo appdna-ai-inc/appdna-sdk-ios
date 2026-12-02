@@ -205,4 +205,11 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
         defer { h.close() }
         XCTAssertTrue(h.labels().contains("NO THANKS"), "\(h.labels())")
     }
+
+    // MARK: header top inset
+
+    func testTheHeaderTopInsetIsFortyOnlyAsTheFirstSection() {
+        XCTAssertEqual(PaywallHeaderInset.topInset(isFirstSection: true), 40)
+        XCTAssertEqual(PaywallHeaderInset.topInset(isFirstSection: false), 0)
+    }
 }
