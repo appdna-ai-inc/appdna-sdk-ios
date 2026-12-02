@@ -2111,6 +2111,9 @@ extension SharedFixtureTests {
                 return ["ink": CtaDisabledInk.resolve(cfg) ?? ""]
             case "password_reveal_toggle":
                 return ["toggle": PasswordRevealToggle.resolve(cfg)]
+            case "carousel":
+                let r = CarouselLook.resolve(cfg)
+                return ["peek": r.peek, "spacing": r.spacing, "indicators": r.indicators] as [String: Any]
             case "social_provider_icon":
                 let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
                 return ["glyphs": glyphs] as [String: Any]

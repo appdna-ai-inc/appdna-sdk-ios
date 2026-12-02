@@ -2785,19 +2785,25 @@ struct CarouselBlockView: View {
         let height = pages.isEmpty ? 0 : CGFloat(block.height ?? 240)
         let activeColor = (block.field_config?["indicator_active_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: AppDNA.brandAccentHex ?? "#6366F1")
         let inactiveColor = (block.field_config?["indicator_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: "#4B5563")
+        // #2739 — `peek` narrows every page so the next one shows at the trailing edge, `spacing` apart; unset = one
+        // full-width page, as before (`CarouselLook`).
+        let look = CarouselLook.resolve(block.field_config?.mapValues { $0.value })
+        let gap = CGFloat(look.spacing)
         return VStack(spacing: 12) {
             GeometryReader { geo in
-                HStack(spacing: 0) {
+                let pageW = CarouselLook.pageWidth(look, width: geo.size.width)
+                HStack(spacing: gap) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { _, page in
                         // No `onInteract` here, and none is needed for
                         // `refresh_step`: a page's buttons reach the step through the inherited
                         // `\.appdnaStepInteraction` environment (proof: device row D7 + review).
                         ContentBlockRendererView(blocks: [page], onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
                                                  rawResolvedIds: rawResolvedIds, gateBlocks: gateBlocks)
-                            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                            .frame(width: pageW, height: geo.size.height, alignment: .topLeading)
+                            .clipped()
                     }
                 }
-                .offset(x: -CGFloat(selection) * geo.size.width)
+                .offset(x: -CGFloat(selection) * (pageW + gap))
                 .animation(.easeInOut, value: selection)
                 .gesture(
                     DragGesture().onEnded { v in
@@ -2808,9 +2814,11 @@ struct CarouselBlockView: View {
             }
             .frame(height: height)
             .clipped()
-            HStack(spacing: 8) {
-                ForEach(0 ..< pages.count, id: \.self) { i in
-                    Circle().fill(i == selection ? activeColor : inactiveColor).frame(width: 8, height: 8)
+            if look.indicators {
+                HStack(spacing: 8) {
+                    ForEach(0 ..< pages.count, id: \.self) { i in
+                        Circle().fill(i == selection ? activeColor : inactiveColor).frame(width: 8, height: 8)
+                    }
                 }
             }
         }

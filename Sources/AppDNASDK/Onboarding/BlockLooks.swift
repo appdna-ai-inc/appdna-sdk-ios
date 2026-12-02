@@ -613,3 +613,33 @@ enum SpeechBubbleRuns {
         attr.runs.filter { $0.font != nil }.map { String(attr[$0.range].characters) }
     }
 }
+
+// MARK: - flows10 v12 — cards
+
+/// #2739 — a `carousel` block's page geometry. `field_config.peek` (0–120, default 0) narrows every page so that much
+/// of the next one shows at the trailing edge; `field_config.spacing` (0–48, default 0) is the gap between pages;
+/// `field_config.show_indicators: false` draws no dots. Unset keeps one full-width page and the dots. A page is
+/// `width - peek - spacing` wide. Android `CarouselLook`, console `resolveCarouselLook`; shared fixture
+/// `dto_parsing/block_look_carousel`.
+enum CarouselLook {
+    struct Resolved: Equatable {
+        let peek: Double
+        let spacing: Double
+        let indicators: Bool
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        let ind = fc?["show_indicators"]
+        let off = (ind as? Bool) == false || (ind as? String) == "false"
+        return Resolved(
+            peek: BlockLooks.number(fc?["peek"]).map { BlockLooks.clamp($0, 0, 120) } ?? 0,
+            spacing: BlockLooks.number(fc?["spacing"]).map { BlockLooks.clamp($0, 0, 48) } ?? 0,
+            indicators: !off
+        )
+    }
+
+    /// The width one page takes in a carousel `width` wide.
+    static func pageWidth(_ r: Resolved, width: CGFloat) -> CGFloat {
+        max(width - CGFloat(r.peek + r.spacing), 1)
+    }
+}
