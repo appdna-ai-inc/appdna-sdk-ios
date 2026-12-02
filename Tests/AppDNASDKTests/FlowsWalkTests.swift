@@ -116,7 +116,7 @@ final class PhoneFrameHostTests: XCTestCase {
         let json = #"""
         {"id":"probe","name":"probe","version":1,"settings":{"show_progress":false,"allow_back":false,"dismiss_allowed":false},
          "steps":[{"id":"s1","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"content_blocks":[
-           {"id":"h","type":"heading","text":"Probe heading"},
+           {"id":"h","type":"heading","text":"Probe heading","style":{"color":"#FF0000","font_size":28}},
            {"id":"cta","type":"button","text":"Probe continue","action":"next","variant":"primary","button_height":56,"zone":"bottom"}]}}]}
         """#
         return try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
@@ -133,13 +133,33 @@ final class PhoneFrameHostTests: XCTestCase {
         elements.first { ($0.accessibilityLabel ?? "").localizedCaseInsensitiveContains(label) }?.accessibilityFrame
     }
 
+    /// The vertical extent (in points) of pure-red pixels in a render of `view`.
+    static func redRows(in view: UIView) -> CGRect? {
+        let size = PhoneFrameHost.size
+        let img = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { ctx in view.layer.render(in: ctx.cgContext) }
+        guard let cg = img.cgImage, let data = cg.dataProvider?.data, let p = CFDataGetBytePtr(data) else { return nil }
+        let bpr = cg.bytesPerRow, bpp = cg.bitsPerPixel / 8
+        // 32-bit little-endian is BGRA in memory; otherwise RGBA.
+        let bgra = cg.bitmapInfo.contains(.byteOrder32Little)
+        let (ri, bi) = bgra ? (2, 0) : (0, 2)
+        var minY = Int.max, maxY = -1
+        for y in 0..<cg.height { for x in 0..<cg.width {
+            let i = y * bpr + x * bpp
+            if p[i + ri] > 200 && p[i + 1] < 60 && p[i + bi] < 60 { minY = min(minY, y); maxY = max(maxY, y) }
+        } }
+        guard maxY >= 0 else { return nil }
+        return CGRect(x: 0, y: CGFloat(minY), width: size.width, height: CGFloat(maxY - minY + 1))
+    }
+
     func testAPinnedCTASitsAboveTheHomeIndicatorAndTheHeadingClearsTheStatusBar() throws {
         let flow = try pinnedStepFlow()
         let phone = PhoneFrameHost(host(flow))
         phone.spin(1.0)
         let els = phone.elements()
         let cta = try XCTUnwrap(frame(of: "Probe continue", in: els), "CTA not in the tree: \(els.compactMap(\.accessibilityLabel))")
-        let heading = try XCTUnwrap(frame(of: "Probe heading", in: els), "heading not in the tree: \(els.compactMap(\.accessibilityLabel))")
+        // The heading is read from its pixels (pure red), not the accessibility tree: a bare test window does not
+        // always publish static text, while a device does (a real-host walk's snapshot lists every heading).
+        let heading = try XCTUnwrap(Self.redRows(in: phone.host.view), "the red heading is drawn")
         print("[phone-frame] window=\(phone.window.bounds) safe=\(phone.host.view.safeAreaInsets) cta=\(cta) heading=\(heading) screen=\(UIScreen.main.bounds)")
         XCTAssertLessThanOrEqual(cta.maxY, PhoneFrameHost.size.height - PhoneFrameHost.insets.bottom + 0.5, "the CTA reaches into the home indicator or past the screen")
         XCTAssertGreaterThanOrEqual(heading.minY, PhoneFrameHost.insets.top - 0.5, "the heading draws under the status bar")
