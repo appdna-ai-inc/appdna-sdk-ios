@@ -1370,6 +1370,8 @@ struct PaywallExtraButton: Codable, Identifiable {
     let style: String?
     /// Its own radius; unset inherits the CTA's.
     let corner_radius: Double?
+    /// #2734 — its label weight; unset = medium (`text`) / semibold (`filled`), as before.
+    let font_weight: String?
 
     /// Identifiable for ForEach without requiring the console to mint ids.
     var id: String { "\(text ?? "")|\(action ?? "")|\(url ?? "")" }
@@ -1386,6 +1388,8 @@ struct PaywallDismiss: Codable {
     private let _position: String?
     let color: String?
     let size: CGFloat?
+    /// #2734 — a `text_link`'s weight; unset = regular, as before.
+    let fontWeight: String?
 
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
@@ -1401,6 +1405,7 @@ struct PaywallDismiss: Codable {
 
     enum CodingKeys: String, CodingKey {
         case allowed, text, color, size, back
+        case fontWeight = "font_weight"
         case _style = "style"
         case _position = "position"
         case _type = "type"

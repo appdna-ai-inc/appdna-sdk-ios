@@ -10,6 +10,7 @@ import UIKit
 
    - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
    - #2733 `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
+   - #2734 `dismiss.font_weight` on a `text_link`: a bold "NO THANKS" (two renders compared, one variable changed).
 
  Every check carries its control, rendered by the same harness, so a harness that cannot see the colour fails the
  control instead of passing the check. Synthetic content only.
@@ -120,6 +121,37 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         // canPurchase false dims the whole button to 50%, so look for the authored edge colour at any strength: none.
         let px = pixels(try edgeButton(width: 6, canPurchase: false))
         XCTAssertLessThan(px.count((0xFF, 0x80, 0xFF)) + px.count(magenta), 20, "a disabled edge is not drawn in the edge colour")
+    }
+
+    // MARK: - #2734 text link weight
+
+    /// The real `PaywallRenderer` with a magenta `text_link` dismiss, `weight` authored or not.
+    private func paywallWithTextLink(weight: String?) throws -> some View {
+        let w = weight.map { #", "font_weight": "\#($0)""# } ?? ""
+        let json = """
+        { "id": "pw_tl", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "zone": "bottom", "config": { "plans": [
+              { "id": "y", "product_id": "app.synthetic.year", "label": "Annual", "price_display": "$59.99", "period": "year",
+                "use_store_price": false, "is_default": true } ] } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF" } },
+          "dismiss": { "allowed": true, "style": "text_link", "text": "NO THANKS", "color": "#FF00FF"\(w) } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        return PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+    }
+
+    func testABoldTextLinkDrawsHeavierThanTheRegularOne() throws {
+        let regular = pixels(try paywallWithTextLink(weight: nil)).count(magenta)
+        let bold = pixels(try paywallWithTextLink(weight: "bold")).count(magenta)
+        XCTAssertGreaterThan(regular, 50, "CONTROL: the harness sees the regular link's ink")
+        XCTAssertGreaterThan(Double(bold), Double(regular) * 1.15, "bold ink \(bold) vs regular \(regular)")
+    }
+
+    func testControlNormalIsTheRegularLink() throws {
+        let regular = pixels(try paywallWithTextLink(weight: nil)).count(magenta)
+        let normal = pixels(try paywallWithTextLink(weight: "normal")).count(magenta)
+        XCTAssertEqual(Double(normal), Double(regular), accuracy: Double(regular) * 0.03, "normal = unset")
     }
 }
 

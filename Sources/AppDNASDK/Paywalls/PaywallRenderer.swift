@@ -656,7 +656,8 @@ struct PaywallRenderer: View {
                     if showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(style: config.dismiss?.style, config: config) {
                         Button { triggerDismiss() } label: {
                             Text(loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)))
-                                .font(.subheadline)
+                                // #2734 — the authored weight (a bold "NO THANKS"); unset regular, as before.
+                                .font(.subheadline.weight(resolvePaywallFontWeight(config.dismiss?.fontWeight, default: .regular)))
                                 .foregroundColor(textLinkDismissInk)
                                 .padding(.vertical, 8)
                                 .frame(maxWidth: .infinity)
@@ -1081,13 +1082,13 @@ struct PaywallRenderer: View {
                 let size = CGFloat(button.font_size ?? 16)
                 if (button.style ?? "filled") == "text" {
                     Text(loc("cta.extra.\(button.id)", button.text ?? ""))
-                        .font(.system(size: size, weight: .medium))
+                        .font(.system(size: size, weight: resolvePaywallFontWeight(button.font_weight, default: .medium)))
                         .foregroundColor(button.text_color.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 } else {
                     Text(loc("cta.extra.\(button.id)", button.text ?? ""))
-                        .font(.system(size: size, weight: .semibold))
+                        .font(.system(size: size, weight: resolvePaywallFontWeight(button.font_weight, default: .semibold)))
                         .foregroundColor(button.text_color.map { Color(hex: $0) } ?? .white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
