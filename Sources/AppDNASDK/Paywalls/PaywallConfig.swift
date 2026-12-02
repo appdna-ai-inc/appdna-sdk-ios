@@ -387,6 +387,10 @@ struct PaywallSectionData: Codable {
     let spacerHeight: CGFloat?
 
     // Testimonial section
+    /// The console content tab's quote / author look (`config.quote_style` / `author_style`): read when the section's
+    /// `style.elements.quote` / `author_name` carries no text style (`PaywallTestimonialStyle`).
+    let quote_style: TextStyleConfig?
+    let author_style: TextStyleConfig?
     let quote: String?
     let authorName: String?
     let authorRole: String?
@@ -704,6 +708,7 @@ struct PaywallSectionData: Codable {
         case extraButtons = "extra_buttons"
         case restoreFontSize = "restore_font_size"
         case title_style, subtitle_style
+        case quote_style, author_style
         case imageUrl = "image_url"
         case imageAlignment = "image_alignment"
         case imageMaxHeight = "image_max_height"
@@ -1757,5 +1762,24 @@ enum PaywallMediaSection {
             controls: !autoplay,
             inline_playback: true
         )
+    }
+}
+
+/// A paywall spacer's height: `spacer_height`, else `height` (what the console editor writes), else 24 pt.
+/// Mirrors Android `PaywallSpacerHeight`; shared fixture `paywall_section_key_fallbacks`.
+enum PaywallSpacerHeight {
+    static func resolve(_ data: PaywallSectionData?) -> CGFloat {
+        data?.spacerHeight ?? data?.height ?? 24
+    }
+}
+
+/// A testimonial's quote / author text style: the section's `style.elements.<key>` (the Style tab) first, else the
+/// content tab's `config.quote_style` / `author_style`. Mirrors Android `PaywallTestimonialStyle`.
+enum PaywallTestimonialStyle {
+    static func quote(elementStyle: TextStyleConfig?, data: PaywallSectionData?) -> TextStyleConfig? {
+        elementStyle ?? data?.quote_style
+    }
+    static func author(elementStyle: TextStyleConfig?, data: PaywallSectionData?) -> TextStyleConfig? {
+        elementStyle ?? data?.author_style
     }
 }

@@ -34,6 +34,7 @@ extension SharedFixtureTests {
         case "normalise_markdown": runUnfoldBlockquotes(f, h)
         case "resolve_shadow": runResolveShadow(f, h)
         case "resolve_header_inset": runHeaderCloseInset(f, h)
+        case "resolve_paywall_section_key_fallbacks": runPaywallSectionKeyFallbacks(f, h)
         case "resolve_close_first_section": runCloseFirstSection(f, h)
         case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
@@ -2618,6 +2619,40 @@ extension SharedFixtureTests {
                 dismiss = decoded
             }
             return PaywallHeaderInset.reservesTopForFirstSection(dismiss, firstSectionType: v["first"] as? String)
+        }
+    }
+
+    /// A spacer's `spacer_height ?? height ?? 24` and a testimonial's element text style ?? content-tab
+    /// style, through the REAL section decode and the REAL resolvers (`PaywallSpacerHeight`, `PaywallTestimonialStyle`).
+    private func runPaywallSectionKeyFallbacks(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_section_key_fallbacks needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue
+            let read = o?["read"]?.foundation as? String ?? ""
+            let dataDict = (o?["data"]?.foundation as? [String: Any]) ?? [:]
+            guard let dataJson = try? JSONSerialization.data(withJSONObject: dataDict),
+                  let data = try? JSONDecoder().decode(PaywallSectionData.self, from: dataJson) else {
+                XCTFail("[\(f.id)] a section data case did not decode")
+                return NSNull()
+            }
+            var element: TextStyleConfig? = nil
+            if let es = o?["element_text_style"]?.foundation as? [String: Any],
+               let esJson = try? JSONSerialization.data(withJSONObject: es) {
+                element = try? JSONDecoder().decode(TextStyleConfig.self, from: esJson)
+            }
+            switch read {
+            case "spacer_height": return Double(PaywallSpacerHeight.resolve(data))
+            case "quote_font_size":
+                return PaywallTestimonialStyle.quote(elementStyle: element, data: data)?.font_size.map { Double($0) } ?? NSNull()
+            case "author_font_size":
+                return PaywallTestimonialStyle.author(elementStyle: element, data: data)?.font_size.map { Double($0) } ?? NSNull()
+            default:
+                XCTFail("[\(f.id)] unknown read \(read)")
+                return NSNull()
+            }
         }
     }
 

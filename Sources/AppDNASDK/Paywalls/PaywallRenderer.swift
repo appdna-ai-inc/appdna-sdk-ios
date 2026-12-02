@@ -1396,7 +1396,7 @@ struct PaywallRenderer: View {
         case "image":
             return AnyView(imageSectionView(data: section.data, style: section.style))
         case "spacer":
-            return AnyView(Spacer().frame(height: section.data?.spacerHeight ?? 24))
+            return AnyView(Spacer().frame(height: PaywallSpacerHeight.resolve(section.data)))
         case "testimonial":
             return AnyView(testimonialSectionView(data: section.data, style: section.style))
         case "lottie":
@@ -1596,8 +1596,8 @@ struct PaywallRenderer: View {
     // MARK: - Testimonial section
 
     private func testimonialSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> some View {
-        let quoteTextStyle = style?.elements?["quote"]?.textStyle
-        let authorNameTextStyle = style?.elements?["author_name"]?.textStyle
+        let quoteTextStyle = PaywallTestimonialStyle.quote(elementStyle: style?.elements?["quote"]?.textStyle, data: data)
+        let authorNameTextStyle = PaywallTestimonialStyle.author(elementStyle: style?.elements?["author_name"]?.textStyle, data: data)
         let authorRoleTextStyle = style?.elements?["author_role"]?.textStyle
         // And their containers, from the ElementStylePanel the console shows beside each
         // TextStylePanel. Resolved once: `author_name` is drawn at TWO sites below, the card/quote
