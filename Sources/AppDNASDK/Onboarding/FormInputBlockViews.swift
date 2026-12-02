@@ -2790,10 +2790,12 @@ struct ConsentRow: View {
         let checkmarkColor = Color(hex: cfg("checkmark_color") ?? "#FFFFFF")
         let textColor = Color(hex: consent.textColor ?? cfg("text_color") ?? "#8E8E93")
         let linkColor = Color(hex: consent.linkColor ?? cfg("link_color") ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+        // #2783 — the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
+        let look = AgreementLook.resolve(block: block)
         HStack(alignment: .top, spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(isChecked ? checkboxColor : Color.clear)
-                RoundedRectangle(cornerRadius: 6).stroke(isChecked ? checkboxColor : borderColor, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius)).fill(isChecked ? checkboxColor : Color.clear)
+                RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius)).stroke(isChecked ? checkboxColor : borderColor, lineWidth: 1.5)
                 if isChecked {
                     Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundColor(checkmarkColor)
                 }
@@ -2805,7 +2807,7 @@ struct ConsentRow: View {
             .accessibilityIdentifier("agreement.consent.\(consent.id)")
             Text(MarkdownText.attributed(consent.text, linkColor: linkColor, textColor: textColor, underlineMarkers: false,
                                          linkUnderline: LinkUnderline.resolve(block: block)))
-                .font(.footnote)
+                .font(look.font)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(ConsentLabelTap { isChecked.toggle() })
         }
@@ -2855,12 +2857,14 @@ struct AgreementBlock: View {
         let agreementText = (block.field_config?["agreement_text"]?.value as? String)
             ?? block.text
             ?? "I agree to the [Terms of Service](https://example.com/terms) and [Privacy Policy](https://example.com/privacy)."
+        // #2783 — the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
+        let look = AgreementLook.resolve(block: block)
 
         HStack(alignment: .top, spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius))
                     .fill(isChecked ? checkboxColor : Color.clear)
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius))
                     .stroke(isChecked ? checkboxColor : borderColor, lineWidth: 1.5)
                 if isChecked {
                     Image(systemName: "checkmark")
@@ -2887,15 +2891,16 @@ struct AgreementBlock: View {
 
     @ViewBuilder
     private func agreementLabel(_ text: String, linkColor: Color, textColor: Color) -> some View {
+        let look = AgreementLook.resolve(block: block)
         if #available(iOS 15.0, *) {
             // Parsed per line so a `\n` in the consent copy is preserved (as rich_text); no `++underline++`.
             Text(MarkdownText.attributed(text, linkColor: linkColor, textColor: textColor, underlineMarkers: false,
                                          linkUnderline: LinkUnderline.resolve(block: block)))
-                .font(.footnote)
+                .font(look.font)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text(text)
-                .font(.footnote)
+                .font(look.font)
                 .foregroundColor(textColor)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

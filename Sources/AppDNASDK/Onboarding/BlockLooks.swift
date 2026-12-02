@@ -883,3 +883,24 @@ enum OptionIndicatorGapLook {
         BlockLooks.number(fc?["option_indicator_gap"]).map { BlockLooks.clamp($0, 0, 40) }
     }
 }
+
+/// #2783 — an `agreement` block's checkbox corner and consent text size. `field_config.checkbox_corner_radius` in points,
+/// clamped 0–11 (unset 6); `field_config.agreement_font_size` in points, clamped 10–24 (unset nil: the footnote style as
+/// before). The single consent and every row of `consents`. Android `AgreementLook`, console `resolveAgreementLook`;
+/// shared fixture `dto_parsing/block_look_agreement`.
+struct AgreementLook: Equatable {
+    let checkboxRadius: Double
+    let fontSize: Double?
+
+    static func resolve(_ fc: [String: Any]?) -> AgreementLook {
+        AgreementLook(
+            checkboxRadius: BlockLooks.number(fc?["checkbox_corner_radius"]).map { BlockLooks.clamp($0, 0, 11) } ?? 6,
+            fontSize: BlockLooks.number(fc?["agreement_font_size"]).map { BlockLooks.clamp($0, 10, 24) }
+        )
+    }
+
+    static func resolve(block: ContentBlock) -> AgreementLook { resolve(block.field_config?.mapValues { $0.value }) }
+
+    /// The consent copy's font: the authored size, else the footnote style the block always used.
+    var font: Font { fontSize.map { Font.system(size: CGFloat($0)) } ?? .footnote }
+}

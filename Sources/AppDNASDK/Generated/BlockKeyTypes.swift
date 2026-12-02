@@ -524,6 +524,7 @@ enum BlockKeyTypes {
     /// Block type ("*" = any) → field_config path → class.
     static let fieldConfigKeyClasses: [String: [String: String]] = [
         "*": [
+            "agreement_font_size": "number",
             "agreement_text": "string",
             "answer_field": "string",
             "answer_value": "string",
@@ -555,6 +556,7 @@ enum BlockKeyTypes {
             "category_header": "bool",
             "checkbox_border_color": "string",
             "checkbox_color": "string",
+            "checkbox_corner_radius": "number",
             "checkmark_color": "string",
             "color_scheme": "string",
             "column_ratios": "string",
