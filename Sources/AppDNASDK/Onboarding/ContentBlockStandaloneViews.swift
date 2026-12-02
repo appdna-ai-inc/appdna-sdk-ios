@@ -2078,6 +2078,22 @@ struct WheelPickerBlockView: View {
         }
     }
 
+    /// A value as a row shows it: whole numbers without a decimal, the unit before or after.
+    static func display(_ value: Double, unit: String, position: String) -> String {
+        let formatted = value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+        let before = position == "before" || position == "prefix"
+        return before ? unit + formatted : formatted + unit
+    }
+
+    /// The authored `highlight_color`, trimmed; nil when unset or blank (the system wheel draws then).
+    static func authoredBand(_ block: ContentBlock) -> String? { authoredBand(block.highlight_color) }
+
+    /// The same rule on the raw value (the shared fixture reads it).
+    static func authoredBand(_ highlight: String?) -> String? {
+        guard let raw = highlight?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        return raw
+    }
+
     @ViewBuilder
     private var legacyBody: some View {
         let minVal = block.min_value ?? 0
@@ -2104,6 +2120,10 @@ struct WheelPickerBlockView: View {
         }()
 
         let initialIndex = values.firstIndex(where: { $0 >= defaultVal }) ?? 0
+        // The themed vertical wheel's rows and ink (an authored `highlight_color` draws it).
+        let rowLabels: [String] = values.map { Self.display($0, unit: unitStr, position: unitPos) }
+        let authoredInk: String? = block.style?.color
+        let numberInk: Color = authoredInk.map { Color(hex: $0) } ?? Color.primary
 
         let isHorizontal = block.wheel_orientation == "horizontal" || block.orientation == "horizontal"
 
@@ -2126,14 +2146,29 @@ struct WheelPickerBlockView: View {
                 } else {
                     legacyHorizontalWheel(values: values, initialIndex: initialIndex, unitStr: unitStr, unitPos: unitPos, highlightCol: highlightCol)
                 }
+            } else if let band = Self.authoredBand(block) {
+                // An authored `highlight_color` is the band's colour, which `Picker(.wheel)` cannot draw: the SDK's own
+                // column, as the date wheel does. Unauthored keeps the system wheel below, unchanged.
+                ThemedNumberWheel(
+                    labels: rowLabels,
+                    selected: selectedIndex,
+                    band: Color(hex: band),
+                    ink: numberInk,
+                    fontSize: CGFloat(block.style?.font_size ?? 21),
+                    height: wheelHeightPt,
+                    authoredRowHeight: block.visible_items == nil ? nil : 34,
+                    name: block.rating_label ?? block.text ?? "Value",
+                    haptic: block.haptic_on_scroll != false,
+                    onPick: { index in
+                        hasUserInteracted = true
+                        selectedIndex = index
+                    }
+                )
             } else {
                 // Vertical wheel picker (default)
                 Picker("", selection: $selectedIndex) {
                     ForEach(0..<values.count, id: \.self) { idx in
-                        let val = values[idx]
-                        let formatted = val == val.rounded() ? String(Int(val)) : String(format: "%.1f", val)
-                        let display = (unitPos == "before" || unitPos == "prefix") ? "\(unitStr)\(formatted)" : "\(formatted)\(unitStr)"
-                        Text(display).tag(idx)
+                        Text(Self.display(values[idx], unit: unitStr, position: unitPos)).tag(idx)
                     }
                 }
                 .pickerStyle(.wheel)

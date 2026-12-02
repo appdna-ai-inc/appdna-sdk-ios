@@ -287,6 +287,45 @@ struct ThemedDateWheel: View {
     }
 }
 
+/// The vertical number wheel (`wheel_picker`) when it authors `highlight_color`: the date wheel's own column and band, because
+/// `Picker(.wheel)` draws the system's grey band whatever colour is authored. The band is the highlight at
+/// `DateWheelBand.opacity`, as on the date wheel and on Android; the rows take the authored text colour, the selected one bold.
+struct ThemedNumberWheel: View {
+    let labels: [String]
+    let selected: Int
+    let band: Color
+    let ink: Color
+    let fontSize: CGFloat
+    /// The authored drum height; nil is five rows.
+    let height: CGFloat?
+    /// The authored row pitch (`visible_items` divides the drum into rows); nil is the date wheel's scaled 38.
+    let authoredRowHeight: CGFloat?
+    let name: String
+    let haptic: Bool
+    let onPick: (Int) -> Void
+
+    @ScaledMetric(relativeTo: .body) private var scaledRowHeight: CGFloat = 38
+
+    var body: some View {
+        let row: CGFloat = authoredRowHeight ?? scaledRowHeight
+        let drum: CGFloat = height ?? row * 5
+        let items: [WheelItem] = labels.indices.map { WheelItem(value: $0, label: labels[$0]) }
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(band.opacity(DateWheelBand.opacity))
+                .frame(height: row)
+                .accessibilityHidden(true)
+            WheelColumn(items: items, cyclic: false, selected: selected, name: name, rowHeight: row, fontSize: fontSize,
+                        highlight: UIColor(ink), text: UIColor(ink), haptic: haptic, onSelect: onPick)
+                .frame(height: drum)
+                .clipped()
+                .accessibilityIdentifier("number_wheel")
+        }
+        .frame(height: drum)
+        .frame(maxWidth: .infinity)
+    }
+}
+
 struct WheelItem: Equatable {
     let value: Int
     let label: String
