@@ -332,6 +332,8 @@ struct PaywallSectionData: Codable {
     let imageMaxHeight: CGFloat?
     let title_style: TextStyleConfig?
     let subtitle_style: TextStyleConfig?
+    /// Header `text_wrap`: `balance` wraps the title and subtitle balanced; unset is greedy.
+    let textWrap: String?
 
     // Features
     let features: [String]?
@@ -715,6 +717,7 @@ struct PaywallSectionData: Codable {
         case extraButtons = "extra_buttons"
         case restoreFontSize = "restore_font_size"
         case title_style, subtitle_style
+        case textWrap = "text_wrap"
         case imageUrl = "image_url"
         case imageAlignment = "image_alignment"
         case imageMaxHeight = "image_max_height"

@@ -218,7 +218,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     func testATwoLineHeaderTitleWrapsBalancedNarrowerThanTheColumn() throws {
         let h = try host(##"""
         { "id": "pw_bw", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
-            { "id": "h", "type": "header", "zone": "bottom", "config": { "title": "Take control of every dollar" } },
+            { "id": "h", "type": "header", "zone": "bottom", "config": { "title": "Take control of every dollar", "text_wrap": "balance" } },
             { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
           "plans": [ { "id": "y", "product_id": "app.synthetic.year", "label": "Annual", "price_display": "$59.99",
                        "use_store_price": false, "is_default": true } ],

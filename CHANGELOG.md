@@ -25,7 +25,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - A paywall header draws its 40pt space above the title only as the first section (it drew it under a hero or a chart
-  too, leaving a ~56pt band), and its title and subtitle wrap balanced, so a two-line title keeps no orphan word.
+  too, leaving a ~56pt band). New: a header's `text_wrap: "balance"` wraps its title and subtitle balanced (no orphan word).
 - The `text_link` dismiss ("No thanks") is inked for what it is drawn on: an authored `pinned_panel_color` panel (it was
   read off the page, so a dark page drew it white on a white panel), or the dismiss `color` when set.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that

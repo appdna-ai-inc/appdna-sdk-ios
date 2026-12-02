@@ -3609,6 +3609,11 @@ enum PaywallHeaderInset {
     /// page), 0 below another section, where the section spacing alone separates them. Android / console same.
     static func topInset(isFirstSection: Bool) -> CGFloat { isFirstSection ? 40 : 0 }
 
+    /// Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default.
+    static func textWrap(_ raw: String?) -> String {
+        raw?.trimmingCharacters(in: .whitespaces).lowercased() == "balance" ? "balance" : "greedy"
+    }
+
     /// The horizontal padding a centred header title needs on BOTH sides, in points.
     /// `isFirstSection` false: the header sits below another section (a hero image, a chart), so the close control
     /// floats over THAT section, not beside the title, and the title keeps the whole width.

@@ -57,6 +57,9 @@ struct HeaderSection: View {
 
     private var imageMaxHeight: CGFloat { data?.imageMaxHeight ?? 200 }
 
+    /// `text_wrap: balance` — the title and subtitle wrap balanced; unset keeps the platform's greedy wrap.
+    private var balanced: Bool { PaywallHeaderInset.textWrap(data?.textWrap) == "balance" }
+
     var body: some View {
         VStack(spacing: 8) {
             if let imageUrl = data?.imageUrl, let url = URL(string: imageUrl) {
@@ -80,7 +83,7 @@ struct HeaderSection: View {
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .title.bold(), size: 28, weight: 700, alignment: "center",
                             color: PaywallTextDefaults.readable(on: backgroundHex)))
-                        .balancedWrap()
+                        .balancedWrap(balanced)
                         // A left / right title is a block at that edge, not a centred block of left-aligned lines.
                         .paywallBlockAlignment(ts.alignment)
                 } else {
@@ -88,7 +91,7 @@ struct HeaderSection: View {
                         .font(.title.bold())
                         .foregroundColor(PaywallTextDefaults.readable(on: backgroundHex))
                         .multilineTextAlignment(.center)
-                        .balancedWrap()
+                        .balancedWrap(balanced)
                 }
             } }
             .applyElementStyle(elementStyle("title"))
@@ -101,7 +104,7 @@ struct HeaderSection: View {
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .body, size: 17, weight: 400, alignment: "center",
                             color: Color(hex: "#6B7280")))
-                        .balancedWrap()
+                        .balancedWrap(balanced)
                         .paywallBlockAlignment(ts.alignment)
                 } else {
                     InlineRichText.text(loc?("section-header.subtitle", subtitle) ?? subtitle)
@@ -111,7 +114,7 @@ struct HeaderSection: View {
                         // vanished on light paywalls.
                         .foregroundColor(Color(hex: "#6B7280"))
                         .multilineTextAlignment(.center)
-                        .balancedWrap()
+                        .balancedWrap(balanced)
                 }
             } }
             .applyElementStyle(elementStyle("subtitle"))
@@ -177,6 +180,8 @@ struct BalancedWrap: Layout {
 }
 
 extension View {
-    /// Wrap this text balanced (`BalancedWrap`).
-    func balancedWrap() -> some View { BalancedWrap { self } }
+    /// Wrap this text balanced (`BalancedWrap`) when `on`; otherwise leave it as it is.
+    @ViewBuilder func balancedWrap(_ on: Bool) -> some View {
+        if on { BalancedWrap { self } } else { self }
+    }
 }
