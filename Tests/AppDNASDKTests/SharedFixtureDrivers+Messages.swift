@@ -29,6 +29,8 @@ extension SharedFixtureTests {
         switch f.action.kind {
         case "decode_message_cta": runDecodeMessageCta(f, h)
         case "decode_message_hero": runDecodeMessageHero(f, h)
+        // SPEC-552 §7.4 — the design system's light/dark pairs (SharedFixtureDrivers+DarkPairs.swift).
+        case "resolve_dark_pairs": runResolveDarkPairs(f, h)
         case "decode_pending_delivery": runDecodePendingDelivery(f, h)
         // The ids the journey in-app message listener follows (SharedFixtureDrivers+PendingFollow.swift).
         case "follow_pending_messages": runFollowPendingMessages(f, h)
