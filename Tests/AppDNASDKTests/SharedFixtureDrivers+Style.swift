@@ -76,6 +76,7 @@ extension SharedFixtureTests {
         case "resolve_features_layout": runFeaturesLayout(f, h)
         case "resolve_features_list_layout": runFeaturesListLayout(f, h)
         case "resolve_image_phone_frame": runImagePhoneFrame(f, h)
+        case "resolve_header_badge": runHeaderBadge(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "resolve_plan_pack": runPlanPack(f, h)
@@ -2550,6 +2551,27 @@ extension SharedFixtureTests {
                 return NSNull()
             }
             return PaywallPurchaseElements.featuresListLayout(section.data)
+        }
+    }
+
+    // MARK: resolve_header_badge
+
+    /// #2732 — a header's tier badge, through the REAL `PaywallSection` decode and the renderer's `PaywallHeaderBadge.resolve`.
+    private func runHeaderBadge(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_header_badge needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "header", "id": "h", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            guard let b = PaywallHeaderBadge.resolve(section.data) else { return "none" }
+            return [b.text, b.position, b.fontSize, b.italic, b.textColor, b.fill.kind, b.fill.colors, b.gap, b.padV, b.padH] as [Any]
         }
     }
 

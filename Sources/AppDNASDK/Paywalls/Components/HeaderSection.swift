@@ -60,6 +60,30 @@ struct HeaderSection: View {
     /// `text_wrap: balance` — the title and subtitle wrap balanced; unset keeps the platform's greedy wrap.
     private var balanced: Bool { PaywallHeaderInset.textWrap(data?.textWrap) == "balance" }
 
+    @ViewBuilder
+    private var titleBlock: some View {
+        Group { if let title = data?.title {
+            if let ts = titleTextStyle {
+                // MERGED over the unstyled branch below: a colour-only style — what the
+                // server's contrast pass writes — keeps the large bold centred title.
+                InlineRichText.text(loc?("section-header.title", title) ?? title)
+                    .applyTextStyle(ts, defaults: TextStyleDefaults(
+                        font: .title.bold(), size: 28, weight: 700, alignment: "center",
+                        color: PaywallTextDefaults.readable(on: backgroundHex)))
+                    .balancedWrap(balanced)
+                    // A left / right title is a block at that edge, not a centred block of left-aligned lines.
+                    .paywallBlockAlignment(ts.alignment)
+            } else {
+                InlineRichText.text(loc?("section-header.title", title) ?? title)
+                    .font(.title.bold())
+                    .foregroundColor(PaywallTextDefaults.readable(on: backgroundHex))
+                    .multilineTextAlignment(.center)
+                    .balancedWrap(balanced)
+            }
+        } }
+        .applyElementStyle(elementStyle("title"))
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             if let imageUrl = data?.imageUrl, let url = URL(string: imageUrl) {
@@ -74,27 +98,24 @@ struct HeaderSection: View {
                 .frame(maxWidth: .infinity, alignment: imageAlignment)
             }
 
-            // The title's authored container style, applied to the whole branch.
-            Group { if let title = data?.title {
-                if let ts = titleTextStyle {
-                    // MERGED over the unstyled branch below: a colour-only style — what the
-                    // server's contrast pass writes — keeps the large bold centred title.
-                    InlineRichText.text(loc?("section-header.title", title) ?? title)
-                        .applyTextStyle(ts, defaults: TextStyleDefaults(
-                            font: .title.bold(), size: 28, weight: 700, alignment: "center",
-                            color: PaywallTextDefaults.readable(on: backgroundHex)))
-                        .balancedWrap(balanced)
-                        // A left / right title is a block at that edge, not a centred block of left-aligned lines.
-                        .paywallBlockAlignment(ts.alignment)
-                } else {
-                    InlineRichText.text(loc?("section-header.title", title) ?? title)
-                        .font(.title.bold())
-                        .foregroundColor(PaywallTextDefaults.readable(on: backgroundHex))
-                        .multilineTextAlignment(.center)
-                        .balancedWrap(balanced)
+            // #2732 — a tier badge on its own row above the title, at the left, centre or right.
+            if let badge = PaywallHeaderBadge.resolve(data), badge.position != "inline" {
+                PaywallHeaderBadgeView(badge: badge, text: loc?("section-header.badge_text", badge.text) ?? badge.text)
+                    .frame(maxWidth: .infinity, alignment: badge.position == "top_left" ? .leading : badge.position == "top_right" ? .trailing : .center)
+                    // The stack's own 8 is part of the gap.
+                    .padding(.bottom, CGFloat(badge.gap) - 8)
+            }
+
+            // The title's authored container style, applied to the whole branch. `inline` (#2732): the badge after it.
+            if let badge = PaywallHeaderBadge.resolve(data), badge.position == "inline" {
+                HStack(alignment: .center, spacing: CGFloat(badge.gap)) {
+                    titleBlock
+                    PaywallHeaderBadgeView(badge: badge, text: loc?("section-header.badge_text", badge.text) ?? badge.text)
+                        .fixedSize()
                 }
-            } }
-            .applyElementStyle(elementStyle("title"))
+            } else {
+                titleBlock
+            }
 
             // The subtitle's authored container, applied to the whole branch exactly as
             // the title's is.
@@ -183,5 +204,59 @@ extension View {
     /// Wrap this text balanced (`BalancedWrap`) when `on`; otherwise leave it as it is.
     @ViewBuilder func balancedWrap(_ on: Bool) -> some View {
         if on { BalancedWrap { self } } else { self }
+    }
+}
+
+/**
+ #2732 — a header's tier badge: nil without `badge_text` (blank or absent: the header as it shipped). Drawn heavy in
+ `badge_text_color` (default white) at `badge_font_size` (8–32, default 14), italic with `badge_italic`, on a pill filled
+ like a plan badge (`PaywallBadgeFill`: `badge_gradient`, else `badge_bg_color`, else #6366F1). `badge_position` (trimmed,
+ any case, `-` = `_`) is `top_left` / `top_center` (default) / `top_right` above the title or `inline` after it;
+ `badge_gap` (0–120, default 8) between it and the title. Console `resolveHeaderBadge`, Android `PaywallHeaderBadge`;
+ fixture `dto_parsing/paywall_header_badge`.
+ */
+enum PaywallHeaderBadge {
+    struct Resolved: Equatable {
+        let text: String
+        let position: String
+        let fontSize: Double
+        let italic: Bool
+        let textColor: String
+        let fill: PaywallBadgeFill.Resolved
+        let gap: Double
+        let padV: Double
+        let padH: Double
+    }
+
+    static func resolve(_ d: PaywallSectionData?) -> Resolved? {
+        guard let text = d?.badgeText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        let p = (d?.badgePosition ?? "").trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "-", with: "_")
+        let position = ["top_left", "top_center", "top_right", "inline"].contains(p) ? p : "top_center"
+        let size = min(max(Double(d?.badgeFontSize ?? 14), 8), 32)
+        let ink = d?.badgeTextColor?.trimmingCharacters(in: .whitespaces)
+        return Resolved(
+            text: text, position: position, fontSize: size, italic: d?.badgeItalic == true,
+            textColor: (ink?.isEmpty == false) ? ink! : "#FFFFFF",
+            fill: PaywallBadgeFill.resolve(bgColor: d?.badgeBgColor, gradient: d?.badgeGradient, accent: nil),
+            gap: min(max(d?.badgeGap ?? 8, 0), 120),
+            padV: (size * 0.35).rounded(), padH: (size * 0.75).rounded())
+    }
+}
+
+/// #2732 — the badge itself: the words on its fill, fully rounded.
+struct PaywallHeaderBadgeView: View {
+    let badge: PaywallHeaderBadge.Resolved
+    let text: String
+
+    var body: some View {
+        let t = Text(text).font(.system(size: CGFloat(badge.fontSize), weight: .heavy))
+        (badge.italic ? t.italic() : t)
+            .foregroundColor(Color(hex: badge.textColor))
+            .lineLimit(1)
+            .padding(.vertical, CGFloat(badge.padV))
+            .padding(.horizontal, CGFloat(badge.padH))
+            .background(PaywallBadgeFill.view(badge.fill))
+            .clipShape(Capsule())
+            .accessibilityIdentifier("paywall.header.badge")
     }
 }

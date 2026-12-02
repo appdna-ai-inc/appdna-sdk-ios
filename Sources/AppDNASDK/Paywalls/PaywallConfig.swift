@@ -696,6 +696,10 @@ struct PaywallSectionData: Codable {
     let badgeBorderWidth: CGFloat?   // Border width for badge
     let badgeIcon: String?           // SF Symbol or emoji before badge text
     let badgeFontSize: CGFloat?      // Badge text size in pt (default 11 = .caption2)
+    /// #2732 — a header's tier badge words (`PaywallHeaderBadge`); with `badge_italic` / `badge_gap`.
+    var badgeText: String? = nil
+    var badgeItalic: Bool? = nil
+    var badgeGap: Double? = nil
     let subtitlePosition: String?    // "below_name", "below_price" (default), "above_price"
     let showDivider: Bool?           // Divider between price and features
     let dividerColor: String?        // Divider color
@@ -886,6 +890,9 @@ struct PaywallSectionData: Codable {
         case badgeBorderWidth = "badge_border_width"
         case badgeIcon = "badge_icon"
         case badgeFontSize = "badge_font_size"
+        case badgeText = "badge_text"
+        case badgeItalic = "badge_italic"
+        case badgeGap = "badge_gap"
         case subtitlePosition = "subtitle_position"
         case showDivider = "show_divider"
         case dividerColor = "divider_color"

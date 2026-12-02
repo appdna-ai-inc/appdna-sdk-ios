@@ -130,4 +130,34 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         XCTAssertEqual(device.midX, size.width / 2, accuracy: 3, "the device is centred (\(device))")
         XCTAssertEqual(device.height, 300, accuracy: 4, "the device is cut at the section's 300 pt foot (\(device))")
     }
+
+    // MARK: #2732 — header badge_text
+
+    private func headerConfig(badge: Bool) -> PaywallConfig {
+        let b = badge ? "\"badge_text\": \"PRO\", \"badge_position\": \"top_right\", \"badge_bg_color\": \"\(ink)\"," : ""
+        return decode("""
+        {
+          "id": "render_header_badge",
+          "dismiss": { "allowed": true, "style": "text_link" },
+          "layout": {
+            "type": "stack",
+            "background": { "type": "color", "value": "#FFFFFF" },
+            "sections": [
+              { "type": "header", "config": { \(b) "title": "Short title" } },
+              { "type": "cta", "config": { "cta": { "text": "Continue" } } }
+            ]
+          }
+        }
+        """)
+    }
+
+    /// `top_right`: the filled pill sits at the column's right edge (393 − 20), above the title; unset draws no pill.
+    func testHeaderBadgeDrawsAtTheTopRight() {
+        XCTAssertNil(box(renderPNG(headerConfig(badge: false)), colour: ink), "control: no badge_text, no badge ink")
+        guard let pill = box(renderPNG(headerConfig(badge: true)), colour: ink) else {
+            return XCTFail("badge_text drew no badge")
+        }
+        XCTAssertEqual(pill.maxX, size.width - 20, accuracy: 3, "the badge's right edge is the column's (\(pill))")
+        XCTAssertGreaterThan(pill.width, 30, "a pill around the words (\(pill))")
+    }
 }
