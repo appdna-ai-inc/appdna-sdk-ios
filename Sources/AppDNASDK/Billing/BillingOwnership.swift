@@ -151,7 +151,7 @@ enum BillingOwnership {
 
 extension BillingOwnership {
     /// Can the SDK start a purchase right now? The policy's own answer, or — for a provider the SDK does not
-    /// link (`ExternalProviderBridge`) — whether the host has set a purchase controller (SPEC-557). Read at
+    /// link (`ExternalProviderBridge`) — whether the host has set a purchase controller. Read at
     /// tap time, so a controller set after `configure` counts.
     static func canPurchase(policy: BillingOwnershipPolicy, bridge: BillingBridgeProtocol?) -> Bool {
         policy.sdkCanPurchase || ((bridge as? ExternalProviderBridge)?.hasController ?? false)

@@ -1962,7 +1962,7 @@ public final class AppDNA: @unchecked Sendable {
         self.environment = environment
         self.options = options
         Log.level = options.logLevel
-        // SPEC-557 §7.3 — reported on sdk_initialized / session_start; set before the first session starts.
+        // reported on sdk_initialized / session_start; set before the first session starts.
         BillingSetupReport.requestedProvider = options.billingProvider.type
 
         Log.info("Configuring AppDNA SDK v\(AppDNA.sdkVersion) (\(environment.rawValue))")

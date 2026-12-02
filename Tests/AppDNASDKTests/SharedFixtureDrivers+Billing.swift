@@ -146,7 +146,7 @@ extension SharedFixtureTests {
         }
 
         // The bridge and the policy production builds for this provider. A fixture with
-        // `session_data.purchase_controller` (SPEC-557) gets the SAME `ExternalProviderBridge`, with the host
+        // `session_data.purchase_controller` gets the SAME `ExternalProviderBridge`, with the host
         // controller and the StoreKit facts injected — the bridge, the mapping and the tap path stay real.
         let policy = BillingOwnership.policy(for: provider, bridgeLinked: BillingOwnership.isLinked(provider))
         let bridge = Self.fixtureBridge(f, h, provider: provider) ?? BillingOwnership.makeBridge(for: provider, tracker: h.tracker)
@@ -190,7 +190,7 @@ extension SharedFixtureTests {
         return true
     }
 
-    // MARK: - SPEC-557 §7.3: the purchase-setup report on session_start
+    // MARK: - The purchase-setup report on session_start
 
     final class NoopPurchaseController: AppDNAPurchaseController {
         func purchase(productId: String, context: AppDNAPurchaseContext) async -> AppDNAPurchaseOutcome { .cancelled }
@@ -223,7 +223,7 @@ extension SharedFixtureTests {
         _ = session
     }
 
-    // MARK: - SPEC-557: a host purchase controller
+    // MARK: - A host purchase controller
 
     /// The fixture's host controller: answers from `session_data.purchase_controller` and records every call
     /// into `state.controller_calls`.
