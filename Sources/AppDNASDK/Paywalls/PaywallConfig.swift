@@ -391,6 +391,8 @@ struct PaywallSectionData: Codable {
     let authorName: String?
     let authorRole: String?
     let avatarUrl: String?
+    /// `minimal` testimonial: the author as a pill of this colour (no dash). Unset = "— name".
+    let authorBgColor: String?
 
     // Rich media in paywall sections
     let lottieUrl: String?
@@ -681,6 +683,11 @@ struct PaywallSectionData: Codable {
     let selectedTextColor: String?      // Text color applied to all plan text elements when selected
     let unselectedBorderColor: String?  // Border color for non-selected cards (defaults to a subtle gray)
     let unselectedBgColor: String?      // Background color for non-selected cards (supports "transparent")
+    /// `vertical_stack` / `grouped_list`: `leading` draws the selection circle before the plan's text, `none` not at all.
+    let radioPosition: String?
+    /// The selected circle's fill and the unselected ring. Unset = today's colours.
+    let radioColor: String?
+    let radioUnselectedColor: String?
     let selectedScale: CGFloat?
     /// Color of the struck-through original price (plans[].original_price_display).
     let strikethroughColor: String?
@@ -721,6 +728,7 @@ struct PaywallSectionData: Codable {
         case authorName = "author_name"
         case authorRole = "author_role"
         case avatarUrl = "avatar_url"
+        case authorBgColor = "author_bg_color"
         case lottieUrl = "lottie_url"
         case lottieLoop = "lottie_loop"
         case lottieSpeed = "lottie_speed"
@@ -855,6 +863,9 @@ struct PaywallSectionData: Codable {
         case selectedTextColor = "selected_text_color"
         case unselectedBorderColor = "unselected_border_color"
         case unselectedBgColor = "unselected_bg_color"
+        case radioPosition = "radio_position"
+        case radioColor = "radio_color"
+        case radioUnselectedColor = "radio_unselected_color"
         case selectedScale = "selected_scale"
         case strikethroughColor = "strikethrough_color"
         case strikethroughFontSize = "strikethrough_font_size"

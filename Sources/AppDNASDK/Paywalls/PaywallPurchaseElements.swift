@@ -115,6 +115,36 @@ enum PaywallPurchaseElements {
         }
     }
 
+    // MARK: plan selection circle, badge, testimonial author, text_link ink
+
+    /// Plans `radio_position`: `leading` draws the selection circle before the plan's text, centred on the row, in the
+    /// layouts that draw it at a row end (`vertical_stack`, `grouped_list`); `none` draws none (the card shows the
+    /// selection); anything else trails, as before. Android / console same.
+    static func radioPosition(_ d: PaywallSectionData?) -> String { radioPosition(raw: d?.radioPosition) }
+    static func radioPosition(raw: String?) -> String {
+        switch raw?.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "leading": return "leading"
+        case "none": return "none"
+        default: return "trailing"
+        }
+    }
+
+    /// The circle's authored colours: `radio_color` fills the selected one, `radio_unselected_color` rings the rest.
+    static func radioColors(_ d: PaywallSectionData?) -> (selected: String?, unselected: String?) {
+        (nonBlank(d?.radioColor), nonBlank(d?.radioUnselectedColor))
+    }
+
+    /// A `minimal` testimonial's author pill colour (`author_bg_color`), or nil for the "— name" caption.
+    static func testimonialAuthorPill(_ d: PaywallSectionData?) -> String? { nonBlank(d?.authorBgColor) }
+
+    /// Where the `text_link` dismiss ink comes from: the authored `dismiss.color` ("authored"); else, with a pinned panel
+    /// on the cta section, read off that PANEL ("panel", its colour); else off the page ("page", nil).
+    static func textLinkDismissInk(dismissColor: String?, cta: PaywallSectionData?) -> (kind: String, hex: String?) {
+        if let c = nonBlank(dismissColor) { return ("authored", c) }
+        if let p = pinnedPanel(cta) { return ("panel", p.hex) }
+        return ("page", nil)
+    }
+
     // MARK: features title + chips
 
     /// A features section's heading ("What's included"), or nil for none.

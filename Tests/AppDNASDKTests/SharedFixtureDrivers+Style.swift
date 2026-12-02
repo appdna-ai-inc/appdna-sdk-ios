@@ -747,6 +747,15 @@ extension SharedFixtureTests {
             if type == "features_look" { return "\(E.featuresTitle(d) ?? "")|\(E.isChipsLayout(d))" }
             if type == "segmented" { return "\(d?.showSelectedPrice != false)" }
             if type == "segmented_width" { return E.segmentedWidth(d) }
+            if type == "plans_radio" {
+                let t = E.radioColors(d)
+                return "\(E.radioPosition(d))|\(t.selected ?? "")|\(t.unselected ?? "")"
+            }
+            if type == "testimonial" { return E.testimonialAuthorPill(d) ?? "" }
+            if type == "text_link_ink" {
+                let k = E.textLinkDismissInk(dismissColor: o["dismiss_color"]?.foundation as? String, cta: d)
+                return "\(k.kind)|\(k.hex ?? "")"
+            }
             if type == "pinned_panel" {
                 guard let p = E.pinnedPanel(d) else { return "" }
                 return "\(p.hex)|\(Int(p.radius))"

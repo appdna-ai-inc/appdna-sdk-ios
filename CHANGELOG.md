@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Plan cards (`vertical_stack`) and `grouped_list` rows take `radio_position` (`leading` puts the selection circle
+  before the plan's text, `none` draws none; `trailing` stays the default) and `radio_color` / `radio_unselected_color`.
+- `badge_position: trailing` draws a plan's badge in its name row at the trailing edge, inside the card.
+- A `minimal` testimonial takes `author_bg_color`: the author's name on a capsule of that colour, without the dash.
 - A `segmented_toggle` plans section takes `segmented_width`: `hug` sizes the control (native or coloured) to its plan
   names and centres it; `fill`, the default, spans the row as before.
 - A `button` can carry an icon from an icon library (`field_config.button_icon`, before or after the label with `button_icon_position`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
@@ -16,6 +20,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- The `text_link` dismiss ("No thanks") is inked for what it is drawn on: an authored `pinned_panel_color` panel (it was
+  read off the page, so a dark page drew it white on a white panel), or the dismiss `color` when set.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that
   started at 12 (or 00) and 00, so a wheel opening at 12:00 had nothing above the band and could not be scrolled from 12
   to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour wheels; VoiceOver's

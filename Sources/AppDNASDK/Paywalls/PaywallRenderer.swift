@@ -69,6 +69,17 @@ struct PaywallRenderer: View {
     }
 
     // Extract CTA section if present (for bottom pinning outside scroll)
+    /// The `text_link` dismiss ink: the authored `dismiss.color`; else read off the pinned panel it sits on; else off
+    /// the page, as before (Android / console same).
+    private var textLinkDismissInk: Color {
+        let ink = PaywallPurchaseElements.textLinkDismissInk(dismissColor: config.dismiss?.color, cta: ctaSection?.data)
+        switch ink.kind {
+        case "authored": return Color(hex: ink.hex ?? "#FFFFFF")
+        case "panel": return PaywallTextDefaults.readable(on: ink.hex).opacity(0.7)
+        default: return PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)
+        }
+    }
+
     private var ctaSection: PaywallSection? {
         config.sections.first(where: { $0.type == "cta" })
     }
@@ -627,7 +638,7 @@ struct PaywallRenderer: View {
                         Button { triggerDismiss() } label: {
                             Text(loc("dismiss.text", config.dismiss?.text ?? "No thanks"))
                                 .font(.subheadline)
-                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                                .foregroundColor(textLinkDismissInk)
                                 .padding(.vertical, 8)
                                 .frame(maxWidth: .infinity)
                         }
@@ -1680,6 +1691,22 @@ struct PaywallRenderer: View {
                         .applyElementStyle(authorRoleElementStyle)
                     }
                 }
+            } else if let name = data?.authorName, let pill = PaywallPurchaseElements.testimonialAuthorPill(data) {
+                // `author_bg_color`: the name on a capsule of that colour, no dash (Android / console same).
+                Group {
+                    if let ts = authorNameTextStyle {
+                        Text(loc("testimonial.author_name", name)).applyTextStyle(ts, defaults: TextStyleDefaults(
+                            font: .caption.weight(.medium), size: 12, weight: 500,
+                            color: PaywallTextDefaults.readable(on: pill)))
+                    } else {
+                        Text(loc("testimonial.author_name", name))
+                            .font(.caption.weight(.medium)).foregroundColor(PaywallTextDefaults.readable(on: pill).opacity(0.8))
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color(hex: pill)))
+                .accessibilityIdentifier("paywall.testimonial.author_pill")
             } else if let name = data?.authorName {
                 // Minimal: just author name inline. The SECOND site this element is drawn
                 // at, and it honours the same text style and container as the card layouts: the
