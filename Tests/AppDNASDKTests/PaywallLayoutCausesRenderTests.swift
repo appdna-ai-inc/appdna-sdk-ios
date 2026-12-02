@@ -176,4 +176,20 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
         defer { h.close() }
         XCTAssertLessThan(pixels(in: h, hex: 0x00C2A8).count, 10)
     }
+
+    // MARK: carousel_cards name_row
+
+    func testANameRowCarouselCardDrawsTheNameWithoutAPrice() throws {
+        let h = try plansPaywall(#""plan_display_style": "carousel_cards", "carousel_card_layout": "name_row", "selected_border_color": "#1E40FF","#)
+        defer { h.close() }
+        XCTAssertTrue(h.labels().contains { $0.contains("Annual") }, "\(h.labels())")
+        XCTAssertFalse(h.labels().contains { $0.contains("$59.99") && !$0.contains("Continue") }, "no price on the card: \(h.labels())")
+        XCTAssertGreaterThan(pixels(in: h, hex: 0x1E40FF).count, 200, "the selected card's border is drawn")
+    }
+
+    func testControlACarouselCardKeepsItsPrice() throws {
+        let h = try plansPaywall(#""plan_display_style": "carousel_cards","#)
+        defer { h.close() }
+        XCTAssertTrue(h.labels().contains { $0.contains("$59.99") }, "\(h.labels())")
+    }
 }

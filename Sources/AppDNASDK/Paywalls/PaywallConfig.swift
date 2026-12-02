@@ -688,6 +688,8 @@ struct PaywallSectionData: Codable {
     /// The selected circle's fill and the unselected ring. Unset = today's colours.
     let radioColor: String?
     let radioUnselectedColor: String?
+    /// `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name.
+    let carouselCardLayout: String?
     let selectedScale: CGFloat?
     /// Color of the struck-through original price (plans[].original_price_display).
     let strikethroughColor: String?
@@ -866,6 +868,7 @@ struct PaywallSectionData: Codable {
         case radioPosition = "radio_position"
         case radioColor = "radio_color"
         case radioUnselectedColor = "radio_unselected_color"
+        case carouselCardLayout = "carousel_card_layout"
         case selectedScale = "selected_scale"
         case strikethroughColor = "strikethrough_color"
         case strikethroughFontSize = "strikethrough_font_size"

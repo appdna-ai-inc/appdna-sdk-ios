@@ -789,6 +789,8 @@ struct PlanCardStyle {
     var radioPosition: String? = nil
     var radioColor: String? = nil
     var radioUnselectedColor: String? = nil
+    // `carousel_card_layout`: `stacked` (default) or `name_row`.
+    var carouselCardLayout: String? = nil
     // Show flags
     var showIcon: Bool = false
     var showImage: Bool = false
@@ -833,6 +835,7 @@ struct PlanCardStyle {
         self.radioPosition = data?.radioPosition
         self.radioColor = PaywallPurchaseElements.radioColors(data).selected
         self.radioUnselectedColor = PaywallPurchaseElements.radioColors(data).unselected
+        self.carouselCardLayout = data?.carouselCardLayout
         self.showIcon = data?.showPlanIcons ?? false
         self.showImage = data?.showPlanImages ?? false
         self.showSubtitle = data?.showPlanSubtitles ?? false

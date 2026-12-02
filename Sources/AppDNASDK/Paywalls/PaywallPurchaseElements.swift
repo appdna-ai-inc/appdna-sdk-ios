@@ -145,6 +145,12 @@ enum PaywallPurchaseElements {
         return ("page", nil)
     }
 
+    /// `carousel_cards` `carousel_card_layout: name_row`: the plan's image (else icon) beside a large name, its description
+    /// under them, left-aligned; no price and no selection circle. Anything else is the centred `stacked` card.
+    static func carouselCardLayout(raw: String?) -> String {
+        raw?.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "-", with: "_") == "name_row" ? "name_row" : "stacked"
+    }
+
     // MARK: features title + chips
 
     /// A features section's heading ("What's included"), or nil for none.
@@ -510,5 +516,49 @@ struct PaywallSegmentedControl: View {
         // every child and replaced each segment's own `paywall.plans.segment`, so nothing could find a segment by id.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("paywall.plans.segmented_custom")
+    }
+}
+
+
+/// A `carousel_cards` card with `carousel_card_layout: name_row`: the plan's image (else its icon) beside a large name,
+/// the description under them, left-aligned, in the card's selected / unselected fill and border. Android / console same.
+struct PaywallNameRowPlanCard: View {
+    let plan: PaywallPlan
+    let index: Int
+    let selected: Bool
+    let cardStyle: PlanCardStyle
+    let nameSize: CGFloat?
+    let pageBackgroundHex: String?
+    let loc: (String, String) -> String
+
+    var body: some View {
+        let fillHex = selected ? cardStyle.selectedBgColor : cardStyle.unselectedBgColor
+        let ink: Color = selected ? (cardStyle.selectedTextColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex))
+                                  : PaywallTextDefaults.readable(on: pageBackgroundHex)
+        let border = Color(hex: (selected ? cardStyle.selectedBorderColor : cardStyle.unselectedBorderColor) ?? (selected ? (AppDNA.brandAccentHex ?? "#6366F1") : "#00000022"))
+        let radius = cardStyle.cardCornerRadius ?? 16
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                if let s = plan.image_url, let url = URL(string: s) {
+                    BundledAsyncImage(url: url) { img in img.resizable().scaledToFit() } placeholder: { Color.clear }
+                        .frame(width: 32, height: 32)
+                } else if let icon = plan.icon, !icon.isEmpty {
+                    Image(systemName: icon).font(.title2).foregroundColor(ink)
+                }
+                Text(loc("plan.\(index).name", plan.displayName))
+                    .font(.system(size: nameSize ?? 26, weight: .bold))
+                    .foregroundColor(ink)
+                    .lineLimit(1)
+            }
+            if let desc = plan.description, !desc.isEmpty {
+                Text(loc("plan.\(index).description", desc)).font(.system(size: 13)).foregroundColor(ink.opacity(0.7))
+            }
+        }
+        .padding(cardStyle.cardPadding ?? 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: radius).fill(fillHex.map { Color(hex: $0) } ?? Color.clear))
+        .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: selected ? 2 : 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paywall.plans.carousel_name_row")
     }
 }

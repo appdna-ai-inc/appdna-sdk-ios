@@ -3137,6 +3137,24 @@ struct PaywallRenderer: View {
 
         // Carousel cards: horizontally swipeable rich cards
         case "carousel_cards":
+            if PaywallPurchaseElements.carouselCardLayout(raw: cardStyle.carouselCardLayout) == "name_row" {
+                let nameSize = style?.elements?["label"]?.textStyle?.font_size.map { CGFloat($0) }
+                return AnyView(
+                    TabView {
+                        ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
+                            Button { selectPlan(plan.id) } label: {
+                                PaywallNameRowPlanCard(plan: plan, index: index, selected: selectedPlanId == plan.id, cardStyle: cardStyle,
+                                                       nameSize: nameSize, pageBackgroundHex: pageBackgroundHex, loc: loc)
+                                    .padding(.horizontal, 8)
+                            }
+                            .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: plans.count > 1 ? .always : .never))
+                    .frame(height: 140)
+                )
+            }
             return AnyView(
                 TabView {
                     ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
