@@ -363,7 +363,7 @@ struct FormInputTextAreaBlock: View {
         let textColor = block.field_style?.text_color.map { Color(hex: $0) }
             ?? Color(UnstyledInk.input(behind: inkBackdrop, darkAppearance: inkScheme == .dark).text)
         let placeholderColor = block.field_style?.placeholder_color.map { Color(hex: $0) }
-            ?? (onDark ? Color(UnstyledPasswordField.dark.placeholder) : Color(hex: "#9CA3AF"))
+            ?? UnstyledSecondaryInk.color(onDark: onDark)
 
         VStack(alignment: .leading, spacing: 6) {
             formFieldLabel(block)
@@ -420,14 +420,15 @@ enum UnstyledPasswordField {
     static let light = Palette(
         border: UIColor(red: 0xD1 / 255, green: 0xD5 / 255, blue: 0xDB / 255, alpha: 1),
         text: .black,
-        placeholder: UIColor(red: 0x3C / 255, green: 0x3C / 255, blue: 0x43 / 255, alpha: 0.3),
+        // AA on a light step (`UnstyledSecondaryInk`); the system placeholder (#3C3C43 at 0.3) was about 1.7:1 on white.
+        placeholder: UIColor(UnstyledSecondaryInk.color(onDark: false)),
         icon: UIColor(red: 0x3C / 255, green: 0x3C / 255, blue: 0x43 / 255, alpha: 0.6)
     )
 
     static let dark = Palette(
         border: UIColor(white: 1, alpha: 0.3),
         text: .white,
-        placeholder: UIColor(white: 1, alpha: 0.5),
+        placeholder: UIColor(UnstyledSecondaryInk.color(onDark: true)),
         icon: UIColor(white: 1, alpha: 0.7)
     )
 

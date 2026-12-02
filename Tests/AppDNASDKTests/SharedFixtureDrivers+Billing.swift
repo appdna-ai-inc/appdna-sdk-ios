@@ -37,6 +37,7 @@ extension SharedFixtureTests {
     func driveBillingFixtures(_ f: Fixture, _ h: Harness) async -> Bool {
         switch f.action.kind {
         case "billing_ownership":           runBillingOwnership(f, h)
+        case "billing_setup_report":        runBillingSetupReport(f, h)
         case "derive_app_account_token":    runDeriveAppAccountToken(f, h)
         case "subscription_snapshot_diff":  await runSubscriptionSnapshotDiff(f, h)
         case "trial_price":                 runTrialPrice(f, h)
@@ -144,9 +145,11 @@ extension SharedFixtureTests {
             return true
         }
 
-        // The bridge and the policy production builds for this provider.
+        // The bridge and the policy production builds for this provider. A fixture with
+        // `session_data.purchase_controller` gets the SAME `ExternalProviderBridge`, with the host
+        // controller and the StoreKit facts injected — the bridge, the mapping and the tap path stay real.
         let policy = BillingOwnership.policy(for: provider, bridgeLinked: BillingOwnership.isLinked(provider))
-        let bridge = BillingOwnership.makeBridge(for: provider, tracker: h.tracker)
+        let bridge = Self.fixtureBridge(f, h, provider: provider) ?? BillingOwnership.makeBridge(for: provider, tracker: h.tracker)
         let manager = PaywallManager(
             remoteConfigManager: rcm,
             billingBridge: bridge,
@@ -175,13 +178,156 @@ extension SharedFixtureTests {
                 viewController: UIViewController()
             )
         }
-        // The delegate call is dispatched to the main queue; wait for it (bounded).
-        for _ in 0..<100 where h.delegateCalls.isEmpty {
+        // The terminal delegate call is dispatched to the main queue; wait for it (bounded).
+        // (`onPaywallPurchaseStarted` is synchronous and is not terminal.)
+        for _ in 0..<150 where !h.delegateCalls.contains(where: { $0.name != "onPaywallPurchaseStarted" }) {
             try? await Task.sleep(nanoseconds: 20_000_000)
             await MainActor.run {}
         }
         // The failure route runs in the same main-queue block as the delegate call, after it — drain
         // that block so a reader of the delegate call cannot race ahead of the route.
+        await MainActor.run {}
+        return true
+    }
+
+    // MARK: - The purchase-setup report on session_start
+
+    final class NoopPurchaseController: AppDNAPurchaseController {
+        func purchase(productId: String, context: AppDNAPurchaseContext) async -> AppDNAPurchaseOutcome { .cancelled }
+        func restorePurchases() async -> AppDNARestoreOutcome { .restored(productIds: []) }
+    }
+
+    /// REAL: the provider set exactly as `configure` sets it, the controller through the public
+    /// `AppDNA.billing.setPurchaseController`, then a REAL `SessionManager` cold start (no recent activity).
+    @MainActor
+    private func runBillingSetupReport(_ f: Fixture, _ h: Harness) {
+        guard let provider = Self.billingProvider(from: f.action.raw["provider"]) else {
+            return XCTFail("[\(f.id)] billing_setup_report needs action.provider")
+        }
+        let defaults = UserDefaults.standard
+        let lastActiveKey = "ai.appdna.sdk.lastActiveAt"
+        let savedLastActive = defaults.object(forKey: lastActiveKey)
+        let savedCount = defaults.object(forKey: SessionManager.sessionCountKey)
+        let savedProvider = BillingSetupReport.requestedProvider
+        let savedController = PurchaseControllerRegistry.current
+        defer {
+            defaults.set(savedLastActive, forKey: lastActiveKey)
+            defaults.set(savedCount, forKey: SessionManager.sessionCountKey)
+            BillingSetupReport.requestedProvider = savedProvider
+            PurchaseControllerRegistry.current = savedController
+        }
+        BillingSetupReport.requestedProvider = provider.type
+        AppDNA.billing.setPurchaseController(f.action.raw["controller_set"]?.boolValue == true ? NoopPurchaseController() : nil)
+        defaults.removeObject(forKey: lastActiveKey)
+        let session = SessionManager(eventTracker: h.tracker, isApplicationInBackground: { false })
+        _ = session
+    }
+
+    // MARK: - A host purchase controller
+
+    /// The fixture's host controller: answers from `session_data.purchase_controller` and records every call
+    /// into `state.controller_calls`.
+    final class FixturePurchaseController: AppDNAPurchaseController {
+        let spec: [String: AnyJSON]
+        private weak var harness: Harness?
+        init(spec: [String: AnyJSON], harness: Harness) { self.spec = spec; self.harness = harness }
+
+        struct FixtureProviderError: LocalizedError {
+            let message: String
+            var errorDescription: String? { message }
+        }
+
+        private func record(_ call: [String: Any]) {
+            guard let h = harness else { return }
+            var calls = h.state["controller_calls"] as? [[String: Any]] ?? []
+            calls.append(call)
+            h.state["controller_calls"] = calls
+        }
+
+        func purchase(productId: String, context: AppDNAPurchaseContext) async -> AppDNAPurchaseOutcome {
+            await MainActor.run {
+                record(["method": "purchase", "product_id": productId, "paywall_id": SharedFixtureTests.orNull(context.paywallId)])
+            }
+            let o = spec["purchase_outcome"]?.objectValue ?? [:]
+            switch o["type"]?.stringValue {
+            case "purchased":
+                return .purchased(transactionId: o["transaction_id"]?.stringValue,
+                                  originalTransactionId: o["original_transaction_id"]?.stringValue)
+            case "cancelled": return .cancelled
+            case "pending": return .pending
+            default: return .failed(FixtureProviderError(message: o["message"]?.stringValue ?? "provider error"))
+            }
+        }
+
+        func restorePurchases() async -> AppDNARestoreOutcome {
+            await MainActor.run { record(["method": "restorePurchases"]) }
+            let o = spec["restore_outcome"]?.objectValue ?? [:]
+            if o["type"]?.stringValue == "restored" {
+                return .restored(productIds: (o["product_ids"]?.arrayValue ?? []).compactMap { $0.stringValue })
+            }
+            return .failed(FixtureProviderError(message: o["message"]?.stringValue ?? "provider error"))
+        }
+    }
+
+    /// The production `ExternalProviderBridge` with the fixture's controller and store facts, or nil when the
+    /// fixture declares no controller (the refusal fixtures — today's hand-off, the red control).
+    @MainActor
+    static func fixtureBridge(_ f: Fixture, _ h: Harness, provider: BillingProvider) -> BillingBridgeProtocol? {
+        guard let spec = f.setup.session_data?.objectValue?["purchase_controller"]?.objectValue else { return nil }
+        let external: ExternalProviderBridge.Provider
+        switch provider {
+        case .revenueCat: external = .revenueCat
+        case .adapty: external = .adapty
+        default: return nil
+        }
+        h.state["controller_calls"] = [[String: Any]]()
+        let controller = FixturePurchaseController(spec: spec, harness: h)
+        h.retained.append(controller)
+        let factsJSON = spec["store_facts"]?.objectValue
+        let facts = factsJSON.map { j in
+            ControllerStoreFacts(
+                price: j["price"]?.doubleValue ?? 0,
+                currency: j["currency"]?.stringValue ?? "USD",
+                isSubscription: j["is_subscription"]?.boolValue ?? false,
+                isConsumable: j["is_consumable"]?.boolValue ?? false,
+                transactionId: j["transaction_id"]?.stringValue,
+                originalTransactionId: j["original_transaction_id"]?.stringValue,
+                environment: j["environment"]?.stringValue,
+                isTrial: j["is_trial"]?.boolValue
+            )
+        }
+        let owned = Set((spec["owned_transaction_ids"]?.arrayValue ?? []).compactMap { $0.stringValue })
+        return ExternalProviderBridge(
+            provider: external,
+            controllerSource: { [weak controller] in controller },
+            storeFacts: { _, _ in facts },
+            preCallTransactionIds: { owned }
+        )
+    }
+
+    /// `restore_purchases` on a paywall that declares a `billing_provider` and a host controller: the REAL
+    /// `PaywallManager.handleRestore`.
+    @MainActor
+    func runRestoreUnderProvider(_ f: Fixture, _ h: Harness) async -> Bool {
+        guard let config = f.setup.config?.objectValue,
+              let provider = Self.billingProvider(from: config["billing_provider"]),
+              f.setup.session_data?.objectValue?["purchase_controller"] != nil else { return false }
+        let paywallId = f.action.raw["paywall_id"]?.stringValue ?? ""
+        let cache = ConfigCache(ttl: 3600, suiteName: "ai.appdna.sdk.fixture.\(UUID().uuidString)")
+        let rcm = RemoteConfigManager(firestorePath: "orgs/o/apps/a", configCache: cache, configTTL: 3600)
+        let policy = BillingOwnership.policy(for: provider, bridgeLinked: BillingOwnership.isLinked(provider))
+        let manager = PaywallManager(
+            remoteConfigManager: rcm,
+            billingBridge: Self.fixtureBridge(f, h, provider: provider),
+            billingPolicy: policy,
+            eventTracker: h.tracker
+        )
+        let delegate = TapPathPaywallDelegateSpy(harness: h)
+        manager.handleRestore(paywallId: paywallId, delegate: delegate, viewController: UIViewController(), dismissGuard: PaywallDismissGuard())
+        for _ in 0..<150 where !h.delegateCalls.contains(where: { $0.name == "onPaywallRestoreCompleted" || $0.name == "onPaywallRestoreFailed" }) {
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            await MainActor.run {}
+        }
         await MainActor.run {}
         return true
     }
@@ -205,6 +351,15 @@ extension SharedFixtureTests {
             ])
         }
         func onPaywallDismissed(paywallId: String) {}
+        func onPaywallRestoreStarted(paywallId: String) {
+            harness?.recordDelegate("onPaywallRestoreStarted", ["paywallId": paywallId])
+        }
+        func onPaywallRestoreCompleted(paywallId: String, productIds: [String]) {
+            harness?.recordDelegate("onPaywallRestoreCompleted", ["paywallId": paywallId, "productIds": productIds])
+        }
+        func onPaywallRestoreFailed(paywallId: String, error: Error) {
+            harness?.recordDelegate("onPaywallRestoreFailed", ["paywallId": paywallId, "error": error.localizedDescription])
+        }
     }
 
     // MARK: - derive_app_account_token

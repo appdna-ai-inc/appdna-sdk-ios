@@ -2086,7 +2086,9 @@ struct ContentBlockRendererView: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array((block.items ?? []).enumerated()), id: \.offset) { index, item in
                 HStack(spacing: 10) {
-                    listMarker(style: block.list_style ?? "bullet", index: index, checkColor: block.check_color, ink: ink)
+                    listMarker(style: block.list_style ?? "bullet", index: index, checkColor: block.check_color,
+                               marker: ListMarkerInk.resolve(style: block.list_style, textColor: block.style?.color, checkColor: block.check_color),
+                               ink: ink)
                     // Localize each list item using block id + index key
                     let itemText = Text(loc?("block.\(block.id).item.\(index)", item) ?? item)
                     if let style = block.style {
@@ -2106,20 +2108,24 @@ struct ContentBlockRendererView: View {
         }
     }
 
-    private func listMarker(style: String, index: Int, checkColor: String? = nil, ink: Color = .primary) -> AnyView {
+    /// `marker` is `ListMarkerInk.resolve`: the item's own ink (the list's authored text colour, else `ink`, the
+    /// unstyled ink read off the background) and its strength. A number is drawn at full strength, so it meets the
+    /// contrast its item text does; at 0.6 a near-black brand ink fell below WCAG AA.
+    private func listMarker(style: String, index: Int, checkColor: String? = nil, marker: ListMarkerInk.Resolved, ink: Color = .primary) -> AnyView {
+        let markerColor = (marker.color.map { Color(hex: $0) } ?? ink).opacity(marker.alpha)
         switch style {
         case "numbered":
             return AnyView(Text("\(index + 1).")
                 .font(.subheadline.weight(.semibold))
-                .foregroundColor(ink.opacity(0.6)))
+                .foregroundColor(markerColor))
         case "check":
             // Honor authored check_color (editor default green #22C55E); was hardcoded brandAccent.
             return AnyView(Image(systemName: "checkmark.circle.fill")
                 .font(.subheadline)
-                .foregroundColor(Color(hex: checkColor ?? "#22C55E")))
+                .foregroundColor(markerColor))
         default:
             return AnyView(Circle()
-                .fill(ink.opacity(0.5))
+                .fill(markerColor)
                 .frame(width: 6, height: 6))
         }
     }
@@ -4801,6 +4807,34 @@ struct BackdropReader<Content: View>: View {
     @SwiftUI.Environment(\.colorScheme) private var scheme
     @ViewBuilder let content: (GoogleMapsAttribution.Backdrop, Bool) -> Content
     var body: some View { content(behind, scheme == .dark) }
+}
+
+/**
+ The secondary ink an onboarding step draws when nothing is authored: an input's placeholder, a loading checklist's
+ pending row. A light step gets #636874 (5.58:1 on white, 4.51:1 on #E5E7EB); a dark, gradient or image step white at
+ 0.6 (4.89:1 on #374151). Both clear WCAG AA, where the #9CA3AF and the system placeholder (#3C3C43 at 0.3) they replace
+ did not. Same on Android and in the console preview (shared fixture `dto_parsing/unstyled_secondary_ink`).
+ */
+enum UnstyledSecondaryInk {
+    static let lightHex = "#636874"
+    static let darkHex = "#FFFFFF"
+    static let darkAlpha = 0.6
+
+    static func resolve(onDark: Bool) -> (hex: String, alpha: Double) { onDark ? (darkHex, darkAlpha) : (lightHex, 1) }
+    static func color(onDark: Bool) -> Color {
+        let r = resolve(onDark: onDark)
+        return Color(hex: r.hex).opacity(r.alpha)
+    }
+}
+
+/// `UnstyledSecondaryInk` for what is behind the reader, as `UnstyledInkReader` reads the primary ink.
+struct UnstyledSecondaryReader<Content: View>: View {
+    @SwiftUI.Environment(\.googleAttributionBackdrop) private var behind
+    @SwiftUI.Environment(\.colorScheme) private var scheme
+    @ViewBuilder let content: (Color) -> Content
+    var body: some View {
+        content(UnstyledSecondaryInk.color(onDark: GoogleMapsAttribution.needsLightInk(on: behind, darkAppearance: scheme == .dark)))
+    }
 }
 
 struct UnstyledInkReader<Content: View>: View {

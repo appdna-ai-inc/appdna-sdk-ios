@@ -102,7 +102,8 @@ final class SessionManager {
         // Bump the per-install session counter the survey engine reads (see sessionCountKey).
         let d = UserDefaults.standard
         d.set(d.integer(forKey: Self.sessionCountKey) + 1, forKey: Self.sessionCountKey)
-        eventTracker.track(event: "session_start", properties: nil)
+        // the purchase setup, re-reported every session (a controller set after launch is seen here).
+        eventTracker.track(event: "session_start", properties: BillingSetupReport.properties())
         // The new session is activity. Without this, a scene-based cold launch that also posts
         // willEnterForeground re-read the stale lastActiveAt init had just acted on and rotated again.
         updateLastActive()

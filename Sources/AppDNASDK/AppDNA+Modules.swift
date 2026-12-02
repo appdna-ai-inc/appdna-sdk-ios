@@ -241,6 +241,21 @@ extension AppDNA {
             expiryTask?.cancel()
         }
 
+        /// Buy through the host's own purchase layer.
+        ///
+        /// Under `billingProvider: .revenueCat` or `.adapty` the SDK does not buy itself: the provider owns
+        /// transactions. Set a controller and an AppDNA paywall's plan tap (and `purchase(_:)` /
+        /// `restorePurchases()`) calls it; the paywall then behaves as it does under `.storeKit2` — progress,
+        /// post-purchase route, events — while the provider makes and finishes the purchase. Without one, a tap
+        /// reports `providerNotAvailable` as before. Ignored under `.storeKit2`. May be called before or after
+        /// `configure`; held strongly until replaced. Pass nil to remove it.
+        public func setPurchaseController(_ controller: AppDNAPurchaseController?) {
+            PurchaseControllerRegistry.current = controller
+        }
+
+        /// The controller set with `setPurchaseController(_:)`, if any.
+        public var purchaseController: AppDNAPurchaseController? { PurchaseControllerRegistry.current }
+
         /// Fetch localized product information from the App Store.
         /// Uses StoreKit 2 `Product.products(for:)` directly.
         public func getProducts(_ ids: [String]) async throws -> [ProductInfo] {
@@ -316,7 +331,7 @@ extension AppDNA {
             let token = options?.appAccountToken ?? AppAccountTokenResolver.tokenForCurrentUser()
             // A direct purchase emits `purchase_started` like Android. A non-owning
             // bridge refuses without starting anything, so it gets no `purchase_started`.
-            if ownershipPolicy.sdkCanPurchase, let tracker {
+            if BillingOwnership.canPurchase(policy: ownershipPolicy, bridge: bridge), let tracker {
                 tracker.track(event: "purchase_started", properties: BillingEventProps.marked([
                     "product_id": productId,
                 ]))

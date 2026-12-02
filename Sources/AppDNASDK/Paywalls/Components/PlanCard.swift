@@ -186,6 +186,19 @@ struct PlanCard: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The trial / savings colours (`PlanOfferColours`): the authored ones, else the accent and green.
+    private var offerColours: (trial: String, savings: String) {
+        PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
+                                 accent: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+    }
+
+    /// The trial line: an authored `trial_text_color` on both rows, unless the selected card flips all its text to
+    /// `selected_text_color`; unauthored, the accent (the selected card keeps its text colour, as before).
+    private var trialLineColor: Color {
+        if isSelected && (selectedTextColor != nil || cardStyle.trialTextColor == nil) { return effectiveTextColor }
+        return Color(hex: offerColours.trial)
+    }
+
     var body: some View {
         if (plan.display_mode ?? "card") == "text_only" {
             textOnlyBody
@@ -286,12 +299,12 @@ struct PlanCard: View {
                                     Text(loc?("plan.\(planIndex).trial", trial) ?? trial)
                                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                                             font: .caption, size: 12, weight: 400,
-                                            color: isSelected ? effectiveTextColor : Color(hex: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"))),
+                                            color: trialLineColor),
                                             colorOverride: isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
                                 } else {
                                     Text(loc?("plan.\(planIndex).trial", trial) ?? trial)
                                         .font(.caption)
-                                        .foregroundColor(isSelected ? effectiveTextColor : Color(hex: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1")))
+                                        .foregroundColor(trialLineColor)
                                 }
                             }
                             // The trial label's authored container.
@@ -315,7 +328,7 @@ struct PlanCard: View {
                         if showSavings, let savings = plan.savings_text, !savings.isEmpty {
                             Text(loc?("plan.\(planIndex).savings", savings) ?? savings)
                                 .font(.caption2.bold())
-                                .foregroundColor(isSelected && selectedTextColor != nil ? effectiveTextColor : Color(hex: "#22C55E"))
+                                .foregroundColor(isSelected && selectedTextColor != nil ? effectiveTextColor : Color(hex: offerColours.savings))
                         }
 
                         // Per-plan features
@@ -763,6 +776,8 @@ struct PlanCardStyle {
     var selectedBorderColor: String? = nil
     var selectedBgColor: String? = nil
     var selectedTextColor: String? = nil      // Flips plan text colors when selected
+    var trialTextColor: String? = nil         // The trial line's colour (`PlanOfferColours`)
+    var savingsTextColor: String? = nil       // The savings line's colour (`PlanOfferColours`)
     var unselectedBorderColor: String? = nil  // Default subtle gray when nil
     var unselectedBgColor: String? = nil      // Default system background when nil; supports "transparent"
     var selectedScale: CGFloat? = nil
@@ -818,6 +833,8 @@ struct PlanCardStyle {
         self.selectedBorderColor = data?.selectedBorderColor
         self.selectedBgColor = data?.selectedBgColor
         self.selectedTextColor = data?.selectedTextColor
+        self.trialTextColor = data?.trialTextColor
+        self.savingsTextColor = data?.savingsTextColor
         self.unselectedBorderColor = data?.unselectedBorderColor
         self.unselectedBgColor = data?.unselectedBgColor
         self.selectedScale = data?.selectedScale

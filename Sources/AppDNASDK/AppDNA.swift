@@ -1962,6 +1962,8 @@ public final class AppDNA: @unchecked Sendable {
         self.environment = environment
         self.options = options
         Log.level = options.logLevel
+        // reported on sdk_initialized / session_start; set before the first session starts.
+        BillingSetupReport.requestedProvider = options.billingProvider.type
 
         Log.info("Configuring AppDNA SDK v\(AppDNA.sdkVersion) (\(environment.rawValue))")
 
@@ -2589,7 +2591,7 @@ public final class AppDNA: @unchecked Sendable {
         // awaits it.
         self.isReady = true
         Self.recordBootstrapOutcome(applied: true)
-        tracker.track(event: "sdk_initialized", properties: nil)
+        tracker.track(event: "sdk_initialized", properties: BillingSetupReport.properties())
         Log.info("SDK ready")
 
         let callbacks = self.readyCallbacks

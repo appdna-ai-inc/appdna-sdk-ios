@@ -364,6 +364,13 @@ struct PaywallRenderer: View {
     @State private var toggleStates: [String: Bool] = [:]
     // Scroll offset for collapse-on-scroll sections
     @State private var scrollOffset: CGFloat = 0
+    /// The scroll body's content bottom and its visible bottom (both in the scroll view's own space), so the
+    /// overflow scroll cue knows how much body is still below the pinned zone (`PaywallScrollCue`).
+    @State private var scrollContentBottom: CGFloat = 0
+    @State private var scrollVisibleBottom: CGFloat = 0
+    private var showsScrollCue: Bool {
+        PaywallScrollCue.visible(remainingBelow: Double(scrollContentBottom - scrollVisibleBottom))
+    }
     // Promo input state
     @State private var promoCode: String = ""
     @State private var promoState: PromoState = .idle
@@ -468,6 +475,14 @@ struct PaywallRenderer: View {
                     }
                 }
                 .padding(config.layout?.padding ?? 20)
+                // Where the body ends (window coordinates), for the overflow scroll cue. Read INSIDE the scroll
+                // content; nothing is wrapped around the ScrollView itself, which must stay the direct child of
+                // `.safeAreaInset` below or it stops insetting the scroll content for the pinned group.
+                .background(GeometryReader { geo in
+                    let bottom = geo.frame(in: .global).maxY
+                    Color.clear.onAppear { scrollContentBottom = bottom }
+                        .onChange(of: bottom) { scrollContentBottom = $0 }
+                })
             }
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
@@ -651,20 +666,43 @@ struct PaywallRenderer: View {
                 // The pinned group's own height: what the user loses body height to, and what the
                 // cap is measured on.
                 .background(GeometryReader { geo in
-                    Color.clear.onAppear { recordPinnedHeight(geo.size.height) }
+                    // …and where the visible body ends: this group's top edge (window coordinates).
+                    let top = geo.frame(in: .global).minY
+                    Color.clear.onAppear { recordPinnedHeight(geo.size.height); scrollVisibleBottom = top }
                         .onChange(of: geo.size.height) { recordPinnedHeight($0) }
+                        .onChange(of: top) { scrollVisibleBottom = $0 }
                 })
                 .padding(.bottom, config.layout?.footer_padding ?? 8)
                 // A short fade from the page colour above the pinned group, so a body row that
                 // continues under it reads as "more below" rather than as a row cut in half.
+                // The overflow scroll cue: drawn only while the body continues below (`PaywallScrollCue`), with a small
+                // chevron, so a paywall whose author content outgrows one screen says so instead of looking finished.
                 .overlay(alignment: .top) {
-                    if pinnedZoneBackdrop != .clear && pinnedPanel == nil {
-                        LinearGradient(colors: [pinnedZoneBackdrop.opacity(0), pinnedZoneBackdrop], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 20)
-                            .offset(y: -20)
-                            .allowsHitTesting(false)
+                    if showsScrollCue {
+                        ZStack(alignment: .bottom) {
+                            if pinnedZoneBackdrop != .clear && pinnedPanel == nil {
+                                // Fade, then solid page colour under the chevron (`PaywallScrollCue.solidHeight`): the
+                                // chevron drew straight onto a half-faded body line ("you'll") cut by the pinned group.
+                                LinearGradient(stops: [
+                                    .init(color: pinnedZoneBackdrop.opacity(0), location: 0),
+                                    .init(color: pinnedZoneBackdrop, location: PaywallScrollCue.fadeHeight / PaywallScrollCue.bandHeight),
+                                    .init(color: pinnedZoneBackdrop, location: 1),
+                                ], startPoint: .top, endPoint: .bottom)
+                            }
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(PaywallScrollCue.inkAlpha))
+                                .padding(.bottom, 2)
+                                .accessibilityIdentifier("paywall-scroll-cue")
+                                .accessibilityHidden(true)
+                        }
+                        .frame(height: PaywallScrollCue.bandHeight)
+                        .offset(y: -PaywallScrollCue.bandHeight)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
                     }
                 }
+                .animation(.easeInOut(duration: 0.2), value: showsScrollCue)
                 // The page's colour behind the pinned group, edge to edge and under the home indicator. A
                 // `safeAreaInset` floats over the scroll body, so without it the body scrolled UNDER the pinned plans
                 // and showed through them: a generated paywall drew its feature rows through the gap between the plan
@@ -1267,6 +1305,10 @@ struct PaywallRenderer: View {
         }
     }
 
+    private var testimonialCard: (fill: String, fillAlpha: Double, border: String, borderAlpha: Double) {
+        PaywallTextDefaults.testimonialCard(on: pageBackgroundHex)
+    }
+
     private var pageBackgroundHex: String? {
         let bg = config.background ?? config.layout?.background
         switch bg?.type {
@@ -1733,8 +1775,9 @@ struct PaywallRenderer: View {
         return Group {
             if layout == "card" {
                 content
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: "#F9FAFB")))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#E5E7EB"), lineWidth: 1))
+                    // The card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: testimonialCard.fill).opacity(testimonialCard.fillAlpha)))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: testimonialCard.border).opacity(testimonialCard.borderAlpha), lineWidth: 1))
                     .padding(.horizontal)
             } else {
                 content
@@ -2354,15 +2397,17 @@ struct PaywallRenderer: View {
         LazyVGrid(columns: gridColumns, spacing: gridSpacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(spacing: 8) {
-                    if let icon = item.icon {
-                        // Check if it's an emoji or SF Symbol
-                        if icon.count <= 2 && icon.unicodeScalars.allSatisfy({ $0.value > 127 }) {
-                            Text(icon)
-                                .font(.system(size: iconSz))
-                        } else {
-                            Image(systemName: icon)
+                    if let icon = item.icon, let kind = IconGridIcon.kind(icon) {
+                        // An emoji or a shared name draws through `NamedIcon`, as the features list does; anything
+                        // else is still tried as an SF Symbol name, so an authored "star.fill" keeps drawing.
+                        let name = icon.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if kind == "symbol", UIImage(systemName: name) != nil {
+                            Image(systemName: name)
                                 .font(.system(size: iconSz * 0.6))
                                 .foregroundColor(Color(hex: iconClr))
+                                .frame(width: iconSz, height: iconSz)
+                        } else if let ref = NamedIcon.reference(name, color: iconClr, size: Double(iconSz)) {
+                            IconView(ref: ref, size: iconSz)
                                 .frame(width: iconSz, height: iconSz)
                         }
                     }
@@ -2610,6 +2655,85 @@ struct PaywallRenderer: View {
     }
 
     /// Type-erased plan layout supporting 12 display styles (Gap 10).
+    /**
+     A `radio_list` plan row, the same on Android and in the console preview: a rounded row (`corner_radius`,
+     `card_padding`), the selected one on a `selected_bg_color` tint with a 2pt `selected_border_color` border, the
+     others with a 1pt subtle border; the name with its badge, the trial line in `trial_text_color`, the price large
+     and bold with its second price (`PlanPriceLines`) or its billing period under it, and the savings line in
+     `savings_text_color` (`PlanOfferColours`). iOS drew no trial and no savings on this style, in bare rows.
+     */
+    private func radioListRow(plan: PaywallPlan, index: Int, cardStyle: PlanCardStyle) -> some View {
+        let selected = selectedPlanId == plan.id
+        let accentHex = cardStyle.selectedBorderColor ?? PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1"
+        let tileHex: String? = selected ? (cardStyle.selectedBgColor ?? pageBackgroundHex) : (cardStyle.unselectedBgColor ?? pageBackgroundHex)
+        let ink: Color = selected
+            ? (cardStyle.selectedTextColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: tileHex))
+            : PaywallTextDefaults.readable(on: tileHex)
+        let offer = PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
+                                             accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1")
+        let flipped = selected && cardStyle.selectedTextColor != nil
+        let lines = PlanPriceLines.split(loc("plan.\(index).price", plan.displayPrice))
+        let secondary = lines.secondary ?? plan.displayPeriod.map { "/ \($0)" }
+        let radius = cardStyle.cardCornerRadius ?? 12
+        let fill: Color = selected
+            ? (cardStyle.selectedBgColor.map { Color(hex: $0) } ?? Color(hex: accentHex).opacity(0.1))
+            : (cardStyle.unselectedBgColor.map { Color(hex: $0) } ?? .clear)
+        let border: Color = selected
+            ? Color(hex: accentHex)
+            : (cardStyle.unselectedBorderColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.15))
+        return Button { selectPlan(plan.id) } label: {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    Circle().stroke(selected ? Color(hex: accentHex) : ink.opacity(0.35), lineWidth: 2).frame(width: 22, height: 22)
+                    if selected { Circle().fill(Color(hex: accentHex)).frame(width: 12, height: 12) }
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(loc("plan.\(index).name", plan.displayName))
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(ink)
+                        if let badge = plan.badge {
+                            Text(loc("plan.\(index).badge", badge))
+                                .font(.caption2.bold())
+                                .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(PaywallBadgeFill.view(cardStyle))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    if let trial = plan.trialLabel {
+                        Text(loc("plan.\(index).trial", trial))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(flipped ? ink : Color(hex: offer.trial))
+                    }
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(lines.primary)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(ink)
+                    if let secondary {
+                        Text(secondary)
+                            .font(.system(size: 13))
+                            .foregroundColor(ink.opacity(0.7))
+                    }
+                    if cardStyle.showSavings, let savings = plan.savings_text, !savings.isEmpty {
+                        Text(loc("plan.\(index).savings", savings))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(flipped ? ink : Color(hex: offer.savings))
+                    }
+                }
+            }
+            .padding(cardStyle.cardPadding ?? 12)
+            .background(RoundedRectangle(cornerRadius: radius).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(border, lineWidth: selected ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
     private func planLayoutView(plans: [PaywallPlan], displayStyle: String, style: SectionStyleConfig?, cardStyle: PlanCardStyle) -> AnyView {
         switch displayStyle {
 
@@ -2678,40 +2802,7 @@ struct PaywallRenderer: View {
         case "radio_list":
             return AnyView(VStack(spacing: cardStyle.cardGap ?? 8) {
                 ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
-                    Button { selectPlan(plan.id) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: selectedPlanId == plan.id ? "largecircle.fill.circle" : "circle")
-                                .foregroundColor(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                                .font(.title3)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(loc("plan.\(index).name", plan.displayName))
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
-                                HStack(spacing: 4) {
-                                    Text(loc("plan.\(index).price", plan.displayPrice)).font(.caption.bold()).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
-                                    if let period = plan.displayPeriod {
-                                        Text("/ \(period)").font(.caption).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                                    }
-                                }
-                            }
-                            Spacer()
-                            if let badge = plan.badge {
-                                Text(badge)
-                                    .font(.caption2.bold())
-                                    .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(PaywallBadgeFill.view(cardStyle))
-                                    .clipShape(Capsule())
-                            }
-                        }
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
-                    .contentShape(Rectangle())
-                    .buttonStyle(.plain)
+                    radioListRow(plan: plan, index: index, cardStyle: cardStyle)
                 }
             })
 
@@ -3159,9 +3250,14 @@ struct PaywallRenderer: View {
                     .frame(height: 140)
                 )
             }
+            // One card per page with dots, paged by a horizontal drag. Not a `TabView`: its page view controller did
+            // not page from a drag across a card inside the paywall's vertical scroll body on a real device.
             return AnyView(
-                TabView {
-                    ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
+                PaywallCardPager(count: plans.count,
+                                 initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
+                                 height: 200,
+                                 dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                        let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             VStack(spacing: 8) {
                                 if let trial = plan.trialLabel {
@@ -3191,10 +3287,7 @@ struct PaywallRenderer: View {
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
                         .contentShape(Rectangle())
                     .buttonStyle(.plain)
-                    }
                 }
-                .tabViewStyle(.page(indexDisplayMode: plans.count > 1 ? .always : .never))
-                .frame(height: 200)
             )
 
         // Accordion: expandable/collapsible rows
