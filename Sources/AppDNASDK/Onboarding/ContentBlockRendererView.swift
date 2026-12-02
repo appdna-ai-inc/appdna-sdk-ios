@@ -3409,7 +3409,10 @@ struct ContentBlockRendererView: View {
                             // full-width frame (for `icon_alignment`), which made it as flexible as the fill column
                             // and split the row in half; fixing it to its ideal width hugs the glyph. Text keeps
                             // wrapping, so text-like children are left to the HStack.
-                            .fixedSize(horizontal: sizing == "hug" && !RowChildSizing.yieldsWidth(child.type.rawValue, mode: sizing), vertical: false)
+                            // A small mark (icon / small image) in a content-sized row (#2703's default) hugs its glyph
+                            // too: unfixed, its full-width icon frame split the row in half and pushed the label right.
+                            .fixedSize(horizontal: (sizing == "hug" && !RowChildSizing.yieldsWidth(child.type.rawValue, mode: sizing))
+                                       || (sizing == "content" && RowChildFill.isSmallMark(child)), vertical: false)
                             .frame(maxWidth: sizing == "fill" || (sizing == "percent" && childFill) ? .infinity : nil)
                             .zIndex(child.overflow == "visible" ? 1 : 0)
                         // space_around → between gaps are 2 Spacers (= 2× the single-Spacer edge gap).
