@@ -511,7 +511,7 @@ final class SharedFixtureTests: XCTestCase {
             if await runPurchaseUnderProvider(fixture, harness) { break }
             runPurchase(fixture, harness)
         case "restore_purchases":
-            // SPEC-557: a paywall under a provider with a host purchase controller → the REAL restore path.
+            // a paywall under a provider with a host purchase controller → the REAL restore path.
             if await runRestoreUnderProvider(fixture, harness) { break }
             runRestorePurchases(fixture, harness)
         case "show_message":                   runShowMessage(fixture, harness)

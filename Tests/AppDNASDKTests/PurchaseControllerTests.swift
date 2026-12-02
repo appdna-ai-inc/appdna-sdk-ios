@@ -1,4 +1,4 @@
-// SPEC-557 — the host purchase controller behind `ExternalProviderBridge`.
+// the host purchase controller behind `ExternalProviderBridge`.
 //
 // The tap path, events and delegate calls are pinned by the shared `*_controller_*` fixtures; these tests
 // pin the bridge's own contract: it calls the controller only when one is set, passes the paywall id, maps

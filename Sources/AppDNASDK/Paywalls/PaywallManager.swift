@@ -583,7 +583,7 @@ final class PaywallManager {
                 // from), so the server's subscription row is attributed, as on Android.
                 PurchaseAttribution.record(productId: plan.productId ?? "", paywallId: paywallId,
                                            experimentId: self.servedExperiment(paywallId))
-                // The paywall id reaches a host purchase controller (SPEC-557) through a task-local.
+                // The paywall id reaches a host purchase controller through a task-local.
                 let result = try await PurchaseContextLocal.$paywallId.withValue(paywallId) {
                     try await bridge.purchase(
                         productId: plan.productId ?? "",

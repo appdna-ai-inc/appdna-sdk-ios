@@ -7,7 +7,7 @@ import StoreKit
 /// Before this, `.revenueCat` without RevenueCat linked silently built a `StoreKit2Bridge`: the SDK's
 /// paywall bought through StoreKit directly and the subscription observer finished every transaction
 /// RevenueCat was about to process. Now:
-///   - With a host purchase controller (SPEC-557, `AppDNAPurchaseController`), `purchase` and `restore` call
+///   - With a host purchase controller (`AppDNAPurchaseController`), `purchase` and `restore` call
 ///     it: the host's provider buys and finishes, and the SDK maps the outcome. Without one they throw
 ///     `BillingError.providerNotAvailable` WITHOUT calling StoreKit (the older hand-off: the host buys from
 ///     `onPaywallPurchaseFailed(errorType: "providerNotAvailable")`).
@@ -34,7 +34,7 @@ final class ExternalProviderBridge: BillingBridgeProtocol {
 
     let provider: Provider
 
-    /// The host's purchase controller, read at call time (SPEC-557): a controller set after `configure` is
+    /// The host's purchase controller, read at call time: a controller set after `configure` is
     /// honoured without rebuilding the bridge. Injectable for tests.
     private let controllerSource: () -> AppDNAPurchaseController?
     /// Read-only StoreKit facts for a controller purchase. Injectable for tests.
