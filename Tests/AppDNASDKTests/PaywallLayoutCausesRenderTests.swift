@@ -65,7 +65,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     // MARK: radio_position
 
     func testRadioPositionLeadingDrawsTheCirclesOnTheLeftInTheirAuthoredColours() throws {
-        let h = try plansPaywall(#""radio_position": "leading", "radio_color": "#1E40FF", "radio_unselected_color": "#FF2D55","#)
+        let h = try plansPaywall(##""radio_position": "leading", "radio_color": "#1E40FF", "radio_unselected_color": "#FF2D55","##)
         defer { h.close() }
         let sel = pixels(in: h, hex: 0x1E40FF), unsel = pixels(in: h, hex: 0xFF2D55)
         XCTAssertGreaterThan(sel.count, 40, "the selected circle is drawn in radio_color")
@@ -75,7 +75,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     }
 
     func testControlTrailingRadioDrawsTheCircleOnTheRight() throws {
-        let h = try plansPaywall(#""radio_color": "#1E40FF","#)
+        let h = try plansPaywall(##""radio_color": "#1E40FF","##)
         defer { h.close() }
         let sel = pixels(in: h, hex: 0x1E40FF)
         XCTAssertGreaterThan(sel.count, 40)
@@ -83,7 +83,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     }
 
     func testRadioPositionNoneDrawsNoCircle() throws {
-        let h = try plansPaywall(#""radio_position": "none", "radio_color": "#1E40FF", "radio_unselected_color": "#FF2D55","#)
+        let h = try plansPaywall(##""radio_position": "none", "radio_color": "#1E40FF", "radio_unselected_color": "#FF2D55","##)
         defer { h.close() }
         XCTAssertLessThan(pixels(in: h, hex: 0x1E40FF).count, 10)
         XCTAssertLessThan(pixels(in: h, hex: 0xFF2D55).count, 10)
@@ -91,7 +91,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     }
 
     func testAGroupedListWithLeadingRadioDrawsTheRowCircleOnTheLeft() throws {
-        let h = try plansPaywall(#""plan_display_style": "grouped_list", "radio_position": "leading", "radio_color": "#1E40FF","#)
+        let h = try plansPaywall(##""plan_display_style": "grouped_list", "radio_position": "leading", "radio_color": "#1E40FF","##)
         defer { h.close() }
         let sel = pixels(in: h, hex: 0x1E40FF)
         XCTAssertGreaterThan(sel.count, 40)
@@ -99,7 +99,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     }
 
     func testControlAGroupedListKeepsTheCircleAfterThePrice() throws {
-        let h = try plansPaywall(#""plan_display_style": "grouped_list", "radio_color": "#1E40FF","#)
+        let h = try plansPaywall(##""plan_display_style": "grouped_list", "radio_color": "#1E40FF","##)
         defer { h.close() }
         XCTAssertGreaterThan(pixels(in: h, hex: 0x1E40FF).meanX, 393 * 2 / 3)
     }
@@ -107,7 +107,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     // MARK: badge_position: trailing
 
     func testATrailingBadgeSitsInsideTheCardAtTheTrailingEdge() throws {
-        let h = try plansPaywall(#""radio_position": "leading", "badge_position": "trailing", "badge_bg_color": "#00C853", "radio_color": "#1E40FF","#)
+        let h = try plansPaywall(##""radio_position": "leading", "badge_position": "trailing", "badge_bg_color": "#00C853", "radio_color": "#1E40FF","##)
         defer { h.close() }
         let badge = pixels(in: h, hex: 0x00C853), circle = pixels(in: h, hex: 0x1E40FF)
         XCTAssertGreaterThan(badge.count, 100, "the badge is drawn")
@@ -116,7 +116,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     }
 
     func testControlAnInlineBadgeSitsBesideTheName() throws {
-        let h = try plansPaywall(#""radio_position": "leading", "badge_position": "inline", "badge_bg_color": "#00C853","#)
+        let h = try plansPaywall(##""radio_position": "leading", "badge_position": "inline", "badge_bg_color": "#00C853","##)
         defer { h.close() }
         XCTAssertLessThan(pixels(in: h, hex: 0x00C853).meanX, 393 * 0.55)
     }
@@ -126,7 +126,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     /// A purple page, the plans in the body (white ink on purple), and a white panel behind the pinned CTA group, so the
     /// only dark pixels anywhere are the text_link's.
     private func panelPaywall(dismissColor: String?) throws -> HostedStep {
-        let colour = dismissColor.map { #", "color": "\#($0)""# } ?? ""
+        let colour = dismissColor.map { ##", "color": "\##($0)""## } ?? ""
         return try host("""
         { "id": "pw_dl", "dismiss": { "allowed": true, "style": "text_link"\(colour) },
           "layout": { "type": "stack", "background": { "type": "color", "value": "#6A2CFF" }, "sections": [
@@ -165,7 +165,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     }
 
     func testAuthorBgColorDrawsTheAuthorAsAPillWithoutTheDash() throws {
-        let h = try testimonial(#", "author_bg_color": "#00C2A8""#)
+        let h = try testimonial(##", "author_bg_color": "#00C2A8""##)
         defer { h.close() }
         XCTAssertGreaterThan(pixels(in: h, hex: 0x00C2A8).count, 300, "the capsule is filled")
         XCTAssertFalse(h.labels().contains { $0.contains("— reader_01") }, "no dash: \(h.labels())")
@@ -180,7 +180,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     // MARK: carousel_cards name_row
 
     func testANameRowCarouselCardDrawsTheNameWithoutAPrice() throws {
-        let h = try plansPaywall(#""plan_display_style": "carousel_cards", "carousel_card_layout": "name_row", "selected_border_color": "#1E40FF","#)
+        let h = try plansPaywall(##""plan_display_style": "carousel_cards", "carousel_card_layout": "name_row", "selected_border_color": "#1E40FF","##)
         defer { h.close() }
         XCTAssertTrue(h.labels().contains { $0.contains("Annual") }, "\(h.labels())")
         XCTAssertFalse(h.labels().contains { $0.contains("$59.99") && !$0.contains("Continue") }, "no price on the card: \(h.labels())")
@@ -188,7 +188,7 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     }
 
     func testControlACarouselCardKeepsItsPrice() throws {
-        let h = try plansPaywall(#""plan_display_style": "carousel_cards","#)
+        let h = try plansPaywall(##""plan_display_style": "carousel_cards","##)
         defer { h.close() }
         XCTAssertTrue(h.labels().contains { $0.contains("$59.99") }, "\(h.labels())")
     }
