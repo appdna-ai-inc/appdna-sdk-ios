@@ -358,8 +358,6 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     private var cyclic = false
     /// What the column draws: `items`, repeated when it loops.
     private var rows: [WheelItem] = []
-    /// False from a rebuild until the column has been put on the middle copy of its value.
-    private var placed = false
     private var labels: [UILabel] = []
     private var rowHeight: CGFloat = 38
     private var fontSize: CGFloat = 18
@@ -425,7 +423,6 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
             return label
         }
         lastCentred = -1
-        placed = false
     }
 
     override func layoutSubviews() {
@@ -449,14 +446,17 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         CGFloat(index) * rowHeight - contentInset.top
     }
 
-    /// The row that shows `value`. A looping column keeps the row already in the band when it shows that value (a tap's
-    /// glide is not cut short), and otherwise takes the middle copy.
+    /// The row that shows `value`. A looping column keeps the row already in the band when it shows that value and has
+    /// a full copy of the cycle on either side (a tap's glide is not cut short), and otherwise takes the middle copy.
+    ///
+    /// The first and last copies never count as kept: before the first layout UIKit puts the column back at its top
+    /// (row 0, which shows the first value of the cycle), and keeping that row left nothing above the band at 12 or 00.
     private func row(forValue value: Int) -> Int? {
         guard let index = items.firstIndex(where: { $0.value == value }) else { return nil }
         guard cyclic else { return index }
-        let centre = centredIndex
-        if placed, rows.indices.contains(centre), rows[centre].value == value { return centre }
-        return CyclicWheel.middleRow(forValueIndex: index, count: items.count)
+        let centre = centredIndex, count = items.count
+        if centre >= count, centre < rows.count - count, rows[centre].value == value { return centre }
+        return CyclicWheel.middleRow(forValueIndex: index, count: count)
     }
 
     /// A looping column at rest moves to the middle copy of the row in its band. The rows are identical, so nothing on
@@ -472,7 +472,6 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     private func scroll(toValue value: Int, animated: Bool) {
         guard let index = row(forValue: value) else { return }
         let target = offset(forIndex: index)
-        placed = true
         if abs(contentOffset.y - target) > 0.5 {
             setContentOffset(CGPoint(x: 0, y: target), animated: animated && !UIAccessibility.isReduceMotionEnabled)
         }
