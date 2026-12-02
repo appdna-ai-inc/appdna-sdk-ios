@@ -19,6 +19,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
+  device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
+  on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that

@@ -2988,9 +2988,14 @@ struct PaywallRenderer: View {
 
         // Carousel cards: horizontally swipeable rich cards
         case "carousel_cards":
+            // One card per page with dots, paged by a horizontal drag. Not a `TabView`: its page view controller did
+            // not page from a drag across a card inside the paywall's vertical scroll body on a real device.
             return AnyView(
-                TabView {
-                    ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
+                PaywallCardPager(count: plans.count,
+                                 initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
+                                 height: 200,
+                                 dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                        let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             VStack(spacing: 8) {
                                 if let trial = plan.trialLabel {
@@ -3020,10 +3025,7 @@ struct PaywallRenderer: View {
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
                         .contentShape(Rectangle())
                     .buttonStyle(.plain)
-                    }
                 }
-                .tabViewStyle(.page(indexDisplayMode: plans.count > 1 ? .always : .never))
-                .frame(height: 200)
             )
 
         // Accordion: expandable/collapsible rows
