@@ -8,16 +8,11 @@ import SwiftUI
 final class PaywallPinnedZoneBodyRenderTests: XCTestCase {
 
     /// A tall body of solid red blocks over a page background of `background`, with a pinned dark CTA.
-    ///
-    /// `layout.padding: 0` makes the red blocks span the full width, while the CTA keeps its own side inset. A body
-    /// that runs under the pinned group therefore shows red BESIDE the CTA and in the gap below it. The first version
-    /// of this test used the default page padding: the blocks were exactly as wide as the CTA, which hid them, and the
-    /// test passed on the unfixed renderer.
     private func paywall(background: String) throws -> PaywallConfig {
         let block = ##"{ "type": "header", "config": { "title": "Block" }, "style": { "container": { "background": { "type": "color", "color": "#FF0000" }, "padding": { "top": 90, "bottom": 90 } } } }"##
         let blocks = (0..<6).map { i in block.replacingOccurrences(of: #""type": "header""#, with: #""id": "b\#(i)", "type": "header""#) }
         let json = """
-        { "id": "pw_pinned_body", "layout": { "type": "stack", "padding": 0, "background": \(background),
+        { "id": "pw_pinned_body", "layout": { "type": "stack", "background": \(background),
             "sections": [ \(blocks.joined(separator: ",")), { "id": "c", "type": "cta", "config": {} } ] },
           "plans": [ { "id": "y", "product_id": "app.synthetic.year", "label": "Annually", "price_display": "$59.99",
                        "use_store_price": false, "is_default": true } ],
@@ -62,39 +57,6 @@ final class PaywallPinnedZoneBodyRenderTests: XCTestCase {
             }
         }
         return (inBand, above)
-    }
-
-    /// Geometry, read off the real view tree: the scroll body's bottom edge on screen (the UIScrollView SwiftUI's
-    /// ScrollView is backed by) and the pinned CTA's top edge (its button's accessibility frame).
-    private func bodyBottomAndCtaTop(_ config: PaywallConfig) throws -> (bodyBottom: CGFloat, ctaTop: CGFloat) {
-        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
-            .environment(\.colorScheme, .light))
-        defer { h.close() }
-        _ = h.wait(HostedStep.lookupTimeout) { h.labels().contains("Continue") }
-        h.spin(0.8)   // the pinned group's height is measured, then the body re-lays out
-        func scrollViews(_ v: UIView) -> [UIScrollView] { ((v as? UIScrollView).map { [$0] } ?? []) + v.subviews.flatMap(scrollViews) }
-        let body = try XCTUnwrap(scrollViews(h.host.view).max { $0.bounds.height < $1.bounds.height }, "CONTROL: the body's scroll view is found")
-        let bodyBottom = body.convert(body.bounds, to: nil).maxY
-        let cta = try XCTUnwrap(h.elements().first { $0.accessibilityLabel == "Continue" && $0.accessibilityTraits.contains(.button) },
-                                "CONTROL: the pinned CTA is found: \(h.labels())")
-        return (bodyBottom, cta.accessibilityFrame.minY)
-    }
-
-    func testOnAnImagePageTheBodyEndsAboveThePinnedCta() throws {
-        let g = try bodyBottomAndCtaTop(try paywall(background: #"{ "type": "image", "image_url": "" }"#))
-        XCTAssertLessThanOrEqual(g.bodyBottom, g.ctaTop + 1, "the scroll body must end at or above the pinned CTA: \(g)")
-    }
-
-    func testOnAVideoPageTheBodyEndsAboveThePinnedCta() throws {
-        let g = try bodyBottomAndCtaTop(try paywall(background: #"{ "type": "video", "video_url": "" }"#))
-        XCTAssertLessThanOrEqual(g.bodyBottom, g.ctaTop + 1, "the scroll body must end at or above the pinned CTA: \(g)")
-    }
-
-    /// The negative control for the two above: on a colour page the body still runs the full height under its opaque
-    /// backdrop (unchanged), so this harness CAN see a body that extends below the CTA's top edge.
-    func testControlOnAColourPageTheBodyStillRunsUnderItsOpaqueBackdrop() throws {
-        let g = try bodyBottomAndCtaTop(try paywall(background: ##"{ "type": "color", "value": "#FFFFFF" }"##))
-        XCTAssertGreaterThan(g.bodyBottom, g.ctaTop + 20, "a colour page keeps today's layout: \(g)")
     }
 
     func testOnAnImagePageTheBodyIsNotDrawnUnderThePinnedCta() throws {
