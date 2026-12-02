@@ -26,6 +26,8 @@ struct PaywallRenderer: View {
     /// The pinned group's measured height, the viewport's, and the latched verdict.
     @State private var pinnedZoneHeight: CGFloat = 0
     @State private var paywallViewportHeight: CGFloat = 0
+    /// #2735 — the top safe-area inset (the status bar), which a `bleed_top` hero reaches up through.
+    @State private var paywallSafeTop: CGFloat = 0
     /// How far the pinned group has degraded (`PaywallBottomZone.nextLevel`): 0 as authored, 1 the sections
     /// above the CTA back in the body, 2 only the CTA pinned. Latched upwards.
     @State private var bottomZoneLevel = 0
@@ -396,6 +398,12 @@ struct PaywallRenderer: View {
                 Color.clear.onAppear { paywallViewportHeight = geo.size.height; recordPinnedHeight(pinnedZoneHeight) }
                     .onChange(of: geo.size.height) { paywallViewportHeight = $0; recordPinnedHeight(pinnedZoneHeight) }
             })
+            // #2735 — the status bar's height, read by a reader that extends into it (a reader inside the safe area
+            // reports no inset), for a `bleed_top` hero to reach up through.
+            .background(GeometryReader { geo in
+                Color.clear.onAppear { paywallSafeTop = geo.safeAreaInsets.top }
+                    .onChange(of: geo.safeAreaInsets.top) { paywallSafeTop = $0 }
+            }.ignoresSafeArea(.container, edges: .top))
     }
 
     /// The type of the first section the scrolling body draws (the same filter as its `ForEach`).
@@ -1465,7 +1473,10 @@ struct PaywallRenderer: View {
         case "guarantee":
             return AnyView(guaranteeSectionView(data: section.data, style: section.style))
         case "image":
-            return AnyView(imageSectionView(data: section.data, style: section.style))
+            // #2735 — `bleed_top` on the first body section: up through the page's top padding and the status bar.
+            return AnyView(imageSectionView(data: section.data, style: section.style,
+                                            topOutdent: PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: isFirstBodySection(section),
+                                                                                     layoutPadding: Double(pagePadding), statusInset: Double(paywallSafeTop))))
         case "spacer":
             return AnyView(Spacer().frame(height: PaywallSpacerHeight.resolve(section.data)))
         case "testimonial":
@@ -1666,8 +1677,9 @@ struct PaywallRenderer: View {
 
 
     @ViewBuilder
-    private func imageSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> some View {
-        PaywallImageSectionView(data: data, style: style, layoutPadding: pagePadding, pageBackgroundHex: pageBackgroundHex)
+    private func imageSectionView(data: PaywallSectionData?, style: SectionStyleConfig?, topOutdent: Double = 0) -> some View {
+        PaywallImageSectionView(data: data, style: style, layoutPadding: pagePadding, pageBackgroundHex: pageBackgroundHex,
+                                topOutdent: CGFloat(topOutdent))
     }
 
     // MARK: - Testimonial section
@@ -3804,6 +3816,9 @@ struct PaywallImageSectionView: View {
     var layoutPadding: CGFloat = 20
     /// The page colour a bleeding image fades into.
     var pageBackgroundHex: String? = nil
+    /// #2735 — how far the image reaches up past its slot (`PaywallImageTopBleed`): it grows by this and is drawn this
+    /// much higher, so its foot stays put. 0 = the image as it shipped.
+    var topOutdent: CGFloat = 0
 
     private var bleed: PaywallImageBleed.Resolved {
         PaywallImageBleed.resolve(bleed: data?.bleed, fadeBottom: data?.fadeBottom, cornerRadius: data?.cornerRadius.map(Double.init), layoutPadding: Double(layoutPadding))
@@ -3824,7 +3839,7 @@ struct PaywallImageSectionView: View {
                     image
                         .resizable()
                         .aspectRatio(contentMode: .fill)
-                        .frame(maxWidth: b.outdent > 0 ? .infinity : nil, maxHeight: data?.height ?? 240)
+                        .frame(maxWidth: b.outdent > 0 ? .infinity : nil, maxHeight: (data?.height ?? 240) + topOutdent)
                         .clipped()
                         .overlay(alignment: .bottom) {
                             if b.fade {
@@ -3838,14 +3853,28 @@ struct PaywallImageSectionView: View {
                         }
                         .clipShape(RoundedRectangle(cornerRadius: CGFloat(b.cornerRadius)))
                 default:
-                    ProgressView().frame(height: data?.height ?? 240)
+                    ProgressView().frame(height: (data?.height ?? 240) + topOutdent)
                 }
             }
             .authoredImageAccessibility(PaywallImageAccessibility.label(data))
             .applyContainerStyle(style?.container)
-            // edge to edge: cancel the page's side padding (and the top padding when it is first).
+            // edge to edge: cancel the page's side padding (and, with `bleed_top` first, the top padding and status bar).
             .padding(.horizontal, -CGFloat(b.outdent))
+            .padding(.top, -topOutdent)
         }
+    }
+}
+
+/**
+ #2735 — how far an image section reaches up past its slot: the page's top padding plus the status bar's height
+ (`layoutPadding + statusInset`) when `bleed_top` is true and the image is the first body section, so a hero runs to
+ the top edge with no band above it; else 0 (the image as it shipped). Negative insets count as 0. Console
+ `imageTopBleed`, Android `PaywallImageTopBleed`; fixture `dto_parsing/paywall_image_top_bleed`.
+ */
+enum PaywallImageTopBleed {
+    static func resolve(bleedTop: Bool?, isFirstBodySection: Bool, layoutPadding: Double, statusInset: Double) -> Double {
+        guard bleedTop == true, isFirstBodySection else { return 0 }
+        return max(0, layoutPadding) + max(0, statusInset)
     }
 }
 

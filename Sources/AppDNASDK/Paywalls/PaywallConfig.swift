@@ -386,6 +386,8 @@ struct PaywallSectionData: Codable {
     let bleed: Bool?
     /// with `bleed`, the photo fades into the page at its foot so a following header can overlap it.
     let fadeBottom: Bool?
+    /// #2735 — as the first body section, the image runs up under the status bar (`PaywallImageTopBleed`).
+    var bleedTop: Bool? = nil
     /// #2731 — `image_frame: "phone"`: the image as a phone's screen in a device frame (`PaywallPhoneFrame`).
     var imageFrame: String? = nil
     /// #2731 — the framed device's width, % of the column (40–100, default 80).
@@ -756,6 +758,7 @@ struct PaywallSectionData: Codable {
         case cornerRadius = "corner_radius"
         case bleed
         case fadeBottom = "fade_bottom"
+        case bleedTop = "bleed_top"
         case imageFrame = "image_frame"
         case imageFrameWidth = "image_frame_width"
         case imageFrameColor = "image_frame_color"

@@ -77,6 +77,7 @@ extension SharedFixtureTests {
         case "resolve_features_list_layout": runFeaturesListLayout(f, h)
         case "resolve_image_phone_frame": runImagePhoneFrame(f, h)
         case "resolve_header_badge": runHeaderBadge(f, h)
+        case "resolve_image_top_bleed": runImageTopBleed(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "resolve_plan_pack": runPlanPack(f, h)
@@ -2551,6 +2552,31 @@ extension SharedFixtureTests {
                 return NSNull()
             }
             return PaywallPurchaseElements.featuresListLayout(section.data)
+        }
+    }
+
+    // MARK: resolve_image_top_bleed
+
+    /// #2735 — how far a hero reaches up under the status bar, through the REAL `PaywallSection` decode and the
+    /// renderer's `PaywallImageTopBleed.resolve`.
+    private func runImageTopBleed(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_image_top_bleed needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let first = v["first"] as? Bool,
+                  let padding = (v["layout_padding"] as? NSNumber)?.doubleValue,
+                  let inset = (v["status_inset"] as? NSNumber)?.doubleValue,
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "image", "id": "i", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            return PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: first,
+                                                layoutPadding: padding, statusInset: inset)
         }
     }
 

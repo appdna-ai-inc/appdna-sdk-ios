@@ -160,4 +160,38 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         XCTAssertEqual(pill.maxX, size.width - 20, accuracy: 3, "the badge's right edge is the column's (\(pill))")
         XCTAssertGreaterThan(pill.width, 30, "a pill around the words (\(pill))")
     }
+
+    // MARK: #2735 — image bleed_top
+
+    /// The image URL does not load in a test, so the section's container fill (#FF00AA) marks the image's box.
+    private func heroConfig(bleedTop: Bool) -> PaywallConfig {
+        let b = bleedTop ? "\"bleed_top\": true," : ""
+        return decode("""
+        {
+          "id": "render_image_top_bleed",
+          "layout": {
+            "type": "stack",
+            "background": { "type": "color", "value": "#FFFFFF" },
+            "sections": [
+              { "type": "image", "style": { "container": { "background": { "type": "color", "color": "\(ink)" } } },
+                "config": { \(b) "bleed": true, "image_url": "https://example.invalid/hero.png", "height": 300 } },
+              { "type": "header", "config": { "title": "Below the hero" } },
+              { "type": "cta", "config": { "cta": { "text": "Continue" } } }
+            ]
+          }
+        }
+        """)
+    }
+
+    /// `bleed_top` first: the hero's box starts at the top edge and its foot stays where it was; unset it starts below
+    /// the page's 20 pt top padding (and the status bar, when the window has one).
+    func testBleedTopRunsTheHeroToTheTopEdge() {
+        guard let control = box(renderPNG(heroConfig(bleedTop: false)), colour: ink),
+              let hero = box(renderPNG(heroConfig(bleedTop: true)), colour: ink) else {
+            return XCTFail("the hero's box drew no ink")
+        }
+        XCTAssertGreaterThanOrEqual(control.minY, 19, "control: below the top padding (\(control))")
+        XCTAssertLessThan(hero.minY, 1, "bleed_top: the hero starts at the top edge (\(hero))")
+        XCTAssertEqual(hero.maxY, control.maxY, accuracy: 2, "the hero's foot stays where it was")
+    }
 }
