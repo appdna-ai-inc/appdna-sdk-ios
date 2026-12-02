@@ -43,6 +43,7 @@ extension SharedFixtureTests {
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
         case "split_plan_price": runSplitPlanPrice(f, h)
         case "resolve_plan_offer_colours": runPlanOfferColours(f, h)
+        case "resolve_unstyled_secondary_ink": runUnstyledSecondaryInk(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
         case "resolve_list_marker_ink": runListMarkerInk(f, h)
         case "resolve_element_container": runElementContainer(f, h)
@@ -1648,6 +1649,20 @@ extension SharedFixtureTests {
                                              savingsTextColor: o?["savings_text_color"]?.stringValue,
                                              accent: o?["accent"]?.stringValue ?? "")
             return ["trial": r.trial, "savings": r.savings] as [String: Any]
+        }
+    }
+
+    // MARK: resolve_unstyled_secondary_ink
+
+    /// The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`.
+    private func runUnstyledSecondaryInk(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_unstyled_secondary_ink needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let r = UnstyledSecondaryInk.resolve(onDark: c.objectValue?["on_dark"]?.boolValue ?? false)
+            return ["color": r.hex, "alpha": r.alpha] as [String: Any]
         }
     }
 

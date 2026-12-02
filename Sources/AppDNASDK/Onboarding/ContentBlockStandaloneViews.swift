@@ -645,6 +645,7 @@ struct AnimatedLoadingBlockView: View {
                             .frame(width: 28, height: 28)
                             .animation(.easeInOut(duration: 0.3), value: completedCount)
 
+                            UnstyledSecondaryReader { secondary in
                             Text(item.label ?? "")
                                 // Authored item text size; .subheadline (~15)
                                 // was hardcoded, so items could not be sized independently.
@@ -660,8 +661,11 @@ struct AnimatedLoadingBlockView: View {
                                         ? (block.accent_color.map { Color(hex: $0) }
                                             ?? block.text_color.map { Color(hex: $0) } ?? .primary)
                                         : (block.text_color.map { Color(hex: $0) }
-                                            ?? (index < completedCount ? .primary : .secondary))
+                                            // A pending row's unstyled ink clears WCAG AA (`UnstyledSecondaryInk`);
+                                            // `.secondary` was about 3.5:1 on white.
+                                            ?? (index < completedCount ? .primary : secondary))
                                 )
+                            }
                         }
                     }
                 }

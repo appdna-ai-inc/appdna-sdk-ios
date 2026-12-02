@@ -4693,6 +4693,34 @@ struct BackdropReader<Content: View>: View {
     var body: some View { content(behind, scheme == .dark) }
 }
 
+/**
+ The secondary ink an onboarding step draws when nothing is authored: an input's placeholder, a loading checklist's
+ pending row. A light step gets #636874 (5.58:1 on white, 4.51:1 on #E5E7EB); a dark, gradient or image step white at
+ 0.6 (4.89:1 on #374151). Both clear WCAG AA, where the #9CA3AF and the system placeholder (#3C3C43 at 0.3) they replace
+ did not. Same on Android and in the console preview (shared fixture `dto_parsing/unstyled_secondary_ink`).
+ */
+enum UnstyledSecondaryInk {
+    static let lightHex = "#636874"
+    static let darkHex = "#FFFFFF"
+    static let darkAlpha = 0.6
+
+    static func resolve(onDark: Bool) -> (hex: String, alpha: Double) { onDark ? (darkHex, darkAlpha) : (lightHex, 1) }
+    static func color(onDark: Bool) -> Color {
+        let r = resolve(onDark: onDark)
+        return Color(hex: r.hex).opacity(r.alpha)
+    }
+}
+
+/// `UnstyledSecondaryInk` for what is behind the reader, as `UnstyledInkReader` reads the primary ink.
+struct UnstyledSecondaryReader<Content: View>: View {
+    @SwiftUI.Environment(\.googleAttributionBackdrop) private var behind
+    @SwiftUI.Environment(\.colorScheme) private var scheme
+    @ViewBuilder let content: (Color) -> Content
+    var body: some View {
+        content(UnstyledSecondaryInk.color(onDark: GoogleMapsAttribution.needsLightInk(on: behind, darkAppearance: scheme == .dark)))
+    }
+}
+
 struct UnstyledInkReader<Content: View>: View {
     @SwiftUI.Environment(\.googleAttributionBackdrop) private var behind
     @SwiftUI.Environment(\.colorScheme) private var scheme
