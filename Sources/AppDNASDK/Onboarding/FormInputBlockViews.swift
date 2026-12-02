@@ -1229,6 +1229,9 @@ struct FormInputSelectBlock: View {
                 bubbleSelectView(options: options, fieldId: fieldId, scrolls: true)
             case "list":
                 listSelectView(options: options, fieldId: fieldId)
+            // #2789 — one choice on a spinning wheel of the option labels (`SelectWheelLook`).
+            case "wheel":
+                wheelSelectView(options: options, fieldId: fieldId)
             default: // "dropdown"
                 dropdownSelectView(options: options, fieldId: fieldId)
             }
@@ -1300,8 +1303,10 @@ struct FormInputSelectBlock: View {
                 defaultValue: block.field_config?["default_value"]?.value,
                 multi: isMultiSelect,
                 maxSelections: cfgDouble(block.field_config?["max_selections"]).map { Int($0) },
-                required: block.field_required == true,
-                firstOptionRule: displayStyle == "bubble_scroll" && !isMultiSelect
+                // #2789 — a wheel with no placeholder row always has an option in its band, so that option is the answer
+                // from the first frame, required or not (`SelectWheelLook.writesFirstRow`).
+                required: block.field_required == true && !SelectWheelLook.writesFirstRow(block),
+                firstOptionRule: (displayStyle == "bubble_scroll" && !isMultiSelect) || SelectWheelLook.writesFirstRow(block)
             )
             if let single = written as? String {
                 selectedValue = single
@@ -1585,6 +1590,26 @@ struct FormInputSelectBlock: View {
     // MARK: - Dropdown (default)
 
     @ViewBuilder
+    /// #2789 — the text-option wheel. A pick is a single answer whatever `multi_select` says: the placeholder row clears
+    /// it, an option row records that option, through the dropdown's own single-pick write (`DropdownSelectPick`).
+    @ViewBuilder
+    private func wheelSelectView(options: [InputOption], fieldId: String) -> some View {
+        let look = SelectWheelLook(block: block, options: options)
+        let row: Int = selectedValue.isEmpty
+            ? (look.hasPlaceholderRow ? 0 : look.startRow(stored: nil, defaultValue: block.field_config?["default_value"]))
+            : look.startRow(stored: selectedValue, defaultValue: nil)
+        let ink = look.ink.map { Color(hex: $0) } ?? unstyledOptionInk(fill: nil)
+        SelectTextWheel(look: look, selectedRow: row, ink: ink, name: block.field_label ?? block.field_placeholder ?? "Options") { picked in
+            guard look.rows.indices.contains(picked) else { return }
+            let value = look.rows[picked].value ?? ""
+            guard value != selectedValue else { return }
+            selectedValue = value
+            let sheet = SelectWheelLook.recordPick(value: value, options: options, block: block, inputValues: &inputValues)
+            advanceAfterPick(before: [], after: [value], opensSheet: sheet != nil)
+            if let sheet { sheetOption = sheet }
+        }
+    }
+
     private func dropdownSelectView(options: [InputOption], fieldId: String) -> some View {
         if SelectOptionTap.isMultiSelect(block) {
             multiDropdownSelectView(options: options, fieldId: fieldId)

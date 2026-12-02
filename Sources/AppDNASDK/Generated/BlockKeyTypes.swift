@@ -735,8 +735,10 @@ enum BlockKeyTypes {
             "video_controls": "bool",
             "weekday_font_size": "number",
             "weekday_format": "string",
+            "wheel_band_color": "string",
             "wheel_bg_color": "string",
             "wheel_column_order": "string",
+            "wheel_font_size": "number",
             "wheel_line_color": "string",
             "wheel_line_stroke_width": "number",
             "wheel_month_format": "string",
@@ -745,6 +747,7 @@ enum BlockKeyTypes {
             "wheel_row_height": "number",
             "wheel_selected_font_weight": "number",
             "wheel_text_color": "string",
+            "wheel_visible_rows": "number",
         ],
         "agreement": [
             "agreement_text": "string",

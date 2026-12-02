@@ -2198,6 +2198,9 @@ extension SharedFixtureTests {
                 return ["alignment": GridCellVerticalAlignment.resolve(cfg)]
             case "calendar_month_look":
                 return ["summary": CalendarMonthLook(fieldConfig: cfg).summary]
+            case "select_wheel":
+                let look = SelectWheelLook(block: block, options: block.field_options ?? [])
+                return ["summary": look.summary(start: look.startRow(stored: nil, defaultValue: block.field_config?["default_value"]))]
             case "carousel":
                 let r = CarouselLook.resolve(cfg)
                 return ["peek": r.peek, "spacing": r.spacing, "indicators": r.indicators] as [String: Any]
