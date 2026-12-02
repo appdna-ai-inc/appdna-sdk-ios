@@ -1316,6 +1316,9 @@ struct ContentBlockRendererView: View {
 
         let fadesInactive = hasDependencies && !dependenciesMet
             && (block.field_config?["cta_disabled_bg_color"]?.value as? String) == nil
+        // `cta_unmet_display: "hidden"`: not drawn at all (its space kept) until the dependencies hold.
+        let hidesUnmet = hasDependencies && !dependenciesMet
+            && CtaUnmetDisplay.resolve(block.field_config?.mapValues { $0.value }) == "hidden"
         let buttonIcon = ButtonIconLook.resolve(block.field_config?.mapValues { $0.value })
         // Drawn in its inactive look: dependencies unmet (faded or in the disabled colour), or a consent CTA showing its
         // disabled colour. The chunky edge then goes flat with it.
@@ -1480,6 +1483,8 @@ struct ContentBlockRendererView: View {
         // The loading button is not tappable: no pressed-style feedback, no tap.
         .allowsHitTesting(!isLoading)
         .opacity(fadesInactive ? CtaDependencies.inactiveOpacity : 1)
+        .opacity(hidesUnmet ? 0 : 1)
+        .accessibilityHidden(hidesUnmet)
         .accessibilityValue(isLoading ? Text("Loading") : Text(dependenciesMet ? "" : "Inactive"))
     }
 
@@ -2441,7 +2446,26 @@ struct ContentBlockRendererView: View {
             return min(max(raw + 1, 0), topGroup.count)
         }()
 
+        // `provider_layout: "icon_row"`: round icon-only buttons in one centred row (`SocialLayoutLook`).
+        let layout = SocialLayoutLook.resolve(block.field_config?.mapValues { $0.value })
+
         return VStack(spacing: btnSpacing) {
+            if layout.iconRow {
+                if dividerPosition == "top" { divider }
+                HStack(spacing: btnSpacing) {
+                    ForEach(Array(providerList.enumerated()), id: \.offset) { index, provider in
+                        socialLoginButton(
+                            provider, index: index, blockId: block.id, btnStyle: btnStyle, btnHeight: btnHeight,
+                            blockRadius: btnRadius, textAlign: textAlign, blockAccentColor: block.accent_color,
+                            blockBgColor: block.bg_color, pressedStyle: block.pressed_style,
+                            iconOnlySize: CGFloat(layout.size)
+                        )
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("social_login_icon_row")
+                if dividerPosition != "top" { divider }
+            } else {
             if dividerSlot == 0 { divider }
             ForEach(Array(topGroup.enumerated()), id: \.offset) { index, provider in
                 socialLoginButton(provider, index: index, blockId: block.id, btnStyle: btnStyle, btnHeight: btnHeight, blockRadius: btnRadius, textAlign: textAlign, blockAccentColor: block.accent_color, blockBgColor: block.bg_color, pressedStyle: block.pressed_style)
@@ -2468,15 +2492,19 @@ struct ContentBlockRendererView: View {
             // `topGroup.count > 0` closes the other overlap: with NO providers, "bottom" also resolves
             // to slot 0, so the head slot above and this one both fired. Head owns the empty case.
             if dividerSlot >= topGroup.count && topGroup.count > 0 { divider }
+            }
         }
     }
 
     /// One social-login button with per-provider color/radius overrides applied.
     /// Any nil override falls back to the brand default
     /// (Apple=black, Google=#4285F4, email=#6366F1, etc.).
-    private func socialLoginButton(_ provider: SocialProviderConfig, index: Int, blockId: String, btnStyle: String, btnHeight: CGFloat, blockRadius: CGFloat, textAlign: String = "center", blockAccentColor: String? = nil, blockBgColor: String? = nil, pressedStyle: PressedStyle? = nil) -> some View {
+    private func socialLoginButton(_ provider: SocialProviderConfig, index: Int, blockId: String, btnStyle: String, btnHeight: CGFloat, blockRadius: CGFloat, textAlign: String = "center", blockAccentColor: String? = nil, blockBgColor: String? = nil, pressedStyle: PressedStyle? = nil, iconOnlySize: CGFloat? = nil) -> some View {
         let providerType = provider.type ?? ""
-        let radius = CGFloat(provider.corner_radius ?? Double(blockRadius))
+        // `provider_layout: "icon_row"`: a circle `iconOnlySize` across, glyph only, the label as its accessibility name.
+        let radius = iconOnlySize.map { $0 / 2 } ?? CGFloat(provider.corner_radius ?? Double(blockRadius))
+        let labelText = loc?("block.\(blockId).provider.\(index)", provider.label ?? socialLoginDefaultLabel(providerType))
+            ?? provider.label ?? socialLoginDefaultLabel(providerType)
         let bgColor: Color = {
             if let hex = provider.bg_color, !hex.isEmpty { return Color(hex: hex) }
             return socialLoginBgColor(providerType, style: btnStyle, blockAccent: blockAccentColor, blockBg: blockBgColor)
@@ -2508,14 +2536,21 @@ struct ContentBlockRendererView: View {
             }
         } label: {
             HStack(spacing: 10) {
+                // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
+                let glyph = SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon)
                 // Social-Login styling v2 — a custom icon_url overrides the built-in
                 // provider glyph (email still suppresses its glyph unless a URL is set).
-                if let iconURL = provider.icon_url, !iconURL.isEmpty, let url = URL(string: iconURL) {
+                if provider.show_icon == false {
+                    EmptyView()
+                } else if let iconURL = provider.icon_url, !iconURL.isEmpty, let url = URL(string: iconURL) {
                     BundledAsyncImage(url: url) { image in
                         image.resizable().aspectRatio(contentMode: .fit).frame(width: 20, height: 20)
                     } placeholder: {
                         EmptyView()
                     }
+                } else if glyph == "envelope" {
+                    socialLoginIcon("email", iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex)
+                        .accessibilityIdentifier("social_login_email_mark")
                 } else if providerType != "email" {
                     // No glyph for the email provider (parity with Android): the
                     // envelope rendered awkwardly on the brand-tinted "Continue with Email"
@@ -2524,15 +2559,17 @@ struct ContentBlockRendererView: View {
                 }
                 // Localize the provider label like Android (loc "block.<id>.provider.<index>"),
                 // falling back to the authored label then the brand default.
-                Text(loc?("block.\(blockId).provider.\(index)", provider.label ?? socialLoginDefaultLabel(providerType)) ?? provider.label ?? socialLoginDefaultLabel(providerType))
-                    // Per-provider label size. `.body` is ~17pt, which is the size this
-                    // rendered at before the field existed, so an unset value is byte-identical to
-                    // the previous behaviour rather than a silent restyle of every existing flow.
-                    .font(.system(size: provider.font_size.map { CGFloat($0) } ?? 17, weight: .semibold))
+                if iconOnlySize == nil {
+                    Text(labelText)
+                        // Per-provider label size. `.body` is ~17pt, which is the size this
+                        // rendered at before the field existed, so an unset value is byte-identical to
+                        // the previous behaviour rather than a silent restyle of every existing flow.
+                        .font(.system(size: provider.font_size.map { CGFloat($0) } ?? 17, weight: .semibold))
+                }
             }
-            .padding(.horizontal, textAlign == "leading" ? 16 : 0)
-            .frame(maxWidth: .infinity, alignment: textAlign == "leading" ? .leading : .center)
-            .frame(height: btnHeight)
+            .padding(.horizontal, textAlign == "leading" && iconOnlySize == nil ? 16 : 0)
+            .frame(maxWidth: iconOnlySize ?? .infinity, alignment: textAlign == "leading" && iconOnlySize == nil ? .leading : .center)
+            .frame(height: iconOnlySize ?? btnHeight)
             .foregroundColor(textColor)
             .background(bgColor)
             .clipShape(RoundedRectangle(cornerRadius: radius))
@@ -2542,6 +2579,8 @@ struct ContentBlockRendererView: View {
             )
         }
         .applyPressedStyle(pressedStyle)
+        // An icon-only button is named by its label.
+        .accessibilityLabel(Text(labelText))
     }
 
     // Social login helpers
@@ -2610,9 +2649,10 @@ struct ContentBlockRendererView: View {
             return AnyView(Text("G")
                 .font(.system(size: 18, weight: .bold, design: .rounded)))
         case "email":
-            return AnyView(Image(systemName: "envelope.fill")
-                .font(.body)
-                .foregroundColor(monoColor))
+            // Drawn only when the provider opts in (`show_icon: true`): an outline envelope in the label's colour.
+            return AnyView(Image(systemName: "envelope")
+                .font(.body.weight(.medium))
+                .foregroundColor(monoColor ?? buttonTextColor))
         case "facebook":
             /*
              * META'S OFFICIAL MARK, not a letter.

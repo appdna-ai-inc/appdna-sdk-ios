@@ -1317,6 +1317,9 @@ public struct SocialProviderConfig: Codable {
     /// the colours were there and the size was not, so a provider could be styled to match a brand
     /// everywhere except its type.
     public let font_size: Double?
+    /// The provider's glyph on or off (`SocialProviderGlyph`): `false` draws none, `true` gives the email
+    /// provider an envelope, nil keeps the default.
+    public let show_icon: Bool?
 }
 
 /// A single item for the `animated_loading` checklist OR for the

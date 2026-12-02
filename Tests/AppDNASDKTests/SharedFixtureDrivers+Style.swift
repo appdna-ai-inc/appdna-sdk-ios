@@ -2039,6 +2039,7 @@ extension SharedFixtureTests {
                       "id": "look", "type": (v["block_type"] as? String) ?? "button", "field_config": fc,
                       "text": (v["text"] as? String) ?? "",
                       "field_options": (v["field_options"] as? [[String: Any]]) ?? [],
+                      "providers": (v["providers"] as? [[String: Any]]) ?? [],
                   ] as [String: Any]).merging((v["row"] as? [String: Any]) ?? [:]) { _, new in new }),
                   let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
                 XCTFail("[\(f.id)] a case did not decode")
@@ -2069,7 +2070,8 @@ extension SharedFixtureTests {
                 ] as [String: Any]
             case "option_indicator":
                 let r = OptionIndicatorLook.resolve(cfg)
-                return ["indicator": r.indicator, "box": r.box, "box_radius": r.boxRadius, "box_border": r.boxBorder] as [String: Any]
+                return ["indicator": r.indicator, "box": r.box, "box_radius": r.boxRadius, "box_border": r.boxBorder,
+                        "unselected_fill": r.unselectedFill ?? "none"] as [String: Any]
             case "option_extras":
                 let option = block.field_options?.first
                 let cornerTab = OptionBadgeLook.isCornerTab(option?.badge?.position)
@@ -2084,6 +2086,19 @@ extension SharedFixtureTests {
             case "row_child_sizing":
                 let mode = RowChildSizing.mode(v["element_width"] as? String, childFill: (v["child_fill"] as? Bool) ?? true)
                 return ["mode": mode, "yields": RowChildSizing.yieldsWidth((v["child_type"] as? String) ?? "", mode: mode)] as [String: Any]
+            case "social_layout":
+                let r = SocialLayoutLook.resolve(cfg)
+                return ["icon_row": r.iconRow, "size": r.size] as [String: Any]
+            case "cta_unmet_display":
+                return ["display": CtaUnmetDisplay.resolve(cfg)]
+            case "social_provider_icon":
+                let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
+                return ["glyphs": glyphs] as [String: Any]
+            case "orbit":
+                let r = OrbitLook.resolve(cfg)
+                return ["still": r.still, "progress_line": r.progressLine] as [String: Any]
+            case "input_text_align":
+                return ["align": InputTextAlign.resolve(cfg) ?? "default"]
             case "input_text_transform":
                 return ["value": InputTextTransform.apply((v["text"] as? String) ?? "", cfg?["text_transform"])]
             case "image_bleed":

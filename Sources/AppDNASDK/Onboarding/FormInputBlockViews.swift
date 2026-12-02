@@ -253,6 +253,7 @@ struct FormInputTextBlock: View {
                 textColor: block.field_style?.text_color.map { UIColor(Color(hex: $0)) } ?? UnstyledInk.input(behind: inkBackdrop, darkAppearance: inkScheme == .dark).text,
                 tintColor: UnstyledInk.cursor(behind: inkBackdrop, darkAppearance: inkScheme == .dark),
                 placeholderColor: block.field_style?.placeholder_color.map { UIColor(Color(hex: $0)) } ?? UnstyledInk.input(behind: inkBackdrop, darkAppearance: inkScheme == .dark).placeholder,
+                textAlignment: InputTextAlign.ns(block: block.field_config),
                 isFocused: $isFocused,
                 accessibilityLabel: FieldAccessibility.name(label: block.field_label, placeholder: placeholder)
             )
@@ -472,6 +473,7 @@ struct FormInputPasswordBlock: View {
                     font: fieldInputFont(block),
                     textColor: block.field_style?.text_color.map { UIColor(Color(hex: $0)) } ?? unstyled.text,
                     placeholderColor: block.field_style?.placeholder_color.map { UIColor(Color(hex: $0)) } ?? unstyled.placeholder,
+                    textAlignment: InputTextAlign.ns(block: block.field_config),
                     accessibilityLabel: FieldAccessibility.name(label: block.field_label, placeholder: placeholder)
                 )
                 .frame(height: max(24, inputFontSize + 6))
@@ -2077,10 +2079,11 @@ struct FormInputSelectBlock: View {
     /// The stacked option's indicator: a checkbox box when `radio_shape` asks for one, else the radio as it was.
     @ViewBuilder
     private func optionIndicator(isSelected: Bool, fillCol: Color, radioFill: String, look: OptionIndicatorLook.Resolved) -> some View {
+        let unselectedFill: Color? = isSelected ? nil : look.unselectedFill.map { Color(hex: $0) }
         if look.box {
             ZStack {
                 RoundedRectangle(cornerRadius: CGFloat(look.boxRadius))
-                    .fill(isSelected ? fillCol : Color.clear)
+                    .fill(isSelected ? fillCol : (unselectedFill ?? Color.clear))
                 RoundedRectangle(cornerRadius: CGFloat(look.boxRadius))
                     .strokeBorder(isSelected ? fillCol : Color(hex: look.boxBorder), lineWidth: 2)
                 if isSelected {
@@ -2090,6 +2093,12 @@ struct FormInputSelectBlock: View {
                 }
             }
             .frame(width: 22, height: 22)
+        } else if let disc = unselectedFill {
+            // `radio_unselected_fill_color`: an unselected round indicator is a solid disc, no ring (Android + console parity).
+            Circle()
+                .fill(disc)
+                .frame(width: 22, height: 22)
+                .accessibilityIdentifier("select_indicator_disc")
         } else {
             radioIndicator(isSelected: isSelected, fillCol: fillCol, radioFill: radioFill)
         }
@@ -3452,8 +3461,11 @@ struct FormInputLocationPlaceholderBlock: View {
                     autocorrection: false,
                     autocapitalization: .words,
                     returnKeyType: .search,
+                    // The authored size, as the console preview and the text siblings draw it.
+                    font: fieldInputFont(block),
                     textColor: block.field_style?.text_color.map { UIColor(Color(hex: $0)) } ?? UnstyledInk.input(behind: attributionBackdrop, darkAppearance: inkScheme == .dark).text,
                     placeholderColor: block.field_style?.placeholder_color.map { UIColor(Color(hex: $0)) } ?? UnstyledInk.input(behind: attributionBackdrop, darkAppearance: inkScheme == .dark).placeholder,
+                    textAlignment: InputTextAlign.ns(block: block.field_config),
                     isFocused: Binding(
                         get: { isFocused },
                         set: { isFocused = $0 }
@@ -3469,7 +3481,7 @@ struct FormInputLocationPlaceholderBlock: View {
                     undoHistoryGeneration: searchCompleter.textSets,
                     accessibilityLabel: FieldAccessibility.name(label: block.field_label, placeholder: block.field_placeholder ?? "Search location...")
                 )
-                .frame(height: 24)
+                .frame(height: max(24, fieldInputFontSize(block) + 6))
                 .onChange(of: searchCompleter.text) { newValue in
                     // Every change, programmatic ones included, goes to the
                     // holder's one entry point. It skips the echo of its own set (a resolve, a restore,
