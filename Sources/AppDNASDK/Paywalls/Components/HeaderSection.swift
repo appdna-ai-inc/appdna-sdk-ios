@@ -20,6 +20,8 @@ struct HeaderSection: View {
      caller resolves it with the same arithmetic the control is laid out with.
      */
     var closeInset: CGFloat = 0
+    /// The space above the title: 40 as the first body section, 0 below another (`PaywallHeaderInset.topInset`).
+    var topInset: CGFloat = 40
     /**
      The background this header is drawn on, so an unauthored title colour is readable on
      it. It used `.primary`: black in light appearance, white in dark, on a paywall that forces no
@@ -55,6 +57,9 @@ struct HeaderSection: View {
 
     private var imageMaxHeight: CGFloat { data?.imageMaxHeight ?? 200 }
 
+    /// `text_wrap: balance` — the title and subtitle wrap balanced; unset keeps the platform's greedy wrap.
+    private var balanced: Bool { PaywallHeaderInset.textWrap(data?.textWrap) == "balance" }
+
     var body: some View {
         VStack(spacing: 8) {
             if let imageUrl = data?.imageUrl, let url = URL(string: imageUrl) {
@@ -78,6 +83,7 @@ struct HeaderSection: View {
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .title.bold(), size: 28, weight: 700, alignment: "center",
                             color: PaywallTextDefaults.readable(on: backgroundHex)))
+                        .balancedWrap(balanced)
                         // A left / right title is a block at that edge, not a centred block of left-aligned lines.
                         .paywallBlockAlignment(ts.alignment)
                 } else {
@@ -85,6 +91,7 @@ struct HeaderSection: View {
                         .font(.title.bold())
                         .foregroundColor(PaywallTextDefaults.readable(on: backgroundHex))
                         .multilineTextAlignment(.center)
+                        .balancedWrap(balanced)
                 }
             } }
             .applyElementStyle(elementStyle("title"))
@@ -97,6 +104,7 @@ struct HeaderSection: View {
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .body, size: 17, weight: 400, alignment: "center",
                             color: Color(hex: "#6B7280")))
+                        .balancedWrap(balanced)
                         .paywallBlockAlignment(ts.alignment)
                 } else {
                     InlineRichText.text(loc?("section-header.subtitle", subtitle) ?? subtitle)
@@ -106,11 +114,12 @@ struct HeaderSection: View {
                         // vanished on light paywalls.
                         .foregroundColor(Color(hex: "#6B7280"))
                         .multilineTextAlignment(.center)
+                        .balancedWrap(balanced)
                 }
             } }
             .applyElementStyle(elementStyle("subtitle"))
         }
-        .padding(.top, 40)
+        .padding(.top, topInset)
         // Only the close control's footprint on each side, inside the page's own padding, as Android lays it out. An
         // extra 16pt here narrowed every header by 32pt, so a large title wrapped a line earlier than on Android.
         .padding(.horizontal, closeInset)
@@ -137,5 +146,42 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+
+/// A header title / subtitle wraps BALANCED: the narrowest width that keeps the same number of lines, so a two-line
+/// title does not leave one word alone on its second line. Android (`LineBreak.Heading`) and the console
+/// (`text-wrap: balance`) same. A single line is left at its own width.
+struct BalancedWrap: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let sub = subviews.first else { return .zero }
+        guard let w = proposal.width, w.isFinite, w > 0 else { return sub.sizeThatFits(proposal) }
+        return CGSize(width: BalancedWrap.width(sub, available: w), height: sub.sizeThatFits(ProposedViewSize(width: w, height: nil)).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let sub = subviews.first else { return }
+        sub.place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+
+    /// The narrowest width (to half a point) at which the text is no taller than at the full width.
+    static func width(_ sub: LayoutSubview, available w: CGFloat) -> CGFloat {
+        let full = sub.sizeThatFits(ProposedViewSize(width: w, height: nil))
+        let oneLine = sub.sizeThatFits(ProposedViewSize(width: nil, height: nil))
+        if oneLine.width <= w { return full.width }
+        var lo = w / 2, hi = w
+        while hi - lo > 0.5 {
+            let mid = (lo + hi) / 2
+            if sub.sizeThatFits(ProposedViewSize(width: mid, height: nil)).height <= full.height + 0.5 { hi = mid } else { lo = mid }
+        }
+        return hi
+    }
+}
+
+extension View {
+    /// Wrap this text balanced (`BalancedWrap`) when `on`; otherwise leave it as it is.
+    @ViewBuilder func balancedWrap(_ on: Bool) -> some View {
+        if on { BalancedWrap { self } } else { self }
     }
 }

@@ -69,6 +69,17 @@ struct PaywallRenderer: View {
     }
 
     // Extract CTA section if present (for bottom pinning outside scroll)
+    /// The `text_link` dismiss ink: the authored `dismiss.color`; else read off the pinned panel it sits on; else off
+    /// the page, as before (Android / console same).
+    private var textLinkDismissInk: Color {
+        let ink = PaywallPurchaseElements.textLinkDismissInk(dismissColor: config.dismiss?.color, cta: ctaSection?.data)
+        switch ink.kind {
+        case "authored": return Color(hex: ink.hex ?? "#FFFFFF")
+        case "panel": return PaywallTextDefaults.readable(on: ink.hex).opacity(0.7)
+        default: return PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)
+        }
+    }
+
     private var ctaSection: PaywallSection? {
         config.sections.first(where: { $0.type == "cta" })
     }
@@ -625,9 +636,9 @@ struct PaywallRenderer: View {
                     // zone, and a CTA section that already offers a dismiss button gets no second one (Android same).
                     if showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(style: config.dismiss?.style, config: config) {
                         Button { triggerDismiss() } label: {
-                            Text(loc("dismiss.text", config.dismiss?.text ?? "No thanks"))
+                            Text(loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)))
                                 .font(.subheadline)
-                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                                .foregroundColor(textLinkDismissInk)
                                 .padding(.vertical, 8)
                                 .frame(maxWidth: .infinity)
                         }
@@ -1210,9 +1221,12 @@ struct PaywallRenderer: View {
      */
     /// The close control's reserve for a header: only the FIRST section drawn in the body sits beside the close control.
     private func headerCloseInset(for section: PaywallSection) -> CGFloat {
+        PaywallHeaderInset.resolve(config.dismiss, isFirstSection: isFirstBodySection(section))
+    }
+    /// Whether this section is the first one the body draws (not the CTA, a sticky footer or a pinned bottom-zone section).
+    private func isFirstBodySection(_ section: PaywallSection) -> Bool {
         let first = orderedSections.first { $0.type != "cta" && $0.type != "sticky_footer" && !(bottomZoneIds.contains($0.id ?? "") && $0.zone == "bottom") }
-        let isFirst = first.map { $0.id == section.id && $0.type == section.type } ?? true
-        return PaywallHeaderInset.resolve(config.dismiss, isFirstSection: isFirst)
+        return first.map { $0.id == section.id && $0.type == section.type } ?? true
     }
     /// the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels.
     private var pagePadding: CGFloat { config.layout?.padding ?? 20 }
@@ -1271,7 +1285,8 @@ struct PaywallRenderer: View {
         switch section.type {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
-                                         closeInset: headerCloseInset(for: section))
+                                         closeInset: headerCloseInset(for: section),
+                                         topInset: PaywallHeaderInset.topInset(isFirstSection: isFirstBodySection(section)))
                 .applyContainerStyle(section.style?.container))
         case "features":
             // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
@@ -1680,6 +1695,22 @@ struct PaywallRenderer: View {
                         .applyElementStyle(authorRoleElementStyle)
                     }
                 }
+            } else if let name = data?.authorName, let pill = PaywallPurchaseElements.testimonialAuthorPill(data) {
+                // `author_bg_color`: the name on a capsule of that colour, no dash (Android / console same).
+                Group {
+                    if let ts = authorNameTextStyle {
+                        Text(loc("testimonial.author_name", name)).applyTextStyle(ts, defaults: TextStyleDefaults(
+                            font: .caption.weight(.medium), size: 12, weight: 500,
+                            color: PaywallTextDefaults.readable(on: pill)))
+                    } else {
+                        Text(loc("testimonial.author_name", name))
+                            .font(.caption.weight(.medium)).foregroundColor(PaywallTextDefaults.readable(on: pill).opacity(0.8))
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color(hex: pill)))
+                .accessibilityIdentifier("paywall.testimonial.author_pill")
             } else if let name = data?.authorName {
                 // Minimal: just author name inline. The SECOND site this element is drawn
                 // at, and it honours the same text style and container as the card layouts: the
@@ -3110,6 +3141,24 @@ struct PaywallRenderer: View {
 
         // Carousel cards: horizontally swipeable rich cards
         case "carousel_cards":
+            if PaywallPurchaseElements.carouselCardLayout(raw: cardStyle.carouselCardLayout) == "name_row" {
+                let nameSize = style?.elements?["label"]?.textStyle?.font_size.map { CGFloat($0) }
+                return AnyView(
+                    TabView {
+                        ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
+                            Button { selectPlan(plan.id) } label: {
+                                PaywallNameRowPlanCard(plan: plan, index: index, selected: selectedPlanId == plan.id, cardStyle: cardStyle,
+                                                       nameSize: nameSize, pageBackgroundHex: pageBackgroundHex, loc: loc)
+                                    .padding(.horizontal, 8)
+                            }
+                            .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: plans.count > 1 ? .always : .never))
+                    .frame(height: 140)
+                )
+            }
             return AnyView(
                 TabView {
                     ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
@@ -3556,6 +3605,15 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
  title reflows the moment the button appears.
  */
 enum PaywallHeaderInset {
+    /// The space above a header's title: 40 as the FIRST body section (it clears the close control and the top of the
+    /// page), 0 below another section, where the section spacing alone separates them. Android / console same.
+    static func topInset(isFirstSection: Bool) -> CGFloat { isFirstSection ? 40 : 0 }
+
+    /// Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default.
+    static func textWrap(_ raw: String?) -> String {
+        raw?.trimmingCharacters(in: .whitespaces).lowercased() == "balance" ? "balance" : "greedy"
+    }
+
     /// The horizontal padding a centred header title needs on BOTH sides, in points.
     /// `isFirstSection` false: the header sits below another section (a hero image, a chart), so the close control
     /// floats over THAT section, not beside the title, and the title keeps the whole width.

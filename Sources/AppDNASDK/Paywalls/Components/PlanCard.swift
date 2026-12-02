@@ -218,6 +218,12 @@ struct PlanCard: View {
                 }
 
                 HStack {
+                    // `radio_position: leading`: the selection circle before the plan's text (Android / console same).
+                    if radioPositionValue == "leading" && plan.packQuantity == nil {
+                        selectionCircle
+                            .padding(.trailing, 4)
+                            .accessibilityIdentifier("paywall.plan.selection_circle.leading")
+                    }
                     VStack(alignment: .leading, spacing: 4) {
                         // Row 1: Name + inline badge. a PACK leads with its count, large, and its unit.
                         HStack(spacing: 8) {
@@ -243,6 +249,12 @@ struct PlanCard: View {
 
                             if let badge = plan.badge, badgePositionValue == "inline" {
                                 badgeView(badge)
+                            }
+                            // `trailing`: at the name row's trailing edge, inside the card (Android / console same).
+                            if let badge = plan.badge, badgePositionValue == "trailing" {
+                                Spacer(minLength: 8)
+                                badgeView(badge)
+                                    .accessibilityIdentifier("paywall.plan.badge_trailing")
                             }
                         }
 
@@ -343,6 +355,8 @@ struct PlanCard: View {
                             }
                         }
                     }
+                    // A trailing badge needs the name row to reach the card's trailing edge.
+                    .frame(maxWidth: badgePositionValue == "trailing" ? .infinity : nil, alignment: .leading)
 
                     Spacer()
 
@@ -363,10 +377,8 @@ struct PlanCard: View {
 
                     // a pack card shows its selection by its border and tint alone: the radio
                     // circle would cost a narrow pack tile the room its count and price need.
-                    if plan.packQuantity == nil {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title2)
-                        .foregroundColor(isSelected ? (selectedTextColor ?? selectedBorder) : unselectedBorder)
+                    if radioPositionValue == "trailing" && plan.packQuantity == nil {
+                        selectionCircle
                     }
                 }
                 .padding(cardPadding)
@@ -418,7 +430,7 @@ struct PlanCard: View {
             // constrained). .allowsHitTesting(false) so tapping the badge still
             // registers as a card tap.
             .overlay(alignment: badgeAlignment) {
-                if let badge = plan.badge, badgePositionValue != "inline", !badgeIsBanner {
+                if let badge = plan.badge, badgePositionValue != "inline", badgePositionValue != "trailing", !badgeIsBanner {
                     badgeView(badge)
                         .fixedSize()
                         // Keep the pill sitting ON the card's top edge — half
@@ -438,7 +450,7 @@ struct PlanCard: View {
         // Reserve vertical space for the badge's overhang so it doesn't get
         // clipped by the parent cell / section. Matches the offset above +
         // a small buffer for the border / shadow.
-        .padding(.top, plan.badge != nil && badgePositionValue != "inline" && !badgeIsBanner
+        .padding(.top, plan.badge != nil && badgePositionValue != "inline" && badgePositionValue != "trailing" && !badgeIsBanner
             ? max(12, ((cardStyle.badgeFontSize ?? 11) + 8) / 2 + 2)
             : 0)
         // scaleEffect removed — it created a compositing layer that allowed
@@ -651,6 +663,17 @@ struct PlanCard: View {
     // (`.topTrailing`) and Android's `else` is TopEnd (top-right) — so an authored "top-right" landed on
     // the OPPOSITE corner per platform. Default is now `.topTrailing` (top-right) on both; top_center added.
     private var badgePositionValue: String { PaywallPlanBadge.cardPosition(cardStyle.badgePosition) }
+    /// `radio_position`: `leading`, `trailing` (default) or `none`.
+    private var radioPositionValue: String { PaywallPurchaseElements.radioPosition(raw: cardStyle.radioPosition) }
+    /// The selection circle: `radio_color` / `radio_unselected_color` when authored, else the selected text (or border)
+    /// colour and the unselected border, as before.
+    private var selectionCircle: some View {
+        let sel = cardStyle.radioColor.map { Color(hex: $0) } ?? selectedTextColor ?? selectedBorder
+        let unsel = cardStyle.radioUnselectedColor.map { Color(hex: $0) } ?? unselectedBorder
+        return Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+            .font(.title2)
+            .foregroundColor(isSelected ? sel : unsel)
+    }
     /// the badge is the full-width strip across the card's top, not a straddling pill.
     private var badgeIsBanner: Bool { badgePositionValue == "top_banner" || badgePositionValue == "bottom_banner" }
     /// `badge_position: bottom_banner`: the badge as a strip across the card's bottom, under a hairline.
@@ -762,6 +785,12 @@ struct PlanCardStyle {
     var strikethroughGap: CGFloat? = nil
     // "inline" (default, unchanged) or "headline_stacked".
     var priceLayout: String? = nil
+    // `radio_position` and the circle's colours (`radio_color`, `radio_unselected_color`).
+    var radioPosition: String? = nil
+    var radioColor: String? = nil
+    var radioUnselectedColor: String? = nil
+    // `carousel_card_layout`: `stacked` (default) or `name_row`.
+    var carouselCardLayout: String? = nil
     // Show flags
     var showIcon: Bool = false
     var showImage: Bool = false
@@ -803,6 +832,10 @@ struct PlanCardStyle {
         self.strikethroughFontSize = data?.strikethroughFontSize
         self.strikethroughGap = data?.strikethroughGap
         self.priceLayout = data?.priceLayout
+        self.radioPosition = data?.radioPosition
+        self.radioColor = PaywallPurchaseElements.radioColors(data).selected
+        self.radioUnselectedColor = PaywallPurchaseElements.radioColors(data).unselected
+        self.carouselCardLayout = data?.carouselCardLayout
         self.showIcon = data?.showPlanIcons ?? false
         self.showImage = data?.showPlanImages ?? false
         self.showSubtitle = data?.showPlanSubtitles ?? false
