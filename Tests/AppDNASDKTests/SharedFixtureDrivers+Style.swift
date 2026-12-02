@@ -72,6 +72,8 @@ extension SharedFixtureTests {
         case "resolve_measurement_ruler_labels": runMeasurementRulerLabels(f, h)
         case "resolve_chart": runChart(f, h)
         case "resolve_chart_extras": runChartExtras(f, h)
+        case "resolve_chart_stacked_pair": runChartStackedPair(f, h)
+        case "resolve_features_layout": runFeaturesLayout(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "resolve_plan_pack": runPlanPack(f, h)
@@ -2412,6 +2414,65 @@ extension SharedFixtureTests {
             return [m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
                     m.compareColor, m.seriesLabel, m.compareLabel,
                     m.points.map { opt($0.color) }, m.points.map { opt($0.valueLabel) }, m.points.map { opt($0.valueLabelColor) }] as [Any]
+        }
+    }
+
+    // MARK: resolve_chart_stacked_pair
+
+    /// the before/after pair, through the REAL `PaywallSection` decode (a `chart` section) and `StackedPairModel`; the
+    /// same config as an onboarding chart block must resolve to the same pair.
+    private func runChartStackedPair(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart_stacked_pair needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let sectionData = try? JSONSerialization.data(withJSONObject: ["type": "chart", "id": "s", "config": fc]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: sectionData),
+                  let blockData = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: blockData) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let m = StackedPairModel.from(section.chartConfig)
+            let fromBlock = StackedPairModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height)
+            XCTAssertEqual(m, fromBlock, "[\(f.id)] a chart block resolves to the same pair as the section")
+            guard let m = m else { return [0] as [Any] }
+            let titles: [Any] = m.panels.map { $0.title }
+            let labels: [Any] = m.panels.map { $0.label }
+            let values: [Any] = m.panels.map { $0.valueText }
+            let dayLabels: [Any] = m.panels.map { p in p.days.map { $0.label } }
+            let fractions: [Any] = m.panels.map { p in p.days.map { d in d.segments.map { $0.fraction } } }
+            let colors: [Any] = m.panels.map { p in p.days.map { d in d.segments.map { $0.color } } }
+            let averages: [Any] = m.panels.map { $0.averageFraction }
+            var row: [Any] = [2, titles, labels, values, dayLabels, fractions, colors, averages]
+            row.append(contentsOf: [m.titleColor, m.valueColor, m.labelColor, m.panelColor, m.averageColor] as [Any])
+            row.append(contentsOf: [m.barWidth, m.showGrid, m.showLabels, m.animate, m.height, m.accessibilityLabel] as [Any])
+            return row
+        }
+    }
+
+    // MARK: resolve_features_layout
+
+    /// #2702 — a features section's columns and gap, through the REAL `PaywallSection` decode and the renderer's
+    /// `PaywallFeatureLayout.resolve`.
+    private func runFeaturesLayout(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_features_layout needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "features", "id": "f", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let layout = PaywallFeatureLayout.resolve(section.data)
+            return [layout.columns, Double(layout.gap)] as [Any]
         }
     }
 
