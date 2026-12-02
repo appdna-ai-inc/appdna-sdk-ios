@@ -2755,11 +2755,14 @@ struct PaywallRenderer: View {
                 // same keys); with none set, the native segmented picker exactly as before.
                 let segLook = PaywallSegmentedLook.resolve(config.sections.first(where: { $0.type == "plans" })?.data,
                                                            accent: AppDNA.brandAccentHex ?? "#6366F1")
+                // `segmented_width: hug` sizes the control to its names; the VStack centres it. `fill` spans the row.
+                let segHug = PaywallPurchaseElements.segmentedWidth(config.sections.first(where: { $0.type == "plans" })?.data) == "hug"
                 if segLook.custom {
                     PaywallSegmentedControl(plans: plans, selectedPlanId: selectedPlanId ?? plans.first?.id,
                                             select: { selectPlan($0) },
                                             label: { i, p in loc("plan.\(i).name", p.displayName) },
-                                            look: segLook, pageBackgroundHex: pageBackgroundHex)
+                                            look: segLook, pageBackgroundHex: pageBackgroundHex,
+                                            hug: segHug)
                 } else {
                 Picker("Plan", selection: Binding(
                     get: { selectedPlanId ?? plans.first?.id ?? "" },
@@ -2770,6 +2773,7 @@ struct PaywallRenderer: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .fixedSize(horizontal: segHug, vertical: false)
                 }
 
                 // Show price for selected plan (`show_selected_price: false` leaves it to the page's own text)
