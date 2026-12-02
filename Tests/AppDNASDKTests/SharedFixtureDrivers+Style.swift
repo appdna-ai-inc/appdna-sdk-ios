@@ -2062,6 +2062,9 @@ extension SharedFixtureTests {
             case "row_child_sizing":
                 let mode = RowChildSizing.mode(v["element_width"] as? String, childFill: (v["child_fill"] as? Bool) ?? true)
                 return ["mode": mode, "yields": RowChildSizing.yieldsWidth((v["child_type"] as? String) ?? "", mode: mode)] as [String: Any]
+            case "social_layout":
+                let r = SocialLayoutLook.resolve(cfg)
+                return ["icon_row": r.iconRow, "size": r.size] as [String: Any]
             case "cta_unmet_display":
                 return ["display": CtaUnmetDisplay.resolve(cfg)]
             case "social_provider_icon":

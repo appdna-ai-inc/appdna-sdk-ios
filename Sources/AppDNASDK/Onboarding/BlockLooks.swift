@@ -374,6 +374,22 @@ enum CtaUnmetDisplay {
     }
 }
 
+/// A `social_login` block's `field_config.provider_layout`: `icon_row` draws every provider as a round, icon-only
+/// button (its label is the accessibility name) in one centred row, `icon_button_size` across (default 44, clamped
+/// 32–72), spaced by the block's `spacing`. `stack` or anything else: one full-width labelled button per provider.
+/// Mirrors Android `SocialLayoutLook` and the console's `resolveSocialLayout`.
+enum SocialLayoutLook {
+    struct Resolved: Equatable {
+        let iconRow: Bool
+        let size: Double
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        let size = BlockLooks.number(fc?["icon_button_size"]).map { BlockLooks.clamp($0, 32, 72) } ?? 44
+        return Resolved(iconRow: (fc?["provider_layout"] as? String) == "icon_row", size: size)
+    }
+}
+
 /// A `social_login` provider's glyph, from its `type` and its own `show_icon`: `false` draws no glyph at all (a custom
 /// `icon_url` included); `true` on the `email` provider draws an envelope, which email otherwise omits; anything else
 /// keeps the provider's default (its brand mark, or its `icon_url`). Mirrors Android `SocialProviderGlyph` and the

@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A `social_login` block can draw its providers as round icon-only buttons in one row (`field_config.provider_layout: "icon_row"`, `icon_button_size`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A button with `cta_dependencies` can stay hidden until they hold (`field_config.cta_unmet_display: "hidden"`) instead of showing inactive. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A `social_login` provider takes `show_icon`: `true` draws an envelope on the email button, `false` hides a provider's glyph. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - An `orbiting_icons` loader can hold still (`field_config.orbit_duration_ms: 0`) and draw a thin progress line above the orbit (`show_progress_line`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).

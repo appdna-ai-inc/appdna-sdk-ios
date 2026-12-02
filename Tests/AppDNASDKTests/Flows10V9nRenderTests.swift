@@ -204,5 +204,29 @@ final class Flows10V9nRenderTests: XCTestCase {
         let picked = try pixels(render(gated(["cta_unmet_display": "hidden"]), values: ["kit": "a"]))
         XCTAssertNotNil(box(picked, magenta), "picked: the button is drawn, active")
     }
+
+    // MARK: social_login — provider_layout icon_row
+
+    private func socialRow(_ fc: [String: Any]) -> [String: Any] {
+        [
+            "id": "sr", "type": "social_login", "button_style": "filled", "spacing": 16, "field_config": fc,
+            "providers": [
+                ["type": "facebook", "label": "Facebook", "enabled": true, "bg_color": "#FF00FF"],
+                ["type": "google", "label": "Google", "enabled": true, "bg_color": "#FF00FF"],
+            ],
+        ]
+    }
+
+    func testAnIconRowDrawsRoundIconOnlyButtonsSideBySide() throws {
+        let control = try XCTUnwrap(box(try pixels(render([socialRow([:])])), magenta), "harness: the magenta buttons are visible")
+        XCTAssertGreaterThan(control.width, 300, "control: full-width buttons")
+        let r = try pixels(render([socialRow(["provider_layout": "icon_row", "icon_button_size": 48])]))
+        let row = try XCTUnwrap(box(r, magenta), "the icon buttons are drawn")
+        NSLog("[icon-row] control=\(control) row=\(row)")
+        XCTAssertEqual(row.height, 48, accuracy: 2, "48pt circles")
+        XCTAssertEqual(row.width, 48 * 2 + 16, accuracy: 3, "two circles 16pt apart")
+        XCTAssertEqual(row.midX, size.width / 2, accuracy: 3, "centred")
+        XCTAssertFalse(at(r, row.minX + 2, row.minY + 2, magenta), "round: the bounding box corner is outside the circle")
+    }
 }
 
