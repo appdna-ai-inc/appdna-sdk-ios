@@ -1792,6 +1792,8 @@ struct FormInputSelectBlock: View {
         let rowLook = OptionRowLook.resolve(chunkyCfg)
         // A checkbox box instead of a circle, and a trailing ✓ on the selected row only (`OptionIndicatorLook`).
         let indicatorLook = OptionIndicatorLook.resolve(chunkyCfg)
+        // #2772 — the authored space between the indicator and the row's next element; nil keeps the HStack's 12.
+        let indicatorGap = OptionIndicatorGapLook.resolve(chunkyCfg)
         let flushW = CGFloat(rowLook.flushImageWidth)
 
         // Select v2 — resolve the option font family once (falls back to the system font when
@@ -1855,7 +1857,9 @@ struct FormInputSelectBlock: View {
                     HStack(spacing: 12) {
                         // Radio on left — indicator tint uses checkmark_color when set (else fillCol).
                         if showRadio && radioOnLeft {
+                            // #2772 — `option_indicator_gap`: the space after the indicator (the row's own spacing is 12).
                             optionIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill, look: indicatorLook)
+                                .padding(.trailing, indicatorGap.map { CGFloat($0) - 12 } ?? 0)
                         }
                         // Image with optional overlay circle — swaps between
                         // selected/unselected variants when the option defines
@@ -1919,6 +1923,7 @@ struct FormInputSelectBlock: View {
                         // Radio on right — indicator tint uses checkmark_color when set (else fillCol).
                         if showRadio && !radioOnLeft {
                             optionIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill, look: indicatorLook)
+                                .padding(.leading, indicatorGap.map { CGFloat($0) - 12 } ?? 0)
                         }
                         if indicatorLook.indicator == "check" && isSelected {
                             Image(systemName: "checkmark")

@@ -654,6 +654,7 @@ enum BlockKeyTypes {
             "option_icon_size": "number",
             "option_image_position": "string",
             "option_image_size": "number",
+            "option_indicator_gap": "number",
             "option_set_version": "number",
             "options_search": "bool",
             "otp_length": "number",

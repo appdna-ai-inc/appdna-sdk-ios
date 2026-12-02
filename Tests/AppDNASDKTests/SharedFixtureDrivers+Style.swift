@@ -2201,6 +2201,9 @@ extension SharedFixtureTests {
             case "row_padding":
                 let r = RowPaddingLook.resolve(cfg)
                 return ["padding": r.padding, "clip": r.clip] as [String: Any]
+            case "option_indicator_gap":
+                guard let g = OptionIndicatorGapLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "gap": g] as [String: Any]
             case "radio_ring":
                 guard let r = RadioRingLook.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "size": r.size, "stroke": r.stroke, "color": r.color] as [String: Any]

@@ -873,3 +873,13 @@ enum LinkUnderline {
     /// The block's own setting, from its decoded `field_config`.
     static func resolve(block: ContentBlock) -> Bool { resolve(block.field_config?.mapValues { $0.value }) }
 }
+
+/// #2772 — the space between a stacked select option's radio / checkbox and the next thing in its row, on the side the
+/// indicator sits. `field_config.option_indicator_gap` in points, clamped 0–40. Unset: nil, the row's own spacing as
+/// before. Android `OptionIndicatorGapLook`, console `resolveOptionIndicatorGap`; shared fixture
+/// `dto_parsing/block_look_option_indicator_gap`.
+enum OptionIndicatorGapLook {
+    static func resolve(_ fc: [String: Any]?) -> Double? {
+        BlockLooks.number(fc?["option_indicator_gap"]).map { BlockLooks.clamp($0, 0, 40) }
+    }
+}
