@@ -770,6 +770,10 @@ extension SharedFixtureTests {
             if type == "text_link_ink" {
                 let k = E.textLinkDismissInk(dismissColor: o["dismiss_color"]?.foundation as? String, cta: d)
                 return "\(k.kind)|\(k.hex ?? "")"
+            if type == "grouped_check" {
+                let fill = d?.unselectedBgColor ?? "#FFFFFF"
+                return GroupedPlanListView.checkHex(border: d?.selectedBorderColor, selectedText: d?.selectedTextColor, fillHex: fill,
+                                                    inkHex: PaywallTextDefaults.readableHex(on: fill), accentHex: "#6366F1")
             }
             if type == "pinned_panel" {
                 guard let p = E.pinnedPanel(d) else { return "" }

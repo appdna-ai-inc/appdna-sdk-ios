@@ -14,7 +14,20 @@ struct GroupedPlanListView: View {
     let pageBackgroundHex: String?
 
     private var radius: CGFloat { cardStyle.cardCornerRadius ?? 12 }
-    private var accent: Color { Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) }
+    /// The selected check and its row tint: see `checkHex` (a border authored as the card's own fill would hide it).
+    private var accent: Color {
+        Color(hex: Self.checkHex(border: cardStyle.selectedBorderColor, selectedText: cardStyle.selectedTextColor, fillHex: fillHex,
+                                 inkHex: PaywallTextDefaults.readableHex(on: fillHex), accentHex: AppDNA.brandAccentHex ?? "#6366F1"))
+    }
+
+    /// `selected_border_color`, unless it is the card's own fill (an author hiding the border), when the check would
+    /// vanish into the card: then `selected_text_color`, else the card's readable ink. Unset border = the brand accent.
+    static func checkHex(border: String?, selectedText: String?, fillHex: String, inkHex: String, accentHex: String) -> String {
+        func nonBlank(_ s: String?) -> String? { s.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 } }
+        guard let b = nonBlank(border) else { return accentHex }
+        if b.lowercased() != fillHex.trimmingCharacters(in: .whitespaces).lowercased() { return b }
+        return nonBlank(selectedText) ?? inkHex
+    }
     /// A white card on a light page; white at 10% on a dark one. An authored `unselected_bg_color` wins.
     private var fillHex: String {
         if let hex = cardStyle.unselectedBgColor { return hex }
