@@ -929,3 +929,24 @@ enum DateWheelWeightLook {
         }
     }
 }
+
+/// #2785 — where a `rating` block's stars and label sit inside the block: its `horizontal_align` (`left` / `leading` /
+/// `start` → leading, `right` / `trailing` / `end` → trailing), else centred as before. Android `RatingAlignLook`,
+/// console `resolveRatingAlignment`; shared fixture `dto_parsing/block_look_rating_align`.
+enum RatingAlignLook {
+    static func resolve(_ horizontalAlign: String?) -> String {
+        switch horizontalAlign?.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "left", "leading", "start": return "leading"
+        case "right", "trailing", "end": return "trailing"
+        default: return "center"
+        }
+    }
+
+    static func horizontal(_ horizontalAlign: String?) -> HorizontalAlignment {
+        switch resolve(horizontalAlign) {
+        case "leading": return .leading
+        case "trailing": return .trailing
+        default: return .center
+        }
+    }
+}

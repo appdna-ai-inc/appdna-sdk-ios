@@ -47,7 +47,9 @@ struct RatingBlockView: View {
         let emptyCol = Color(hex: block.empty_color ?? "#D1D5DB")
         let halfEnabled = block.allow_half ?? false
 
-        VStack(spacing: 8) {
+        // #2785 — the label and the stars line up on the side `horizontal_align` names (`RatingAlignLook`); the block
+        // itself is placed there by `BlockPositionModifier`. Unset keeps them centred.
+        VStack(alignment: RatingAlignLook.horizontal(block.horizontal_align), spacing: 8) {
             if let label = block.rating_label {
                 Text(label)
                     .font(.subheadline)
