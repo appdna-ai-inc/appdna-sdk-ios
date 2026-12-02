@@ -855,3 +855,21 @@ struct RowContainerChrome: ViewModifier {
         }
     }
 }
+
+/// #2720 — whether a markdown link is underlined: in an onboarding text block (`rich_text`, a `heading` with a link, an
+/// `agreement`'s copy, read from `field_config.link_underline`) and a paywall `legal` section (`config.link_underline`).
+/// `false` (or the string "false") draws the link in its colour with no underline; unset or anything else keeps today's
+/// underlined link. `++text++` still underlines. Android `LinkUnderline`, console `resolveLinkUnderline`; shared fixture
+/// `dto_parsing/link_underline`.
+enum LinkUnderline {
+    static func resolveValue(_ v: Any?) -> Bool {
+        if let b = v as? Bool { return b }
+        if let s = v as? String { return s != "false" }
+        return true
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Bool { resolveValue(fc?["link_underline"]) }
+
+    /// The block's own setting, from its decoded `field_config`.
+    static func resolve(block: ContentBlock) -> Bool { resolve(block.field_config?.mapValues { $0.value }) }
+}

@@ -614,6 +614,7 @@ enum BlockKeyTypes {
             "leading_icon_color": "string",
             "line_width": "number",
             "link_color": "string",
+            "link_underline": "bool",
             "loading_bar_height": "number",
             "loading_item_size": "number",
             "loading_order": "any",

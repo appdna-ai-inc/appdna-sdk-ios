@@ -1962,7 +1962,7 @@ struct PaywallRenderer: View {
                 // Parse markdown-style links: [text](url)
                 Group {
                     if let ts = textElementStyle {
-                        Text(parseMarkdownLinks(text, linkColor: linkColor))
+                        Text(parseMarkdownLinks(text, linkColor: linkColor, linkUnderline: LinkUnderline.resolveValue(data?.linkUnderline?.value)))
                             .applyTextStyle(ts, defaults: TextStyleDefaults(
                                 font: .system(size: size), size: Double(size), weight: 400,
                                 alignment: data?.alignment == "left" ? "left" : (data?.alignment == "right" ? "right" : "center"),
@@ -1970,7 +1970,7 @@ struct PaywallRenderer: View {
                             .multilineTextAlignment(textAlignment)
                             .tint(linkColor)
                     } else {
-                        Text(parseMarkdownLinks(text, linkColor: linkColor))
+                        Text(parseMarkdownLinks(text, linkColor: linkColor, linkUnderline: LinkUnderline.resolveValue(data?.linkUnderline?.value)))
                             .font(.system(size: size))
                             .foregroundColor(textColor)
                             .multilineTextAlignment(textAlignment)
@@ -2048,8 +2048,8 @@ struct PaywallRenderer: View {
 
     /// Forwards to the shared parser in `LegalMarkdownLinks.swift`, so the
     /// Screens/Sections legal renderer uses the SAME one instead of a plain-Text copy.
-    private func parseMarkdownLinks(_ text: String, linkColor: Color? = nil) -> AttributedString {
-        legalMarkdownLinks(text, linkColor: linkColor)
+    private func parseMarkdownLinks(_ text: String, linkColor: Color? = nil, linkUnderline: Bool = true) -> AttributedString {
+        legalMarkdownLinks(text, linkColor: linkColor, linkUnderline: linkUnderline)
     }
 
     // MARK: - Divider section

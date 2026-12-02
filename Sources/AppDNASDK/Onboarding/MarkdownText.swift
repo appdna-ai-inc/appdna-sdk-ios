@@ -12,8 +12,9 @@ enum MarkdownText {
     ///   colour, which `Text` would otherwise keep over the view's `.foregroundColor`); nil keeps it.
     /// - `underlineMarkers`: `++text++` underlined, its markers removed (`rich_text`; an agreement's copy
     ///   does not draw them).
+    /// - `linkUnderline`: #2720 — false draws the links with no underline (`LinkUnderline`); `++text++` still underlines.
     @available(iOS 15.0, *)
-    static func attributed(_ markdown: String, linkColor: Color, textColor: Color?, underlineMarkers: Bool) -> AttributedString {
+    static func attributed(_ markdown: String, linkColor: Color, textColor: Color?, underlineMarkers: Bool, linkUnderline: Bool = true) -> AttributedString {
         // `.inlineOnlyPreservingWhitespace` STOPS at the first paragraph break (\n\n), so multi-paragraph
         // content would draw only its first line: parse each line on its own and rejoin with newlines.
         let lines = markdown.components(separatedBy: "\n")
@@ -28,7 +29,8 @@ enum MarkdownText {
                         parsed[run.range].foregroundColor = UIColor(Color(hex: "#" + hex))
                     } else if run.link != nil {
                         parsed[run.range].foregroundColor = UIColor(linkColor)
-                        parsed[run.range].underlineStyle = .single  // match Android's underlined links
+                        // Underlined as Android draws links, unless the author turned it off (#2720).
+                        if linkUnderline { parsed[run.range].underlineStyle = .single }
                     } else if let textColor {
                         parsed[run.range].foregroundColor = UIColor(textColor)
                     }

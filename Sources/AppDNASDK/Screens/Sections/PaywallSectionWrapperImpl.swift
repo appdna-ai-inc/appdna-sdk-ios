@@ -378,7 +378,7 @@ private struct LegalSectionView: View {
                 // PaywallRenderer uses. This was a plain `Text(text)`, so a legal line reading
                 // "see our [Terms](https://…)" showed the literal brackets on this path while
                 // rendering correctly on the other one.
-                Text(legalMarkdownLinks(text))
+                Text(legalMarkdownLinks(text, linkUnderline: LinkUnderline.resolveValue(data?.linkUnderline?.value)))
                     .font(.system(size: size))
                     .foregroundColor(textColor)
                     .multilineTextAlignment(align)

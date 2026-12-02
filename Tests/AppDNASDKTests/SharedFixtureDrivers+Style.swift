@@ -114,6 +114,7 @@ extension SharedFixtureTests {
         case "resolve_likert_bounds": runLikertBounds(f, h)
         case "resolve_compact_picker_height": runCompactPickerHeight(f, h)
         case "resolve_nav_back_glyph": runNavBackGlyph(f, h)
+        case "resolve_link_underline": runLinkUnderline(f, h)
         case "resolve_flow_background": runFlowBackground(f, h)
         case "resolve_nav_chrome": runNavChrome(f, h)
         case "resolve_calendar_month": runCalendarMonth(f, h)
@@ -1521,6 +1522,53 @@ extension SharedFixtureTests {
      itself (Rule 25).
      */
     /// How the back control draws an authored glyph, through the REAL `NavBackGlyph` the nav row calls.
+    /// #2720 — each case drawn through the REAL markdown function its renderer calls, with the flag the REAL resolver
+    /// returns, then the drawn links, the links drawn underlined, and whether any non-link text is underlined counted.
+    private func runLinkUnderline(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_link_underline needs action.cases")
+            return
+        }
+        guard #available(iOS 15.0, *) else { return }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any] else { XCTFail("[\(f.id)] a case is not an object"); return NSNull() }
+            let drawn: AttributedString
+            if (v["surface"] as? String) == "paywall_legal" {
+                guard let cfg = v["config"] as? [String: Any],
+                      let data = try? JSONSerialization.data(withJSONObject: cfg),
+                      let section = try? JSONDecoder().decode(PaywallSectionData.self, from: data) else {
+                    XCTFail("[\(f.id)] a legal case did not decode"); return NSNull()
+                }
+                drawn = legalMarkdownLinks(section.text ?? "", linkColor: .blue,
+                                           linkUnderline: LinkUnderline.resolveValue(section.linkUnderline?.value))
+            } else {
+                let type = (v["block_type"] as? String) ?? "rich_text"
+                guard let data = try? JSONSerialization.data(withJSONObject: [
+                          "id": "lu", "type": type, "field_config": (v["field_config"] as? [String: Any]) ?? [:],
+                      ] as [String: Any]),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                    XCTFail("[\(f.id)] a block case did not decode"); return NSNull()
+                }
+                drawn = MarkdownText.attributed((v["markdown"] as? String) ?? "", linkColor: .blue, textColor: nil,
+                                                underlineMarkers: type == "rich_text",
+                                                linkUnderline: LinkUnderline.resolve(block: block))
+            }
+            var links = 0, underlinedLinks = 0, underlinedPlain = false
+            var lastLink: URL? = nil
+            for run in drawn.runs {
+                let underlined = run.swiftUI.underlineStyle != nil || run.uiKit.underlineStyle != nil
+                if let link = run.link {
+                    if link != lastLink { links += 1; if underlined { underlinedLinks += 1 } }
+                    lastLink = link
+                } else {
+                    lastLink = nil
+                    if underlined && !String(drawn[run.range].characters).trimmingCharacters(in: .whitespaces).isEmpty { underlinedPlain = true }
+                }
+            }
+            return ["links": links, "underlined_links": underlinedLinks, "underlined_plain": underlinedPlain] as [String: Any]
+        }
+    }
+
     private func runNavBackGlyph(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_nav_back_glyph needs action.cases")

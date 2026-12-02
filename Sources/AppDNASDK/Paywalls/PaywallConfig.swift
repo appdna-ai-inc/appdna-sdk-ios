@@ -446,6 +446,8 @@ struct PaywallSectionData: Codable {
     // Legal section
     let color: String?
     let links: [PaywallLink]?
+    /// #2720 — `false` (or "false") draws the legal text's links with no underline; unset keeps them underlined.
+    var linkUnderline: AnyCodable? = nil
 
     // Divider section
     let thickness: CGFloat?
@@ -801,6 +803,7 @@ struct PaywallSectionData: Codable {
         case backgroundColor = "background_color"
         case fontSize = "font_size"
         case alignment, color, links, thickness
+        case linkUnderline = "link_underline"
         case lineStyle = "style"
         case alt
         case marginTop = "margin_top"

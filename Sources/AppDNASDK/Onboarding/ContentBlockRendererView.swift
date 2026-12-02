@@ -776,7 +776,7 @@ struct ContentBlockRendererView: View {
                                             weight: block.style?.font_weight ?? 700)
             JustifiedText(
                 text: colorRuns
-                    ? JustifiedText.nsAttributed(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false), base: uiFont)
+                    ? JustifiedText.nsAttributed(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false, linkUnderline: LinkUnderline.resolve(block: block)), base: uiFont)
                     : NSAttributedString(string: shown),
                 font: uiFont,
                 color: UIColor(authoredColor ?? ink),
@@ -786,7 +786,7 @@ struct ContentBlockRendererView: View {
         } else {
         Group {
             if colorRuns {
-                Text(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false))
+                Text(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false, linkUnderline: LinkUnderline.resolve(block: block)))
             } else {
                 Text(shown)
             }
@@ -3014,7 +3014,9 @@ struct ContentBlockRendererView: View {
             )
             if #available(iOS 15.0, *) {
                 let textCol: Color? = rtStyle?.color.map { Color(hex: $0) }
-                let attributed = MarkdownText.attributed(content, linkColor: linkCol, textColor: textCol, underlineMarkers: true)
+                // #2720 — field_config.link_underline: false draws the links with no underline.
+                let attributed = MarkdownText.attributed(content, linkColor: linkCol, textColor: textCol, underlineMarkers: true,
+                                                         linkUnderline: LinkUnderline.resolve(block: block))
                 // Unstyled runs take their ink from what is behind the block (light on a dark step or
                 // fill), as text does; an authored colour is on the runs themselves and wins.
                 UnstyledInkReader { ink in
