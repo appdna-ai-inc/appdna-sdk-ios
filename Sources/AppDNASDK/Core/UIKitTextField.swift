@@ -27,6 +27,8 @@ struct UIKitTextField: UIViewRepresentable {
     var textColor: UIColor? = nil
     var tintColor: UIColor? = nil
     var placeholderColor: UIColor? = nil
+    /// Where the placeholder and the typed text sit (`field_config.input_text_align`); `.natural` is UIKit's default.
+    var textAlignment: NSTextAlignment = .natural
     /// Binding for focus. When this is set and the value is true, the field
     /// becomes first responder; when false, it resigns.
     var isFocused: Binding<Bool>? = nil
@@ -115,6 +117,9 @@ struct UIKitTextField: UIViewRepresentable {
         }
         if let tintColor = tintColor, tf.tintColor != tintColor {
             tf.tintColor = tintColor
+        }
+        if tf.textAlignment != textAlignment {
+            tf.textAlignment = textAlignment
         }
 
         // Apply focus from the binding

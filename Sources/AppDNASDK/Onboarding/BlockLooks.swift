@@ -293,6 +293,8 @@ enum OptionRowLook {
  - `radio_shape`: `square` / `rounded` draws the indicator as a checkbox (a square or rounded-square box, outlined in
    `radio_border_color`, default `#374151`; filled in the check-mark colour with a white ✓ when selected) instead of
    a circle. `circle` or absent: the indicator as it was.
+ - `radio_unselected_fill_color`: an UNSELECTED indicator is filled with it — a round one draws as a solid 22pt disc
+   (no ring), a box keeps its outline and fills inside it. Unset: an empty ring / box, as before.
  */
 enum OptionIndicatorLook {
     struct Resolved: Equatable {
@@ -300,6 +302,7 @@ enum OptionIndicatorLook {
         let box: Bool
         let boxRadius: Double
         let boxBorder: String
+        var unselectedFill: String? = nil
     }
 
     static func resolve(_ fc: [String: Any]?) -> Resolved {
@@ -310,7 +313,8 @@ enum OptionIndicatorLook {
             indicator: indicator,
             box: shape == "square" || shape == "rounded",
             boxRadius: shape == "rounded" ? 6 : 0,
-            boxBorder: BlockLooks.string(fc?["radio_border_color"]) ?? "#374151"
+            boxBorder: BlockLooks.string(fc?["radio_border_color"]) ?? "#374151",
+            unselectedFill: BlockLooks.string(fc?["radio_unselected_fill_color"])
         )
     }
 }
@@ -357,6 +361,70 @@ enum ButtonAnswer {
         guard let field = BlockLooks.string(fc?["answer_field"])?.trimmingCharacters(in: .whitespaces),
               let value = BlockLooks.string(fc?["answer_value"]) else { return nil }
         return (field, value)
+    }
+}
+
+/// A `button` with `cta_dependencies`: `field_config.cta_unmet_display` says how it looks while they do not hold.
+/// `disabled` (default, anything else too): drawn inactive, as before. `hidden`: not drawn at all (its space is kept, so
+/// nothing moves when it appears) and not read by VoiceOver, until the dependencies hold. Mirrors Android
+/// `CtaUnmetDisplay` and the console's `resolveCtaUnmetDisplay`.
+enum CtaUnmetDisplay {
+    static func resolve(_ fc: [String: Any]?) -> String {
+        (fc?["cta_unmet_display"] as? String) == "hidden" ? "hidden" : "disabled"
+    }
+}
+
+/// A `social_login` provider's glyph, from its `type` and its own `show_icon`: `false` draws no glyph at all (a custom
+/// `icon_url` included); `true` on the `email` provider draws an envelope, which email otherwise omits; anything else
+/// keeps the provider's default (its brand mark, or its `icon_url`). Mirrors Android `SocialProviderGlyph` and the
+/// console's `socialProviderGlyph`.
+enum SocialProviderGlyph {
+    static func resolve(type: String, showIcon: Bool?) -> String {
+        if showIcon == false { return "none" }
+        if type == "email" { return showIcon == true ? "envelope" : "none" }
+        return "default"
+    }
+}
+
+/// An `orbiting_icons` loader: `orbit_duration_ms` 0 (or below) keeps the icons still at their authored
+/// `icon_orbit_angle`s (any positive value is the period of one turn, default 6000), and `show_progress_line: true`
+/// draws a thin progress line above the orbit — a 2pt track in `ring_color` (default #D1D5DB), filled in the loader's
+/// `progress_color` as it runs. Mirrors Android `OrbitLook` and the console's `resolveOrbitLook`.
+enum OrbitLook {
+    struct Resolved: Equatable {
+        let still: Bool
+        let progressLine: Bool
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        let duration = BlockLooks.number(fc?["orbit_duration_ms"])
+        let still = duration.map { $0 <= 0 } ?? false
+        return Resolved(still: still, progressLine: (fc?["show_progress_line"] as? Bool) == true)
+    }
+}
+
+/// `field_config.input_text_align` on a text-like input (text, email, phone, URL, password, location): `left`, `center`
+/// or `right` aligns the placeholder and the typed text. Anything else: nil, the field's own default (the reading
+/// direction's start). Mirrors Android `InputTextAlign` and the console's `resolveInputTextAlign`.
+enum InputTextAlign {
+    static func resolve(_ fc: [String: Any]?) -> String? {
+        guard let raw = fc?["input_text_align"] as? String else { return nil }
+        return ["left", "center", "right"].contains(raw) ? raw : nil
+    }
+
+    /// The `UITextField` alignment for a resolved value; nil keeps `.natural`.
+    static func ns(_ resolved: String?) -> NSTextAlignment {
+        switch resolved {
+        case "left": return .left
+        case "center": return .center
+        case "right": return .right
+        default: return .natural
+        }
+    }
+
+    /// The same, read straight off a block's `field_config`.
+    static func ns(block fc: [String: AnyCodable]?) -> NSTextAlignment {
+        ns(resolve(fc?.mapValues { $0.value }))
     }
 }
 

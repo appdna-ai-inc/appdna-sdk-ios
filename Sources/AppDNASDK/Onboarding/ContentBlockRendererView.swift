@@ -1316,6 +1316,9 @@ struct ContentBlockRendererView: View {
 
         let fadesInactive = hasDependencies && !dependenciesMet
             && (block.field_config?["cta_disabled_bg_color"]?.value as? String) == nil
+        // `cta_unmet_display: "hidden"`: not drawn at all (its space kept) until the dependencies hold.
+        let hidesUnmet = hasDependencies && !dependenciesMet
+            && CtaUnmetDisplay.resolve(block.field_config?.mapValues { $0.value }) == "hidden"
         let buttonIcon = ButtonIconLook.resolve(block.field_config?.mapValues { $0.value })
         // Drawn in its inactive look: dependencies unmet (faded or in the disabled colour), or a consent CTA showing its
         // disabled colour. The chunky edge then goes flat with it.
@@ -1480,6 +1483,8 @@ struct ContentBlockRendererView: View {
         // The loading button is not tappable: no pressed-style feedback, no tap.
         .allowsHitTesting(!isLoading)
         .opacity(fadesInactive ? CtaDependencies.inactiveOpacity : 1)
+        .opacity(hidesUnmet ? 0 : 1)
+        .accessibilityHidden(hidesUnmet)
         .accessibilityValue(isLoading ? Text("Loading") : Text(dependenciesMet ? "" : "Inactive"))
     }
 
@@ -2502,14 +2507,21 @@ struct ContentBlockRendererView: View {
             }
         } label: {
             HStack(spacing: 10) {
+                // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
+                let glyph = SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon)
                 // Social-Login styling v2 — a custom icon_url overrides the built-in
                 // provider glyph (email still suppresses its glyph unless a URL is set).
-                if let iconURL = provider.icon_url, !iconURL.isEmpty, let url = URL(string: iconURL) {
+                if provider.show_icon == false {
+                    EmptyView()
+                } else if let iconURL = provider.icon_url, !iconURL.isEmpty, let url = URL(string: iconURL) {
                     BundledAsyncImage(url: url) { image in
                         image.resizable().aspectRatio(contentMode: .fit).frame(width: 20, height: 20)
                     } placeholder: {
                         EmptyView()
                     }
+                } else if glyph == "envelope" {
+                    socialLoginIcon("email", iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex)
+                        .accessibilityIdentifier("social_login_email_mark")
                 } else if providerType != "email" {
                     // No glyph for the email provider (parity with Android): the
                     // envelope rendered awkwardly on the brand-tinted "Continue with Email"
@@ -2604,9 +2616,10 @@ struct ContentBlockRendererView: View {
             return AnyView(Text("G")
                 .font(.system(size: 18, weight: .bold, design: .rounded)))
         case "email":
-            return AnyView(Image(systemName: "envelope.fill")
-                .font(.body)
-                .foregroundColor(monoColor))
+            // Drawn only when the provider opts in (`show_icon: true`): an outline envelope in the label's colour.
+            return AnyView(Image(systemName: "envelope")
+                .font(.body.weight(.medium))
+                .foregroundColor(monoColor ?? buttonTextColor))
         case "facebook":
             /*
              * META'S OFFICIAL MARK, not a letter.

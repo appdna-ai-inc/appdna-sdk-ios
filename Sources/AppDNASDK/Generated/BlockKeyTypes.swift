@@ -454,6 +454,7 @@ enum BlockKeyTypes {
             "icon_style": "string",
             "icon_url": "string",
             "label": "string",
+            "show_icon": "bool",
             "text_color": "string",
             "type": "string",
         ],
@@ -595,6 +596,7 @@ enum BlockKeyTypes {
             "image_shape": "string",
             "indicator_active_color": "string",
             "indicator_color": "string",
+            "input_text_align": "string",
             "input_text_size": "number",
             "keyboard_appearance": "string",
             "label_above": "string",
@@ -670,6 +672,7 @@ enum BlockKeyTypes {
             "progress_label_color": "string",
             "radio_border_color": "string",
             "radio_shape": "string",
+            "radio_unselected_fill_color": "string",
             "route_casing_color": "string",
             "route_color": "string",
             "route_show": "bool",
@@ -715,6 +718,7 @@ enum BlockKeyTypes {
         ],
         "button": [
             "cta_dependencies": "any",
+            "cta_unmet_display": "string",
         ],
         "input_select": [
             "advance_confirm": "bool",

@@ -7,6 +7,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A button with `cta_dependencies` can stay hidden until they hold (`field_config.cta_unmet_display: "hidden"`) instead of showing inactive. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A `social_login` provider takes `show_icon`: `true` draws an envelope on the email button, `false` hides a provider's glyph. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An `orbiting_icons` loader can hold still (`field_config.orbit_duration_ms: 0`) and draw a thin progress line above the orbit (`show_progress_line`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A text input or location input can centre or right-align its placeholder and text (`field_config.input_text_align`). A location input now takes its `field_style.font_size` and `placeholder_color`. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A stacked select can draw its unselected radios as filled discs (`field_config.radio_unselected_fill_color`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A `segmented_toggle` plans section takes `segmented_width`: `hug` sizes the control (native or coloured) to its plan
   names and centres it; `fill`, the default, spans the row as before.
 - A `button` can carry an icon from an icon library (`field_config.button_icon`, before or after the label with `button_icon_position`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).

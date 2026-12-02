@@ -811,6 +811,21 @@ struct OrbitingIconsLoaderView: View {
     @State private var rotation: Double = 0
     @State private var bgPulse: CGFloat = 0
 
+    /// The `show_progress_line` bar: a 2pt track across the loader's width, filled to `progress` in the progress colour.
+    private func orbitProgressLine(trackHex: String) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color(hex: trackHex))
+                Rectangle()
+                    .fill(progressCol)
+                    .frame(width: geo.size.width * min(max(progress, 0), 1))
+            }
+        }
+        .frame(height: 2)
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("orbit_progress_line")
+    }
+
     var body: some View {
         // Pull orbiting config from field_config (dictionary-based, no schema changes)
         let cfg = block.field_config
@@ -830,8 +845,13 @@ struct OrbitingIconsLoaderView: View {
         let labelColorHex = cfg?["label_color"]?.value as? String ?? "#0F172A"
         let showPercentage = block.show_percentage ?? false
         let pctLocation = (cfg?["percentage_location"]?.value as? String) ?? "below"
+        let orbitLook = OrbitLook.resolve(cfg?.mapValues { $0.value })
 
         VStack(spacing: 20) {
+            // `show_progress_line`: a thin line above the orbit, filled as the loader runs.
+            if orbitLook.progressLine {
+                orbitProgressLine(trackHex: ringColorHex ?? "#D1D5DB")
+            }
             ZStack {
                 // Animated background (optional)
                 if animatedBg == "constellation" {
@@ -920,8 +940,11 @@ struct OrbitingIconsLoaderView: View {
             }
             .frame(width: size, height: size)
             .onAppear {
-                withAnimation(.linear(duration: orbitDurationMs / 1000.0).repeatForever(autoreverses: false)) {
-                    rotation = 360
+                // `orbit_duration_ms` 0: the icons stay at their authored angles.
+                if !orbitLook.still && orbitDurationMs > 0 {
+                    withAnimation(.linear(duration: orbitDurationMs / 1000.0).repeatForever(autoreverses: false)) {
+                        rotation = 360
+                    }
                 }
                 // Breathing pulse — always on for premium feel
                 withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
