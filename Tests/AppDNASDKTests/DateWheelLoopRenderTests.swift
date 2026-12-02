@@ -25,7 +25,25 @@ final class DateWheelLoopRenderTests: XCTestCase {
             if frame.maxY > 0 && frame.maxY <= bandTop + 1 { rows.append((frame: frame, text: label.text ?? "")) }
         }
         rows.sort { (a: (frame: CGRect, text: String), b: (frame: CGRect, text: String)) -> Bool in a.frame.minY < b.frame.minY }
+        if rows.isEmpty { describeColumn(wheel, window: window, labels: labels) }
         return rows.map { $0.text }
+    }
+
+    /// What the column holds when nothing is found above its band, so a failing run says why: where it is scrolled,
+    /// and the rows nearest the band.
+    private func describeColumn(_ wheel: WheelScrollView, window: UIView, labels: [UILabel]) {
+        let name: String = wheel.accessibilityLabel ?? "?"
+        let value: String = wheel.accessibilityValue ?? "nil"
+        print("[DateWheelLoop] \(name) value=\(value) window=\(window.bounds) rows=\(labels.count)")
+        print("[DateWheelLoop]   offset=\(wheel.contentOffset.y) inset=\(wheel.contentInset.top) contentHeight=\(wheel.contentSize.height)")
+        let mid = window.bounds.midY
+        var near: [(distance: CGFloat, line: String)] = []
+        for label in labels {
+            let frame: CGRect = label.convert(label.bounds, to: window)
+            near.append((distance: abs(frame.midY - mid), line: "\(label.text ?? "") window=\(frame) content=\(label.frame)"))
+        }
+        near.sort { (a: (distance: CGFloat, line: String), b: (distance: CGFloat, line: String)) -> Bool in a.distance < b.distance }
+        for row in near.prefix(5) { print("[DateWheelLoop]   \(row.line)") }
     }
 
     private func wheel(_ name: String, _ view: UIView) throws -> WheelScrollView {
