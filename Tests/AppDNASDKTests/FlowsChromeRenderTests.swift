@@ -191,7 +191,7 @@ final class FlowsChromeRenderTests: XCTestCase {
     }
 
     private func bandFlow(_ band: String) -> String {
-        ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":true,"progress_style":"continuous_bar","allow_back":false,"dismiss_allowed":false},"steps":[{"id":"s","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"##"# + band + #""content_blocks":[{"id":"h","type":"heading","text":"Band probe"}]}}]}"#
+        ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":true,"progress_style":"continuous_bar","allow_back":false,"dismiss_allowed":false},"steps":[{"id":"s","type":"custom","layout":{"background":{"type":"color","color":"#FFFFFF"},"## + band + #""content_blocks":[{"id":"h","type":"heading","text":"Band probe"}]}}]}"#
     }
 
     /// The band runs from the screen's top edge: a pixel inside the 59 pt status bar is the band's colour, and so is
