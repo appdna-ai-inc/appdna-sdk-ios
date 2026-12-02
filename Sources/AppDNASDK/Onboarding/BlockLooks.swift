@@ -705,3 +705,24 @@ enum StackPlace {
         }
     }
 }
+
+/// #2742 — a tilted card and a layer that pops out of its corner. `field_config.rotation` (−45…45 degrees, default 0)
+/// turns any block about its centre without moving its neighbours; `field_config.stack_offset_x` / `stack_offset_y`
+/// (−200…200, default 0) nudge a STACK CHILD from its place, past the stack's edge if need be (a stack does not clip).
+/// Unset keeps today's look. Android `BlockTransform`, console `resolveBlockTransform`; shared fixture
+/// `dto_parsing/block_look_transform`.
+enum BlockTransform {
+    struct Resolved: Equatable {
+        let rotation: Double
+        let offsetX: Double
+        let offsetY: Double
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        Resolved(
+            rotation: BlockLooks.number(fc?["rotation"]).map { BlockLooks.clamp($0, -45, 45) } ?? 0,
+            offsetX: BlockLooks.number(fc?["stack_offset_x"]).map { BlockLooks.clamp($0, -200, 200) } ?? 0,
+            offsetY: BlockLooks.number(fc?["stack_offset_y"]).map { BlockLooks.clamp($0, -200, 200) } ?? 0
+        )
+    }
+}

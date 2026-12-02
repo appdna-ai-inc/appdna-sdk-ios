@@ -74,7 +74,7 @@ final class Flows10V12CardsRenderTests: XCTestCase {
     // MARK: #2739 carousel peek
 
     private func page(_ id: String, _ hex: String) -> [String: Any] {
-        ["id": id, "type": "stack", "height": 100, "block_style": ["background_color": hex], "children": [[String: Any]]()]
+        ["id": id, "type": "stack", "height": 100, "element_width": "100%", "block_style": ["background_color": hex], "children": [[String: Any]]()]
     }
 
     private func carousel(_ fc: [String: Any]) -> [String: Any] {
@@ -137,5 +137,38 @@ final class Flows10V12CardsRenderTests: XCTestCase {
         XCTAssertEqual(br.minY - top.minY, 150 - top.height, accuracy: 3, "bottom_right: at the stack's bottom")
         let c = try XCTUnwrap(box(try pixels(render([card("center")])), magenta))
         XCTAssertEqual(c.minY - top.minY, (150 - top.height) / 2, accuracy: 3, "center: half way down")
+    }
+
+    // MARK: #2742 rotation + stack offsets
+
+    private let spacer: [String: Any] = ["id": "sp", "type": "spacer", "spacer_height": 120]
+
+    private func tile(_ fc: [String: Any]) -> [String: Any] {
+        ["id": "tile", "type": "stack", "height": 100, "element_width": "200px",
+         "block_style": ["background_color": "#FF00FF"], "field_config": fc, "children": [[String: Any]]()]
+    }
+
+    func testARotatedBlockIsDrawnTurnedWithoutMovingItsNeighbours() throws {
+        let upright = try XCTUnwrap(box(try pixels(render([spacer, tile([:])])), magenta), "control: the tile is drawn")
+        XCTAssertEqual(upright.height, 100, accuracy: 3, "control: upright, 100pt tall")
+        let turned = try XCTUnwrap(box(try pixels(render([spacer, tile(["rotation": 20])])), magenta))
+        XCTAssertGreaterThan(turned.height, 140, "turned 20°, its drawn box is taller than 100pt")
+        XCTAssertEqual(turned.midY, upright.midY, accuracy: 3, "…about its centre")
+    }
+
+    private func layered(_ fc: [String: Any]) -> [[String: Any]] {
+        [spacer, ["id": "st", "type": "stack", "height": 100, "alignment": "top_left",
+                  "children": [[
+                    "id": "face", "type": "text", "text": "M", "field_config": fc,
+                    "block_style": ["background_color": "#FF00FF", "padding_top": 10, "padding_bottom": 10, "padding_left": 10, "padding_right": 10],
+                  ]]]]
+    }
+
+    func testAStackLayerWithAnOffsetReachesPastTheStacksEdge() throws {
+        let placed = try XCTUnwrap(box(try pixels(render(layered([:]))), magenta), "control: the layer is drawn")
+        let nudged = try XCTUnwrap(box(try pixels(render(layered(["stack_offset_x": 30, "stack_offset_y": -40]))), magenta))
+        XCTAssertEqual(nudged.minY - placed.minY, -40, accuracy: 3, "40pt up, above the stack's top edge and unclipped")
+        XCTAssertEqual(nudged.height, placed.height, accuracy: 3, "…the whole layer drawn")
+        XCTAssertEqual(nudged.minX - placed.minX, 30, accuracy: 3, "30pt right")
     }
 }

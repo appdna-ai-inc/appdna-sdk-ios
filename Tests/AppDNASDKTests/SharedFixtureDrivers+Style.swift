@@ -2116,6 +2116,9 @@ extension SharedFixtureTests {
                 return ["peek": r.peek, "spacing": r.spacing, "indicators": r.indicators] as [String: Any]
             case "stack_place":
                 return ["place": StackPlace.resolve(cfg) ?? "inherit"]
+            case "transform":
+                let r = BlockTransform.resolve(cfg)
+                return ["rotation": r.rotation, "offset_x": r.offsetX, "offset_y": r.offsetY] as [String: Any]
             case "timeline":
                 let r = TimelineLook.resolve(cfg)
                 return ["cards": r.cards, "card_color": r.cardColor ?? "", "card_radius": r.cardRadius,

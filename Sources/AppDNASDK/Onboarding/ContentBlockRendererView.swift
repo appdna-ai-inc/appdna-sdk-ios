@@ -530,6 +530,8 @@ struct ContentBlockRendererView: View {
             // Measured on the SLOT — after the negative padding has given the box its laid-out
             // size back — so the measurement cannot feed on its own result.
             .background(bleedEdgeReader(block))
+            // #2742 — `field_config.rotation` turns the block about its centre; its layout space does not change.
+            .rotationEffect(.degrees(BlockTransform.resolve(block.field_config?.mapValues { $0.value }).rotation))
             .applyBlockPosition(
                 verticalAlign: block.vertical_align,
                 horizontalAlign: block.horizontal_align,
@@ -3237,6 +3239,9 @@ struct ContentBlockRendererView: View {
                     .if(place != nil) {
                         $0.frame(maxWidth: .infinity, maxHeight: hasHeight ? .infinity : nil, alignment: StackPlace.alignment(place ?? "center"))
                     }
+                    // #2742 — a nudge from that place (`stack_offset_x` / `_y`), past the stack's edge if need be.
+                    .offset(x: CGFloat(BlockTransform.resolve(child.field_config?.mapValues { $0.value }).offsetX),
+                            y: CGFloat(BlockTransform.resolve(child.field_config?.mapValues { $0.value }).offsetY))
             }
         }
         // Apply authored `height` to the stack container
