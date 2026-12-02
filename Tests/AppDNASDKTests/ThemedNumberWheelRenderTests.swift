@@ -21,7 +21,7 @@ final class ThemedNumberWheelRenderTests: XCTestCase {
         var b: [String: Any] = [
             "id": "year", "type": "wheel_picker", "field_id": "year", "min_value": 1950, "max_value": 2012, "step_value": 1,
             "default_value": 2002, "visible_items": 7, "wheel_orientation": "vertical",
-            "style": ["font_size": 22, "color": "#000000"],
+            "style": ["font_size": 22, "color": "#000000"] as [String: Any],
         ]
         if let band { b["highlight_color"] = band }
         return b
