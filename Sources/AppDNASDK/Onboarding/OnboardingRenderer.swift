@@ -72,6 +72,8 @@ struct OnboardingFlowHost: View {
     @State private var progressFlashing = false
     /// Where the chrome rows end, in global space: the header band is filled from the screen's top edge to here.
     @State private var headerBandBottom: CGFloat = 0
+    /// #2796 — the chrome rows' height: a `content_on_nav_row` step's content is pulled up by it, under the chrome.
+    @State private var navChromeHeight: CGFloat = 0
     /**
      The flow's celebration, armed by the renderer because the renderer is the only thing
      that knows when a step appeared or completed.
@@ -165,8 +167,12 @@ struct OnboardingFlowHost: View {
             .background(
                 GeometryReader { g in
                     Color.clear.preference(key: HeaderBandBottomKey.self, value: g.frame(in: .global).maxY)
+                        .preference(key: NavChromeHeightKey.self, value: g.size.height)
                 }
             )
+            .onPreferenceChange(NavChromeHeightKey.self) { navChromeHeight = $0 }
+            // #2796 — drawn over the content on a `content_on_nav_row` step (the content is pulled up beneath it).
+            .zIndex(1)
 
             // Step content — fills remaining space
             if currentIndex < flow.steps.count {
@@ -305,6 +311,8 @@ struct OnboardingFlowHost: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
+                // #2796 — `content_on_nav_row`: the content starts at the top of the chrome rows, which sit over it.
+                .padding(.top, currentPresentation.contentOnNavRow ? -navChromeHeight : 0)
                 .onAppear {
                     if initialStepIndex > 0, currentIndex == 0, initialStepIndex < flow.steps.count {
                         navigationHistory = Array(0..<initialStepIndex)

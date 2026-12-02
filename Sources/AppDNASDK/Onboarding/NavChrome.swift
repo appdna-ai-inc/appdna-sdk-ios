@@ -341,6 +341,8 @@ struct StepPresentation: Equatable {
     let swipeAdvances: Bool
     let pageSheet: Sheet?
     let headerBand: Band?
+    /// #2796 — `content_on_nav_row`: the step's content starts at the top of the chrome rows, which are drawn over it.
+    var contentOnNavRow: Bool = false
 
     static let defaultBackdrop = "#F2F2F7"
     static let defaultTopInset: CGFloat = 12
@@ -374,7 +376,8 @@ struct StepPresentation: Equatable {
                     peekColor: nonBlank($0.peek_color)
                 )
             },
-            headerBand: bandColor.map { Band(color: $0, bottomPadding: nonNegative(band?.bottom_padding, defaultBandPadding)) }
+            headerBand: bandColor.map { Band(color: $0, bottomPadding: nonNegative(band?.bottom_padding, defaultBandPadding)) },
+            contentOnNavRow: step?.content_on_nav_row == true
         )
     }
 
@@ -391,7 +394,7 @@ struct StepPresentation: Equatable {
         func fmt(_ n: CGFloat) -> String { Double(n).rounded() == Double(n) ? String(Int(n)) : String(Double(n)) }
         let s = pageSheet.map { "\($0.backdropColor)@\(fmt($0.topInset))/r\(fmt($0.cornerRadius))/peek:\($0.peek ? ($0.peekColor ?? "default") : "off")" } ?? "-"
         let b = headerBand.map { "\($0.color)@\(fmt($0.bottomPadding))" } ?? "-"
-        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)"
+        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")"
     }
 }
 
@@ -473,4 +476,10 @@ struct HeaderBandFill: View {
         }
         .allowsHitTesting(false)
     }
+}
+
+/// #2796 — the height of the onboarding host's chrome rows, so a `content_on_nav_row` step can start its content under them.
+struct NavChromeHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
