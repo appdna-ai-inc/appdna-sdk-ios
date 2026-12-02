@@ -19,6 +19,8 @@ struct SurveyChrome {
     /// (default the derived INK-2, so it reads quieter than the question on any surface).
     var subtitleFont: Font = .system(size: 15)
     var subtitleColor: Color? = nil
+    /// #2704 — `theme.text_wrap: "balance"`: the question title wraps balanced (`BalancedWrap`).
+    var balancedTitle: Bool = false
 
     static let fallback = SurveyChrome(
         tokens: SurfaceChrome.resolve(background: nil, text: nil, accent: nil),
@@ -83,6 +85,7 @@ struct SurveyQuestionTitle: View {
                     .font(chrome.questionFont)
                     .multilineTextAlignment(chrome.questionAlignment)
                     .fixedSize(horizontal: false, vertical: true)
+                    .balancedWrap(chrome.balancedTitle)
                 if required && chrome.requiredMarker == .dot {
                     Circle()
                         .fill(chrome.accent)

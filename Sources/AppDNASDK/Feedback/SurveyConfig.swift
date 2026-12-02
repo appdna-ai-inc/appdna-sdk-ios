@@ -433,6 +433,8 @@ public struct SurveyTheme: Codable, SparseMergeable {
     /// "none" (default) | "label" | "dot". Read through `requiredMarker`.
     public let required_marker: String?
     public let cta_height: Double?
+    /// #2704 — the question titles' line breaks: `balance` wraps them balanced (`TextWrap`); unset is the greedy wrap.
+    public let text_wrap: String?
 
     /// The question subtitle's point size: the authored size clamped to 10...24, else 15.
     public var resolvedSubtitleFontSize: Double {
@@ -469,7 +471,8 @@ public struct SurveyTheme: Codable, SparseMergeable {
         required_marker: String? = nil,
         cta_height: Double? = nil,
         subtitle_font_size: Double? = nil,
-        subtitle_color: String? = nil
+        subtitle_color: String? = nil,
+        text_wrap: String? = nil
     ) {
         self.background_color = background_color
         self.text_color = text_color
@@ -497,6 +500,7 @@ public struct SurveyTheme: Codable, SparseMergeable {
         self.cta_height = cta_height
         self.subtitle_font_size = subtitle_font_size
         self.subtitle_color = subtitle_color
+        self.text_wrap = text_wrap
     }
 
     /// Sparse-merge self (overrides) onto baseline. Any field
@@ -528,7 +532,8 @@ public struct SurveyTheme: Codable, SparseMergeable {
             required_marker: required_marker ?? baseline.required_marker,
             cta_height: cta_height ?? baseline.cta_height,
             subtitle_font_size: subtitle_font_size ?? baseline.subtitle_font_size,
-            subtitle_color: subtitle_color ?? baseline.subtitle_color
+            subtitle_color: subtitle_color ?? baseline.subtitle_color,
+            text_wrap: text_wrap ?? baseline.text_wrap
         )
     }
 }

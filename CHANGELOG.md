@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Balanced title line breaks (#2704): an onboarding `heading` with `field_config.text_wrap: "balance"`, a survey whose `theme.text_wrap` is `"balance"` (its question titles) and an in-app message with `content.text_wrap: "balance"` (its title, every message type) wrap a two-line title close to equal length, so no word is left alone on the last line (`TextWrap` / `BalancedWrap`, shared with the paywall header). Unset is the standard wrap.
 - Plan cards (`vertical_stack`) and `grouped_list` rows take `radio_position` (`leading` puts the selection circle
   before the plan's text, `none` draws none; `trailing` stays the default) and `radio_color` / `radio_unselected_color`.
 - `badge_position: trailing` draws a plan's badge in its name row at the trailing edge, inside the card.

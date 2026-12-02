@@ -64,6 +64,7 @@ struct TooltipView: View {
                             InlineRichText.text(title)
                                 .font(content.titleFont(default: .subheadline.bold(), defaultSize: 15))
                                 .foregroundColor(content.text_color.map { Color(hex: $0) } ?? .primary)
+                                .balancedWrap(content.balancedTitle)
                         }
                         if let body = content.body {
                             InlineRichText.text(body)

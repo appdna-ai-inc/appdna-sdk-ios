@@ -109,6 +109,7 @@ struct ModalView: View {
                         .foregroundColor(ink)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .balancedWrap(content.balancedTitle)
                         // Clear of the corner ✕ when there is no hero to carry it.
                         .padding(.horizontal, hasHero ? 0 : 20)
                 }

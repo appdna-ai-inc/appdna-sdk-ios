@@ -154,7 +154,8 @@ struct SurveyContainerView: View {
             requiredMarker: theme?.requiredMarker ?? .none,
             subtitleFont: FontResolver.font(family: theme?.font_family,
                                             size: theme?.resolvedSubtitleFontSize ?? 15, weight: 400),
-            subtitleColor: theme?.subtitle_color.map { Color(hex: $0) })
+            subtitleColor: theme?.subtitle_color.map { Color(hex: $0) },
+            balancedTitle: TextWrap.isBalanced(theme?.text_wrap))
     }
 
     /// The primary CTA (Next / Submit): `ctaHeight` tall, radius 14, 17pt semibold, 40% when disabled.
