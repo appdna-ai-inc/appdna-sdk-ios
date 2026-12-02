@@ -1984,7 +1984,10 @@ struct DateWheelPickerBlockView: View {
                         lineColor: line, lineWidth: pickerBorderWidth, use24Hour: is24, hapticOnScroll: block.haptic_on_scroll == true,
                         fullMonthNames: wheelLook.fullMonthNames,
                         // #2784 — `wheel_selected_font_weight`: the band's row weight; unset keeps it bold.
-                        selectedWeight: DateWheelWeightLook.resolve(block.field_config?.mapValues { $0.value })
+                        selectedWeight: DateWheelWeightLook.resolve(block.field_config?.mapValues { $0.value }),
+                        // #2798 — the row pitch and the drum's curve (`WheelCurveLook`); unset keeps the flat 38 rows.
+                        authoredRowHeight: WheelCurveLook.rowHeight(block.field_config?.mapValues { $0.value }).map { CGFloat($0) },
+                        rowAngle: WheelCurveLook.angle(block.field_config?.mapValues { $0.value })
                     )
                     .environment(\.colorScheme, resolvedScheme)
                     .environment(\.calendar, wheelCalendar)

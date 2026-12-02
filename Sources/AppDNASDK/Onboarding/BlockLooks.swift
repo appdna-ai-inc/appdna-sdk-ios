@@ -960,3 +960,28 @@ enum RadioDiscLook {
         return RadioRingLook.resolve(fc)?.size ?? 22
     }
 }
+
+/// #2798 — a `date_wheel_picker`'s rows on a drum: `field_config.wheel_row_height` (points, 24–60; nil keeps 38) and
+/// `field_config.wheel_row_angle` (degrees per row, 0–30; 0 keeps the flat wheel). A row `d` rows from the band is drawn
+/// R·sin(d·angle) from it (R = row height / angle in radians), scaled by cos(d·angle); at 90° or more it is not drawn.
+/// Android `WheelCurveLook`, console `resolveWheelCurve` / `wheelRowTransform`; shared fixture
+/// `dto_parsing/block_look_wheel_curve`.
+enum WheelCurveLook {
+    struct Transform: Equatable { let offset: Double; let scale: Double; let visible: Bool }
+
+    static func rowHeight(_ fc: [String: Any]?) -> Double? {
+        BlockLooks.number(fc?["wheel_row_height"]).map { BlockLooks.clamp($0, 24, 60) }
+    }
+
+    static func angle(_ fc: [String: Any]?) -> Double {
+        BlockLooks.number(fc?["wheel_row_angle"]).map { BlockLooks.clamp($0, 0, 30) } ?? 0
+    }
+
+    static func transform(d: Double, rowHeight: Double, angle: Double) -> Transform {
+        guard angle > 0 else { return Transform(offset: 0, scale: 1, visible: true) }
+        let a = angle * .pi / 180
+        let theta = d * a
+        guard abs(theta) < .pi / 2 else { return Transform(offset: 0, scale: 0, visible: false) }
+        return Transform(offset: rowHeight / a * sin(theta) - d * rowHeight, scale: cos(theta), visible: true)
+    }
+}

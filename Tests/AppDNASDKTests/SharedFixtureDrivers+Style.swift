@@ -2212,6 +2212,14 @@ extension SharedFixtureTests {
             case "option_indicator_gap":
                 guard let g = OptionIndicatorGapLook.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "gap": g] as [String: Any]
+            case "wheel_curve":
+                let h = WheelCurveLook.rowHeight(cfg)
+                let angle = WheelCurveLook.angle(cfg)
+                let t = WheelCurveLook.transform(d: (v["d"] as? NSNumber)?.doubleValue ?? 0, rowHeight: (v["row"] as? NSNumber)?.doubleValue ?? 38, angle: angle)
+                var out: [String: Any] = ["row_height_present": h != nil, "angle": angle, "offset": (t.offset * 100).rounded() / 100,
+                                          "scale": (t.scale * 1000).rounded() / 1000, "visible": t.visible]
+                if let h { out["row_height"] = h }
+                return out
             case "radio_disc":
                 guard let s = RadioDiscLook.size(cfg) else { return ["present": false] }
                 return ["present": true, "size": s] as [String: Any]

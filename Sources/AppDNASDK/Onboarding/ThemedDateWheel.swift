@@ -189,6 +189,10 @@ struct ThemedDateWheel: View {
     var fullMonthNames: Bool = false
     /// #2784 — `wheel_selected_font_weight`: the CSS weight of the row in the band (`DateWheelWeightLook`). Nil keeps it bold.
     var selectedWeight: Int? = nil
+    /// #2798 — `wheel_row_height`: the row pitch (`WheelCurveLook`); nil keeps the scaled 38.
+    var authoredRowHeight: CGFloat? = nil
+    /// #2798 — `wheel_row_angle`: degrees a row turns per row on the drum; 0 keeps the flat wheel.
+    var rowAngle: Double = 0
 
     @SwiftUI.Environment(\.calendar) private var calendar
     @SwiftUI.Environment(\.locale) private var locale
@@ -264,6 +268,7 @@ struct ThemedDateWheel: View {
     }
 
     var body: some View {
+        let rowHeight = authoredRowHeight ?? self.rowHeight
         let height = authoredHeight ?? rowHeight * 5
         ZStack {
             RoundedRectangle(cornerRadius: 8)
@@ -278,7 +283,7 @@ struct ThemedDateWheel: View {
                     WheelColumn(items: c.items, cyclic: CyclicWheel.isCyclic(column), selected: c.selected, name: c.name,
                                 rowHeight: rowHeight, fontSize: fontSize,
                                 highlight: UIColor(highlight), text: UIColor(text), haptic: hapticOnScroll, onSelect: c.pick,
-                                centreWeight: selectedWeight)
+                                centreWeight: selectedWeight, rowAngle: rowAngle)
                         .accessibilityIdentifier("date_wheel.\(column.rawValue)")
                 }
             }
@@ -350,6 +355,8 @@ private struct WheelColumn: UIViewRepresentable {
     let onSelect: (Int) -> Void
     /// #2784 — the CSS weight of the row in the band; nil keeps it bold.
     var centreWeight: Int? = nil
+    /// #2798 — the drum's curve in degrees per row; 0 is flat.
+    var rowAngle: Double = 0
 
     func makeUIView(context: Context) -> WheelWindowView {
         WheelWindowView()
@@ -358,7 +365,8 @@ private struct WheelColumn: UIViewRepresentable {
     func updateUIView(_ view: WheelWindowView, context: Context) {
         view.rowHeight = rowHeight
         view.wheel.configure(items: items, cyclic: cyclic, selected: selected, name: name, rowHeight: rowHeight, fontSize: fontSize,
-                             highlight: highlight, text: text, haptic: haptic, onSelect: onSelect, centreWeight: centreWeight)
+                             highlight: highlight, text: text, haptic: haptic, onSelect: onSelect, centreWeight: centreWeight,
+                             rowAngle: rowAngle)
     }
 }
 
@@ -413,6 +421,8 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     private var onSelect: (Int) -> Void = { _ in }
     /// #2784 — the CSS weight of the row in the band; nil keeps the bold trait.
     private var centreWeight: Int?
+    /// #2798 — the drum's curve in degrees per row (`WheelCurveLook`); 0 draws the rows flat.
+    private var rowAngle: Double = 0
     private var name = ""
     private var selected = 0
     private var lastCentred = -1
@@ -436,7 +446,8 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func configure(items: [WheelItem], cyclic: Bool = false, selected: Int, name: String, rowHeight: CGFloat, fontSize: CGFloat,
-                   highlight: UIColor, text: UIColor, haptic: Bool, onSelect: @escaping (Int) -> Void, centreWeight: Int? = nil) {
+                   highlight: UIColor, text: UIColor, haptic: Bool, onSelect: @escaping (Int) -> Void, centreWeight: Int? = nil,
+                   rowAngle: Double = 0) {
         let rebuilt = items != self.items || cyclic != self.cyclic || rowHeight != self.rowHeight || fontSize != self.fontSize
         self.items = items
         self.cyclic = cyclic
@@ -450,6 +461,7 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         self.haptic = haptic
         self.onSelect = onSelect
         self.centreWeight = centreWeight
+        self.rowAngle = rowAngle
         accessibilityLabel = name
         if rebuilt { rebuild() }
         setNeedsLayout()
@@ -485,6 +497,8 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         if contentInset.top != inset { contentInset = UIEdgeInsets(top: inset, left: 0, bottom: inset, right: 0) }
         contentSize = CGSize(width: bounds.width, height: rowHeight * CGFloat(rows.count))
         for (i, label) in labels.enumerated() {
+            // A frame is only defined for an identity transform; the curve is put back on below.
+            label.transform = .identity
             label.frame = CGRect(x: 2, y: CGFloat(i) * rowHeight, width: bounds.width - 4, height: rowHeight)
         }
         if !isDragging && !isDecelerating { scroll(toValue: selected, animated: false) }
@@ -543,9 +557,24 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
             }
         }
         accessibilityValue = rows.indices.contains(centre) ? rows[centre].label : nil
+        applyCurve()
+    }
+
+    /// #2798 — each row where `WheelCurveLook` puts it for its live distance from the band (shifted towards the band
+    /// and scaled, hidden past 90°). A flat wheel leaves every row as laid out.
+    private func applyCurve() {
+        guard rowAngle > 0, rowHeight > 0 else { return }
+        let band = contentOffset.y + bounds.height / 2
+        for (i, label) in labels.enumerated() {
+            let d = Double((CGFloat(i) * rowHeight + rowHeight / 2 - band) / rowHeight)
+            let t = WheelCurveLook.transform(d: d, rowHeight: Double(rowHeight), angle: rowAngle)
+            label.transform = CGAffineTransform(translationX: 0, y: CGFloat(t.offset)).scaledBy(x: CGFloat(max(t.scale, 0.001)), y: CGFloat(max(t.scale, 0.001)))
+            label.isHidden = !t.visible
+        }
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        applyCurve()
         let centre = centredIndex
         if centre != lastCentred {
             if haptic && lastCentred >= 0 && isTracking { feedback.selectionChanged() }
