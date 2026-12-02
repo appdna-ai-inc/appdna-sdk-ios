@@ -35,10 +35,6 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A button gated on an Agreement that holds several consents (`cta_dependencies` with `all_selected`, `answered` or
   `min_selected`) now turns active as its consents are ticked. Each consent is stored under `<field_id>.<consent_id>`, and
   the gate read `field_id` alone, so the button stayed inactive with every box ticked and the step could not be passed.
-- A paywall with an image or a video background no longer draws its body under the pinned CTA group. With no
-  page colour to put behind the pinned group, the body scrolled beneath it and its rows showed through the gaps
-  around the CTA and between pinned sections. The body now ends above the pinned group, as on Android. A colour or
-  gradient page is unchanged.
 - A paywall header below another section (a hero image, a chart) keeps the full width: the close control's footprint
   is reserved only when the header is the first section, because below that the close floats over the section above.
   The header also no longer adds a 16pt margin on each side, so a large title wraps where it does on Android.
