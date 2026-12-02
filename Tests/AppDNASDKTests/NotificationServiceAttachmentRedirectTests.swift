@@ -84,6 +84,21 @@ final class NotificationServiceAttachmentRedirectTests: XCTestCase {
         let attachment = try XCTUnwrap(content.attachments.first)
         XCTAssertEqual(attachment.identifier, "appdna-media")
         XCTAssertEqual(try Data(contentsOf: attachment.url), AttachmentRedirectStubProtocol.png, "the attached file is the signed hop's PNG")
+        try assertDrawableImage(attachment, width: 4, height: 2)
+    }
+
+    /// What iOS draws in the expanded notification: the attachment must carry an image type the system recognises,
+    /// and its file must decode as an image of the expected pixel size. (A simulator does not reliably draw the
+    /// attachment, so this is the proof that the extension hands the system a drawable image.)
+    private func assertDrawableImage(_ attachment: UNNotificationAttachment, width: Int, height: Int,
+                                     file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertTrue(["public.png", "public.jpeg"].contains(attachment.type),
+                      "the attachment's type is a system image type, not \(attachment.type)", file: file, line: line)
+        let data = try Data(contentsOf: attachment.url)
+        let image = try XCTUnwrap(UIImage(data: data), "the attached file decodes as an image", file: file, line: line)
+        let cg = try XCTUnwrap(image.cgImage, file: file, line: line)
+        XCTAssertEqual(cg.width, width, "pixel width", file: file, line: line)
+        XCTAssertEqual(cg.height, height, "pixel height", file: file, line: line)
     }
 
     /// A redirect to an expired signed URL answers 403 with an XML body. That body is not an image, so nothing is
@@ -111,6 +126,9 @@ final class NotificationServiceAttachmentRedirectTests: XCTestCase {
         let url = try liveURL("APPDNA_LIVE_OK_IMAGE_URL")  // skips before anything is asserted
         let content = try XCTUnwrap(deliver(imageURL: url))
         XCTAssertEqual(content.attachments.count, 1, "a live image behind the stored form's redirect is attached")
+        // The generated push preset is 1024×512; a walk can pass another size as APPDNA_LIVE_OK_IMAGE_SIZE ("WxH").
+        let size = (ProcessInfo.processInfo.environment["APPDNA_LIVE_OK_IMAGE_SIZE"] ?? "1024x512").split(separator: "x").compactMap { Int($0) }
+        try assertDrawableImage(try XCTUnwrap(content.attachments.first), width: size.first ?? 1024, height: size.last ?? 512)
     }
 
     func testALiveErrorResponseIsNeverAttached() throws {
