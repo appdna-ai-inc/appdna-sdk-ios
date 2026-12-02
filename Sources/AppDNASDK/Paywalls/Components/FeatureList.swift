@@ -275,3 +275,15 @@ struct FeatureList: View {
         .applyElementStyle(sectionStyle?.elements?["icon"]?.container)
     }
 }
+
+/// #2702 — a features list's layout: `feature_columns` (the rich items in a grid; below 2 is one column) and
+/// `feature_gap` (between rows and columns, default 12). The console's `columns` / `gap` reach a device under these
+/// names (the publish maps them). Android `PaywallPurchaseElements.featureLayout` reads the same; pinned by the shared
+/// fixture `dto_parsing/paywall_features_layout`.
+enum PaywallFeatureLayout {
+    static func resolve(_ data: PaywallSectionData?) -> (columns: Int, gap: CGFloat) {
+        let columns = max(1, Int(data?.featureColumns ?? 1))
+        let gap: CGFloat = data?.featureGap ?? 12
+        return (columns, gap)
+    }
+}

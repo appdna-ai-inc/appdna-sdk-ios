@@ -1357,8 +1357,8 @@ struct PaywallRenderer: View {
                 // A feature row now reports that the user tapped it.
                 onFeatureSelected: { onAction?(.featureSelected) },
                 richItems: planBound.items,
-                columns: Int(section.data?.featureColumns ?? 1),
-                gap: section.data?.featureGap ?? 12,
+                columns: PaywallFeatureLayout.resolve(section.data).columns,
+                gap: PaywallFeatureLayout.resolve(section.data).gap,
                 sectionStyle: section.style,
                 iconColorOverride: section.data?.iconColor,
                 itemTextColorOverride: section.data?.itemTextColor,
