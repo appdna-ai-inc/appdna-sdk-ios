@@ -1,0 +1,103 @@
+// PaywallLayoutLooksRenderTests.swift
+//
+// flows10 v12 — paywall layout looks, RENDERED: a real `PaywallRenderer` in a real key window (the
+// `DividerLabelRenderTests` harness), the pixels read back. Every case renders a pair: the look, and
+// the same document without its key (the control, which is today's look).
+//
+// © 2026 AppDNA AI, Inc.
+
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+
+@MainActor
+final class PaywallLayoutLooksRenderTests: XCTestCase {
+
+    private let size = CGSize(width: 393, height: 852)
+    /// Nothing else on the page is this colour, so its pixels are the element under test.
+    private let ink = "#FF00AA"
+
+    override func setUp() async throws {
+        try await super.setUp()
+        _ = renderPNG(featuresConfig(layoutType: nil))
+    }
+
+    // MARK: harness
+
+    private func decode(_ json: String) -> PaywallConfig {
+        try! JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+    }
+
+    private func renderPNG(_ config: PaywallConfig) -> UIImage {
+        let view = PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .frame(width: size.width, height: size.height)
+        let host = UIHostingController(rootView: view)
+        host.view.bounds = CGRect(origin: .zero, size: size)
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        return SettledRender.image(of: host.view, size: size, minimum: 0.6)
+    }
+
+    /// The bounding box (in points) of every pixel within `tolerance` of `hex`, or nil when there is none.
+    private func box(_ image: UIImage, colour hex: String, tolerance: Int = 40) -> CGRect? {
+        guard let cg = image.cgImage else { return nil }
+        let want = hex.dropFirst()
+        let r = Int(want.prefix(2), radix: 16) ?? 0
+        let g = Int(want.dropFirst(2).prefix(2), radix: 16) ?? 0
+        let b = Int(want.dropFirst(4).prefix(2), radix: 16) ?? 0
+        let w = cg.width, h = cg.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
+        for y in 0..<h {
+            for x in 0..<w {
+                let i = (y * w + x) * 4
+                if abs(Int(px[i]) - r) <= tolerance, abs(Int(px[i + 1]) - g) <= tolerance, abs(Int(px[i + 2]) - b) <= tolerance {
+                    minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+                }
+            }
+        }
+        guard maxX >= 0 else { return nil }
+        let s = CGFloat(w) / size.width
+        return CGRect(x: CGFloat(minX) / s, y: CGFloat(minY) / s, width: CGFloat(maxX - minX + 1) / s, height: CGFloat(maxY - minY + 1) / s)
+    }
+
+    // MARK: #2730 — features layout_type: centered
+
+    private func featuresConfig(layoutType: String?) -> PaywallConfig {
+        let lt = layoutType.map { "\"layout_type\": \"\($0)\"," } ?? ""
+        return decode("""
+        {
+          "id": "render_features_centered",
+          "layout": {
+            "type": "stack",
+            "background": { "type": "color", "value": "#FFFFFF" },
+            "sections": [
+              { "type": "features", "config": { \(lt) "item_text_color": "\(ink)", "icon_color": "\(ink)",
+                "items": [ { "title": "Short", "icon": "check" } ] } },
+              { "type": "cta", "config": { "cta": { "text": "Continue" } } }
+            ]
+          }
+        }
+        """)
+    }
+
+    /// `centered` puts the one short row's middle at the page's middle; unset it sits at the leading edge.
+    func testCenteredFeaturesRowSitsInTheMiddle() {
+        guard let list = box(renderPNG(featuresConfig(layoutType: nil)), colour: ink),
+              let centred = box(renderPNG(featuresConfig(layoutType: "centered")), colour: ink) else {
+            return XCTFail("the features row drew no ink")
+        }
+        // The control: the list starts within the page padding + the list's own inset.
+        XCTAssertLessThan(list.minX, 60, "unset: the row starts at the leading edge (\(list))")
+        XCTAssertEqual(centred.midX, size.width / 2, accuracy: 8, "centered: the row's middle is the page's (\(centred))")
+        XCTAssertGreaterThan(centred.minX, list.minX + 80, "centered moved the row right of the leading edge")
+    }
+}

@@ -68,6 +68,9 @@ struct FeatureList: View {
     var iconBgColor: String? = nil
     var iconBgOpacity: CGFloat = 0.15
     var iconBgSize: CGFloat = 32
+    /// #2730 — `layout_type: centered`: every row centred in the list, its text centre-aligned
+    /// (`PaywallPurchaseElements.featuresListLayout`). False keeps the leading list.
+    var centered: Bool = false
 
     /// Resolved per-item text style with the Content-tab color override baked
     /// in. Must merge the override BEFORE calling `applyTextStyle`, because
@@ -118,13 +121,14 @@ struct FeatureList: View {
          Plain strings first: they are the older key, so they are the rows that were already on the
          screen before `items` was added to the same section.
          */
-        VStack(alignment: .leading, spacing: gap) {
+        VStack(alignment: centered ? .center : .leading, spacing: gap) {
             if !features.isEmpty {
                 ForEach(features, id: \.self) { feature in
                     HStack(spacing: 12) {
                         featureIcon()
                         itemText(feature)
                     }
+                    .multilineTextAlignment(centered ? .center : .leading)
                     // The whole row, not just the text: a tap target the width of one word is a
                     // tap target nobody hits.
                     .contentShape(Rectangle())
@@ -190,7 +194,7 @@ struct FeatureList: View {
             // Title, and the subtitle under it when the author wrote one. `.top` alignment
             // rather than the row's default centring: with two lines of text against a single icon,
             // centring floats the icon against the gap between them.
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: centered ? .center : .leading, spacing: 2) {
                 itemText(item.displayText ?? "")
                 if let subtitle = item.subtitle, !subtitle.isEmpty {
                     InlineRichText.text(subtitle)
@@ -205,7 +209,8 @@ struct FeatureList: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(centered ? .center : .leading)
+        .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
         .opacity(isIncluded ? 1.0 : 0.4)
     }
 

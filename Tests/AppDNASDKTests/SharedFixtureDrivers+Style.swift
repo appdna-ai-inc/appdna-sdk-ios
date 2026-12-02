@@ -74,6 +74,7 @@ extension SharedFixtureTests {
         case "resolve_chart_extras": runChartExtras(f, h)
         case "resolve_chart_stacked_pair": runChartStackedPair(f, h)
         case "resolve_features_layout": runFeaturesLayout(f, h)
+        case "resolve_features_list_layout": runFeaturesListLayout(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "resolve_plan_pack": runPlanPack(f, h)
@@ -2527,6 +2528,27 @@ extension SharedFixtureTests {
             }
             let layout = PaywallFeatureLayout.resolve(section.data)
             return [layout.columns, Double(layout.gap)] as [Any]
+        }
+    }
+
+    // MARK: resolve_features_list_layout
+
+    /// #2730 — a features section's row layout, through the REAL `PaywallSection` decode and the renderer's
+    /// `PaywallPurchaseElements.featuresListLayout`.
+    private func runFeaturesListLayout(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_features_list_layout needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "features", "id": "f", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            return PaywallPurchaseElements.featuresListLayout(section.data)
         }
     }
 

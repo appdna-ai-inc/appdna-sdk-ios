@@ -21,6 +21,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A paywall `text_link` dismiss takes `dismiss.font_weight` (`normal` · `medium` · `semibold` · `bold`; unset normal), and a `cta` section's extra button takes `font_weight` (unset: medium for `text`, semibold for `filled`): a bold "NO THANKS".
 - A paywall `cta` section's button takes the onboarding button's chunky "3D" bottom edge: `border_bottom_width` (0–16) and `border_bottom_color` (unset: the fill darkened 20%). A disabled button draws it flat, in its fill.
 - A paywall CTA's second line can sit under the button, outside it: `cta_subtitle_position: "below"` on the `cta` and `sticky_footer` sections (unset keeps it inside the button), inked off the page at 60% unless `cta_subtitle_color` is set.
+- A paywall `features` section takes `layout_type: "centered"`: every row is centred in the section, its icon beside centre-aligned text (unset keeps the leading list).
 - An onboarding `input_password` block takes `field_config.show_reveal_toggle: false` to draw no show / hide toggle (unset keeps it).
 - A `chart` (paywall section, onboarding and message block) takes `chart_type: "stacked_pair"`: a before / after pair of panels on one scale, each a title, a caption, a big figure, an optional dashed average and per-day stacked bars (`panels`, `segment_colors`, `title_color`, `value_color`, `panel_color`, `average_color`).
 - A paywall can turn off its overflow scroll cue with `layout.scroll_cue: false` (unset keeps the cue).

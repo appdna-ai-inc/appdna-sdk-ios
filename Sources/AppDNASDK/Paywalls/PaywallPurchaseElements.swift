@@ -197,8 +197,17 @@ enum PaywallPurchaseElements {
     static func featuresTitle(_ d: PaywallSectionData?) -> String? { nonBlank(d?.title) }
 
     /// `layout_type: chips`: the rows as wrapping pills.
-    static func isChipsLayout(_ d: PaywallSectionData?) -> Bool {
-        d?.layoutType?.trimmingCharacters(in: .whitespaces).lowercased() == "chips"
+    static func isChipsLayout(_ d: PaywallSectionData?) -> Bool { featuresListLayout(d) == "chips" }
+
+    /// #2730 — a features section's `layout_type`, trimmed and case-folded: `chips`, `centered` (also `center` /
+    /// `centred`: every row centred in the section, its text centre-aligned), else `list`. Console `featuresListLayout`;
+    /// shared fixture `dto_parsing/paywall_features_list_layout`.
+    static func featuresListLayout(_ d: PaywallSectionData?) -> String {
+        switch d?.layoutType?.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "chips": return "chips"
+        case "centered", "center", "centred": return "centered"
+        default: return "list"
+        }
     }
 
     // MARK: timeline

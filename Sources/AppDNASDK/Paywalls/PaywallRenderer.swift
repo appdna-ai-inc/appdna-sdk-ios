@@ -1353,7 +1353,9 @@ struct PaywallRenderer: View {
                                                    pageBackgroundHex: pageBackgroundHex)
                     .applyContainerStyle(section.style?.container))
             }
-            return AnyView(VStack(alignment: .leading, spacing: 12) {
+            // #2730 — `layout_type: centered`: every row centred in the section, its text centre-aligned.
+            let featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
+            return AnyView(VStack(alignment: featuresCentered ? .center : .leading, spacing: 12) {
               if let featureTitle {
                   PaywallFeaturesTitle(text: featureTitle, style: section.data?.title_style, pageBackgroundHex: pageBackgroundHex)
               }
@@ -1373,8 +1375,10 @@ struct PaywallRenderer: View {
                 itemExcludedColor: section.data?.itemExcludedColor,
                 iconBgColor: section.data?.iconBgColor,
                 iconBgOpacity: section.data?.iconBgOpacity ?? 0.15,
-                iconBgSize: section.data?.iconBgSize ?? 32)
+                iconBgSize: section.data?.iconBgSize ?? 32,
+                centered: featuresCentered)
             }
+                .frame(maxWidth: featuresCentered ? .infinity : nil)
                 .applyContainerStyle(section.style?.container))
         case "plans":
             // Plans can be in section.data.plans OR top-level config.plans
