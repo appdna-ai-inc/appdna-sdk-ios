@@ -330,6 +330,25 @@ extension SharedFixtureTests {
                 guard let read = DateWheelAnswer.date(from: o["saved"]?.stringValue ?? "", calendar: zoned) else { return NSNull() }
                 let p = zoned.dateComponents([.year, .month, .day], from: read)
                 return String(format: "%04d-%02d-%02d", p.year ?? 0, p.month ?? 0, p.day ?? 0)
+            case "cyclic_rows", "cyclic_layout", "cyclic_recentre":
+                // One cycle of the column as ThemedDateWheel builds it, and the rows the looping column draws from it.
+                let column: DateWheelModel.Column = o["column"]?.stringValue == "minute" ? .minute : .hour
+                let is24 = ((o["hour_cycle"]?.foundation as? Int) ?? 24) == 24
+                let hour = (o["hour"]?.foundation as? Int) ?? 12
+                let items = ThemedDateWheel.timeItems(column, hour: hour, is24Hour: is24, locale: Locale(identifier: "en_US"))
+                let rows = CyclicWheel.rows(items)
+                switch o["op"]?.stringValue {
+                case "cyclic_layout":
+                    return [items.count, CyclicWheel.cycles(count: items.count), rows.count]
+                case "cyclic_recentre":
+                    return CyclicWheel.recentred(row: (o["row"]?.foundation as? Int) ?? 0, count: items.count)
+                default:
+                    let value = column == .minute ? ((o["minute"]?.foundation as? Int) ?? 0) : hour
+                    let radius = (o["radius"]?.foundation as? Int) ?? 3
+                    guard let index = items.firstIndex(where: { $0.value == value }) else { return NSNull() }
+                    let opening = CyclicWheel.middleRow(forValueIndex: index, count: items.count)
+                    return (opening - radius...opening + radius).map { rows[$0].label }
+                }
             case "zone_unset_opening", "zone_today_bounds", "zone_default_seed", "form_step_answer":
                 // The phone in one zone and the app in another: the zone each date rule picks, through the REAL functions.
                 let savedDefault = NSTimeZone.default, savedApp = AppDNA.appTimeZone

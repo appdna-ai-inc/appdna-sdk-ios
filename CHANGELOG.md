@@ -14,6 +14,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that
+  started at 12 (or 00) and 00, so a wheel opening at 12:00 had nothing above the band and could not be scrolled from 12
+  to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour wheels; VoiceOver's
+  adjust wraps with them. The AM/PM, year, month and day columns stay finite, and the stored answer is unchanged.
 - On iOS 17 and later, a ruler measurement picker opens centred on its default value. It could open with the needle on the first tick, every tick to its right.
 - A button with `element_width: "auto"` pads its label 20pt on each side, so its rounded corners no longer clip the first and last letters.
 - A button's `style.font_size` / `font_weight` / `font_family` (and its own `font_size`) set its label; they were drawn as the default semibold body.
