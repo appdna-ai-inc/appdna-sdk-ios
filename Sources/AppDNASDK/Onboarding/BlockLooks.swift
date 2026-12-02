@@ -985,3 +985,22 @@ enum WheelCurveLook {
         return Transform(offset: rowHeight / a * sin(theta) - d * rowHeight, scale: cos(theta), visible: true)
     }
 }
+
+/// #2787 — where a grid `input_select` tile's content sits up and down a tile taller than it
+/// (`field_config.grid_cell_vertical_alignment`: `top` | `center` | `bottom`). Unset or anything else is `center`, as iOS
+/// always drew it; the console and Android now draw the same default. Android `GridCellVerticalAlignment`, console
+/// `resolveGridCellVerticalAlignment`; shared fixture `dto_parsing/block_look_grid_cell_vertical_alignment`.
+enum GridCellVerticalAlignment {
+    static func resolve(_ fc: [String: Any]?) -> String {
+        let v = ((fc?["grid_cell_vertical_alignment"] as? String) ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        return v == "top" || v == "bottom" ? v : "center"
+    }
+
+    static func vertical(_ fc: [String: Any]?) -> VerticalAlignment {
+        switch resolve(fc) {
+        case "top": return .top
+        case "bottom": return .bottom
+        default: return .center
+        }
+    }
+}

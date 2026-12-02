@@ -2333,6 +2333,8 @@ struct FormInputSelectBlock: View {
         // Block-level cell content alignment (default for every cell).
         // Individual options may override via option.cell_alignment.
         let blockCellAlignmentKey = (cfg?["grid_cell_alignment"]?.value as? String) ?? "center"
+        // #2787 — where the content sits up and down a tile taller than it (`GridCellVerticalAlignment`, centre unset).
+        let cellVAlign = GridCellVerticalAlignment.vertical(cfg?.mapValues { $0.value })
 
         // Per-option image size for grid cells (previously hardcoded 40).
         // Falls through to 40 so existing flows look unchanged.
@@ -2372,13 +2374,7 @@ struct FormInputSelectBlock: View {
                                 default: return .center
                                 }
                             }()
-                            let cellFrameAlign: Alignment = {
-                                switch cellAlignmentKey {
-                                case "leading", "left": return .leading
-                                case "trailing", "right": return .trailing
-                                default: return .center
-                                }
-                            }()
+                            let cellFrameAlign = Alignment(horizontal: cellHAlign, vertical: cellVAlign)
                             let cellTextAlign: TextAlignment = {
                                 switch cellAlignmentKey {
                                 case "leading", "left": return .leading

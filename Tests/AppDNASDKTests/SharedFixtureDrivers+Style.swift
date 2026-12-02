@@ -2194,6 +2194,8 @@ extension SharedFixtureTests {
                 return ["ink": CtaDisabledInk.resolve(cfg) ?? ""]
             case "password_reveal_toggle":
                 return ["toggle": PasswordRevealToggle.resolve(cfg)]
+            case "grid_cell_vertical_alignment":
+                return ["alignment": GridCellVerticalAlignment.resolve(cfg)]
             case "carousel":
                 let r = CarouselLook.resolve(cfg)
                 return ["peek": r.peek, "spacing": r.spacing, "indicators": r.indicators] as [String: Any]

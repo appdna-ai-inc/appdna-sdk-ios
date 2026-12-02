@@ -591,6 +591,7 @@ enum BlockKeyTypes {
             "gallery_preview_on_select": "bool",
             "gradient_end_color": "string",
             "gradient_start_color": "string",
+            "grid_cell_vertical_alignment": "string",
             "health_subtitle": "string",
             "hold_progress": "number",
             "icon_button_size": "number",
