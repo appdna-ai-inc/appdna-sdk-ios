@@ -653,6 +653,8 @@ struct PaywallSectionData: Codable {
     let ctaSubtitle: String?
     let ctaSubtitleColor: String?
     let ctaSubtitleFontSize: CGFloat?
+    /// #2729 — `inside` (unset) or `below` the button (`PaywallPurchaseElements.ctaSubtitlePosition`).
+    let ctaSubtitlePosition: String?
     /// Timeline: `icon_disc` draws each item as an icon in a filled disc joined by a solid (or gradient) connector,
     /// with the title and subtitle beside it. Absent / anything else draws today's small dots.
     let markerStyle: String?
@@ -924,6 +926,7 @@ struct PaywallSectionData: Codable {
         case ctaSubtitle = "cta_subtitle"
         case ctaSubtitleColor = "cta_subtitle_color"
         case ctaSubtitleFontSize = "cta_subtitle_font_size"
+        case ctaSubtitlePosition = "cta_subtitle_position"
         case markerStyle = "marker_style"
         case discSize = "disc_size"
         case connectorColor = "connector_color"

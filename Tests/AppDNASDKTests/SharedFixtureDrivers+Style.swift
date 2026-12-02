@@ -768,9 +768,11 @@ extension SharedFixtureTests {
             if type == "header_wrap" { return PaywallHeaderInset.textWrap(d?.textWrap) }
             if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true)) }
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
+            if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
             if type == "text_link_ink" {
                 let k = E.textLinkDismissInk(dismissColor: o["dismiss_color"]?.foundation as? String, cta: d)
                 return "\(k.kind)|\(k.hex ?? "")"
+            }
             if type == "grouped_check" {
                 let fill = d?.unselectedBgColor ?? "#FFFFFF"
                 return GroupedPlanListView.checkHex(border: d?.selectedBorderColor, selectedText: d?.selectedTextColor, fillHex: fill,

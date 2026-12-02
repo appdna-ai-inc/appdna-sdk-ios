@@ -573,7 +573,8 @@ struct PaywallRenderer: View {
                                 onRestore: nil,
                                 subtitle: ctaSubtitleText(ctaSec.data, locKey: "cta.subtitle"),
                                 subtitleColor: ctaSec.data?.ctaSubtitleColor,
-                                subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(ctaSec.data)
+                                subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(ctaSec.data),
+                                subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(ctaSec.data)
                             )
                             .ctaAnimation(config.animation?.cta_animation)
                             .applyContainerStyle(ctaSec.style?.container)
@@ -1438,7 +1439,8 @@ struct PaywallRenderer: View {
                 restoreCornerRadius: section.data?.restoreCornerRadius.map { CGFloat($0) },
                 subtitle: ctaSubtitleText(section.data, locKey: "cta.subtitle"),
                 subtitleColor: section.data?.ctaSubtitleColor,
-                subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(section.data)
+                subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(section.data)
               )
               .ctaAnimation(config.animation?.cta_animation)
               .applyContainerStyle(section.style?.container)
@@ -2111,7 +2113,9 @@ struct PaywallRenderer: View {
                             title: Text(ctaDisplayText(data?.ctaText, locKey: "sticky_footer.cta", fallback: ctaText))
                                 .font(.system(size: data?.ctaFontSize ?? 17, weight: resolveCTAFontWeight(data?.ctaFontWeight)))
                                 .foregroundColor(Color(hex: data?.ctaTextColor ?? "#FFFFFF")),
-                            subtitle: ctaSubtitleText(data, locKey: "sticky_footer.cta_subtitle"),
+                            // #2729 — a `below` second line is drawn under the button instead (after it).
+                            subtitle: PaywallPurchaseElements.ctaSubtitlePosition(data) == "below"
+                                ? nil : ctaSubtitleText(data, locKey: "sticky_footer.cta_subtitle"),
                             subtitleColor: data?.ctaSubtitleColor.map { Color(hex: $0) }
                                 ?? Color(hex: data?.ctaTextColor ?? "#FFFFFF").opacity(0.85),
                             subtitleSize: PaywallPurchaseElements.ctaSubtitleFontSize(data))
@@ -2125,6 +2129,17 @@ struct PaywallRenderer: View {
                 // Android's: a button that cannot resolve a plan refuses the tap and shows it.
                 .disabled(isPurchasing || selectedPlanId == nil || consentPending)
                 .opacity(selectedPlanId == nil || consentPending ? 0.5 : 1)
+
+                // #2729 — the second line under the button, outside it, inked off the footer's fill.
+                if PaywallPurchaseElements.ctaSubtitlePosition(data) == "below", !isPurchasing,
+                   let line = ctaSubtitleText(data, locKey: "sticky_footer.cta_subtitle") {
+                    Text(line)
+                        .font(.system(size: PaywallPurchaseElements.ctaSubtitleFontSize(data)))
+                        .foregroundColor(data?.ctaSubtitleColor.map { Color(hex: $0) }
+                            ?? PaywallTextDefaults.readable(on: data?.backgroundColor ?? "#FFFFFF").opacity(0.6))
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("paywall.cta.subtitle.below")
+                }
             }
 
             // Secondary action

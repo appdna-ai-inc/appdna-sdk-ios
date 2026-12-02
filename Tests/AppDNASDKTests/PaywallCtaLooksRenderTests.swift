@@ -1,0 +1,91 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+
+/*
+ flows10 v12 — the paywall CTA looks, RENDERED through the real `CTAButton` (the view both CTA-section sites of
+ `PaywallRenderer` draw) in a key window, and read back as PIXELS. Android has the same checks
+ (`PaywallCtaLooksRenderTest`); the decodes are pinned by the shared fixture `paywall_purchase_elements`.
+
+   - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
+
+ Every check carries its control, rendered by the same harness, so a harness that cannot see the colour fails the
+ control instead of passing the check. Synthetic content only.
+*/
+@MainActor
+final class PaywallCtaLooksRenderTests: XCTestCase {
+
+    /// The rendered RGBA buffer of a view on a white page.
+    struct Pixels {
+        let w: Int, h: Int, buf: [UInt8]
+        func matches(_ x: Int, _ y: Int, _ rgb: (Int, Int, Int), tol: Int = 14) -> Bool {
+            let i = (y * w + x) * 4
+            return abs(Int(buf[i]) - rgb.0) < tol && abs(Int(buf[i + 1]) - rgb.1) < tol && abs(Int(buf[i + 2]) - rgb.2) < tol
+        }
+        /// The rows holding at least `minRun` pixels of the colour: (first, last), or nil.
+        func rows(_ rgb: (Int, Int, Int), minRun: Int = 4) -> (Int, Int)? {
+            var first: Int?, last: Int?
+            for y in 0..<h {
+                var n = 0
+                for x in 0..<w where matches(x, y, rgb) { n += 1 }
+                if n >= minRun { if first == nil { first = y }; last = y }
+            }
+            guard let f = first, let l = last else { return nil }
+            return (f, l)
+        }
+        /// The leftmost x of the colour on a row, or nil.
+        func leftmost(_ rgb: (Int, Int, Int), row y: Int) -> Int? { (0..<w).first { matches($0, y, rgb) } }
+        func count(_ rgb: (Int, Int, Int)) -> Int {
+            var n = 0
+            for y in 0..<h { for x in 0..<w where matches(x, y, rgb) { n += 1 } }
+            return n
+        }
+    }
+
+    func pixels(_ view: some View) -> Pixels {
+        let h = HostedStep(VStack { Spacer(); view; Spacer() }.environment(\.colorScheme, .light).background(Color.white))
+        defer { h.close() }
+        h.spin(0.6)
+        let img = SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.6, timeout: 6)
+        guard let cg = img.cgImage else { return Pixels(w: 0, h: 0, buf: []) }
+        let w = cg.width, hgt = cg.height
+        var buf = [UInt8](repeating: 0, count: w * hgt * 4)
+        if let ctx = CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
+        }
+        return Pixels(w: w, h: hgt, buf: buf)
+    }
+
+    func cta(_ json: String) throws -> PaywallCTA {
+        try JSONDecoder().decode(PaywallCTA.self, from: Data(json.utf8))
+    }
+    let black = (0, 0, 0)
+    let magenta = (0xFF, 0x00, 0xFF)
+
+    // MARK: - #2729 second line below the button
+
+    private func subtitleButton(position: String) throws -> some View {
+        CTAButton(cta: try cta(#"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 28 } }"#),
+                  isPurchasing: false, onTap: {},
+                  // A large magenta line so its pixels are unmistakable.
+                  subtitle: "BILLED YEARLY", subtitleColor: "#FF00FF", subtitleFontSize: 24, subtitlePosition: position)
+    }
+
+    func testABelowSecondLineIsDrawnUnderTheButtonOutsideIt() throws {
+        let px = pixels(try subtitleButton(position: "below"))
+        guard let button = px.rows(black, minRun: 200), let line = px.rows(magenta) else {
+            return XCTFail("the harness saw no button or no line")
+        }
+        XCTAssertGreaterThan(line.0, button.1, "the line starts below the button's last row (button \(button), line \(line))")
+    }
+
+    func testControlAnInsideSecondLineIsDrawnInTheButton() throws {
+        let px = pixels(try subtitleButton(position: "inside"))
+        guard let button = px.rows(black, minRun: 200), let line = px.rows(magenta) else {
+            return XCTFail("the harness saw no button or no line")
+        }
+        XCTAssertTrue(line.0 > button.0 && line.1 < button.1, "the line sits within the button (button \(button), line \(line))")
+    }
+}

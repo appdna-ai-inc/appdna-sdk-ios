@@ -41,6 +41,16 @@ enum PaywallPurchaseElements {
         min(max(d?.ctaSubtitleFontSize ?? defaultSubtitleFontSize, 8), 24)
     }
 
+    /// #2729 — where the CTA's second line draws: `inside` the button under its label (unset, today's look) or `below`
+    /// the button, outside it, centred. Trimmed, any case; anything else is `inside`. Below the button its default ink
+    /// is the surface's readable ink at 60% (the page for the `cta` section, as its Restore link; the footer's fill for
+    /// `sticky_footer`). Android `PaywallPurchaseElements.ctaSubtitlePosition`, console `ctaSubtitlePosition`.
+    static func ctaSubtitlePosition(_ d: PaywallSectionData?) -> String {
+        d?.ctaSubtitlePosition?.trimmingCharacters(in: .whitespaces).lowercased() == "below" ? "below" : "inside"
+    }
+    /// The space between the button and a `below` second line.
+    static let ctaSubtitleBelowGap: CGFloat = 8
+
     static func consentFontSize(_ d: PaywallSectionData?) -> CGFloat {
         min(max(d?.consentFontSize ?? defaultConsentFontSize, 9), 20)
     }

@@ -111,6 +111,9 @@ struct CTAButton: View {
     /// Its colour (default: the label's colour at 85%) and size (default 12).
     var subtitleColor: String? = nil
     var subtitleFontSize: CGFloat? = nil
+    /// #2729 — `below` draws `subtitle` under the button, outside it; anything else keeps it inside.
+    var subtitlePosition: String = "inside"
+    private var subtitleBelow: Bool { subtitlePosition == "below" }
 
     private var buttonElement: SectionElementConfig? {
         sectionStyle?.elements?["button"]
@@ -189,7 +192,7 @@ struct CTAButton: View {
                                 size: Double(ctaFontSize ?? 17),
                                 weight: paywallFontWeightValue(ctaFontWeight, default: 600),
                                 color: buttonTextColor)),
-                        subtitle: isPurchasing ? nil : subtitle,
+                        subtitle: (isPurchasing || subtitleBelow) ? nil : subtitle,
                         subtitleColor: subtitleColor.map { Color(hex: $0) } ?? buttonTextColor.opacity(0.85),
                         subtitleSize: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize)
                 } else {
@@ -197,7 +200,7 @@ struct CTAButton: View {
                         title: Text(isPurchasing ? "Processing..." : displayText)
                             .font(.system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)))
                             .foregroundColor(buttonTextColor),
-                        subtitle: isPurchasing ? nil : subtitle,
+                        subtitle: (isPurchasing || subtitleBelow) ? nil : subtitle,
                         subtitleColor: subtitleColor.map { Color(hex: $0) } ?? buttonTextColor.opacity(0.85),
                         subtitleSize: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize)
                 }
@@ -286,13 +289,29 @@ struct CTAButton: View {
         }
     }
 
+    /// The button, and under it, outside it, a `below` second line (#2729) at the page's readable ink x 60% unless
+    /// authored, the Restore link's default.
+    private var subscribeGroup: some View {
+        VStack(spacing: PaywallPurchaseElements.ctaSubtitleBelowGap) {
+            subscribeButton
+            if subtitleBelow, let line = subtitle, !isPurchasing {
+                Text(line)
+                    .font(.system(size: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize))
+                    .foregroundColor(subtitleColor.map { Color(hex: $0) } ?? restoreDefaultColor)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("paywall.cta.subtitle.below")
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: restoreGap ?? 8) {
             if restorePosition == "above" {
                 restoreButton
-                subscribeButton
+                subscribeGroup
             } else {
-                subscribeButton
+                subscribeGroup
                 restoreButton
             }
         }
