@@ -384,6 +384,18 @@ enum CtaDisabledInk {
     }
 }
 
+/// flows10 v10 — an `input_password` block's show / hide toggle. `field_config.show_reveal_toggle: false` draws none;
+/// unset or anything else keeps it. Android `PasswordRevealToggle`, console `resolvePasswordRevealToggle`; shared
+/// fixture `dto_parsing/block_look_password_reveal_toggle`.
+enum PasswordRevealToggle {
+    static func resolve(_ fc: [String: Any]?) -> Bool {
+        let v = fc?["show_reveal_toggle"]
+        if let b = v as? Bool { return b }
+        if let s = v as? String { return s != "false" }
+        return true
+    }
+}
+
 enum CtaUnmetDisplay {
     static func resolve(_ fc: [String: Any]?) -> String {
         (fc?["cta_unmet_display"] as? String) == "hidden" ? "hidden" : "disabled"

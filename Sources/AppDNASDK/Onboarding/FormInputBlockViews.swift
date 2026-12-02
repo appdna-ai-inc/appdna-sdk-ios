@@ -478,11 +478,15 @@ struct FormInputPasswordBlock: View {
                 )
                 .frame(height: max(24, inputFontSize + 6))
 
-                Button {
-                    showPassword.toggle()
-                } label: {
-                    Image(systemName: showPassword ? "eye.slash" : "eye")
-                        .foregroundColor(Color(unstyled.icon))
+                // `show_reveal_toggle: false` draws no eye (`PasswordRevealToggle`).
+                if PasswordRevealToggle.resolve(block.field_config?.mapValues { $0.value }) {
+                    Button {
+                        showPassword.toggle()
+                    } label: {
+                        Image(systemName: showPassword ? "eye.slash" : "eye")
+                            .foregroundColor(Color(unstyled.icon))
+                    }
+                    .accessibilityIdentifier("onboarding.password.reveal")
                 }
             }
             .padding(12)

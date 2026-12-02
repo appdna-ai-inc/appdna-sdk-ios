@@ -682,6 +682,7 @@ enum BlockKeyTypes {
             "selected_border_color": "string",
             "selected_image_overlay_color": "string",
             "show_prefix_icon": "bool",
+            "show_reveal_toggle": "bool",
             "show_trailing_dots": "bool",
             "show_value": "bool",
             "sound_icon": "string",

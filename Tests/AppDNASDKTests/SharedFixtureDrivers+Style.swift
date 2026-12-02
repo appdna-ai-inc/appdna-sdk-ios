@@ -2109,6 +2109,8 @@ extension SharedFixtureTests {
                 return ["display": CtaUnmetDisplay.resolve(cfg)]
             case "cta_disabled_text":
                 return ["ink": CtaDisabledInk.resolve(cfg) ?? ""]
+            case "password_reveal_toggle":
+                return ["toggle": PasswordRevealToggle.resolve(cfg)]
             case "social_provider_icon":
                 let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
                 return ["glyphs": glyphs] as [String: Any]
