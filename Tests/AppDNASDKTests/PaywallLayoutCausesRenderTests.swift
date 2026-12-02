@@ -212,4 +212,22 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
         XCTAssertEqual(PaywallHeaderInset.topInset(isFirstSection: true), 40)
         XCTAssertEqual(PaywallHeaderInset.topInset(isFirstSection: false), 0)
     }
+
+    // MARK: balanced header wrap
+
+    func testATwoLineHeaderTitleWrapsBalancedNarrowerThanTheColumn() throws {
+        let h = try host(##"""
+        { "id": "pw_bw", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "h", "type": "header", "zone": "bottom", "config": { "title": "Take control of every dollar" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "plans": [ { "id": "y", "product_id": "app.synthetic.year", "label": "Annual", "price_display": "$59.99",
+                       "use_store_price": false, "is_default": true } ],
+          "cta": { "text": "Continue", "style": { "bg_color": "#FF8800", "text_color": "#FFFFFF" } } }
+        """##)
+        defer { h.close() }
+        let title = try XCTUnwrap(h.elements().first { ($0.accessibilityLabel ?? "").contains("Take control") }, "\(h.labels())")
+        let f = title.accessibilityFrame
+        XCTAssertGreaterThan(f.height, 50, "two lines of a 28pt title: \(f)")
+        XCTAssertLessThan(f.width, 393 * 0.75, "balanced: the block is narrower than the full column: \(f)")
+    }
 }
