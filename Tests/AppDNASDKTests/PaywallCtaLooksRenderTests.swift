@@ -194,5 +194,41 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         }
         XCTAssertGreaterThan(edgeLow - faceMid, Int(8 * Double(px.h) / 852), "the edge's bottom row is inset like a point's")
     }
+
+    // MARK: - #2773 cta_height
+
+    private func heightButton(_ h: CGFloat?) throws -> some View {
+        CTAButton(cta: try cta(#"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 8 } }"#),
+                  isPurchasing: false, onTap: {}, faceHeight: h)
+    }
+    /// The black face's height in points (rows of the fill, over the render's scale).
+    private func faceHeight(_ px: Pixels) -> CGFloat? {
+        guard let r = px.rows(black, minRun: px.w / 2) else { return nil }
+        return CGFloat(r.1 - r.0 + 1) / (CGFloat(px.w) / 393)
+    }
+
+    func testCtaHeightSizesTheFace() throws {
+        let d = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "cta_height": 44 }"#))
+        let h = try XCTUnwrap(PaywallPurchaseElements.ctaHeight(d))
+        XCTAssertEqual(h, 44)
+        let got = try XCTUnwrap(faceHeight(pixels(try heightButton(h))))
+        XCTAssertEqual(got, 44, accuracy: 2, "a 44pt face")
+        let tall = try XCTUnwrap(faceHeight(pixels(try heightButton(PaywallPurchaseElements.ctaHeight(
+            try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "cta_height": 200 }"#)))))))
+        XCTAssertEqual(tall, 80, accuracy: 2, "200 clamps to 80")
+    }
+
+    func testControlUnsetCtaHeightKeepsThePaddedFace() throws {
+        // 16pt padding above and below a 17pt semibold line: ~52pt, as before.
+        let got = try XCTUnwrap(faceHeight(pixels(try heightButton(nil))))
+        XCTAssertGreaterThan(got, 48)
+        XCTAssertLessThan(got, 56)
+    }
 }
 
+private extension PaywallSectionData {
+    /// A section config decoded the way the paywall decode does.
+    static func decodeForTest(_ json: String) -> PaywallSectionData? {
+        try? JSONDecoder().decode(PaywallSectionData.self, from: Data(json.utf8))
+    }
+}

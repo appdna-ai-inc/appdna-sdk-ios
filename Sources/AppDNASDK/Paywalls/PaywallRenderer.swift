@@ -585,6 +585,7 @@ struct PaywallRenderer: View {
                                 subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(ctaSec.data),
                                 bottomEdgeWidth: ctaSec.data?.borderBottomWidth,
                                 bottomEdgeColor: ctaSec.data?.borderBottomColor,
+                                faceHeight: PaywallPurchaseElements.ctaHeight(ctaSec.data),
                                 shape: PaywallPurchaseElements.ctaShape(ctaSec.data)
                             )
                             .ctaAnimation(config.animation?.cta_animation)
@@ -1459,6 +1460,7 @@ struct PaywallRenderer: View {
                 subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(section.data),
                 bottomEdgeWidth: section.data?.borderBottomWidth,
                 bottomEdgeColor: section.data?.borderBottomColor,
+                faceHeight: PaywallPurchaseElements.ctaHeight(section.data),
                 shape: PaywallPurchaseElements.ctaShape(section.data)
               )
               .ctaAnimation(config.animation?.cta_animation)

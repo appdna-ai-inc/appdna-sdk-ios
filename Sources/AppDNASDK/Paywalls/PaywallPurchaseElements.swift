@@ -69,6 +69,13 @@ enum PaywallPurchaseElements {
     static func ctaPointDepth(width: CGFloat, height: CGFloat) -> CGFloat {
         max(0, min(ctaPointDepthMax, height / 2, width / 4))
     }
+    /// #2773 — the `cta` section button's face height: `cta_height` clamped to 36-80 (a chunky edge adds below it; a
+    /// second line inside makes it a minimum). Nil when unset: the button keeps its 16pt vertical padding.
+    /// Android `PaywallPurchaseElements.ctaHeight`, console `ctaHeight`.
+    static func ctaHeight(_ d: PaywallSectionData?) -> CGFloat? {
+        guard let h = d?.ctaHeight, h.isFinite else { return nil }
+        return min(max(h, 36), 80)
+    }
 
     /// The two keys as the field-config map `ChunkyEdge` reads.
     static func chunkyEdgeConfig(width: Double?, color: String?) -> [String: Any] {
@@ -752,5 +759,18 @@ struct PaywallPlanIndicatorView: View {
         }
         .frame(width: s, height: s)
         .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// #2773 — the CTA face's height: `height` (a minimum when a second line sits inside), else the vertical padding as
+    /// before (an unauthored CTA keeps its view tree's sizing).
+    @ViewBuilder
+    func paywallCTAHeight(_ height: CGFloat?, twoLines: Bool, padding: CGFloat) -> some View {
+        if let height {
+            if twoLines { frame(minHeight: height) } else { frame(height: height) }
+        } else {
+            self.padding(.vertical, padding)
+        }
     }
 }

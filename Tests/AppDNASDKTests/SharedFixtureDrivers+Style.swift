@@ -782,6 +782,7 @@ extension SharedFixtureTests {
             if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true)) }
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
             if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
+            if type == "cta_height" { return E.ctaHeight(d).map(n) ?? "" }
             if type == "cta_shape" {
                 let w = CGFloat((o["width"]?.foundation as? NSNumber)?.doubleValue ?? 0)
                 let hgt = CGFloat((o["height"]?.foundation as? NSNumber)?.doubleValue ?? 0)

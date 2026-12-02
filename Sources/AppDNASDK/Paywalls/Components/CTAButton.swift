@@ -117,6 +117,9 @@ struct CTAButton: View {
     /// #2733 — the chunky bottom edge's two authored keys (`border_bottom_width`, `border_bottom_color`); nil = flat.
     var bottomEdgeWidth: Double? = nil
     var bottomEdgeColor: String? = nil
+    /// #2773 — the face height (`PaywallPurchaseElements.ctaHeight`); nil keeps the vertical padding. A minimum when a
+    /// second line sits inside the button.
+    var faceHeight: CGFloat? = nil
     /// #2597 — `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
     var shape: String = "rounded"
     private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
@@ -221,7 +224,8 @@ struct CTAButton: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, CGFloat(cta?.resolvedPaddingVertical ?? 16))
+            .paywallCTAHeight(faceHeight, twoLines: subtitle != nil && !subtitleBelow && !isPurchasing,
+                              padding: CGFloat(cta?.resolvedPaddingVertical ?? 16))
             .background(
                 Group {
                     if let grad = ctaGradient, let stops = grad.stops, stops.count >= 2 {
