@@ -697,6 +697,7 @@ enum BlockKeyTypes {
             "sound_icon_size": "number",
             "sound_icon_url": "string",
             "spacing": "number",
+            "stack_align": "string",
             "stats_layout": "string",
             "step": "number",
             "strength_label": "string",

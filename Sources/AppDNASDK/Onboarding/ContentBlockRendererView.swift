@@ -3227,10 +3227,16 @@ struct ContentBlockRendererView: View {
         // as the console preview draws it (owner: "SDKs honour %"). Rules 1 (a flow published before the stamp) keeps the
         // child as it always drew: its authored width ignored.
         let sizesChildren = PlacementRules.centres(placementRules)
+        let hasHeight = block.height != nil
         ZStack(alignment: align) {
             ForEach(childBlocks) { child in
+                let place = StackPlace.resolve(child.field_config?.mapValues { $0.value })
                 renderBlock(child).applyBlockContainerStyle(child)
                     .if(sizesChildren && child.element_width != nil) { $0.applyRelativeSizing(width: child.element_width, height: nil) }
+                    // #2741 — a child's own `stack_align` wins over the stack's alignment for that child (`StackPlace`).
+                    .if(place != nil) {
+                        $0.frame(maxWidth: .infinity, maxHeight: hasHeight ? .infinity : nil, alignment: StackPlace.alignment(place ?? "center"))
+                    }
             }
         }
         // Apply authored `height` to the stack container

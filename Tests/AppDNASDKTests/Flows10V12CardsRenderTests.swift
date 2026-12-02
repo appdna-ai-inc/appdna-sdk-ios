@@ -119,4 +119,23 @@ final class Flows10V12CardsRenderTests: XCTestCase {
         // The disc (28) + the card's bottom padding (14) + the 20pt gap the connector fills: a disc alone would be 28.
         XCTAssertEqual(below.height, 62, accuracy: 4, "the connector runs from the completed disc through the gap")
     }
+
+    // MARK: #2741 stack_align
+
+    private func card(_ place: String?) -> [String: Any] {
+        ["id": "card", "type": "stack", "height": 150, "alignment": "top_left",
+         "children": [[
+            "id": "cap", "type": "text", "text": "M",
+            "block_style": ["background_color": "#FF00FF", "padding_top": 10, "padding_bottom": 10, "padding_left": 10, "padding_right": 10],
+            "field_config": place.map { ["stack_align": $0] } ?? [String: Any](),
+         ]]]
+    }
+
+    func testAStackChildWithStackAlignSitsWhereItSaysNotWhereTheStackAligns() throws {
+        let top = try XCTUnwrap(box(try pixels(render([card(nil)])), magenta), "control: the layer is drawn")
+        let br = try XCTUnwrap(box(try pixels(render([card("bottom_right")])), magenta))
+        XCTAssertEqual(br.minY - top.minY, 150 - top.height, accuracy: 3, "bottom_right: at the stack's bottom")
+        let c = try XCTUnwrap(box(try pixels(render([card("center")])), magenta))
+        XCTAssertEqual(c.minY - top.minY, (150 - top.height) / 2, accuracy: 3, "center: half way down")
+    }
 }

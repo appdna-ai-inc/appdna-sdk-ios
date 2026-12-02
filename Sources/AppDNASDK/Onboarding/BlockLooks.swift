@@ -668,3 +668,40 @@ enum TimelineLook {
         )
     }
 }
+
+/// #2741 — where one child of a `stack` sits: `field_config.stack_align` on the CHILD, one of nine places in the
+/// spellings the stack's own `alignment` takes. It wins over the stack's alignment for that child only (a badge
+/// top-left, a caption bottom-left and a lock glyph in the centre of one card). Unset or unknown: nil, and the child
+/// sits where the stack puts it, as before. Android `StackPlace`, console `resolveStackPlace`; shared fixture
+/// `dto_parsing/block_look_stack_place`.
+enum StackPlace {
+    static func resolve(_ fc: [String: Any]?) -> String? {
+        guard let raw = BlockLooks.string(fc?["stack_align"]) else { return nil }
+        switch raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "-", with: "_") {
+        case "top_left", "topLeading", "top_leading": return "top_left"
+        case "top", "top_center", "topCenter": return "top"
+        case "top_right", "topTrailing", "top_trailing": return "top_right"
+        case "left", "leading", "center_left": return "left"
+        case "center", "centre": return "center"
+        case "right", "trailing", "center_right": return "right"
+        case "bottom_left", "bottomLeading", "bottom_leading": return "bottom_left"
+        case "bottom", "bottom_center", "bottomCenter": return "bottom"
+        case "bottom_right", "bottomTrailing", "bottom_trailing": return "bottom_right"
+        default: return nil
+        }
+    }
+
+    static func alignment(_ place: String) -> Alignment {
+        switch place {
+        case "top_left": return .topLeading
+        case "top": return .top
+        case "top_right": return .topTrailing
+        case "left": return .leading
+        case "right": return .trailing
+        case "bottom_left": return .bottomLeading
+        case "bottom": return .bottom
+        case "bottom_right": return .bottomTrailing
+        default: return .center
+        }
+    }
+}

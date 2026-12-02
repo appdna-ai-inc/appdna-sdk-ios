@@ -2114,6 +2114,8 @@ extension SharedFixtureTests {
             case "carousel":
                 let r = CarouselLook.resolve(cfg)
                 return ["peek": r.peek, "spacing": r.spacing, "indicators": r.indicators] as [String: Any]
+            case "stack_place":
+                return ["place": StackPlace.resolve(cfg) ?? "inherit"]
             case "timeline":
                 let r = TimelineLook.resolve(cfg)
                 return ["cards": r.cards, "card_color": r.cardColor ?? "", "card_radius": r.cardRadius,
