@@ -3224,7 +3224,8 @@ struct ContentBlockRendererView: View {
         // imported key. Read spacing first so authored row gap isn't lost on-device.
         let rowGap = CGFloat(block.spacing ?? block.gap ?? 8)
         let direction = block.row_direction ?? "horizontal"
-        let childFill = block.row_child_fill ?? true
+        // #2703 — unset, an icon / small mark + text row is content-sized (`RowChildFill`).
+        let childFill = RowChildFill.resolve(block)
 
         // Column ratios: "1:2", "1:1:2", "2:3" — proportional widths for horizontal layout.
         // Each number is a flex weight. Children map 1:1 to ratios; extra children get equal weight.

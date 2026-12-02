@@ -424,6 +424,46 @@ enum RowChildSizing {
     }
 }
 
+/**
+ #2703 — the `row_child_fill` a row draws with. Authored true / false keep their meaning. UNSET, a horizontal row (no
+ `column_ratios`) whose children are only a small mark (an `icon`, or an `image` / `lottie` at most 64 pt wide or,
+ unsized, at most 64 pt tall) and text (`text` / `heading` / `rich_text`), with at least one of each, is
+ content-sized (false): an equal share drew a 24 pt icon in the left half and its label in the right half, ~140 pt
+ apart. Every other unset row keeps the old default, true. Android `RowChildFill`, console `resolveRowChildFill`;
+ shared fixture `dto_parsing/row_child_fill_default`.
+ */
+enum RowChildFill {
+    static let smallMarkMax: Double = 64
+
+    static func isSmallMark(_ c: ContentBlock) -> Bool {
+        switch c.type {
+        case .icon: return true
+        case .image, .lottie: break
+        default: return false
+        }
+        switch SizeValue.parse(c.element_width) {
+        case .px(let w)?: return Double(w) <= smallMarkMax
+        case .fill?, .percent?: return false
+        case .auto_?, nil: break
+        }
+        let own = c.type == .lottie ? (c.lottie_width ?? c.lottie_height ?? c.height) : c.height
+        guard let h = own else { return false }
+        return h <= smallMarkMax
+    }
+
+    static func resolve(_ row: ContentBlock) -> Bool {
+        if let authored = row.row_child_fill { return authored }
+        if (row.row_direction ?? "horizontal") == "vertical" { return true }
+        let ratios = (row.field_config?["column_ratios"]?.value as? String) ?? row.column_ratios ?? ""
+        if !ratios.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        let kids = (row.children?.isEmpty == false ? row.children : nil) ?? row.stack_children ?? []
+        guard kids.count >= 2 else { return true }
+        let isText: (ContentBlock) -> Bool = { [.text, .heading, .rich_text].contains($0.type) }
+        let onlyMarkAndText = kids.allSatisfy { isSmallMark($0) || isText($0) }
+        return !(onlyMarkAndText && kids.contains(where: isSmallMark) && kids.contains(where: isText))
+    }
+}
+
 /// A button label's font, from its own `font_size`, then `style.font_size`, then 17; `style.font_weight`, then 600;
 /// `style.font_family`. With none of them authored it is `.body` semibold, as it always was. Android parity
 /// (`ButtonBlock`: 17sp semibold merged with the style, the button's `font_size` winning).

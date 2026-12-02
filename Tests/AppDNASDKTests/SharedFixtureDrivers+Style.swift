@@ -2013,11 +2013,12 @@ extension SharedFixtureTests {
             guard let v = c.foundation as? [String: Any],
                   let look = v["look"] as? String,
                   let fc = v["field_config"] as? [String: Any],
-                  let data = try? JSONSerialization.data(withJSONObject: [
+                  // #2703 — a case's `row` carries the row's own keys (children, row_child_fill, …), merged in.
+                  let data = try? JSONSerialization.data(withJSONObject: ([
                       "id": "look", "type": (v["block_type"] as? String) ?? "button", "field_config": fc,
                       "text": (v["text"] as? String) ?? "",
                       "field_options": (v["field_options"] as? [[String: Any]]) ?? [],
-                  ]),
+                  ] as [String: Any]).merging((v["row"] as? [String: Any]) ?? [:]) { _, new in new }),
                   let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
                 XCTFail("[\(f.id)] a case did not decode")
                 return NSNull()
@@ -2057,6 +2058,8 @@ extension SharedFixtureTests {
             case "button_answer":
                 guard let r = ButtonAnswer.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "field": r.field, "value": r.value] as [String: Any]
+            case "row_child_fill_default":
+                return ["child_fill": RowChildFill.resolve(block)]
             case "row_child_sizing":
                 let mode = RowChildSizing.mode(v["element_width"] as? String, childFill: (v["child_fill"] as? Bool) ?? true)
                 return ["mode": mode, "yields": RowChildSizing.yieldsWidth((v["child_type"] as? String) ?? "", mode: mode)] as [String: Any]
