@@ -3811,7 +3811,12 @@ struct PaywallImageSectionView: View {
 
     @ViewBuilder
     var body: some View {
-        if let urlString = data?.imageUrl, let url = URL(string: urlString) {
+        if data?.imageFrame != nil, PaywallPhoneFrame.isPhone(data?.imageFrame), let urlString = data?.imageUrl, let url = URL(string: urlString) {
+            // #2731 — the image as a phone's screen in a device frame, cut at the section's foot.
+            PaywallPhoneFramedImage(url: url, data: data)
+                .authoredImageAccessibility(PaywallImageAccessibility.label(data))
+                .applyContainerStyle(style?.container)
+        } else if let urlString = data?.imageUrl, let url = URL(string: urlString) {
             let b = bleed
             BundledAsyncPhaseImage(url: url) { phase in
                 switch phase {
@@ -3841,6 +3846,80 @@ struct PaywallImageSectionView: View {
             // edge to edge: cancel the page's side padding (and the top padding when it is first).
             .padding(.horizontal, -CGFloat(b.outdent))
         }
+    }
+}
+
+/**
+ #2731 — the device an `image_frame: "phone"` image section is drawn in, for a column `columnWidth` wide: nil for no frame
+ (absent, or any other value: the image as it shipped). `image_frame_width` is the device's width as % of the column
+ (40–100, default 80); the bezel, corner radii and top pill are whole points from that width; `image_frame_color` is the
+ bezel (default #111111). Console `resolvePhoneFrame`, Android `PaywallPhoneFrame`; fixture `dto_parsing/paywall_image_phone_frame`.
+ */
+enum PaywallPhoneFrame {
+    struct Resolved: Equatable {
+        let width: Double
+        let bezel: Double
+        let outerRadius: Double
+        let screenRadius: Double
+        let pillWidth: Double
+        let pillHeight: Double
+        let color: String
+    }
+
+    static let defaultWidth = 80.0
+    static let defaultColor = "#111111"
+
+    static func isPhone(_ frame: String?) -> Bool { frame?.trimmingCharacters(in: .whitespaces).lowercased() == "phone" }
+
+    static func resolve(frame: String?, widthPercent: Double?, color: String?, columnWidth: Double) -> Resolved? {
+        guard isPhone(frame) else { return nil }
+        let pct = min(max(widthPercent ?? defaultWidth, 40), 100)
+        let width = (max(0, columnWidth) * pct / 100).rounded()
+        let bezel = max(4, (width * 0.035).rounded())
+        let outer = (width * 0.15).rounded()
+        let ink = color?.trimmingCharacters(in: .whitespaces)
+        return Resolved(width: width, bezel: bezel, outerRadius: outer, screenRadius: max(0, outer - bezel),
+                        pillWidth: (width * 0.3).rounded(), pillHeight: max(8, (width * 0.03).rounded()),
+                        color: (ink?.isEmpty == false) ? ink! : defaultColor)
+    }
+}
+
+/// #2731 — the framed image: a bezel-coloured device `frame.width` wide, the photo filling its screen from the top, a
+/// pill at the screen's top, the device running past the section's foot and cut there (`height`, default 240).
+struct PaywallPhoneFramedImage: View {
+    let url: URL
+    let data: PaywallSectionData?
+
+    var body: some View {
+        let sectionHeight = data?.height ?? 240
+        GeometryReader { geo in
+            if let f = PaywallPhoneFrame.resolve(frame: data?.imageFrame, widthPercent: data?.imageFrameWidth,
+                                                 color: data?.imageFrameColor, columnWidth: Double(geo.size.width)) {
+                let w = CGFloat(f.width), bezel = CGFloat(f.bezel)
+                ZStack(alignment: .top) {
+                    RoundedRectangle(cornerRadius: CGFloat(f.outerRadius), style: .continuous)
+                        .fill(Color(hex: f.color))
+                    BundledAsyncPhaseImage(url: url) { phase in
+                        if case .success(let image) = phase {
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } else {
+                            Color.white
+                        }
+                    }
+                    .frame(width: w - 2 * bezel, height: sectionHeight + CGFloat(f.outerRadius) - bezel, alignment: .top)
+                    .clipShape(RoundedRectangle(cornerRadius: CGFloat(f.screenRadius), style: .continuous))
+                    .padding(.top, bezel)
+                    Capsule().fill(Color(hex: f.color))
+                        .frame(width: CGFloat(f.pillWidth), height: CGFloat(f.pillHeight) * 2)
+                        .offset(y: bezel - CGFloat(f.pillHeight))
+                        .accessibilityIdentifier("paywall.image.phone_pill")
+                }
+                .frame(width: w, height: sectionHeight + CGFloat(f.outerRadius), alignment: .top)
+                .frame(width: geo.size.width, height: sectionHeight, alignment: .top)
+                .clipped()
+            }
+        }
+        .frame(height: sectionHeight)
     }
 }
 

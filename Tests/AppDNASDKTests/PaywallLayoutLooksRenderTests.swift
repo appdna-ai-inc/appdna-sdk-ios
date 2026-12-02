@@ -100,4 +100,34 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         XCTAssertEqual(centred.midX, size.width / 2, accuracy: 8, "centered: the row's middle is the page's (\(centred))")
         XCTAssertGreaterThan(centred.minX, list.minX + 80, "centered moved the row right of the leading edge")
     }
+
+    // MARK: #2731 — image_frame: phone
+
+    private func imageConfig(frame: Bool) -> PaywallConfig {
+        let f = frame ? "\"image_frame\": \"phone\", \"image_frame_color\": \"\(ink)\"," : ""
+        return decode("""
+        {
+          "id": "render_image_phone_frame",
+          "layout": {
+            "type": "stack",
+            "background": { "type": "color", "value": "#FFFFFF" },
+            "sections": [
+              { "type": "image", "config": { \(f) "image_url": "https://example.invalid/shot.png", "height": 300 } },
+              { "type": "cta", "config": { "cta": { "text": "Continue" } } }
+            ]
+          }
+        }
+        """)
+    }
+
+    /// The bezel draws in `image_frame_color`, 80% of the 353 pt column wide (282), centred; unset draws none of it.
+    func testPhoneFrameDrawsTheBezel() {
+        XCTAssertNil(box(renderPNG(imageConfig(frame: false)), colour: ink), "control: no frame, no bezel ink")
+        guard let device = box(renderPNG(imageConfig(frame: true)), colour: ink) else {
+            return XCTFail("image_frame: phone drew no bezel")
+        }
+        XCTAssertEqual(device.width, 282, accuracy: 3, "the device is 80% of the column (\(device))")
+        XCTAssertEqual(device.midX, size.width / 2, accuracy: 3, "the device is centred (\(device))")
+        XCTAssertEqual(device.height, 300, accuracy: 4, "the device is cut at the section's 300 pt foot (\(device))")
+    }
 }

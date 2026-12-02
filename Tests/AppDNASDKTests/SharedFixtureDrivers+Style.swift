@@ -75,6 +75,7 @@ extension SharedFixtureTests {
         case "resolve_chart_stacked_pair": runChartStackedPair(f, h)
         case "resolve_features_layout": runFeaturesLayout(f, h)
         case "resolve_features_list_layout": runFeaturesListLayout(f, h)
+        case "resolve_image_phone_frame": runImagePhoneFrame(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "resolve_plan_pack": runPlanPack(f, h)
@@ -2549,6 +2550,32 @@ extension SharedFixtureTests {
                 return NSNull()
             }
             return PaywallPurchaseElements.featuresListLayout(section.data)
+        }
+    }
+
+    // MARK: resolve_image_phone_frame
+
+    /// #2731 — an image section's phone frame, through the REAL `PaywallSection` decode and the renderer's
+    /// `PaywallPhoneFrame.resolve`.
+    private func runImagePhoneFrame(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_image_phone_frame needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let column = (v["column_width"] as? NSNumber)?.doubleValue,
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "image", "id": "i", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let d = section.data
+            guard let r = PaywallPhoneFrame.resolve(frame: d?.imageFrame, widthPercent: d?.imageFrameWidth, color: d?.imageFrameColor, columnWidth: column) else {
+                return "none"
+            }
+            return [r.width, r.bezel, r.outerRadius, r.screenRadius, r.pillWidth, r.pillHeight, r.color] as [Any]
         }
     }
 
