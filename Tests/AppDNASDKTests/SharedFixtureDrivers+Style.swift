@@ -2083,7 +2083,7 @@ extension SharedFixtureTests {
             case "button_answer":
                 guard let r = ButtonAnswer.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "field": r.field, "value": r.value] as [String: Any]
-            case "row_child_fill_default":
+            case "row_child_fill":
                 return ["child_fill": RowChildFill.resolve(block)]
             case "row_child_sizing":
                 let mode = RowChildSizing.mode(v["element_width"] as? String, childFill: (v["child_fill"] as? Bool) ?? true)
