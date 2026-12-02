@@ -950,3 +950,13 @@ enum RatingAlignLook {
         }
     }
 }
+
+/// #2797 — the diameter of a round indicator's unselected disc (`radio_unselected_fill_color`): the authored ring's size
+/// (`RadioRingLook`) so disc and selected ring match, else 22 as before; nil when no unselected fill is authored. Android
+/// `RadioDiscLook`, console `resolveRadioDiscSize`; shared fixture `dto_parsing/block_look_radio_disc`.
+enum RadioDiscLook {
+    static func size(_ fc: [String: Any]?) -> Double? {
+        guard BlockLooks.string(fc?["radio_unselected_fill_color"]) != nil else { return nil }
+        return RadioRingLook.resolve(fc)?.size ?? 22
+    }
+}

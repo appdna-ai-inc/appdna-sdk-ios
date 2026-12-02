@@ -2105,9 +2105,11 @@ struct FormInputSelectBlock: View {
             .frame(width: 22, height: 22)
         } else if let disc = unselectedFill {
             // `radio_unselected_fill_color`: an unselected round indicator is a solid disc, no ring (Android + console parity).
+            // #2797 — the authored ring's size (`radio_size`), so the disc matches the selected ring; else 22.
+            let d = CGFloat(ringLook?.size ?? 22)
             Circle()
                 .fill(disc)
-                .frame(width: 22, height: 22)
+                .frame(width: d, height: d)
                 .accessibilityIdentifier("select_indicator_disc")
         } else if let ring = ringLook, !Self.isEmojiRadioFill(radioFill) {
             // #2738 — `radio_size` / `radio_stroke_width`: the authored ring (Android + console parity).

@@ -2212,6 +2212,9 @@ extension SharedFixtureTests {
             case "option_indicator_gap":
                 guard let g = OptionIndicatorGapLook.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "gap": g] as [String: Any]
+            case "radio_disc":
+                guard let s = RadioDiscLook.size(cfg) else { return ["present": false] }
+                return ["present": true, "size": s] as [String: Any]
             case "rating_align":
                 return ["align": RatingAlignLook.resolve(block.horizontal_align)]
             case "date_wheel_weight":
