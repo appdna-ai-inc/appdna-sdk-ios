@@ -241,7 +241,7 @@ extension AppDNA {
             expiryTask?.cancel()
         }
 
-        /// Buy through the host's own purchase layer (SPEC-557).
+        /// Buy through the host's own purchase layer.
         ///
         /// Under `billingProvider: .revenueCat` or `.adapty` the SDK does not buy itself: the provider owns
         /// transactions. Set a controller and an AppDNA paywall's plan tap (and `purchase(_:)` /

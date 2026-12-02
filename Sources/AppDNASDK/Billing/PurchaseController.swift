@@ -1,7 +1,7 @@
 import Foundation
 import StoreKit
 
-// SPEC-557 — an AppDNA paywall buys through the host's own purchase layer (RevenueCat, Adapty, or any other).
+// an AppDNA paywall buys through the host's own purchase layer (RevenueCat, Adapty, or any other).
 //
 // Published builds link neither RevenueCat nor Adapty, so under `billingProvider: .revenueCat` / `.adapty` the
 // SDK used to refuse every paywall purchase (`providerNotAvailable`) and leave the host to buy from the failure
@@ -170,7 +170,7 @@ enum ControllerStoreFactsReader {
     }
 }
 
-/// SPEC-557 §7.3 — what the SDK says about its purchase setup, on `sdk_initialized` and every `session_start`:
+/// what the SDK says about its purchase setup, on `sdk_initialized` and every `session_start`:
 /// the configured `billingProvider` wire name and whether a purchase controller is set. The console compares it with
 /// "Purchases handled by" and warns on a mismatch (e.g. RevenueCat chosen, no controller installed).
 enum BillingSetupReport {
