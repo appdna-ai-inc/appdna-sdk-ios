@@ -1428,6 +1428,10 @@ struct PaywallDismiss: Codable {
     let size: CGFloat?
     /// #2734 — a `text_link`'s weight; unset = regular, as before.
     let fontWeight: String?
+    /// #2774 — the shape behind the X / chevron (`disc` unset, `ring`, `none`) and the close glyph (`x` unset,
+    /// `ellipsis`); resolved by `PaywallPurchaseElements.dismissGlyphBackground` / `dismissGlyph`.
+    let glyphBackground: String?
+    let glyph: String?
 
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
@@ -1442,8 +1446,9 @@ struct PaywallDismiss: Codable {
     let back: PaywallBackButton?
 
     enum CodingKeys: String, CodingKey {
-        case allowed, text, color, size, back
+        case allowed, text, color, size, back, glyph
         case fontWeight = "font_weight"
+        case glyphBackground = "glyph_background"
         case _style = "style"
         case _position = "position"
         case _type = "type"

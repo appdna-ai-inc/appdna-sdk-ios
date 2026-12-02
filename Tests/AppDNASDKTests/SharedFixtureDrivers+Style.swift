@@ -748,7 +748,9 @@ extension SharedFixtureTests {
         func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(Double(v)) }
         h.state["results"] = cases.map { c -> Any in
             guard let o = c.objectValue, let type = o["type"]?.foundation as? String, let cfg = o["config"]?.foundation,
-                  let data = try? JSONSerialization.data(withJSONObject: ["id": "p", "name": "p", "layout": ["type": "stack", "sections": [["id": "s", "type": type, "config": cfg]]]]),
+                  // #2774 — a case's `dismiss` object rides on the document, decoded as the paywall's own.
+                  let data = try? JSONSerialization.data(withJSONObject: (["id": "p", "name": "p", "layout": ["type": "stack", "sections": [["id": "s", "type": type, "config": cfg]]]] as [String: Any])
+                      .merging(o["dismiss"].map { ["dismiss": $0.foundation as Any] } ?? [:]) { a, _ in a }),
                   let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
                   let section = config.sections.first else {
                 XCTFail("[\(f.id)] a case did not decode"); return ""
@@ -782,6 +784,9 @@ extension SharedFixtureTests {
             if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true)) }
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
             if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
+            if type == "dismiss_look" {
+                return "\(E.dismissGlyphBackground(config.dismiss?.glyphBackground))|\(E.dismissGlyph(config.dismiss?.glyph))"
+            }
             if type == "cta_height" { return E.ctaHeight(d).map(n) ?? "" }
             if type == "cta_shape" {
                 let w = CGFloat((o["width"]?.foundation as? NSNumber)?.doubleValue ?? 0)

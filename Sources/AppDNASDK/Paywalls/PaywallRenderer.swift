@@ -1167,7 +1167,10 @@ struct PaywallRenderer: View {
         }
     }
 
-    private var dismissButton: some View { dismissGlyph("xmark") }
+    /// #2774 — `dismiss.glyph: ellipsis` draws three dots instead of the X.
+    private var dismissButton: some View {
+        dismissGlyph(PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis" ? "ellipsis" : "xmark")
+    }
 
     /// The standalone Back control. Its own glyph, side, colour, size and delay.
     @ViewBuilder
@@ -1218,9 +1221,10 @@ struct PaywallRenderer: View {
                 .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundColor(glyphColor)
                 .frame(width: glyphSize * 2, height: glyphSize * 2)
-                .background(Color.black.opacity(0.3))
-                .clipShape(Circle())
+                // #2774 — the shape behind the glyph: the disc (unset, today's), a ring in the glyph's colour, or none.
+                .paywallDismissBacking(PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyphBackground), ink: glyphColor)
         }
+        .accessibilityIdentifier("paywall.dismiss.glyph")
         .padding(16)
         // The authored side. The enclosing ZStack is `.topTrailing`, so a
         // full-width frame with an explicit alignment is what lets the glyph move to the left.

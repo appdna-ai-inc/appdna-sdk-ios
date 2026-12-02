@@ -69,6 +69,19 @@ enum PaywallPurchaseElements {
     static func ctaPointDepth(width: CGFloat, height: CGFloat) -> CGFloat {
         max(0, min(ctaPointDepthMax, height / 2, width / 4))
     }
+    /// #2774 — the close / back control's backing shape: `ring` or `none` (trimmed, any case), else `disc` (today's).
+    /// Android `PaywallPurchaseElements.dismissGlyphBackground`, console `dismissGlyphBackground`.
+    static func dismissGlyphBackground(_ raw: String?) -> String {
+        let s = raw?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+        return s == "ring" || s == "none" ? s : "disc"
+    }
+    /// #2774 — the close glyph: `ellipsis` (trimmed, any case), else `x`.
+    static func dismissGlyph(_ raw: String?) -> String {
+        raw?.trimmingCharacters(in: .whitespaces).lowercased() == "ellipsis" ? "ellipsis" : "x"
+    }
+    /// The ring's stroke width.
+    static let dismissRingWidth: CGFloat = 1.5
+
     /// #2773 — the `cta` section button's face height: `cta_height` clamped to 36-80 (a chunky edge adds below it; a
     /// second line inside makes it a minimum). Nil when unset: the button keeps its 16pt vertical padding.
     /// Android `PaywallPurchaseElements.ctaHeight`, console `ctaHeight`.
@@ -771,6 +784,19 @@ extension View {
             if twoLines { frame(minHeight: height) } else { frame(height: height) }
         } else {
             self.padding(.vertical, padding)
+        }
+    }
+}
+
+extension View {
+    /// #2774 — the close / back glyph's backing: `disc` the black-30% circle (today's), `ring` a 1.5pt outline circle
+    /// in the glyph's own ink, `none` the bare glyph.
+    @ViewBuilder
+    func paywallDismissBacking(_ backing: String, ink: Color) -> some View {
+        switch backing {
+        case "none": self
+        case "ring": overlay(Circle().stroke(ink, lineWidth: PaywallPurchaseElements.dismissRingWidth))
+        default: background(Color.black.opacity(0.3)).clipShape(Circle())
         }
     }
 }

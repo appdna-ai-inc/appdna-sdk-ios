@@ -224,7 +224,38 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertGreaterThan(got, 48)
         XCTAssertLessThan(got, 56)
     }
+
+    // MARK: - #2774 the close glyph's backing
+
+    /// The X as `dismissGlyph` draws it (a 16pt glyph in a 32pt box), on the authored backing, in magenta.
+    private func closeGlyph(_ backing: String) -> some View {
+        Image(systemName: "xmark")
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundColor(Color(hex: "#FF00FF"))
+            .frame(width: 32, height: 32)
+            .paywallDismissBacking(PaywallPurchaseElements.dismissGlyphBackground(backing), ink: Color(hex: "#FF00FF"))
+            .scaleEffect(4) // large enough that a ring's pixels are unmistakable
+    }
+    let discGrey = (179, 179, 179)
+
+    func testControlTheDefaultDiscIsDrawn() {
+        XCTAssertGreaterThan(pixels(closeGlyph("")).count(discGrey), 400, "the harness sees the translucent disc")
+    }
+
+    func testNoneDrawsTheBareGlyph() {
+        let px = pixels(closeGlyph("none"))
+        XCTAssertEqual(px.count(discGrey), 0, "no disc")
+        XCTAssertGreaterThan(px.count(magenta), 50, "the X is drawn")
+    }
+
+    func testRingDrawsAnOutlineInTheGlyphColourNoFill() {
+        let bare = pixels(closeGlyph("none")).count(magenta)
+        let ring = pixels(closeGlyph("ring"))
+        XCTAssertEqual(ring.count(discGrey), 0, "no disc")
+        XCTAssertGreaterThan(ring.count(magenta), bare + 100, "the ring adds magenta around the X")
+    }
 }
+
 
 private extension PaywallSectionData {
     /// A section config decoded the way the paywall decode does.
