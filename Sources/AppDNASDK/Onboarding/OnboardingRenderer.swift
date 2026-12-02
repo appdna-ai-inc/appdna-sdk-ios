@@ -366,8 +366,10 @@ struct OnboardingFlowHost: View {
 
     @ViewBuilder
     private var progressBar: some View {
+        // the flow's dark pair in dark appearance, the light colours otherwise (and where it sets none).
+        let schemeProgress = flow.settings.progressColors(dark: hostScheme == .dark)
         let trackColor: Color = {
-            if let hex = flow.settings.progress_track_color { return Color(hex: hex) }
+            if let hex = schemeProgress.track { return Color(hex: hex) }
             return Color.gray.opacity(0.2)
         }()
         // Per-step progress color override: step.config.progress_color > element_style.background.color > flow.settings.progress_color
@@ -381,7 +383,7 @@ struct OnboardingFlowHost: View {
                     return Color(hex: stepColor)
                 }
             }
-            if let hex = flow.settings.progress_color { return Color(hex: hex) }
+            if let hex = schemeProgress.fill { return Color(hex: hex) }
             return Color(hex: (AppDNA.brandAccentHex ?? "#6366F1"))
         }()
         // Flash overrides the fill while progressFlashing (animated via .animation below).

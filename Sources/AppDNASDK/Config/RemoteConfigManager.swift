@@ -150,7 +150,13 @@ final class RemoteConfigManager {
     /// uses, so a treatment renders byte-for-byte like a normal active config.
     /// Returns nil on decode failure → caller falls back to the active entity.
     func decodePaywallPayload(_ payload: [String: Any]) -> PaywallConfig? {
-        Self.decodeTypedConfig(payload)
+        // The same pipeline, so a treatment carries its dark variant as an active config does.
+        do {
+            return try PaywallConfig.decodeWithDarkVariant(payload, sanitize: Self.sanitizedJSONData, decoder: Self.snakeCaseDecoder)
+        } catch {
+            Log.error("Failed to decode experiment treatment payload as PaywallConfig: \(error)")
+            return nil
+        }
     }
 
     func decodeOnboardingPayload(_ payload: [String: Any]) -> OnboardingFlowConfig? {
@@ -614,8 +620,7 @@ final class RemoteConfigManager {
         for (key, value) in paywallMap {
             guard let dict = value as? [String: Any] else { continue }
             do {
-                let jsonData = try Self.sanitizedJSONData(dict)
-                let config = try Self.snakeCaseDecoder.decode(PaywallConfig.self, from: jsonData)
+                let config = try PaywallConfig.decodeWithDarkVariant(dict, sanitize: Self.sanitizedJSONData, decoder: Self.snakeCaseDecoder)
                 parsed[key] = config
             } catch let decodingError as DecodingError {
                 switch decodingError {
@@ -1047,8 +1052,7 @@ final class RemoteConfigManager {
 
     private func parseSinglePaywall(id: String, data: [String: Any]) {
         do {
-            let jsonData = try Self.sanitizedJSONData(data)
-            let config = try Self.snakeCaseDecoder.decode(PaywallConfig.self, from: jsonData)
+            let config = try PaywallConfig.decodeWithDarkVariant(data, sanitize: Self.sanitizedJSONData, decoder: Self.snakeCaseDecoder)
             queue.async { self.paywalls[id] = config }
         } catch {
             Log.error("Failed to decode individual paywall '\(id)': \(error)")
@@ -1129,8 +1133,7 @@ final class RemoteConfigManager {
                 return
             }
             do {
-                let jsonData = try Self.sanitizedJSONData(data)
-                let config = try Self.snakeCaseDecoder.decode(PaywallConfig.self, from: jsonData)
+                let config = try PaywallConfig.decodeWithDarkVariant(data, sanitize: Self.sanitizedJSONData, decoder: Self.snakeCaseDecoder)
                 self?.queue.async { self?.paywalls[id] = config }
                 completion(config)
             } catch {

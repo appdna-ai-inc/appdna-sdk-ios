@@ -27,6 +27,9 @@ struct PaywallConfig: Codable {
     /// The item whose content this paywall is serving while Serve instead has swapped it.
     /// Absent otherwise. Read only to stamp events (`ContentStamp`).
     var served_from: ServedFrom? = nil
+    /// This paywall with its `dark` maps merged in, decoded beside it; nil when it has none. Not a
+    /// coding key: it is derived from the document, never stored in it. Drawn through `resolved(for:)`.
+    var darkVariant: PaywallDarkVariantBox? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, layout, _sections = "sections", plans, cta, dismiss, background
@@ -150,11 +153,16 @@ struct PaywallConfig: Codable {
      An empty map still fills `{{savings_percent}}`, from the authored prices that will be drawn.
      */
     func applyingStoreFacts(_ facts: [String: StorePriceLookup.StoreFacts]) -> PaywallConfig {
-        applyingStorePrices(facts.compactMapValues(\.price))
+        var out = applyingStorePrices(facts.compactMapValues(\.price))
             .applyingStorePeriods(facts.compactMapValues(\.periodIso))
             .applyingStoreTrials(facts.compactMapValues(\.trialIso))
             .applyingStoreAmounts(facts.compactMapValues(\.amount))
             .applyingSavings()
+        // 🔴 The dark variant is a second config, and every copy above carried it over UNCHANGED, so a
+        // dark-mode device drew the authored prices while a light one drew the store's — the store-price shape again, one
+        // level down. It gets the same substitution; its own `darkVariant` is nil, so this does not recurse further.
+        out.darkVariant = darkVariant.map { PaywallDarkVariantBox($0.config.applyingStoreFacts(facts)) }
+        return out
     }
 
     /// A copy with the store's NUMERIC price on every plan, wherever that plan lives — the same

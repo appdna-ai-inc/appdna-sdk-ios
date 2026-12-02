@@ -201,6 +201,15 @@ public struct OnboardingSettings: Codable {
      the one iOS context the stamp changes is a top / centre zone whose blocks all hug (`ThreeZoneStepLayout`).
      */
     public var placement_rules: Int? = nil
+    /// The progress bar's colours in dark appearance, a sparse pair over the light ones above: a key
+    /// left out is the light value, so a flow without `dark` draws exactly as before. Read through `progressColors`.
+    public var dark: OnboardingSettingsDark? = nil
+
+    /// The progress bar's fill and track for the device appearance: the dark half where it sets one, else the light.
+    public func progressColors(dark isDark: Bool) -> (fill: String?, track: String?) {
+        let d = isDark ? dark : nil
+        return (d?.progress_color ?? progress_color, d?.progress_track_color ?? progress_track_color)
+    }
 
     public init(show_progress: Bool = true, allow_back: Bool = true, skip_to_step: String? = nil,
                 progress_style: String? = nil, progress_color: String? = nil, progress_track_color: String? = nil,
@@ -253,13 +262,34 @@ public struct OnboardingSettings: Codable {
         // per-step backgrounds and the platform default, which is what shipped before it existed.
         self.background = try? c.decodeIfPresent(BackgroundStyleConfig.self, forKey: .background)
         self.placement_rules = c.lenient(Int.self, .placement_rules)
+        // Lenient: a malformed dark pair must not drop the flow — it draws the light colours, as before it existed.
+        self.dark = try? c.decodeIfPresent(OnboardingSettingsDark.self, forKey: .dark)
     }
 
     enum CodingKeys: String, CodingKey {
         case show_progress, allow_back, skip_to_step, progress_style
         case progress_color, progress_track_color, progress_height, progress_gradient_colors, progress_skip_label, progress_flash_color, back_button_style, dismiss_allowed, dismiss_button_style
-        case content_padding, block_spacing, haptic, particle_effect, background, placement_rules
+        case content_padding, block_spacing, haptic, particle_effect, background, placement_rules, dark
     }
+}
+
+/// `settings.dark` — the flow's dark-appearance colours. Each key is optional and falls back to light.
+public struct OnboardingSettingsDark: Codable, Equatable {
+    public let progress_color: String?
+    public let progress_track_color: String?
+
+    public init(progress_color: String? = nil, progress_track_color: String? = nil) {
+        self.progress_color = progress_color
+        self.progress_track_color = progress_track_color
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.progress_color = c.lenient(String.self, .progress_color)
+        self.progress_track_color = c.lenient(String.self, .progress_track_color)
+    }
+
+    enum CodingKeys: String, CodingKey { case progress_color, progress_track_color }
 }
 
 /// A single step within a flow.
