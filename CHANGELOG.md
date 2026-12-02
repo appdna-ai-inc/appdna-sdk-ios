@@ -21,6 +21,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
+- **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that
+  started at 12 (or 00) and 00, so a wheel opening at 12:00 had nothing above the band and could not be scrolled from 12
+  to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour wheels; VoiceOver's
+  adjust wraps with them. The AM/PM, year, month and day columns stay finite, and the stored answer is unchanged.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
   settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
 - A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;
