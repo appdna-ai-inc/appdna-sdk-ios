@@ -98,6 +98,17 @@ enum PaywallPurchaseElements {
         return fc
     }
 
+    /// #2775 — `circle` (trimmed, any case), else `square` (today's 5pt rounded box). Android / console same name.
+    static func consentCheckboxShape(_ d: PaywallSectionData?) -> String {
+        d?.consentCheckboxShape?.trimmingCharacters(in: .whitespaces).lowercased() == "circle" ? "circle" : "square"
+    }
+    /// #2775 — the box's size, clamped 16-40, default 22.
+    static func consentCheckboxSize(_ d: PaywallSectionData?) -> CGFloat {
+        min(max(d?.consentCheckboxSize ?? 22, 16), 40)
+    }
+    /// #2775 — false only when authored false: the gated CTA is then drawn at full strength (still gated).
+    static func consentDimsCta(_ d: PaywallSectionData?) -> Bool { d?.consentDimsCta != false }
+
     static func consentFontSize(_ d: PaywallSectionData?) -> CGFloat {
         min(max(d?.consentFontSize ?? defaultConsentFontSize, 9), 20)
     }
@@ -296,20 +307,22 @@ struct PaywallConsentRow: View {
         let ink = data?.consentTextColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex)
         let boxHex = data?.consentCheckboxColor ?? accentHex
         let size = PaywallPurchaseElements.consentFontSize(data)
+        let boxSize = PaywallPurchaseElements.consentCheckboxSize(data)
         HStack(alignment: .top, spacing: 10) {
             Button { checked.toggle() } label: {
+                // #2775 — the authored shape (a circle, or the 5pt rounded square) and size (default 22).
+                let box = RoundedRectangle(cornerRadius: PaywallPurchaseElements.consentCheckboxShape(data) == "circle" ? boxSize / 2 : 5)
                 ZStack {
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(checked ? Color(hex: boxHex) : Color.clear)
-                    RoundedRectangle(cornerRadius: 5)
-                        .stroke(checked ? Color(hex: boxHex) : ink.opacity(0.5), lineWidth: 1.5)
+                    box.fill(checked ? Color(hex: boxHex) : Color.clear)
+                    box.stroke(checked ? Color(hex: boxHex) : ink.opacity(0.5), lineWidth: 1.5)
                     if checked {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: boxSize * 12 / 22, weight: .bold))
                             .foregroundColor(PaywallTextDefaults.readable(on: boxHex))
                     }
                 }
-                .frame(width: 22, height: 22)
+                .frame(width: boxSize, height: boxSize)
+                .accessibilityIdentifier("paywall.consent.box")
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

@@ -254,6 +254,25 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertEqual(ring.count(discGrey), 0, "no disc")
         XCTAssertGreaterThan(ring.count(magenta), bare + 100, "the ring adds magenta around the X")
     }
+
+    // MARK: - #2775 consent look
+
+    private func gatedButton(dims: Bool) throws -> some View {
+        CTAButton(cta: try cta(#"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 8 } }"#),
+                  isPurchasing: false, canPurchase: false, onTap: {}, dimsWhenDisabled: dims)
+    }
+
+    func testConsentDimsCtaFalseDrawsTheGatedButtonSolid() throws {
+        let d = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "consent_dims_cta": false, "consent_checkbox_shape": "circle", "consent_checkbox_size": 32 }"#))
+        XCTAssertFalse(PaywallPurchaseElements.consentDimsCta(d))
+        XCTAssertEqual(PaywallPurchaseElements.consentCheckboxShape(d), "circle")
+        XCTAssertEqual(PaywallPurchaseElements.consentCheckboxSize(d), 32)
+        XCTAssertNotNil(pixels(try gatedButton(dims: false)).rows(black, minRun: 200), "a solid black face while gated")
+    }
+
+    func testControlADisabledButtonIsFaded() throws {
+        XCTAssertNil(pixels(try gatedButton(dims: true)).rows(black, minRun: 200), "no solid black face: faded to 50%")
+    }
 }
 
 

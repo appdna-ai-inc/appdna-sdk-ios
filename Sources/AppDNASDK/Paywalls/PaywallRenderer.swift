@@ -586,6 +586,9 @@ struct PaywallRenderer: View {
                                 bottomEdgeWidth: ctaSec.data?.borderBottomWidth,
                                 bottomEdgeColor: ctaSec.data?.borderBottomColor,
                                 faceHeight: PaywallPurchaseElements.ctaHeight(ctaSec.data),
+                                // #2775 — unfaded only when the unticked consent is the one thing gating it.
+                                dimsWhenDisabled: !(consentLine != nil && !consentGiven && selectedPlanId != nil
+                                                    && !PaywallPurchaseElements.consentDimsCta(ctaSec.data)),
                                 shape: PaywallPurchaseElements.ctaShape(ctaSec.data)
                             )
                             .ctaAnimation(config.animation?.cta_animation)

@@ -635,6 +635,10 @@ struct PaywallSectionData: Codable {
     let consentTextColor: String?
     let consentLinkColor: String?
     let consentFontSize: CGFloat?
+    /// #2775 — the consent box's shape (`square` / `circle`), size (16-40) and whether the gated CTA is faded.
+    let consentCheckboxShape: String?
+    let consentCheckboxSize: CGFloat?
+    let consentDimsCta: Bool?
     /// The row under the CTA: a note chip on the left ("Pay with qualifying FSA/HSA"), Restore on the right with
     /// `restore_position: footer_row`.
     /// A features section bound to the SELECTED plan's `features`: `included` shows the rows it names, `excluded` the
@@ -946,6 +950,9 @@ struct PaywallSectionData: Codable {
         case consentTextColor = "consent_text_color"
         case consentLinkColor = "consent_link_color"
         case consentFontSize = "consent_font_size"
+        case consentCheckboxShape = "consent_checkbox_shape"
+        case consentCheckboxSize = "consent_checkbox_size"
+        case consentDimsCta = "consent_dims_cta"
         case planFilter = "plan_filter"
         case layoutType = "layout_type"
         case showSelectedPrice = "show_selected_price"

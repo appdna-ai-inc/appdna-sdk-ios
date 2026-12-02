@@ -120,6 +120,8 @@ struct CTAButton: View {
     /// #2773 — the face height (`PaywallPurchaseElements.ctaHeight`); nil keeps the vertical padding. A minimum when a
     /// second line sits inside the button.
     var faceHeight: CGFloat? = nil
+    /// #2775 — false keeps a disabled button at full strength (`consent_dims_cta: false` while only the consent gates it).
+    var dimsWhenDisabled: Bool = true
     /// #2597 — `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
     var shape: String = "rounded"
     private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
@@ -248,7 +250,7 @@ struct CTAButton: View {
         .disabled(isPurchasing || !canPurchase)
         // And it has to LOOK unavailable, not merely behave so. Android's 0.5, because a
         // control that refuses a tap while looking normal is the harder defect to report.
-        .opacity(canPurchase ? 1 : 0.5)
+        .opacity(canPurchase || !dimsWhenDisabled ? 1 : 0.5)
         // The rest of the button's authored container. Its background is already resolved
         // into `buttonBgColor` and painted above, so only the other halves are applied here.
         .applyElementStyle(buttonContainer?.withoutBackground)
