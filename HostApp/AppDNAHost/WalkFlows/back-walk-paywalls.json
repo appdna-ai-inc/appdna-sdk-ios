@@ -1,0 +1,63 @@
+{
+ "paywalls": {
+  "back_walk_pw": {
+   "id": "back_walk_pw",
+   "name": "Back walk paywall",
+   "placement": "back_walk_pw",
+   "version": 2,
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "A synthetic paywall",
+       "subtitle": "Back steps back; the cross closes."
+      }
+     },
+     {
+      "id": "plans",
+      "type": "plans",
+      "zone": "bottom",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "product_id": "premium_monthly",
+         "label": "Alpha",
+         "price_display": "$1.11",
+         "is_default": true,
+         "cta_text": "Start Alpha"
+        }
+       ]
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "config": {}
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "bg_color": "#6D28D9"
+   },
+   "dismiss": {
+    "type": "x_button",
+    "allowed": true,
+    "position": "top_right",
+    "back": {
+     "enabled": true,
+     "style": "chevron",
+     "position": "top_left"
+    }
+   }
+  }
+ }
+}

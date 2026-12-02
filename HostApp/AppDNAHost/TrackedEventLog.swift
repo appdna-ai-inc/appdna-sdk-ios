@@ -100,6 +100,17 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         }
     }
 
+    /// The paywall's Back button and the dismissal after it, mirrored so a walk can read the host's
+    /// side of a Back tap (the order matters: Back first, then the dismissal).
+    func onPaywallBack(paywallId: String) {
+        record("paywall_back_delegate")
+        note("paywall back: " + paywallId)
+    }
+
+    func onPaywallDismissed(paywallId: String) {
+        note("paywall dismissed: " + paywallId)
+    }
+
     /// A deep link the SDK delivered (`AppDNA.deepLinks.handleURL`), mirrored so a walk can read it.
     func onDeepLinkReceived(url: URL, params: [String: String]) {
         record("deeplink:" + url.absoluteString)
