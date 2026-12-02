@@ -94,4 +94,29 @@ final class Flows10V12CardsRenderTests: XCTestCase {
         XCTAssertEqual(next.minX - first.maxX, 10, accuracy: 2, "the next page starts 10pt after it")
         XCTAssertEqual(next.width, 40, accuracy: 2, "…and 40pt of it shows")
     }
+
+    // MARK: #2740 timeline cards
+
+    private func timeline(_ fc: [String: Any]) -> [String: Any] {
+        ["id": "tl", "type": "timeline", "completed_color": "#00FFFF", "line_color": "#000000", "field_config": fc,
+         "timeline_items": [
+            ["id": "a", "title": "First", "status": "completed"],
+            ["id": "b", "title": "Second", "status": "current", "icon": "★"],
+            ["id": "c", "title": "Third", "status": "upcoming"],
+         ]]
+    }
+
+    func testATimelineWithItemCardsDrawsCardsJoinedByAConnector() throws {
+        let before = try pixels(render([timeline([:])]))
+        XCTAssertNil(box(before, magenta), "control: no card is drawn")
+
+        let after = try pixels(render([timeline(["item_card_color": "#FF00FF", "current_card_border_color": "#000000", "line_width": 6])]))
+        let cards = try XCTUnwrap(box(after, magenta), "the cards are drawn")
+        // The only cyan below the first card is the connector under its completed disc (the disc itself sits on the card).
+        let below = try XCTUnwrap(box(after) { r, g, b in r < 50 && g > 200 && b > 200 }, "a completed-colour connector")
+        XCTAssertGreaterThan(cards.height, 150, "three cards and two gaps")
+        XCTAssertEqual(below.minX, cards.minX + 14, accuracy: 2, "the disc column starts 14pt into the card")
+        // The disc (28) + the card's bottom padding (14) + the 20pt gap the connector fills: a disc alone would be 28.
+        XCTAssertEqual(below.height, 62, accuracy: 4, "the connector runs from the completed disc through the gap")
+    }
 }

@@ -2753,7 +2753,86 @@ struct ContentBlockRendererView: View {
 
     // MARK: - Timeline
 
+    @ViewBuilder
     private func timelineBlock(_ block: ContentBlock) -> some View {
+        let look = TimelineLook.resolve(block.field_config?.mapValues { $0.value })
+        if look.cards {
+            timelineCardsBlock(block, look: look)
+        } else {
+            timelineDotsBlock(block, lineWidth: CGFloat(look.lineWidth))
+        }
+    }
+
+    /// #2740 — every item on its own card (`TimelineLook`); the connector runs between the cards under the discs, in
+    /// the completed colour below a completed item; a not-completed item's `icon` sits in its disc.
+    private func timelineCardsBlock(_ block: ContentBlock, look: TimelineLook.Resolved) -> some View {
+        let itemList = block.timeline_items ?? []
+        let isCompact = block.compact ?? false
+        let showConnector = block.show_line ?? true
+        let completedCol = Color(hex: block.completed_color ?? "#22C55E")
+        let currentCol = Color(hex: block.current_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+        let upcomingCol = Color(hex: block.upcoming_color ?? "#D1D5DB")
+        let lineCol = Color(hex: block.line_color ?? "#E5E7EB")
+        let lw = CGFloat(look.lineWidth)
+        let radius = CGFloat(look.cardRadius)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(itemList.enumerated()), id: \.offset) { index, item in
+                let outline = item.status == "current" ? look.currentBorderColor : nil
+                HStack(alignment: .center, spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(timelineStatusColor(item.status ?? "upcoming", completed: completedCol, current: currentCol, upcoming: upcomingCol))
+                            .frame(width: 28, height: 28)
+                        if item.status == "completed" {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(.white)
+                        } else if let icon = item.icon, !icon.isEmpty {
+                            Text(icon).font(.system(size: 14))
+                        } else if item.status == "current" {
+                            Circle().fill(Color.white).frame(width: 10, height: 10)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.title ?? "")
+                            .font(.subheadline.weight(.semibold))
+                            .applyTextStyle(block.title_style)
+                            .foregroundColor(item.status == "upcoming" ? .secondary : .primary)
+                        if let subtitle = item.subtitle, !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(.caption)
+                                .applyTextStyle(block.subtitle_style)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: radius).fill(Color(hex: look.cardColor ?? "#FFFFFF")))
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius)
+                        .stroke(outline.map { Color(hex: $0) } ?? Color.clear, lineWidth: outline == nil ? 0 : 2)
+                )
+                .accessibilityIdentifier("onboarding.timeline.card.\(index)")
+
+                if index < itemList.count - 1 {
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
+                        if showConnector {
+                            Rectangle()
+                                .fill(item.status == "completed" ? completedCol : lineCol)
+                                .frame(width: lw)
+                                .offset(x: 28 - lw / 2)
+                        }
+                    }
+                    .frame(height: isCompact ? 12 : 20)
+                }
+            }
+        }
+    }
+
+    private func timelineDotsBlock(_ block: ContentBlock, lineWidth: CGFloat) -> some View {
         let itemList = block.timeline_items ?? []
         let isCompact = block.compact ?? false
         let showConnector = block.show_line ?? true
@@ -2785,7 +2864,7 @@ struct ContentBlockRendererView: View {
                         if showConnector && index < itemList.count - 1 {
                             Rectangle()
                                 .fill(Color(hex: block.line_color ?? "#E5E7EB"))
-                                .frame(width: 2)
+                                .frame(width: lineWidth)
                                 .frame(minHeight: isCompact ? 20 : 32)
                         }
                     }

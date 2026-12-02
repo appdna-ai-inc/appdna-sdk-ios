@@ -2114,6 +2114,10 @@ extension SharedFixtureTests {
             case "carousel":
                 let r = CarouselLook.resolve(cfg)
                 return ["peek": r.peek, "spacing": r.spacing, "indicators": r.indicators] as [String: Any]
+            case "timeline":
+                let r = TimelineLook.resolve(cfg)
+                return ["cards": r.cards, "card_color": r.cardColor ?? "", "card_radius": r.cardRadius,
+                        "current_border": r.currentBorderColor ?? "", "line_width": r.lineWidth] as [String: Any]
             case "social_provider_icon":
                 let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
                 return ["glyphs": glyphs] as [String: Any]

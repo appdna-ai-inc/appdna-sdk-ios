@@ -643,3 +643,28 @@ enum CarouselLook {
         max(width - CGFloat(r.peek + r.spacing), 1)
     }
 }
+
+/// #2740 — a `timeline` block as a list of cards joined by a connector. `field_config.item_card_color` draws every item
+/// on a card of that colour (`item_card_radius`, default 8, 0–40), the current item's card outlined 2pt in
+/// `current_card_border_color`, a not-completed item's `icon` in its disc, and the connector between two cards in the
+/// completed colour below a completed item. `field_config.line_width` (1–12, default 2) is the connector's thickness on
+/// either layout. Unset keeps today's dots-and-line timeline. Android `TimelineLook`, console `resolveTimelineLook`;
+/// shared fixture `dto_parsing/block_look_timeline`.
+enum TimelineLook {
+    struct Resolved: Equatable {
+        let cardColor: String?
+        let cardRadius: Double
+        let currentBorderColor: String?
+        let lineWidth: Double
+        var cards: Bool { cardColor != nil }
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        Resolved(
+            cardColor: BlockLooks.string(fc?["item_card_color"]),
+            cardRadius: BlockLooks.number(fc?["item_card_radius"]).map { BlockLooks.clamp($0, 0, 40) } ?? 8,
+            currentBorderColor: BlockLooks.string(fc?["current_card_border_color"]),
+            lineWidth: BlockLooks.number(fc?["line_width"]).map { BlockLooks.clamp($0, 1, 12) } ?? 2
+        )
+    }
+}
