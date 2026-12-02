@@ -19,11 +19,13 @@ final class DateWheelLoopRenderTests: XCTestCase {
         let labels = DateWheelTestHost.all(UILabel.self, in: wheel)
         guard let rowHeight = labels.first?.bounds.height, rowHeight > 0 else { return [] }
         let bandTop = window.bounds.midY - rowHeight / 2
-        return labels
-            .map { ($0.convert($0.bounds, to: window), $0.text ?? "") }
-            .filter { frame, _ in frame.maxY > 0 && frame.maxY <= bandTop + 1 }
-            .sorted { $0.0.minY < $1.0.minY }
-            .map { $0.1 }
+        var rows: [(frame: CGRect, text: String)] = []
+        for label in labels {
+            let frame: CGRect = label.convert(label.bounds, to: window)
+            if frame.maxY > 0 && frame.maxY <= bandTop + 1 { rows.append((frame: frame, text: label.text ?? "")) }
+        }
+        rows.sort { (a: (frame: CGRect, text: String), b: (frame: CGRect, text: String)) -> Bool in a.frame.minY < b.frame.minY }
+        return rows.map { $0.text }
     }
 
     private func wheel(_ name: String, _ view: UIView) throws -> WheelScrollView {
