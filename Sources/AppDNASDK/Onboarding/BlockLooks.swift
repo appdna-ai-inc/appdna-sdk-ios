@@ -724,6 +724,9 @@ enum BlockTransform {
             offsetX: BlockLooks.number(fc?["stack_offset_x"]).map { BlockLooks.clamp($0, -200, 200) } ?? 0,
             offsetY: BlockLooks.number(fc?["stack_offset_y"]).map { BlockLooks.clamp($0, -200, 200) } ?? 0
         )
+    }
+}
+
 /// #2737 — a date wheel's columns. `field_config.wheel_column_order` `dmy` / `mdy` / `ymd` fixes the order of the day,
 /// month and year columns; unset (or anything else) keeps the locale's order (`DateWheelModel.dateColumns`).
 /// `field_config.wheel_month_format: "full"` names the months in full; unset keeps the short names. Android
