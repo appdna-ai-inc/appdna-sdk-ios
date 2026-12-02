@@ -720,6 +720,7 @@ enum BlockKeyTypes {
         ],
         "button": [
             "cta_dependencies": "any",
+            "cta_disabled_text_color": "string",
             "cta_unmet_display": "string",
         ],
         "input_select": [

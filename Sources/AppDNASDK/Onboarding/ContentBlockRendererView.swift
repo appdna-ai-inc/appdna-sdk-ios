@@ -1329,6 +1329,9 @@ struct ContentBlockRendererView: View {
             return fillHex == disabledHex && disabledHex != enabledHex
         }()
         let chunkyEdge = ChunkyEdge.button(block.field_config?.mapValues { $0.value }, fillHex: fillHex, disabled: drawsDisabled)
+        // Drawn inactive, the label and its icon take `cta_disabled_text_color` (`CtaDisabledInk`); unset keeps the label's colour.
+        let disabledInk: String? = drawsDisabled && !hidesUnmet ? CtaDisabledInk.resolve(block.field_config?.mapValues { $0.value }) : nil
+        let inkHex = disabledInk ?? labelHex
 
         return Button {
             // Inactive until its dependencies hold: the tap is not an action.
@@ -1383,7 +1386,7 @@ struct ContentBlockRendererView: View {
                 // A library icon (`button_icon`), before the label unless authored `trailing`. Tinted
                 // with the label colour when it sets none. Absent: nothing drawn, the old layout.
                 if let icon = buttonIcon, !icon.trailing {
-                    IconView(ref: ButtonIconLook.reference(icon, labelHex: labelHex), size: CGFloat(icon.size))
+                    IconView(ref: CtaDisabledInk.icon(icon, labelHex: labelHex, disabledInk: disabledInk), size: CGFloat(icon.size))
                 }
                 // Gap 6: icon_emoji
                 if let emoji = block.icon_emoji, !emoji.isEmpty {
@@ -1426,7 +1429,7 @@ struct ContentBlockRendererView: View {
                 // in `.primary`, whatever `text_color` or variant said (see `TextStyleConfig.color`).
                 // Without a style the Text bakes nothing, and the concrete `labelColor` reaches it.
                 // Never `.foregroundColor(nil)`: it RESETS rather than inherits.
-                let labelStyle: TextStyleConfig? = block.style.map { var s = $0; s.color = labelHex; return s }
+                let labelStyle: TextStyleConfig? = block.style.map { var s = $0; s.color = inkHex; return s }
                 // 🔴 The label's font is set ON the Text. `applyTextStyle` and `applyButtonFontSize` set it as an
                 // environment font around it, which a font already on the Text beats — so an authored size 21 / weight
                 // 400 drew as the default semibold body. Same resolution as Android: the button's own `font_size`, else
@@ -1435,9 +1438,9 @@ struct ContentBlockRendererView: View {
                 Text(labelText)
                     .font(ButtonLabelFont.font(style: block.style, fontSize: block.font_size))
                     .applyTextStyle(labelStyle)
-                    .foregroundColor(labelColor)
+                    .foregroundColor(disabledInk.map { Color(hex: $0) } ?? labelColor)
                 if let icon = buttonIcon, icon.trailing {
-                    IconView(ref: ButtonIconLook.reference(icon, labelHex: labelHex), size: CGFloat(icon.size))
+                    IconView(ref: CtaDisabledInk.icon(icon, labelHex: labelHex, disabledInk: disabledInk), size: CGFloat(icon.size))
                 }
             }
             .foregroundColor(fgColor)

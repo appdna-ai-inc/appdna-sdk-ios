@@ -368,6 +368,22 @@ enum ButtonAnswer {
 /// `disabled` (default, anything else too): drawn inactive, as before. `hidden`: not drawn at all (its space is kept, so
 /// nothing moves when it appears) and not read by VoiceOver, until the dependencies hold. Mirrors Android
 /// `CtaUnmetDisplay` and the console's `resolveCtaUnmetDisplay`.
+/// A `button` drawn inactive (its `cta_dependencies` unmet, or a consent CTA in its `cta_disabled_bg_color`):
+/// `field_config.cta_disabled_text_color` is the ink of its label and its button icon until it turns active. Trimmed,
+/// non-blank; anything else keeps the label's own colour. Mirrors Android `CtaDisabledInk` and the console's
+/// `resolveCtaDisabledText`.
+enum CtaDisabledInk {
+    static func resolve(_ fc: [String: Any]?) -> String? {
+        guard let v = (fc?["cta_disabled_text_color"] as? String)?.trimmingCharacters(in: .whitespaces), !v.isEmpty else { return nil }
+        return v
+    }
+    /// The button icon drawn inactive takes the disabled ink over its own colour; otherwise `ButtonIconLook.reference`.
+    static func icon(_ r: ButtonIconLook.Resolved, labelHex: String, disabledInk: String?) -> IconReference {
+        guard let ink = disabledInk else { return ButtonIconLook.reference(r, labelHex: labelHex) }
+        return IconReference(library: r.library, name: r.name, color: ink, size: r.size)
+    }
+}
+
 enum CtaUnmetDisplay {
     static func resolve(_ fc: [String: Any]?) -> String {
         (fc?["cta_unmet_display"] as? String) == "hidden" ? "hidden" : "disabled"

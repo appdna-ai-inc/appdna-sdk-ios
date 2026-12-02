@@ -205,6 +205,24 @@ final class Flows10V9nRenderTests: XCTestCase {
         XCTAssertNotNil(box(picked, magenta), "picked: the button is drawn, active")
     }
 
+    // MARK: cta_disabled_text_color — the inactive label's ink
+
+    /// A grey disabled fill and a white label; the disabled ink is magenta, so it is the only magenta on screen.
+    private func greyGated(_ extra: [String: Any]) -> [[String: Any]] {
+        var raw = gated(["cta_disabled_bg_color": "#808080"].merging(extra) { $1 })
+        raw[1]["bg_color"] = "#202020"
+        return raw
+    }
+
+    func testAnInactiveButtonDrawsItsLabelInTheDisabledInkUntilThePick() throws {
+        XCTAssertNil(box(try pixels(render(greyGated([:]))), magenta), "control: unset, the label keeps its own (white) colour")
+        let inked = try XCTUnwrap(box(try pixels(render(greyGated(["cta_disabled_text_color": "#FF00FF"]))), magenta),
+                                  "inactive: the label is drawn in the disabled ink")
+        NSLog("[cta-disabled-ink] label box=\(inked)")
+        XCTAssertNil(box(try pixels(render(greyGated(["cta_disabled_text_color": "#FF00FF"]), values: ["kit": "a"])), magenta),
+                     "picked: active again, the label is back in its own colour")
+    }
+
     // MARK: social_login — provider_layout icon_row
 
     private func socialRow(_ fc: [String: Any]) -> [String: Any] {

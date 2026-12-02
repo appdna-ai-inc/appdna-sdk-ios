@@ -19,6 +19,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `minimal` testimonial takes `author_bg_color`: the author's name on a capsule of that colour, without the dash.
 - A `social_login` block can draw its providers as round icon-only buttons in one row (`field_config.provider_layout: "icon_row"`, `icon_button_size`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A button with `cta_dependencies` can stay hidden until they hold (`field_config.cta_unmet_display: "hidden"`) instead of showing inactive. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A button drawn inactive can draw its label and icon in their own colour (`field_config.cta_disabled_text_color`), e.g. grey on a grey disabled fill. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A `social_login` provider takes `show_icon`: `true` draws an envelope on the email button, `false` hides a provider's glyph. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - An `orbiting_icons` loader can hold still (`field_config.orbit_duration_ms: 0`) and draw a thin progress line above the orbit (`show_progress_line`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A text input or location input can centre or right-align its placeholder and text (`field_config.input_text_align`). A location input now takes its `field_style.font_size` and `placeholder_color`. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).

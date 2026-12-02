@@ -2093,6 +2093,8 @@ extension SharedFixtureTests {
                 return ["icon_row": r.iconRow, "size": r.size] as [String: Any]
             case "cta_unmet_display":
                 return ["display": CtaUnmetDisplay.resolve(cfg)]
+            case "cta_disabled_text":
+                return ["ink": CtaDisabledInk.resolve(cfg) ?? ""]
             case "social_provider_icon":
                 let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
                 return ["glyphs": glyphs] as [String: Any]
