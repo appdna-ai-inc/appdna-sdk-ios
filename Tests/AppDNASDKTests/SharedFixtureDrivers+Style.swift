@@ -41,6 +41,8 @@ extension SharedFixtureTests {
         case "bottom_zone_overflows": runBottomZoneOverflows(f, h)
         case "bottom_zone_degrade": runBottomZoneDegrade(f, h)
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
+        case "split_plan_price": runSplitPlanPrice(f, h)
+        case "resolve_plan_offer_colours": runPlanOfferColours(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
         case "resolve_list_marker_ink": runListMarkerInk(f, h)
         case "resolve_element_container": runElementContainer(f, h)
@@ -1617,6 +1619,35 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in
             let t = PaywallTextDefaults.testimonialCard(on: c.objectValue?["value"]?.stringValue)
             return ["fill": t.fill, "fill_alpha": t.fillAlpha, "border": t.border, "border_alpha": t.borderAlpha] as [String: Any]
+        }
+    }
+
+    // MARK: split_plan_price / resolve_plan_offer_colours
+
+    /// How a plan row splits its price, through the REAL `PlanPriceLines.split`.
+    private func runSplitPlanPrice(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] split_plan_price needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let l = PlanPriceLines.split(c.objectValue?["value"]?.stringValue)
+            return ["primary": l.primary, "secondary": l.secondary.map { $0 as Any } ?? NSNull()] as [String: Any]
+        }
+    }
+
+    /// The trial / savings line colours, through the REAL `PlanOfferColours.resolve`.
+    private func runPlanOfferColours(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_plan_offer_colours needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue
+            let r = PlanOfferColours.resolve(trialTextColor: o?["trial_text_color"]?.stringValue,
+                                             savingsTextColor: o?["savings_text_color"]?.stringValue,
+                                             accent: o?["accent"]?.stringValue ?? "")
+            return ["trial": r.trial, "savings": r.savings] as [String: Any]
         }
     }
 

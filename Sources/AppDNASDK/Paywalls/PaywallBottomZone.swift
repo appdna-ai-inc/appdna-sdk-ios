@@ -90,5 +90,10 @@ enum PaywallScrollCue {
     static let threshold: Double = 8
     /// The chevron's ink: the page's readable colour at this alpha.
     static let inkAlpha: Double = 0.6
+    /// The cue's band above the pinned group: a fade into the page colour, then a SOLID strip the chevron sits in, so
+    /// the chevron is drawn on the page colour and never on the glyphs of a body line the pinned group cuts.
+    static let fadeHeight: Double = 20
+    static let solidHeight: Double = 14
+    static var bandHeight: Double { fadeHeight + solidHeight }
     static func visible(remainingBelow: Double) -> Bool { remainingBelow > threshold }
 }

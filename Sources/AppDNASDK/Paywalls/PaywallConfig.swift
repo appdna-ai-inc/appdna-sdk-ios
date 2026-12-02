@@ -590,6 +590,9 @@ struct PaywallSectionData: Codable {
     let selectedBorderColor: String?
     let selectedBgColor: String?
     let selectedTextColor: String?      // Text color applied to all plan text elements when selected
+    /// The trial line's and the savings line's colours on every plan style that draws them (`PlanOfferColours`).
+    let trialTextColor: String?
+    let savingsTextColor: String?
     let unselectedBorderColor: String?  // Border color for non-selected cards (defaults to a subtle gray)
     let unselectedBgColor: String?      // Background color for non-selected cards (supports "transparent")
     let selectedScale: CGFloat?
@@ -757,6 +760,8 @@ struct PaywallSectionData: Codable {
         case selectedBorderColor = "selected_border_color"
         case selectedBgColor = "selected_bg_color"
         case selectedTextColor = "selected_text_color"
+        case trialTextColor = "trial_text_color"
+        case savingsTextColor = "savings_text_color"
         case unselectedBorderColor = "unselected_border_color"
         case unselectedBgColor = "unselected_bg_color"
         case selectedScale = "selected_scale"
