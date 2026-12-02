@@ -273,6 +273,21 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
     func testControlADisabledButtonIsFaded() throws {
         XCTAssertNil(pixels(try gatedButton(dims: true)).rows(black, minRun: 200), "no solid black face: faded to 50%")
     }
+
+    // MARK: - #2776 pinned fade (resolver; the renderer draws it over the scroll body, walked on device by the lane)
+
+    func testPinnedFadeResolvesColourAndClampedHeightAndAPanelWins() throws {
+        let d = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "pinned_fade_color": " #1E1B22 ", "pinned_fade_height": 500 }"#))
+        let f = try XCTUnwrap(PaywallPurchaseElements.pinnedFade(d))
+        XCTAssertEqual(f.hex, "#1E1B22")
+        XCTAssertEqual(f.height, 200)
+        let p = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "pinned_fade_color": "#1E1B22", "pinned_panel_color": "#FFFFFF" }"#))
+        XCTAssertNil(PaywallPurchaseElements.pinnedFade(p), "the panel wins")
+    }
+
+    func testControlUnsetHasNoFade() throws {
+        XCTAssertNil(PaywallPurchaseElements.pinnedFade(try XCTUnwrap(PaywallSectionData.decodeForTest("{}"))))
+    }
 }
 
 

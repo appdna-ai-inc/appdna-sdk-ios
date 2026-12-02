@@ -698,7 +698,7 @@ struct PaywallRenderer: View {
                 .overlay(alignment: .top) {
                     if showsScrollCue {
                         ZStack(alignment: .bottom) {
-                            if pinnedZoneBackdrop != .clear && pinnedPanel == nil {
+                            if pinnedZoneBackdrop != .clear && pinnedPanel == nil && pinnedFadeLook == nil {
                                 // Fade, then solid page colour under the chevron (`PaywallScrollCue.solidHeight`): the
                                 // chevron drew straight onto a half-faded body line ("you'll") cut by the pinned group.
                                 LinearGradient(stops: [
@@ -721,6 +721,16 @@ struct PaywallRenderer: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: showsScrollCue)
+                // #2776 — an authored fade above the group, over the body's last rows (clear → the fade colour).
+                .overlay(alignment: .top) {
+                    if let fade = pinnedFadeLook {
+                        LinearGradient(colors: [Color(hex: fade.hex).opacity(0), Color(hex: fade.hex)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: fade.height)
+                            .offset(y: -fade.height)
+                            .allowsHitTesting(false)
+                            .accessibilityIdentifier("paywall.pinned.fade")
+                    }
+                }
                 // The page's colour behind the pinned group, edge to edge and under the home indicator. A
                 // `safeAreaInset` floats over the scroll body, so without it the body scrolled UNDER the pinned plans
                 // and showed through them: a generated paywall drew its feature rows through the gap between the plan
@@ -1317,11 +1327,15 @@ struct PaywallRenderer: View {
     /// The authored panel behind the pinned group, if any (`pinned_panel_color` / `pinned_panel_radius`).
     private var pinnedPanel: (hex: String, radius: CGFloat)? { PaywallPurchaseElements.pinnedPanel(ctaSection?.data) }
     private var pinnedPanelTopInset: CGFloat { pinnedPanel == nil ? 0 : PaywallPurchaseElements.pinnedPanelTopInset }
+    /// #2776 — the authored fade into the pinned group, if any.
+    private var pinnedFadeLook: (hex: String, height: CGFloat)? { PaywallPurchaseElements.pinnedFade(ctaSection?.data) }
 
     @ViewBuilder
     private var pinnedZoneBackground: some View {
         if let panel = pinnedPanel {
             TopRoundedRectangle(radius: panel.radius).fill(Color(hex: panel.hex)).ignoresSafeArea(edges: .bottom)
+        } else if let fade = pinnedFadeLook {
+            Color(hex: fade.hex).ignoresSafeArea(edges: .bottom)
         } else {
             pinnedZoneBackdrop.ignoresSafeArea(edges: .bottom)
         }

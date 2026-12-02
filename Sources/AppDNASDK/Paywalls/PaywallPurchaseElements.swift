@@ -13,6 +13,14 @@ enum PaywallPurchaseElements {
         guard let hex = data?.pinnedPanelColor?.trimmingCharacters(in: .whitespaces), !hex.isEmpty else { return nil }
         return (hex, max(0, data?.pinnedPanelRadius ?? 24))
     }
+    /// #2776 — a fade into the pinned group: `pinned_fade_color` (trimmed, non-blank) paints the group on that colour
+    /// and a fade from clear to it over `pinned_fade_height` (16-200, default 64) is drawn ABOVE the group, over the
+    /// body's last rows. An authored panel wins (nil). Android `PaywallPurchaseElements.pinnedFade`, console `pinnedFade`.
+    static func pinnedFade(_ data: PaywallSectionData?) -> (hex: String, height: CGFloat)? {
+        guard let hex = data?.pinnedFadeColor?.trimmingCharacters(in: .whitespaces), !hex.isEmpty,
+              pinnedPanel(data) == nil else { return nil }
+        return (hex, min(max(data?.pinnedFadeHeight ?? 64, 16), 200))
+    }
     /// The space between the panel's top edge and the first pinned row.
     static let pinnedPanelTopInset: CGFloat = 20
 

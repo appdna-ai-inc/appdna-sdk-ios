@@ -784,6 +784,7 @@ extension SharedFixtureTests {
             if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true)) }
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
             if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
+            if type == "pinned_fade" { return E.pinnedFade(d).map { "\($0.hex)|\(n($0.height))" } ?? "" }
             if type == "consent_look" { return "\(E.consentCheckboxShape(d))|\(n(E.consentCheckboxSize(d)))|\(E.consentDimsCta(d))" }
             if type == "dismiss_look" {
                 return "\(E.dismissGlyphBackground(config.dismiss?.glyphBackground))|\(E.dismissGlyph(config.dismiss?.glyph))"
