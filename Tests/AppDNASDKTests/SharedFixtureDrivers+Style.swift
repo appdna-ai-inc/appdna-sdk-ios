@@ -769,6 +769,10 @@ extension SharedFixtureTests {
             if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true)) }
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
             if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
+            if type == "cta_chunky_edge" {
+                guard let e = E.ctaChunkyEdge(d, fillHex: (o["fill"]?.foundation as? String) ?? "", disabled: (o["disabled"]?.foundation as? Bool) ?? false) else { return "" }
+                return "\(n(CGFloat(e.width)))|\(e.color ?? "")"
+            }
             if type == "text_link_ink" {
                 let k = E.textLinkDismissInk(dismissColor: o["dismiss_color"]?.foundation as? String, cta: d)
                 return "\(k.kind)|\(k.hex ?? "")"

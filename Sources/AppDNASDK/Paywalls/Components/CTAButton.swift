@@ -114,6 +114,9 @@ struct CTAButton: View {
     /// #2729 — `below` draws `subtitle` under the button, outside it; anything else keeps it inside.
     var subtitlePosition: String = "inside"
     private var subtitleBelow: Bool { subtitlePosition == "below" }
+    /// #2733 — the chunky bottom edge's two authored keys (`border_bottom_width`, `border_bottom_color`); nil = flat.
+    var bottomEdgeWidth: Double? = nil
+    var bottomEdgeColor: String? = nil
 
     private var buttonElement: SectionElementConfig? {
         sectionStyle?.elements?["button"]
@@ -137,6 +140,15 @@ struct CTAButton: View {
     }
     private var buttonCornerRadius: CGFloat {
         CGFloat(cta?.resolvedCornerRadius ?? 12.0)
+    }
+    /// The fill's hex, as `buttonBgColor` resolves it: what an unauthored edge colour is darkened from.
+    private var buttonBgHex: String {
+        buttonContainer?.background?.color ?? cta?.resolvedBgColor ?? (AppDNA.brandAccentHex ?? "#6366F1")
+    }
+    /// The resolved edge: flat, in the fill, while the button cannot be tapped.
+    private var chunkyEdge: ChunkyEdge.Resolved? {
+        ChunkyEdge.button(PaywallPurchaseElements.chunkyEdgeConfig(width: bottomEdgeWidth, color: bottomEdgeColor),
+                          fillHex: buttonBgHex, disabled: isPurchasing || !canPurchase)
     }
 
     private var restoreTextStyle: TextStyleConfig? {
@@ -222,6 +234,8 @@ struct CTAButton: View {
                     }
                 }
             )
+            // #2733 — the face sits on a copy of its own shape, `width` lower, and the row grows by it.
+            .chunkyBottomEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? buttonBgHex), cornerRadius: buttonCornerRadius)
         }
         .disabled(isPurchasing || !canPurchase)
         // And it has to LOOK unavailable, not merely behave so. Android's 0.5, because a

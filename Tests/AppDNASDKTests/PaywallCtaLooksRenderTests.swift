@@ -9,6 +9,7 @@ import UIKit
  (`PaywallCtaLooksRenderTest`); the decodes are pinned by the shared fixture `paywall_purchase_elements`.
 
    - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
+   - #2733 `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
 
  Every check carries its control, rendered by the same harness, so a harness that cannot see the colour fails the
  control instead of passing the check. Synthetic content only.
@@ -88,4 +89,37 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         }
         XCTAssertTrue(line.0 > button.0 && line.1 < button.1, "the line sits within the button (button \(button), line \(line))")
     }
+
+    // MARK: - #2733 chunky bottom edge
+
+    private func edgeButton(width: Double?, canPurchase: Bool = true) throws -> some View {
+        CTAButton(cta: try cta(#"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 14 } }"#),
+                  isPurchasing: false, canPurchase: canPurchase, onTap: {},
+                  bottomEdgeWidth: width, bottomEdgeColor: "#FF00FF")
+    }
+
+    func testAChunkyEdgeIsDrawnUnderTheFaceItsWidthDeep() throws {
+        let px = pixels(try edgeButton(width: 6))
+        guard let face = px.rows(black, minRun: 200), let edge = px.rows(magenta, minRun: 200) else {
+            return XCTFail("the harness saw no face or no edge")
+        }
+        let scale = Double(px.h) / 852
+        XCTAssertGreaterThan(edge.1, face.1, "the edge reaches below the face (face \(face), edge \(edge))")
+        // Only the part not under the face shows: about `width` points of rows (rounded corners add a little).
+        let rows = Double(edge.1 - face.1)
+        XCTAssertEqual(rows / scale, 6, accuracy: 2.5, "the edge shows ~6pt below the face (\(rows) px at \(scale)x)")
+    }
+
+    func testControlNoWidthDrawsNoEdge() throws {
+        let px = pixels(try edgeButton(width: nil))
+        XCTAssertNotNil(px.rows(black, minRun: 200), "the harness sees the face")
+        XCTAssertLessThan(px.count(magenta), 20, "no edge without a width")
+    }
+
+    func testADisabledButtonsEdgeGoesFlatInTheFill() throws {
+        // canPurchase false dims the whole button to 50%, so look for the authored edge colour at any strength: none.
+        let px = pixels(try edgeButton(width: 6, canPurchase: false))
+        XCTAssertLessThan(px.count((0xFF, 0x80, 0xFF)) + px.count(magenta), 20, "a disabled edge is not drawn in the edge colour")
+    }
 }
+

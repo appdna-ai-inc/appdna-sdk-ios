@@ -51,6 +51,20 @@ enum PaywallPurchaseElements {
     /// The space between the button and a `below` second line.
     static let ctaSubtitleBelowGap: CGFloat = 8
 
+    /// #2733 — the `cta` section button's chunky "3D" bottom edge, by the onboarding button's own rule
+    /// (`ChunkyEdge.button`): `border_bottom_width` (> 0, clamped to 16) in `border_bottom_color`, else the fill darkened
+    /// 20%; disabled = flat, in the fill colour. Nil = the flat button. Android / console the same.
+    static func ctaChunkyEdge(_ d: PaywallSectionData?, fillHex: String, disabled: Bool) -> ChunkyEdge.Resolved? {
+        ChunkyEdge.button(chunkyEdgeConfig(width: d?.borderBottomWidth, color: d?.borderBottomColor), fillHex: fillHex, disabled: disabled)
+    }
+    /// The two keys as the field-config map `ChunkyEdge` reads.
+    static func chunkyEdgeConfig(width: Double?, color: String?) -> [String: Any] {
+        var fc: [String: Any] = [:]
+        if let width { fc["border_bottom_width"] = width }
+        if let color { fc["border_bottom_color"] = color }
+        return fc
+    }
+
     static func consentFontSize(_ d: PaywallSectionData?) -> CGFloat {
         min(max(d?.consentFontSize ?? defaultConsentFontSize, 9), 20)
     }

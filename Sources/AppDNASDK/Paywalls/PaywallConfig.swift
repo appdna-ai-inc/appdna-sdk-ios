@@ -655,6 +655,9 @@ struct PaywallSectionData: Codable {
     let ctaSubtitleFontSize: CGFloat?
     /// #2729 — `inside` (unset) or `below` the button (`PaywallPurchaseElements.ctaSubtitlePosition`).
     let ctaSubtitlePosition: String?
+    /// #2733 — the CTA's chunky bottom edge, the onboarding button's keys (`PaywallPurchaseElements.ctaChunkyEdge`).
+    let borderBottomWidth: Double?
+    let borderBottomColor: String?
     /// Timeline: `icon_disc` draws each item as an icon in a filled disc joined by a solid (or gradient) connector,
     /// with the title and subtitle beside it. Absent / anything else draws today's small dots.
     let markerStyle: String?
@@ -927,6 +930,8 @@ struct PaywallSectionData: Codable {
         case ctaSubtitleColor = "cta_subtitle_color"
         case ctaSubtitleFontSize = "cta_subtitle_font_size"
         case ctaSubtitlePosition = "cta_subtitle_position"
+        case borderBottomWidth = "border_bottom_width"
+        case borderBottomColor = "border_bottom_color"
         case markerStyle = "marker_style"
         case discSize = "disc_size"
         case connectorColor = "connector_color"

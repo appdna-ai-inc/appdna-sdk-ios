@@ -574,7 +574,9 @@ struct PaywallRenderer: View {
                                 subtitle: ctaSubtitleText(ctaSec.data, locKey: "cta.subtitle"),
                                 subtitleColor: ctaSec.data?.ctaSubtitleColor,
                                 subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(ctaSec.data),
-                                subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(ctaSec.data)
+                                subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(ctaSec.data),
+                                bottomEdgeWidth: ctaSec.data?.borderBottomWidth,
+                                bottomEdgeColor: ctaSec.data?.borderBottomColor
                             )
                             .ctaAnimation(config.animation?.cta_animation)
                             .applyContainerStyle(ctaSec.style?.container)
@@ -1440,7 +1442,9 @@ struct PaywallRenderer: View {
                 subtitle: ctaSubtitleText(section.data, locKey: "cta.subtitle"),
                 subtitleColor: section.data?.ctaSubtitleColor,
                 subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
-                subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(section.data)
+                subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(section.data),
+                bottomEdgeWidth: section.data?.borderBottomWidth,
+                bottomEdgeColor: section.data?.borderBottomColor
               )
               .ctaAnimation(config.animation?.cta_animation)
               .applyContainerStyle(section.style?.container)
