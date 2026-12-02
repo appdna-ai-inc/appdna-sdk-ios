@@ -535,12 +535,12 @@ enum RowChildFill {
         return h <= smallMarkMax
     }
 
-    static func resolve(_ row: ContentBlock) -> Bool {
-        if let authored = row.row_child_fill { return authored }
-        if (row.row_direction ?? "horizontal") == "vertical" { return true }
-        let ratios = (row.field_config?["column_ratios"]?.value as? String) ?? row.column_ratios ?? ""
+    static func resolve(_ block: ContentBlock) -> Bool {
+        if let authored = block.row_child_fill { return authored }
+        if (block.row_direction ?? "horizontal") == "vertical" { return true }
+        let ratios = (block.field_config?["column_ratios"]?.value as? String) ?? block.column_ratios ?? ""
         if !ratios.trimmingCharacters(in: .whitespaces).isEmpty { return true }
-        let kids = (row.children?.isEmpty == false ? row.children : nil) ?? row.stack_children ?? []
+        let kids = (block.children?.isEmpty == false ? block.children : nil) ?? block.stack_children ?? []
         guard kids.count >= 2 else { return true }
         let isText: (ContentBlock) -> Bool = { [.text, .heading, .rich_text].contains($0.type) }
         let onlyMarkAndText = kids.allSatisfy { isSmallMark($0) || isText($0) }
