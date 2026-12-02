@@ -141,7 +141,8 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
     func testOnAWhitePinnedPanelTheTextLinkIsInkedDark() throws {
         let h = try panelPaywall(dismissColor: nil)
         defer { h.close() }
-        XCTAssertGreaterThan(pixels(in: h, hex: 0x000000, tol: 90).count, 30, "dark glyphs on the white panel")
+        // The ink is #111827 at 0.7 on white, (88, 93, 104): tol 120, as Android's twin test; the page's white ink is far outside it.
+        XCTAssertGreaterThan(pixels(in: h, hex: 0x000000, tol: 120).count, 30, "dark glyphs on the white panel")
     }
 
     func testAnAuthoredDismissColourInksTheTextLink() throws {

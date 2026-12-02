@@ -16,7 +16,9 @@ final class PaywallScrollCueRenderTests: XCTestCase {
     private let page = "#0B1026"
 
     private func config(rows: Int, scrollCue: String = "") throws -> PaywallConfig {
-        let items = (1...rows).map { "{ \"icon\": \"star\", \"title\": \"Synthetic benefit \($0)\" }" }.joined(separator: ",")
+        // Short titles: a row's text ends left of the centre, so the only light mark in the centred band is the chevron (with
+        // the cue off nothing covers the body there, and a long title crossing the centre read as a chevron).
+        let items = (1...rows).map { "{ \"icon\": \"star\", \"title\": \"Item \($0)\" }" }.joined(separator: ",")
         let json = """
         {
           "id": "scroll_cue_\(rows)", "name": "Scroll cue",
