@@ -13,6 +13,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- The paywall scroll cue's chevron is drawn on a strip of solid page colour below its fade, so it no longer sits on
+  top of the text of a body line the pinned group cuts.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports

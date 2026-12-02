@@ -542,7 +542,13 @@ struct PaywallRenderer: View {
                     if showsScrollCue {
                         ZStack(alignment: .bottom) {
                             if pinnedZoneBackdrop != .clear {
-                                LinearGradient(colors: [pinnedZoneBackdrop.opacity(0), pinnedZoneBackdrop], startPoint: .top, endPoint: .bottom)
+                                // Fade, then solid page colour under the chevron (`PaywallScrollCue.solidHeight`): the
+                                // chevron drew straight onto a half-faded body line ("you'll") cut by the pinned group.
+                                LinearGradient(stops: [
+                                    .init(color: pinnedZoneBackdrop.opacity(0), location: 0),
+                                    .init(color: pinnedZoneBackdrop, location: PaywallScrollCue.fadeHeight / PaywallScrollCue.bandHeight),
+                                    .init(color: pinnedZoneBackdrop, location: 1),
+                                ], startPoint: .top, endPoint: .bottom)
                             }
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 12, weight: .semibold))
@@ -551,8 +557,8 @@ struct PaywallRenderer: View {
                                 .accessibilityIdentifier("paywall-scroll-cue")
                                 .accessibilityHidden(true)
                         }
-                        .frame(height: 20)
-                        .offset(y: -20)
+                        .frame(height: PaywallScrollCue.bandHeight)
+                        .offset(y: -PaywallScrollCue.bandHeight)
                         .allowsHitTesting(false)
                         .transition(.opacity)
                     }
