@@ -213,6 +213,8 @@ final class SharedFixtureTests: XCTestCase {
         var delegateCalls: [(name: String, args: [String: Any])] = []
         var state: [String: Any] = [:]
         var errors: [(type: String, message: String?)] = []
+        /// Objects a driver must keep alive for the case (a fixture purchase controller held weakly by its bridge).
+        var retained: [AnyObject] = []
 
         let identityManager: IdentityManager
         let tracker: EventTracker
@@ -508,7 +510,10 @@ final class SharedFixtureTests: XCTestCase {
             // still need a real store.
             if await runPurchaseUnderProvider(fixture, harness) { break }
             runPurchase(fixture, harness)
-        case "restore_purchases":              runRestorePurchases(fixture, harness)
+        case "restore_purchases":
+            // SPEC-557: a paywall under a provider with a host purchase controller → the REAL restore path.
+            if await runRestoreUnderProvider(fixture, harness) { break }
+            runRestorePurchases(fixture, harness)
         case "show_message":                   runShowMessage(fixture, harness)
         case "tap_link":                       runTapLink(fixture, harness)
         case "pick_measurement":               await runPickMeasurement(fixture, harness)

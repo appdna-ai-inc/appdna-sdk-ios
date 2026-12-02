@@ -531,7 +531,7 @@ final class PaywallManager {
         // Before `configure` has wired billing, or after `shutdown()`: the `unknown` "not configured yet"
         // error, as Android's paywall tap and the direct API.
         let configured = billingConfigured()
-        guard configured, let bridge = billingBridge, billingPolicy.sdkCanPurchase else {
+        guard configured, let bridge = billingBridge, BillingOwnership.canPurchase(policy: billingPolicy, bridge: billingBridge) else {
             let error: Error = configured
                 ? BillingError.providerNotAvailable(billingPolicy.refusalMessage)
                 : AppDNA.BillingModule.notConfiguredError()
@@ -583,10 +583,13 @@ final class PaywallManager {
                 // from), so the server's subscription row is attributed, as on Android.
                 PurchaseAttribution.record(productId: plan.productId ?? "", paywallId: paywallId,
                                            experimentId: self.servedExperiment(paywallId))
-                let result = try await bridge.purchase(
-                    productId: plan.productId ?? "",
-                    appAccountToken: token
-                )
+                // The paywall id reaches a host purchase controller (SPEC-557) through a task-local.
+                let result = try await PurchaseContextLocal.$paywallId.withValue(paywallId) {
+                    try await bridge.purchase(
+                        productId: plan.productId ?? "",
+                        appAccountToken: token
+                    )
+                }
                 // `purchase_completed` (unchanged) and — ONLY when the purchased product auto-renews —
                 // `subscription_started`, the MTPU-metered event iOS never emitted. Both carry the same
                 // envelope; the rule lives in `PurchaseSuccessEvents` so StoreKit2 / RevenueCat / Adapty
@@ -776,7 +779,7 @@ final class PaywallManager {
         contentStamp: [String: Any] = [:]
     ) {
         let configured = billingConfigured()
-        guard configured, let bridge = billingBridge, billingPolicy.sdkCanRestore else {
+        guard configured, let bridge = billingBridge, BillingOwnership.canRestore(policy: billingPolicy, bridge: billingBridge) else {
             // No billing bridge, or a provider that owns restoring — surface the failure
             // so hosts don't see silence, and emit it (event parity: it used to emit nothing).
             // Not configured (before `configure`, or after `shutdown()`): the `unknown` "not configured

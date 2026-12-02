@@ -150,6 +150,20 @@ enum BillingOwnership {
 }
 
 extension BillingOwnership {
+    /// Can the SDK start a purchase right now? The policy's own answer, or — for a provider the SDK does not
+    /// link (`ExternalProviderBridge`) — whether the host has set a purchase controller (SPEC-557). Read at
+    /// tap time, so a controller set after `configure` counts.
+    static func canPurchase(policy: BillingOwnershipPolicy, bridge: BillingBridgeProtocol?) -> Bool {
+        policy.sdkCanPurchase || ((bridge as? ExternalProviderBridge)?.hasController ?? false)
+    }
+
+    /// The restore counterpart of `canPurchase`.
+    static func canRestore(policy: BillingOwnershipPolicy, bridge: BillingBridgeProtocol?) -> Bool {
+        policy.sdkCanRestore || ((bridge as? ExternalProviderBridge)?.hasController ?? false)
+    }
+}
+
+extension BillingOwnership {
     /// The bridge production builds for a requested provider — `configure` and the shared fixtures call
     /// this one function ("runners drive production code").
     static func makeBridge(for provider: BillingProvider, tracker: EventTracker) -> BillingBridgeProtocol? {
@@ -160,7 +174,7 @@ extension BillingOwnership {
             #if APPDNA_LINK_REVENUECAT && canImport(RevenueCat)
             return RevenueCatBridge(eventTracker: tracker)
             #else
-            Log.warning("RevenueCat is not linked into this build — the SDK will not buy or restore; purchases are made by RevenueCat in your app (onPaywallPurchaseFailed errorType providerNotAvailable).")
+            Log.warning("RevenueCat is not linked into this build — paywall purchases and restores go through the purchase controller set with AppDNA.billing.setPurchaseController(_:); without one a plan tap reports onPaywallPurchaseFailed(errorType: providerNotAvailable).")
             return ExternalProviderBridge(provider: .revenueCat)
             #endif
         case .adapty(let adaptyKey):
@@ -168,7 +182,7 @@ extension BillingOwnership {
             return AdaptyBridge(apiKey: adaptyKey, eventTracker: tracker)
             #else
             _ = adaptyKey
-            Log.warning("Adapty is not linked into this build — the SDK will not buy or restore; purchases are made by Adapty in your app (onPaywallPurchaseFailed errorType providerNotAvailable).")
+            Log.warning("Adapty is not linked into this build — paywall purchases and restores go through the purchase controller set with AppDNA.billing.setPurchaseController(_:); without one a plan tap reports onPaywallPurchaseFailed(errorType: providerNotAvailable).")
             return ExternalProviderBridge(provider: .adapty)
             #endif
         case .none:
