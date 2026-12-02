@@ -555,6 +555,7 @@ final class SharedFixtureTests: XCTestCase {
             if await driveMessageFixtures(fixture, harness) { return }
             if await driveConfigIndexFixtures(fixture, harness) { return }
             if await driveContentStampFixtures(fixture, harness) { return }
+            if await drivePaywallBackFixtures(fixture, harness) { return }
             if driveIdentityFixtures(fixture, harness) { return }
             if driveAttributionFixtures(fixture, harness) { return }
             XCTFail("""

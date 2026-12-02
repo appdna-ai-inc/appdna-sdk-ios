@@ -6,9 +6,8 @@ import XCTest
 /// delegate at `AppDNA.paywall.delegate` AND preserves the existing
 /// onboarding routing side-effects.
 ///
-/// `OnboardingPaywallBridge` is `private` to `OnboardingRenderer.swift`,
-/// so we can't construct it directly from a test target. Instead we
-/// assert the **contract** by validating:
+/// The Back tests below construct the bridge directly. The others assert
+/// the **contract** by validating:
 ///
 /// 1. The protocol shape (12 methods) — guards against silent removal
 ///    of any method during refactoring.
@@ -46,6 +45,7 @@ final class OnboardingPaywallBridgeForwardingTests: XCTestCase {
         delegate.onPaywallPurchaseCompleted(paywallId: "p1", productId: "prod_a", transaction: txInfo)
         delegate.onPaywallPurchaseFailed(paywallId: "p1", error: testError)
         delegate.onPaywallDismissed(paywallId: "p1")
+        delegate.onPaywallBack(paywallId: "p1")
         let exp = expectation(description: "promo completion")
         delegate.onPromoCodeSubmit(paywallId: "p1", code: "SUMMER", completion: { valid in
             // Default behavior returns false.
@@ -58,6 +58,36 @@ final class OnboardingPaywallBridgeForwardingTests: XCTestCase {
         delegate.onPaywallRestoreStarted(paywallId: "p1")
         delegate.onPaywallRestoreCompleted(paywallId: "p1", productIds: [])
         delegate.onPaywallRestoreFailed(paywallId: "p1", error: testError)
+    }
+
+    // MARK: - Back is not the close
+
+    /// The paywall's Back button reports `onPaywallBack` before its dismissal. The bridge must then return
+    /// to the step (`onBack`) and NOT take the flow's dismiss route.
+    func testBackThenDismissalReturnsToTheStepNotTheDismissRoute() {
+        var routes: [String] = []
+        let bridge = OnboardingPaywallBridge(
+            onPurchased: { routes.append("purchased") },
+            onFailed: { routes.append("failed") },
+            onDismissedWithoutPurchase: { routes.append("dismiss_route") },
+            onBack: { routes.append("back_to_step") }
+        )
+        bridge.onPaywallBack(paywallId: "p1")
+        bridge.onPaywallDismissed(paywallId: "p1")
+        XCTAssertEqual(routes, ["back_to_step"])
+    }
+
+    /// Control: a close (no Back first) still takes the dismiss route.
+    func testDismissalWithoutBackTakesTheDismissRoute() {
+        var routes: [String] = []
+        let bridge = OnboardingPaywallBridge(
+            onPurchased: { routes.append("purchased") },
+            onFailed: { routes.append("failed") },
+            onDismissedWithoutPurchase: { routes.append("dismiss_route") },
+            onBack: { routes.append("back_to_step") }
+        )
+        bridge.onPaywallDismissed(paywallId: "p1")
+        XCTAssertEqual(routes, ["dismiss_route"])
     }
 
     // MARK: - Fresh-read design

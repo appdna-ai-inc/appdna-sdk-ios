@@ -1602,7 +1602,11 @@ struct OnboardingFlowHost: View {
                 },
                 onDismissedWithoutPurchase: {
                     routeOutcome(onDismissTarget, legacyDismissDefault, "paywall_dismissed")
-                }
+                },
+                // Back returns the user to the step that opened the paywall. That step never left the
+                // screen (the paywall is presented OVER the onboarding host, and presenting it pushed no
+                // history on iOS), so there is nothing to navigate: the dismiss route is simply not taken.
+                onBack: {}
             )
             AppDNA.presentPaywall(id: paywallId, from: presenter, delegate: bridge)
         }
@@ -3229,22 +3233,27 @@ enum OtpChannelResolver {
 /// Each instance handles exactly one paywall presentation; flags
 /// initialize to false on every fresh init so no manual reset is
 /// needed between paywall opens.
-private class OnboardingPaywallBridge: AppDNAPaywallDelegate {
+final class OnboardingPaywallBridge: AppDNAPaywallDelegate {
     private let onPurchased: () -> Void
     private let onFailed: () -> Void
     private let onDismissedWithoutPurchase: () -> Void
+    private let onBack: () -> Void
     // Per-instance state (one bridge per paywall presentation).
     private var didPurchase = false
     private var didFail = false
+    // The paywall's Back button was tapped: the dismissal that follows returns to the step.
+    private var didGoBack = false
 
     init(
         onPurchased: @escaping () -> Void,
         onFailed: @escaping () -> Void,
-        onDismissedWithoutPurchase: @escaping () -> Void
+        onDismissedWithoutPurchase: @escaping () -> Void,
+        onBack: @escaping () -> Void = {}
     ) {
         self.onPurchased = onPurchased
         self.onFailed = onFailed
         self.onDismissedWithoutPurchase = onDismissedWithoutPurchase
+        self.onBack = onBack
     }
 
     // MARK: - AppDNAPaywallDelegate (forward then route)
@@ -3300,10 +3309,21 @@ private class OnboardingPaywallBridge: AppDNAPaywallDelegate {
         onFailed()
     }
 
+    /// The paywall reports Back BEFORE its dismissal, so the dismissal below knows not to take the
+    /// dismiss route.
+    func onPaywallBack(paywallId: String) {
+        forwardOnMain { $0.onPaywallBack(paywallId: paywallId) }
+        didGoBack = true
+    }
+
     func onPaywallDismissed(paywallId: String) {
         forwardOnMain { $0.onPaywallDismissed(paywallId: paywallId) }
         if didPurchase {
             onPurchased()
+        } else if didGoBack {
+            // Back is not the close: the user returns to the step that opened the paywall, whatever
+            // `on_dismiss_target` says.
+            onBack()
         } else {
             // A failed purchase is NOT the same as a dismiss. If the
             // paywall stays visible after a failure and the user later

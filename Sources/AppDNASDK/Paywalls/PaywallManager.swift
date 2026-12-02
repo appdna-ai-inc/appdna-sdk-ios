@@ -294,12 +294,24 @@ final class PaywallManager {
                     self?.handleRestore(paywallId: id, delegate: delegate, viewController: viewController, dismissGuard: dismissGuard, contentStamp: contentStamp)
                 },
                 onDismiss: { [weak self] reason in
-                    self?.eventTracker.track(event: "paywall_close", properties: ContentStamp.stamped([
-                        "paywall_id": id,
-                        "dismiss_reason": reason.rawValue,
-                    ], contentStamp))
+                    // The Back button is not the close: its own event, and `onPaywallBack` BEFORE the
+                    // dismissal, so an onboarding bridge knows to return to its step rather than take
+                    // the dismiss route when `onPaywallDismissed` arrives.
+                    // Back emits `paywall_back` and NOT `paywall_close`, so analytics no longer count it
+                    // as a close.
+                    if reason == .back {
+                        self?.eventTracker.track(event: "paywall_back", properties: ContentStamp.stamped([
+                            "paywall_id": id,
+                        ], contentStamp))
+                    } else {
+                        self?.eventTracker.track(event: "paywall_close", properties: ContentStamp.stamped([
+                            "paywall_id": id,
+                            "dismiss_reason": reason.rawValue,
+                        ], contentStamp))
+                    }
                     guard !dismissGuard.dispatched else { return }
                     dismissGuard.dispatched = true
+                    if reason == .back { delegate?.onPaywallBack(paywallId: id) }
                     PaywallDismissal.dismiss(paywall: self?.paywallController(id), presenter: viewController) {
                         delegate?.onPaywallDismissed(paywallId: id)
                     }
