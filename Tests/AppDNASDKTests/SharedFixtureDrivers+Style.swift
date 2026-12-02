@@ -2123,6 +2123,9 @@ extension SharedFixtureTests {
                 let r = TimelineLook.resolve(cfg)
                 return ["cards": r.cards, "card_color": r.cardColor ?? "", "card_radius": r.cardRadius,
                         "current_border": r.currentBorderColor ?? "", "line_width": r.lineWidth] as [String: Any]
+            case "date_wheel_columns":
+                let r = DateWheelColumnsLook.resolve(cfg)
+                return ["columns": (r.order ?? []).map(\.rawValue), "full_month_names": r.fullMonthNames] as [String: Any]
             case "social_provider_icon":
                 let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
                 return ["glyphs": glyphs] as [String: Any]

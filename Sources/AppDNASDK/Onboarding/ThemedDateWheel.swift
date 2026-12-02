@@ -185,6 +185,8 @@ struct ThemedDateWheel: View {
     /// Nil follows the locale.
     let use24Hour: Bool?
     let hapticOnScroll: Bool
+    /// #2737 — `wheel_month_format: "full"`: the month column names the months in full ("January"), not "Jan".
+    var fullMonthNames: Bool = false
 
     @SwiftUI.Environment(\.calendar) private var calendar
     @SwiftUI.Environment(\.locale) private var locale
@@ -210,7 +212,7 @@ struct ThemedDateWheel: View {
         let f = DateFormatter()
         f.calendar = calendar
         f.locale = locale
-        return f.shortStandaloneMonthSymbols ?? []
+        return (fullMonthNames ? f.standaloneMonthSymbols : f.shortStandaloneMonthSymbols) ?? []
     }
 
     /// The date in the band: the bound nearest an out-of-range date, so the band never shows a day the wheel cannot store.

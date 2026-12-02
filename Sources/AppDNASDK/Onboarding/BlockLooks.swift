@@ -724,5 +724,26 @@ enum BlockTransform {
             offsetX: BlockLooks.number(fc?["stack_offset_x"]).map { BlockLooks.clamp($0, -200, 200) } ?? 0,
             offsetY: BlockLooks.number(fc?["stack_offset_y"]).map { BlockLooks.clamp($0, -200, 200) } ?? 0
         )
+/// #2737 — a date wheel's columns. `field_config.wheel_column_order` `dmy` / `mdy` / `ymd` fixes the order of the day,
+/// month and year columns; unset (or anything else) keeps the locale's order (`DateWheelModel.dateColumns`).
+/// `field_config.wheel_month_format: "full"` names the months in full; unset keeps the short names. Android
+/// `DateWheelColumnsLook`, console `resolveDateWheelColumns`; shared fixture `dto_parsing/block_look_date_wheel_columns`.
+enum DateWheelColumnsLook {
+    struct Resolved: Equatable {
+        let order: [DateWheelModel.Column]?
+        let fullMonthNames: Bool
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        let raw = BlockLooks.string(fc?["wheel_column_order"])?.trimmingCharacters(in: .whitespaces).lowercased()
+        let order: [DateWheelModel.Column]?
+        switch raw {
+        case "dmy": order = [.day, .month, .year]
+        case "mdy": order = [.month, .day, .year]
+        case "ymd": order = [.year, .month, .day]
+        default: order = nil
+        }
+        let month = BlockLooks.string(fc?["wheel_month_format"])?.trimmingCharacters(in: .whitespaces).lowercased()
+        return Resolved(order: order, fullMonthNames: month == "full")
     }
 }

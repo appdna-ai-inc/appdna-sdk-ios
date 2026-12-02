@@ -1968,8 +1968,10 @@ struct DateWheelPickerBlockView: View {
         let picker: AnyView = {
             // The themed wheel, so the band takes `highlight_color`. Calendars it cannot number keep the native wheel.
             if useWheel || isTime, DateWheelModel.supports(environmentCalendar) {
+                // #2737 — `wheel_column_order` fixes the date columns' order; unset keeps the locale's.
+                let wheelLook = DateWheelColumnsLook.resolve(block.field_config?.mapValues { $0.value })
                 let columns: [DateWheelModel.Column] = isTime ? [.hour, .minute, .meridiem]
-                    : isYearMode ? [.year] : DateWheelModel.dateColumns(locale: environmentLocale)
+                    : isYearMode ? [.year] : (wheelLook.order ?? DateWheelModel.dateColumns(locale: environmentLocale))
                 let ink: Color = wheelTextColorHex.map { Color(hex: $0) } ?? (resolvedScheme == .dark ? .white : .black)
                 let line = pickerBorderColor.map { Color(hex: $0) }
                 let is24: Bool? = block.time_format.map { $0.lowercased() == "24h" }
@@ -1977,7 +1979,8 @@ struct DateWheelPickerBlockView: View {
                     ThemedDateWheel(
                         date: $selectedDate, range: dateRange, columns: columns, highlight: highlightCol, text: ink,
                         fontSize: CGFloat(block.font_size ?? 18), authoredHeight: block.wheel_height.map { CGFloat($0) },
-                        lineColor: line, lineWidth: pickerBorderWidth, use24Hour: is24, hapticOnScroll: block.haptic_on_scroll == true
+                        lineColor: line, lineWidth: pickerBorderWidth, use24Hour: is24, hapticOnScroll: block.haptic_on_scroll == true,
+                        fullMonthNames: wheelLook.fullMonthNames
                     )
                     .environment(\.colorScheme, resolvedScheme)
                     .environment(\.calendar, wheelCalendar)
