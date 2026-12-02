@@ -117,6 +117,9 @@ struct CTAButton: View {
     /// #2733 — the chunky bottom edge's two authored keys (`border_bottom_width`, `border_bottom_color`); nil = flat.
     var bottomEdgeWidth: Double? = nil
     var bottomEdgeColor: String? = nil
+    /// #2597 — `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
+    var shape: String = "rounded"
+    private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
 
     private var buttonElement: SectionElementConfig? {
         sectionStyle?.elements?["button"]
@@ -222,20 +225,21 @@ struct CTAButton: View {
             .background(
                 Group {
                     if let grad = ctaGradient, let stops = grad.stops, stops.count >= 2 {
-                        RoundedRectangle(cornerRadius: buttonCornerRadius)
+                        outline
                             .fill(LinearGradient(
                                 stops: stops.map { Gradient.Stop(color: Color(hex: $0.color ?? "#000"), location: ($0.position ?? 0) / 100.0) },
                                 startPoint: .leading,
                                 endPoint: .trailing
                             ))
                     } else {
-                        RoundedRectangle(cornerRadius: buttonCornerRadius)
+                        outline
                             .fill(buttonBgColor)
                     }
                 }
             )
-            // #2733 — the face sits on a copy of its own shape, `width` lower, and the row grows by it.
-            .chunkyBottomEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? buttonBgHex), cornerRadius: buttonCornerRadius)
+            // #2733 — the face sits on a copy of its own shape (#2597: the pointed one too), `width` lower, and the row
+            // grows by it.
+            .paywallCTAChunkyEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? buttonBgHex), shape: outline)
         }
         .disabled(isPurchasing || !canPurchase)
         // And it has to LOOK unavailable, not merely behave so. Android's 0.5, because a

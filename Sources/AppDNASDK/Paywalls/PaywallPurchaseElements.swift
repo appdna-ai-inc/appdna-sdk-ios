@@ -57,6 +57,19 @@ enum PaywallPurchaseElements {
     static func ctaChunkyEdge(_ d: PaywallSectionData?, fillHex: String, disabled: Bool) -> ChunkyEdge.Resolved? {
         ChunkyEdge.button(chunkyEdgeConfig(width: d?.borderBottomWidth, color: d?.borderBottomColor), fillHex: fillHex, disabled: disabled)
     }
+    /// #2597 — the `cta` section button's outline: `pointed` (trimmed, any case) is a hexagon whose ends are points at half
+    /// its height, `ctaPointDepth` in from each side; anything else, or unset, is `rounded` (its corner radius, today's).
+    /// Android `PaywallPurchaseElements.ctaShape`, console `ctaShape`.
+    static func ctaShape(_ d: PaywallSectionData?) -> String {
+        d?.ctaShape?.trimmingCharacters(in: .whitespaces).lowercased() == "pointed" ? "pointed" : "rounded"
+    }
+    /// How far in from each side a pointed end's point sits.
+    static let ctaPointDepthMax: CGFloat = 14
+    /// A pointed end's depth for a button this size: 14, never more than half its height or a quarter of its width.
+    static func ctaPointDepth(width: CGFloat, height: CGFloat) -> CGFloat {
+        max(0, min(ctaPointDepthMax, height / 2, width / 4))
+    }
+
     /// The two keys as the field-config map `ChunkyEdge` reads.
     static func chunkyEdgeConfig(width: Double?, color: String?) -> [String: Any] {
         var fc: [String: Any] = [:]
@@ -590,3 +603,65 @@ struct PaywallNameRowPlanCard: View {
         .accessibilityIdentifier("paywall.plans.carousel_name_row")
     }
 }
+
+/// #2597 — the CTA's outline: its rounded rectangle, or (`pointed`) a hexagon whose left and right ends are points at
+/// half its height, `PaywallPurchaseElements.ctaPointDepth` in from each side. The fill, a gradient and a chunky edge
+/// all draw this one shape.
+struct PaywallCTAShape: Shape {
+    let pointed: Bool
+    let cornerRadius: CGFloat
+
+    func path(in r: CGRect) -> Path {
+        guard pointed else { return RoundedRectangle(cornerRadius: cornerRadius).path(in: r) }
+        let d = PaywallPurchaseElements.ctaPointDepth(width: r.width, height: r.height)
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + d, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX - d, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.midY))
+        p.addLine(to: CGPoint(x: r.maxX - d, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX + d, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.midY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// `ChunkyBottomEdge` (the onboarding button's) for any CTA outline: the face's own shape `width` lower, behind it, only
+/// the part not under the face (a CSS hard shadow, as the console draws it), plus that much room below.
+struct PaywallCTAChunkyEdge: ViewModifier {
+    let width: CGFloat
+    let color: Color
+    let shape: PaywallCTAShape
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                shape
+                    .fill(color)
+                    .mask {
+                        ZStack {
+                            Rectangle()
+                            shape
+                                .offset(y: -width)
+                                .blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
+                    }
+                    .offset(y: width)
+            )
+            .padding(.bottom, width)
+    }
+}
+
+extension View {
+    /// `PaywallCTAChunkyEdge` when an edge is resolved, else the view untouched (an unauthored CTA keeps its view tree).
+    @ViewBuilder
+    func paywallCTAChunkyEdge(_ width: Double?, color: Color, shape: PaywallCTAShape) -> some View {
+        if let width, width > 0 {
+            modifier(PaywallCTAChunkyEdge(width: CGFloat(width), color: color, shape: shape))
+        } else {
+            self
+        }
+    }
+}
+

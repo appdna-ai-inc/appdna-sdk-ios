@@ -11,6 +11,7 @@ import UIKit
    - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
    - #2733 `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
    - #2734 `dismiss.font_weight` on a `text_link`: a bold "NO THANKS" (two renders compared, one variable changed).
+   - #2597 `cta_shape: pointed`: a hexagon button, its ends points 14pt deep.
 
  Every check carries its control, rendered by the same harness, so a harness that cannot see the colour fails the
  control instead of passing the check. Synthetic content only.
@@ -152,6 +153,46 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         let regular = pixels(try paywallWithTextLink(weight: nil)).count(magenta)
         let normal = pixels(try paywallWithTextLink(weight: "normal")).count(magenta)
         XCTAssertEqual(Double(normal), Double(regular), accuracy: Double(regular) * 0.03, "normal = unset")
+    }
+
+    // MARK: - #2597 pointed CTA
+
+    private func shapedButton(_ shape: String, edge: Double? = nil) throws -> some View {
+        CTAButton(cta: try cta(#"{ "text": "Go", "style": { "bg_color": "#000000", "text_color": "#000000", "corner_radius": 0 } }"#),
+                  isPurchasing: false, onTap: {}, bottomEdgeWidth: edge, bottomEdgeColor: "#FF00FF", shape: shape)
+    }
+
+    /// (leftmost black x on the button's top row + 1, on its middle row), in pixels.
+    private func ends(_ px: Pixels) -> (top: Int, mid: Int)? {
+        guard let rows = px.rows(black, minRun: 200),
+              let top = px.leftmost(black, row: rows.0 + 1), let mid = px.leftmost(black, row: (rows.0 + rows.1) / 2) else { return nil }
+        return (top, mid)
+    }
+
+    func testAPointedButtonsEndsArePoints14ptDeep() throws {
+        let px = pixels(try shapedButton("pointed"))
+        guard let e = ends(px) else { return XCTFail("the harness saw no button") }
+        let scale = Double(px.h) / 852
+        XCTAssertEqual(Double(e.top - e.mid) / scale, 14, accuracy: 2, "the top edge starts ~14pt in from the point (top \(e.top), mid \(e.mid))")
+    }
+
+    func testControlARoundedSquareButtonHasStraightEnds() throws {
+        let px = pixels(try shapedButton("rounded"))
+        guard let e = ends(px) else { return XCTFail("the harness saw no button") }
+        XCTAssertLessThanOrEqual(abs(e.top - e.mid), 1, "radius 0: the top row starts where the middle does")
+    }
+
+    func testAPointedButtonsChunkyEdgeFollowsThePoints() throws {
+        let px = pixels(try shapedButton("pointed", edge: 6))
+        guard let face = px.rows(black, minRun: 200), let edge = px.rows(magenta, minRun: 100) else {
+            return XCTFail("the harness saw no face or no edge")
+        }
+        XCTAssertGreaterThan(edge.1, face.1, "the edge shows below the face")
+        // The edge's lowest row is a pointed bottom too: it starts in from the side, as the face's top row does.
+        guard let faceMid = px.leftmost(black, row: (face.0 + face.1) / 2), let edgeLow = px.leftmost(magenta, row: edge.1 - 1) else {
+            return XCTFail("no rows to compare")
+        }
+        XCTAssertGreaterThan(edgeLow - faceMid, Int(8 * Double(px.h) / 852), "the edge's bottom row is inset like a point's")
     }
 }
 
