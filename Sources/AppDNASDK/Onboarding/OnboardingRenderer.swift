@@ -3579,9 +3579,46 @@ struct NavGlyph: View {
     let size: CGFloat
 
     var body: some View {
-        Text(glyph)
-            .font(.system(size: size, weight: .semibold))
-            .foregroundColor(color)
+        if NavBackGlyph.resolve(glyph) == "arrow" {
+            NavBackArrow(size: size, color: color)
+        } else {
+            Text(glyph)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundColor(color)
+        }
+    }
+}
+
+/**
+ flows10 v10 — how the back control draws an authored `back_button_style.icon`. A leftwards arrow (`←`, `⟵`) is drawn
+ as a vector arrow `icon_size` wide (`NavBackArrow`), not as text: the system font's arrow is about half the point
+ size wide, so a 26 pt authored arrow came out a thin 14 pt one. Any other glyph stays text; blank = `default` (the
+ chevron). Console `resolveNavBackGlyph`, Android `NavBackGlyph`; shared fixture `dto_parsing/nav_back_glyph`.
+ */
+enum NavBackGlyph {
+    static func resolve(_ icon: String?) -> String {
+        let g = (icon ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if g.isEmpty { return "default" }
+        return g == "\u{2190}" || g == "\u{27F5}" ? "arrow" : "text"
+    }
+}
+
+/// The lucide `arrow-left` geometry on a 24 grid (shaft 19,12 → 5,12; head 12,19 → 5,12 → 12,5), stroke 2 with round
+/// caps and joins, scaled to `size`: the same arrow the console draws.
+struct NavBackArrow: View {
+    let size: CGFloat
+    let color: Color
+
+    var body: some View {
+        let k = size / 24
+        Path { p in
+            p.move(to: CGPoint(x: 19 * k, y: 12 * k)); p.addLine(to: CGPoint(x: 5 * k, y: 12 * k))
+            p.move(to: CGPoint(x: 12 * k, y: 19 * k)); p.addLine(to: CGPoint(x: 5 * k, y: 12 * k))
+            p.addLine(to: CGPoint(x: 12 * k, y: 5 * k))
+        }
+        .stroke(color, style: StrokeStyle(lineWidth: 2 * k, lineCap: .round, lineJoin: .round))
+        .frame(width: size, height: size)
+        .accessibilityIdentifier("onboarding.nav.back_arrow")
     }
 }
 

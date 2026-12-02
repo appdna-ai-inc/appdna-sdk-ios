@@ -6,6 +6,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character at about half that width.
+
 ### Added
 - A `chart` (paywall section, onboarding and message block) takes `chart_type: "stacked_pair"`: a before / after pair of panels on one scale, each a title, a caption, a big figure, an optional dashed average and per-day stacked bars (`panels`, `segment_colors`, `title_color`, `value_color`, `panel_color`, `average_color`).
 - A paywall can turn off its overflow scroll cue with `layout.scroll_cue: false` (unset keeps the cue).

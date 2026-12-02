@@ -109,6 +109,7 @@ extension SharedFixtureTests {
         case "resolve_survey_thank_you": runSurveyThankYou(f, h)
         case "resolve_likert_bounds": runLikertBounds(f, h)
         case "resolve_compact_picker_height": runCompactPickerHeight(f, h)
+        case "resolve_nav_back_glyph": runNavBackGlyph(f, h)
         case "resolve_flow_background": runFlowBackground(f, h)
         case "resolve_nav_chrome": runNavChrome(f, h)
         case "resolve_calendar_month": runCalendarMonth(f, h)
@@ -1492,6 +1493,15 @@ extension SharedFixtureTests {
      and Android now agree, and a driver computing its own answer could only ever agree with
      itself (Rule 25).
      */
+    /// How the back control draws an authored glyph, through the REAL `NavBackGlyph` the nav row calls.
+    private func runNavBackGlyph(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_nav_back_glyph needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in NavBackGlyph.resolve(c.objectValue?["icon"]?.stringValue) }
+    }
+
     private func runCompactPickerHeight(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_compact_picker_height needs action.cases")
