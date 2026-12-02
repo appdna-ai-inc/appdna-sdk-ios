@@ -13,6 +13,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A numbered list draws its numbers at full strength in the item text colour; they were drawn at 60%, which put even
+  a near-black brand colour below WCAG AA contrast on a light card.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
