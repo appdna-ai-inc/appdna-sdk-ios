@@ -377,4 +377,37 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         defer { h.close() }
         XCTAssertLessThan(pixels(in: h, r: 0xE8, g: 0xD9, b: 0xB5), 50, "no panel colour without the key")
     }
+
+    // MARK: - the grouped list's selected check
+
+    func testAGroupedListWhoseBorderIsTheCardFillStillShowsTheSelectedCheck() throws {
+        let plans = "\"plan_display_style\": \"grouped_list\", \"selected_border_color\": \"#3A3740\", \"unselected_bg_color\": \"#3A3740\", \"selected_text_color\": \"#00C853\","
+        let (h, _) = try paywall2(plans: plans, cta: "\"cta_action\": \"purchase\"")
+        defer { h.close() }
+        // The border is the card's own fill, so the check takes selected_text_color instead of vanishing into the card.
+        XCTAssertGreaterThan(pixels(in: h, r: 0x00, g: 0xC8, b: 0x53), 150, "the selected check is drawn, in selected_text_color")
+    }
+
+    func testControlAGroupedListWithADistinctBorderDrawsTheCheckInIt() throws {
+        let plans = "\"plan_display_style\": \"grouped_list\", \"selected_border_color\": \"#FF00FF\", \"unselected_bg_color\": \"#3A3740\", \"selected_text_color\": \"#00C853\","
+        let (h, _) = try paywall2(plans: plans, cta: "\"cta_action\": \"purchase\"")
+        defer { h.close() }
+        XCTAssertGreaterThan(pixels(in: h, r: 0xFF, g: 0x00, b: 0xFF), 150, "CONTROL: an authored border that differs from the card is the check colour")
+    }
+
+    // MARK: - wrapped chips
+
+    /// In a narrow column the chips wrap, and the section reports every row (not one), so the next section is laid
+    /// out below them rather than over them.
+    func testChipsInANarrowColumnReportEveryWrappedRow() throws {
+        let data = try JSONDecoder().decode(PaywallSectionData.self, from: Data("{ \"item_font_size\": 16 }".utf8))
+        func height(_ chips: [String]) -> CGFloat {
+            UIHostingController(rootView: PaywallFeatureChips(title: nil, chips: chips, data: data, titleStyle: nil, pageBackgroundHex: "#FFFFFF"))
+                .sizeThatFits(in: CGSize(width: 220, height: CGFloat.greatestFiniteMagnitude)).height
+        }
+        let one = height(["Synthetic chip 1"])
+        let six = height((1...6).map { "Synthetic chip \($0)" })
+        // About 150pt per chip in a 188pt row (220 less 2 x 16): one per row, six rows plus five 8pt gaps.
+        XCTAssertGreaterThanOrEqual(six, one * 6 + 5 * 8 - 2, "every wrapped row counts: six \(six) vs one \(one)")
+    }
 }

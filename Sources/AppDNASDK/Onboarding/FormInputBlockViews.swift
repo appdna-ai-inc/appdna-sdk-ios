@@ -3837,6 +3837,14 @@ struct FormInputSignatureBlock: View {
 /// iOS 16 Layout protocol; mirrors Android FlowRow so the bubble/chip select matches.
 struct ChipFlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// The width to wrap at when SwiftUI asks for a size with NO width (an ideal-size pass, as a scroll view's content
+    /// measure can be): the last width this layout was placed in, else this. Nil (the default) keeps the old answer,
+    /// one unwrapped row, which under-reports a wrapped layout's height, so a paywall's last chip row was cut at the
+    /// end of its scroll body.
+    var unknownWidthFallback: CGFloat? = nil
+
+    struct Cache { var placedWidth: CGFloat? }
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
 
     /// A chip's natural size, narrowed only when it is wider than the whole row.
     private func chipSize(_ sv: LayoutSubview, maxWidth: CGFloat) -> CGSize {
@@ -3845,8 +3853,8 @@ struct ChipFlowLayout: Layout {
         return sv.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxW = proposal.width ?? .infinity
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let maxW = proposal.width ?? (unknownWidthFallback == nil ? nil : cache.placedWidth ?? unknownWidthFallback) ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0
         for sv in subviews {
             let sz = chipSize(sv, maxWidth: maxW)
@@ -3857,7 +3865,8 @@ struct ChipFlowLayout: Layout {
         return CGSize(width: maxW == .infinity ? max(0, x - spacing) : maxW, height: y + rowH)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        if bounds.width > 0 { cache.placedWidth = bounds.width }
         var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
         for sv in subviews {
             let sz = chipSize(sv, maxWidth: bounds.width)

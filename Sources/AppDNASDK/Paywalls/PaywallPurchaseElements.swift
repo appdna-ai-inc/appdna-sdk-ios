@@ -420,7 +420,8 @@ struct PaywallFeatureChips: View {
             if let title {
                 PaywallFeaturesTitle(text: title, style: titleStyle, pageBackgroundHex: pageBackgroundHex)
             }
-            ChipFlowLayout(spacing: 8) {
+            // A width to wrap at even when asked for an ideal size: the screen less the page's and this row's padding.
+            ChipFlowLayout(spacing: 8, unknownWidthFallback: UIScreen.main.bounds.width - 72) {
                 ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
                     Text(chip)
                         .font(.system(size: data?.itemFontSize ?? 14))
