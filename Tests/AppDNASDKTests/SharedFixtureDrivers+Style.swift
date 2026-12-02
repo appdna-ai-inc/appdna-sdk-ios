@@ -2212,6 +2212,9 @@ extension SharedFixtureTests {
             case "option_indicator_gap":
                 guard let g = OptionIndicatorGapLook.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "gap": g] as [String: Any]
+            case "date_wheel_weight":
+                guard let w = DateWheelWeightLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "weight": w] as [String: Any]
             case "agreement":
                 let r = AgreementLook.resolve(cfg)
                 guard let f = r.fontSize else { return ["radius": r.checkboxRadius, "font_present": false] as [String: Any] }

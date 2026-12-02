@@ -187,6 +187,8 @@ struct ThemedDateWheel: View {
     let hapticOnScroll: Bool
     /// #2737 — `wheel_month_format: "full"`: the month column names the months in full ("January"), not "Jan".
     var fullMonthNames: Bool = false
+    /// #2784 — `wheel_selected_font_weight`: the CSS weight of the row in the band (`DateWheelWeightLook`). Nil keeps it bold.
+    var selectedWeight: Int? = nil
 
     @SwiftUI.Environment(\.calendar) private var calendar
     @SwiftUI.Environment(\.locale) private var locale
@@ -275,7 +277,8 @@ struct ThemedDateWheel: View {
                     let c = items(for: column)
                     WheelColumn(items: c.items, cyclic: CyclicWheel.isCyclic(column), selected: c.selected, name: c.name,
                                 rowHeight: rowHeight, fontSize: fontSize,
-                                highlight: UIColor(highlight), text: UIColor(text), haptic: hapticOnScroll, onSelect: c.pick)
+                                highlight: UIColor(highlight), text: UIColor(text), haptic: hapticOnScroll, onSelect: c.pick,
+                                centreWeight: selectedWeight)
                         .accessibilityIdentifier("date_wheel.\(column.rawValue)")
                 }
             }
@@ -345,6 +348,8 @@ private struct WheelColumn: UIViewRepresentable {
     let text: UIColor
     let haptic: Bool
     let onSelect: (Int) -> Void
+    /// #2784 — the CSS weight of the row in the band; nil keeps it bold.
+    var centreWeight: Int? = nil
 
     func makeUIView(context: Context) -> WheelWindowView {
         WheelWindowView()
@@ -353,7 +358,7 @@ private struct WheelColumn: UIViewRepresentable {
     func updateUIView(_ view: WheelWindowView, context: Context) {
         view.rowHeight = rowHeight
         view.wheel.configure(items: items, cyclic: cyclic, selected: selected, name: name, rowHeight: rowHeight, fontSize: fontSize,
-                             highlight: highlight, text: text, haptic: haptic, onSelect: onSelect)
+                             highlight: highlight, text: text, haptic: haptic, onSelect: onSelect, centreWeight: centreWeight)
     }
 }
 
@@ -406,6 +411,8 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     private var rowText: UIColor = .label
     private var haptic = false
     private var onSelect: (Int) -> Void = { _ in }
+    /// #2784 — the CSS weight of the row in the band; nil keeps the bold trait.
+    private var centreWeight: Int?
     private var name = ""
     private var selected = 0
     private var lastCentred = -1
@@ -429,7 +436,7 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func configure(items: [WheelItem], cyclic: Bool = false, selected: Int, name: String, rowHeight: CGFloat, fontSize: CGFloat,
-                   highlight: UIColor, text: UIColor, haptic: Bool, onSelect: @escaping (Int) -> Void) {
+                   highlight: UIColor, text: UIColor, haptic: Bool, onSelect: @escaping (Int) -> Void, centreWeight: Int? = nil) {
         let rebuilt = items != self.items || cyclic != self.cyclic || rowHeight != self.rowHeight || fontSize != self.fontSize
         self.items = items
         self.cyclic = cyclic
@@ -442,11 +449,17 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         self.rowText = text
         self.haptic = haptic
         self.onSelect = onSelect
+        self.centreWeight = centreWeight
         accessibilityLabel = name
         if rebuilt { rebuild() }
         setNeedsLayout()
         if !isDragging && !isDecelerating { scroll(toValue: selected, animated: false) }
         styleRows()
+    }
+
+    /// The rows' font at `size` and `weight`, scaled with Dynamic Type as `rebuild` scales it.
+    static func font(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: size, weight: weight))
     }
 
     private func rebuild() {
@@ -522,7 +535,12 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         let centre = centredIndex
         for (i, label) in labels.enumerated() {
             label.textColor = i == centre ? highlight : rowText.withAlphaComponent(0.55)
-            label.font = label.font.withTraits(bold: i == centre)
+            if let centreWeight {
+                // #2784 — an authored weight for the band's row; every other row is regular.
+                label.font = Self.font(size: fontSize, weight: i == centre ? DateWheelWeightLook.uiWeight(centreWeight) : .regular)
+            } else {
+                label.font = label.font.withTraits(bold: i == centre)
+            }
         }
         accessibilityValue = rows.indices.contains(centre) ? rows[centre].label : nil
     }

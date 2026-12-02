@@ -734,6 +734,7 @@ enum BlockKeyTypes {
             "wheel_line_stroke_width": "number",
             "wheel_month_format": "string",
             "wheel_opacity": "number",
+            "wheel_selected_font_weight": "number",
             "wheel_text_color": "string",
         ],
         "agreement": [

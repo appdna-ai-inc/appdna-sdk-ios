@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /**
  Small, pure decisions behind four block looks, in ONE place each platform can be held to.
@@ -903,4 +904,28 @@ struct AgreementLook: Equatable {
 
     /// The consent copy's font: the authored size, else the footnote style the block always used.
     var font: Font { fontSize.map { Font.system(size: CGFloat($0)) } ?? .footnote }
+}
+
+/// #2784 — the weight of the row in a `date_wheel_picker`'s band: `field_config.wheel_selected_font_weight`, a CSS-style
+/// weight rounded to the nearest 100 and clamped 100–900. Unset: nil, the row stays bold as before. Android
+/// `DateWheelWeightLook`, console `resolveDateWheelSelectedWeight`; shared fixture `dto_parsing/block_look_date_wheel_weight`.
+enum DateWheelWeightLook {
+    static func resolve(_ fc: [String: Any]?) -> Int? {
+        BlockLooks.number(fc?["wheel_selected_font_weight"]).map { Int(BlockLooks.clamp(($0 / 100).rounded() * 100, 100, 900)) }
+    }
+
+    /// A CSS weight as UIKit's.
+    static func uiWeight(_ w: Int) -> UIFont.Weight {
+        switch w {
+        case ..<150: return .ultraLight
+        case ..<250: return .thin
+        case ..<350: return .light
+        case ..<450: return .regular
+        case ..<550: return .medium
+        case ..<650: return .semibold
+        case ..<750: return .bold
+        case ..<850: return .heavy
+        default: return .black
+        }
+    }
 }
