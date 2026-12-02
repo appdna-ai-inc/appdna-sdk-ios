@@ -40,6 +40,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 - The `text_link` dismiss ("No thanks") is inked for what it is drawn on: an authored `pinned_panel_color` panel (it was
   read off the page, so a dark page drew it white on a white panel), or the dismiss `color` when set.
 - A vertical `wheel_picker` that authors `highlight_color` draws its selection band in that colour (at 10%, as the date wheel does) with the SDK's own column; the system wheel drew its grey band whatever was authored. Unauthored wheels are unchanged.
+- **An icon + label row no longer splits into equal halves.** A `row` with `row_child_fill` unset whose children are
+  only a small mark (an `icon`, or an `image` / `lottie` at most 64 pt) and text drew the icon centred in the left half
+  and its label in the right half, ~140 pt apart. It is now content-sized, as if `row_child_fill: false`; an authored
+  `true` / `false` or `column_ratios` keeps its meaning (#2703).
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that
   started at 12 (or 00) and 00, so a wheel opening at 12:00 had nothing above the band and could not be scrolled from 12
   to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour wheels; VoiceOver's
