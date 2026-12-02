@@ -15,13 +15,13 @@ final class PaywallScrollCueRenderTests: XCTestCase {
     private let size = CGSize(width: 402, height: 874)
     private let page = "#0B1026"
 
-    private func config(rows: Int) throws -> PaywallConfig {
+    private func config(rows: Int, scrollCue: String = "") throws -> PaywallConfig {
         let items = (1...rows).map { "{ \"icon\": \"star\", \"title\": \"Synthetic benefit \($0)\" }" }.joined(separator: ",")
         let json = """
         {
           "id": "scroll_cue_\(rows)", "name": "Scroll cue",
           "layout": {
-            "type": "stack",
+            "type": "stack", \(scrollCue)
             "background": { "type": "color", "value": "\(page)" },
             "sections": [
               { "id": "h", "type": "header", "config": { "title": "A synthetic headline" } },
@@ -143,5 +143,16 @@ final class PaywallScrollCueRenderTests: XCTestCase {
         XCTAssertLessThanOrEqual(maxOffset(s), 8, "control: two rows fit the screen")
         let visibleBottom = s.convert(CGPoint(x: 0, y: s.bounds.maxY - s.adjustedContentInset.bottom), to: h.host.view).y
         XCTAssertTrue(cueRows(snapshot(h.host, "fits"), scrollBottom: visibleBottom).isEmpty, "a body that fits draws no cue")
+    }
+
+    /// `layout.scroll_cue: false`: the same overflowing body draws no chevron at the top (red on a renderer that ignores it).
+    func testScrollCueFalseDrawsNoCueOnAnOverflowingBody() throws {
+        let h = host(try config(rows: 30, scrollCue: "\"scroll_cue\": false,"))
+        let s = try XCTUnwrap(bodyScrollView(in: h.host.view), "no paywall scroll view in the hosted hierarchy")
+        XCTAssertGreaterThan(maxOffset(s), 40, "the body must overflow for this test to mean anything")
+        let visibleBottom = s.convert(CGPoint(x: 0, y: s.bounds.maxY - s.adjustedContentInset.bottom), to: h.host.view).y
+        XCTAssertTrue(cueRows(h.host, "off", scrollBottom: visibleBottom, expectDrawn: false).isEmpty, "no chevron with scroll_cue false")
+        XCTAssertFalse(PaywallScrollCue.enabled(false))
+        XCTAssertTrue(PaywallScrollCue.enabled(nil))
     }
 }

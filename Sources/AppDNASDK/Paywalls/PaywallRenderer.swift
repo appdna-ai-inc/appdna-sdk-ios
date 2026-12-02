@@ -369,7 +369,8 @@ struct PaywallRenderer: View {
     @State private var scrollContentBottom: CGFloat = 0
     @State private var scrollVisibleBottom: CGFloat = 0
     private var showsScrollCue: Bool {
-        PaywallScrollCue.visible(remainingBelow: Double(scrollContentBottom - scrollVisibleBottom))
+        PaywallScrollCue.enabled(config.layout?.scroll_cue)
+            && PaywallScrollCue.visible(remainingBelow: Double(scrollContentBottom - scrollVisibleBottom))
     }
     // Promo input state
     @State private var promoCode: String = ""

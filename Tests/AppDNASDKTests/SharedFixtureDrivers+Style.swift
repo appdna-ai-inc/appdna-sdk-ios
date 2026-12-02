@@ -761,6 +761,7 @@ extension SharedFixtureTests {
             }
             if type == "testimonial" { return E.testimonialAuthorPill(d) ?? "" }
             if type == "plans_carousel" { return E.carouselCardLayout(raw: d?.carouselCardLayout) }
+            if type == "scroll_cue_enabled" { return "\(PaywallScrollCue.enabled(o["scroll_cue"]?.foundation as? Bool))" }
             if type == "header_wrap" { return PaywallHeaderInset.textWrap(d?.textWrap) }
             if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true)) }
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
