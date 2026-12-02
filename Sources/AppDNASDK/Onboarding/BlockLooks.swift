@@ -797,3 +797,58 @@ struct RadioRingView: View {
         .accessibilityIdentifier(isSelected ? "select_indicator_authored_ring_selected" : "select_indicator_authored_ring")
     }
 }
+
+/// #2744 — the inset between a styled row container's edge and its children. `field_config.row_padding` (0–48) sets it,
+/// and an authored one also clips the children to the row's corner shape and draws its border over them, so a child
+/// with its own fill runs flush to the card's edge. Unset: 12 inside a bordered row, else 0, unclipped (as before).
+/// Android `RowPaddingLook`, console `resolveRowPadding`; shared fixture `dto_parsing/block_look_row_padding`.
+enum RowPaddingLook {
+    struct Resolved: Equatable {
+        let padding: Double
+        let clip: Bool
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        if let p = BlockLooks.number(fc?["row_padding"]) { return Resolved(padding: BlockLooks.clamp(p, 0, 48), clip: true) }
+        return Resolved(padding: (BlockLooks.number(fc?["border_width"]) ?? 0) > 0 ? 12 : 0, clip: false)
+    }
+}
+
+/// A styled row container's chrome (fill, blur, border) around its children, with `RowPaddingLook`'s inset. Unclipped,
+/// the border is drawn under the children as it always was; an authored `row_padding` clips them to the corner shape
+/// and draws the border over them.
+struct RowContainerChrome: ViewModifier {
+    let inset: RowPaddingLook.Resolved
+    let corner: CGFloat
+    let fill: Color?
+    let fillOpacity: CGFloat
+    let blur: Bool
+    let borderWidth: CGFloat
+    let borderColor: Color?
+
+    @ViewBuilder
+    private var backdrop: some View {
+        ZStack {
+            if blur { RoundedRectangle(cornerRadius: corner).fill(.ultraThinMaterial) }
+            if let fill { RoundedRectangle(cornerRadius: corner).fill(fill.opacity(fillOpacity)) }
+            if !inset.clip, borderWidth > 0, let borderColor { RoundedRectangle(cornerRadius: corner).strokeBorder(borderColor, lineWidth: borderWidth) }
+        }
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if inset.clip {
+            content
+                .padding(CGFloat(inset.padding))
+                .background { backdrop }
+                .clipShape(RoundedRectangle(cornerRadius: corner))
+                .overlay {
+                    if borderWidth > 0, let borderColor { RoundedRectangle(cornerRadius: corner).strokeBorder(borderColor, lineWidth: borderWidth) }
+                }
+        } else {
+            content
+                .padding(CGFloat(inset.padding))
+                .background { backdrop }
+        }
+    }
+}

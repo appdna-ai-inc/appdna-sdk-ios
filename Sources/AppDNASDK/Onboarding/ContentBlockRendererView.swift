@@ -3343,16 +3343,12 @@ struct ContentBlockRendererView: View {
                 standardRowBlock(block)
             }
         }
+        // #2744 — `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children.
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
-            view
-                .padding(rowBorderW > 0 ? 12 : 0)
-                .background {
-                    ZStack {
-                        if rowUseBlur { RoundedRectangle(cornerRadius: rowCornerR).fill(.ultraThinMaterial) }
-                        if let bg = rowBgCol { RoundedRectangle(cornerRadius: rowCornerR).fill(bg.opacity(rowBgOpacity)) }
-                        if rowBorderW > 0, let bc = rowBorderCol { RoundedRectangle(cornerRadius: rowCornerR).strokeBorder(bc, lineWidth: rowBorderW) }
-                    }
-                }
+            view.modifier(RowContainerChrome(
+                inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
+                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol
+            ))
         }
     }
 
@@ -3519,22 +3515,12 @@ struct ContentBlockRendererView: View {
             }
         }
         // Row container styling: bg, border, blur, opacity
+        // #2744 — `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children.
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
-            view
-                .padding(rowBorderW > 0 ? 12 : 0)
-                .background {
-                    ZStack {
-                        if rowUseBlur {
-                            RoundedRectangle(cornerRadius: rowCornerR).fill(.ultraThinMaterial)
-                        }
-                        if let bg = rowBgCol {
-                            RoundedRectangle(cornerRadius: rowCornerR).fill(bg.opacity(rowBgOpacity))
-                        }
-                        if rowBorderW > 0, let bc = rowBorderCol {
-                            RoundedRectangle(cornerRadius: rowCornerR).strokeBorder(bc, lineWidth: rowBorderW)
-                        }
-                    }
-                }
+            view.modifier(RowContainerChrome(
+                inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
+                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol
+            ))
         }
     }
 
