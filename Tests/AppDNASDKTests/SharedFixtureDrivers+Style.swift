@@ -41,6 +41,7 @@ extension SharedFixtureTests {
         case "bottom_zone_overflows": runBottomZoneOverflows(f, h)
         case "bottom_zone_degrade": runBottomZoneDegrade(f, h)
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
+        case "resolve_icon_grid_icon": runIconGridIcon(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
         case "resolve_element_container": runElementContainer(f, h)
         case "resolve_plan_period": runPlanPeriod(f, h)
@@ -1600,6 +1601,19 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in
             let t = PaywallTextDefaults.testimonialCard(on: c.objectValue?["value"]?.stringValue)
             return ["fill": t.fill, "fill_alpha": t.fillAlpha, "border": t.border, "border_alpha": t.borderAlpha] as [String: Any]
+        }
+    }
+
+    // MARK: resolve_icon_grid_icon
+
+    /// What an icon-grid item's icon is, through the REAL `IconGridIcon.kind`.
+    private func runIconGridIcon(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_icon_grid_icon needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            IconGridIcon.kind(c.objectValue?["value"]?.stringValue).map { $0 as Any } ?? NSNull()
         }
     }
 

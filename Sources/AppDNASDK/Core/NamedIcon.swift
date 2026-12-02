@@ -39,11 +39,33 @@ enum NamedIcon {
         return IconReference(library: "lucide", name: name, color: color, size: size)
     }
 
+    /// Whether a name is one the shared tables map (lucide or material), as `reference` decides it.
+    static func isKnownName(_ name: String) -> Bool {
+        IconMapping.lucideToSFSymbol[name] != nil || IconMapping.lucideToEmoji[name] != nil
+            || IconMapping.materialToSFSymbol[name] != nil || IconMapping.materialToEmoji[name] != nil
+    }
+
     /// Whether the string is an emoji glyph rather than a name. Mirrors Android `isEmojiGlyph`.
     static func isEmojiGlyph(_ value: String) -> Bool {
         guard let first = value.unicodeScalars.first else { return false }
         // Anything outside ASCII that is a symbol or sits in an emoji plane. A NAME is ASCII
         // letters and hyphens, so this separates the two without a table.
         return first.value > 127 && (first.properties.isEmoji || first.value >= 0x1F000)
+    }
+}
+
+/**
+ What an icon-grid item's `icon` is, the same on Android and in the console preview (shared fixture
+ `dto_parsing/icon_grid_icon`): an emoji (drawn as itself), a name the shared tables know (drawn through `NamedIcon`, as
+ the features list draws it), or anything else, which is tried as an SF Symbol name, as the grid always did. The grid
+ drew every non-emoji value with `Image(systemName:)`, so a shared name that is not an SF Symbol name ("check",
+ "zap", "dollar-sign") drew nothing, and the preview printed the name as text.
+ */
+enum IconGridIcon {
+    static func kind(_ raw: String?) -> String? {
+        guard let name = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        if NamedIcon.isEmojiGlyph(name) { return "emoji" }
+        if NamedIcon.isKnownName(name) { return "named" }
+        return "symbol"
     }
 }
