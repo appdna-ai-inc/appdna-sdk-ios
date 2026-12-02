@@ -39,6 +39,8 @@ struct NavChrome: Equatable {
     let logoHeight: CGFloat
     /// a title centred in the nav row (it takes the logo's place when both are set).
     var title: Title? = nil
+    /// #2781 — the step's own fill of the continuous bar (0–1, `progress_override`), over (index + 1) / total.
+    var progressFraction: CGFloat? = nil
 
     struct Title: Equatable {
         let text: String
@@ -136,8 +138,15 @@ struct NavChrome: Equatable {
             accessory: resolveAccessory(step?.nav_accessory ?? settings.nav_accessory, stepIndex: stepIndex, totalSteps: totalSteps),
             logoURL: logo,
             logoHeight: positive(settings.nav_logo_height, defaultLogoHeight),
-            title: resolveTitle(step?.nav_title ?? settings.nav_title, stepIndex: stepIndex, totalSteps: totalSteps)
+            title: resolveTitle(step?.nav_title ?? settings.nav_title, stepIndex: stepIndex, totalSteps: totalSteps),
+            progressFraction: resolveProgressOverride(step?.progress_override)
         )
+    }
+
+    /// #2781 — a step's `progress_override`: a finite number clamped to 0–1; nil (absent or not a number) = no override.
+    static func resolveProgressOverride(_ raw: Double?) -> CGFloat? {
+        guard let raw, raw.isFinite else { return nil }
+        return CGFloat(min(1, max(0, raw)))
     }
 
     /// 400 and below → regular, 500 → medium, 600 → semibold, 700 and above → bold.
@@ -181,6 +190,7 @@ struct NavChrome: Equatable {
         let logo = logoURL.map { "\($0)@\(fmt(logoHeight))" } ?? "-"
         let t = title.map { "\($0.text)@\(fmt($0.fontSize))/\($0.fontWeight)\($0.color.map { "/c=\($0)" } ?? "")" } ?? "-"
         return [placement, fmt(progressHeight), back, acc, logo, t, "ink:\(backIconColor ?? "-"),\(backLabelColor ?? "-")"].joined(separator: "|") + (backOnFirst ? "|first" : "")
+            + (progressFraction.map { "|progress=\(fmt($0))" } ?? "")
     }
 }
 

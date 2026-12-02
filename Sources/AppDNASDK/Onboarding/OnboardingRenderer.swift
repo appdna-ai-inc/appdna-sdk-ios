@@ -516,6 +516,8 @@ struct OnboardingFlowHost: View {
 
     private var progress: CGFloat {
         guard flow.steps.count > 0 else { return 0 }
+        // #2781 — a step's own `progress_override` (0–1) over the step count (`NavChrome.progressFraction`).
+        if let own = currentNavChrome.progressFraction { return own }
         return CGFloat(currentIndex + 1) / CGFloat(flow.steps.count)
     }
 
