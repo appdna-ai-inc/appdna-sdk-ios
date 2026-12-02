@@ -2192,6 +2192,8 @@ extension SharedFixtureTests {
                 return ["display": CtaUnmetDisplay.resolve(cfg)]
             case "cta_disabled_text":
                 return ["ink": CtaDisabledInk.resolve(cfg) ?? ""]
+            case "button_underline":
+                return ["underline": ButtonUnderline.resolve(cfg)]
             case "password_reveal_toggle":
                 return ["toggle": PasswordRevealToggle.resolve(cfg)]
             case "grid_cell_vertical_alignment":

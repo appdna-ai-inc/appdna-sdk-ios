@@ -388,6 +388,18 @@ enum CtaDisabledInk {
 /// flows10 v10 — an `input_password` block's show / hide toggle. `field_config.show_reveal_toggle: false` draws none;
 /// unset or anything else keeps it. Android `PasswordRevealToggle`, console `resolvePasswordRevealToggle`; shared
 /// fixture `dto_parsing/block_look_password_reveal_toggle`.
+/// #2780 — a button's label drawn underlined (a link-style "log in"). `field_config.button_underline` true (or the
+/// string "true") underlines the label on every variant; unset or anything else draws it as before. The icon is never
+/// underlined. Android `ButtonUnderline`, console `resolveButtonUnderline`; shared fixture `dto_parsing/block_look_button_underline`.
+enum ButtonUnderline {
+    static func resolve(_ fc: [String: Any]?) -> Bool {
+        let v = fc?["button_underline"]
+        if let b = v as? Bool { return b }
+        if let s = v as? String { return s == "true" }
+        return false
+    }
+}
+
 enum PasswordRevealToggle {
     static func resolve(_ fc: [String: Any]?) -> Bool {
         let v = fc?["show_reveal_toggle"]

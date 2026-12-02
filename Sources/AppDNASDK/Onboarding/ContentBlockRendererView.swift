@@ -1437,8 +1437,10 @@ struct ContentBlockRendererView: View {
                 // 400 drew as the default semibold body. Same resolution as Android: the button's own `font_size`, else
                 // the style's, else 17; the style's weight, else semibold; the style's family. Nothing authored: the
                 // same `.body` semibold as always.
+                // #2780 — `button_underline` underlines the LABEL (never the icon), on every variant (`ButtonUnderline`).
                 Text(labelText)
                     .font(ButtonLabelFont.font(style: block.style, fontSize: block.font_size))
+                    .underline(ButtonUnderline.resolve(block.field_config?.mapValues { $0.value }))
                     .applyTextStyle(labelStyle)
                     .foregroundColor(disabledInk.map { Color(hex: $0) } ?? labelColor)
                 if let icon = buttonIcon, icon.trailing {

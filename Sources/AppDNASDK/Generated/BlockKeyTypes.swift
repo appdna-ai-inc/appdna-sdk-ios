@@ -549,6 +549,7 @@ enum BlockKeyTypes {
             "button_icon": "any",
             "button_icon_position": "string",
             "button_text_align": "string",
+            "button_underline": "bool",
             "buttons_per_row": "number",
             "calendar_bg_color": "string",
             "calendar_opacity": "number",
