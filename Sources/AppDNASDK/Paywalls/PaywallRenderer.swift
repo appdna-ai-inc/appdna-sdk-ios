@@ -2481,6 +2481,85 @@ struct PaywallRenderer: View {
     }
 
     /// Type-erased plan layout supporting 12 display styles (Gap 10).
+    /**
+     A `radio_list` plan row, the same on Android and in the console preview: a rounded row (`corner_radius`,
+     `card_padding`), the selected one on a `selected_bg_color` tint with a 2pt `selected_border_color` border, the
+     others with a 1pt subtle border; the name with its badge, the trial line in `trial_text_color`, the price large
+     and bold with its second price (`PlanPriceLines`) or its billing period under it, and the savings line in
+     `savings_text_color` (`PlanOfferColours`). iOS drew no trial and no savings on this style, in bare rows.
+     */
+    private func radioListRow(plan: PaywallPlan, index: Int, cardStyle: PlanCardStyle) -> some View {
+        let selected = selectedPlanId == plan.id
+        let accentHex = cardStyle.selectedBorderColor ?? PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1"
+        let tileHex: String? = selected ? (cardStyle.selectedBgColor ?? pageBackgroundHex) : (cardStyle.unselectedBgColor ?? pageBackgroundHex)
+        let ink: Color = selected
+            ? (cardStyle.selectedTextColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: tileHex))
+            : PaywallTextDefaults.readable(on: tileHex)
+        let offer = PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
+                                             accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1")
+        let flipped = selected && cardStyle.selectedTextColor != nil
+        let lines = PlanPriceLines.split(loc("plan.\(index).price", plan.displayPrice))
+        let secondary = lines.secondary ?? plan.displayPeriod.map { "/ \($0)" }
+        let radius = cardStyle.cardCornerRadius ?? 12
+        let fill: Color = selected
+            ? (cardStyle.selectedBgColor.map { Color(hex: $0) } ?? Color(hex: accentHex).opacity(0.1))
+            : (cardStyle.unselectedBgColor.map { Color(hex: $0) } ?? .clear)
+        let border: Color = selected
+            ? Color(hex: accentHex)
+            : (cardStyle.unselectedBorderColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.15))
+        return Button { selectPlan(plan.id) } label: {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    Circle().stroke(selected ? Color(hex: accentHex) : ink.opacity(0.35), lineWidth: 2).frame(width: 22, height: 22)
+                    if selected { Circle().fill(Color(hex: accentHex)).frame(width: 12, height: 12) }
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(loc("plan.\(index).name", plan.displayName))
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(ink)
+                        if let badge = plan.badge {
+                            Text(loc("plan.\(index).badge", badge))
+                                .font(.caption2.bold())
+                                .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(PaywallBadgeFill.view(cardStyle))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    if let trial = plan.trialLabel {
+                        Text(loc("plan.\(index).trial", trial))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(flipped ? ink : Color(hex: offer.trial))
+                    }
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(lines.primary)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(ink)
+                    if let secondary {
+                        Text(secondary)
+                            .font(.system(size: 13))
+                            .foregroundColor(ink.opacity(0.7))
+                    }
+                    if cardStyle.showSavings, let savings = plan.savings_text, !savings.isEmpty {
+                        Text(loc("plan.\(index).savings", savings))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(flipped ? ink : Color(hex: offer.savings))
+                    }
+                }
+            }
+            .padding(cardStyle.cardPadding ?? 12)
+            .background(RoundedRectangle(cornerRadius: radius).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(border, lineWidth: selected ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
     private func planLayoutView(plans: [PaywallPlan], displayStyle: String, style: SectionStyleConfig?, cardStyle: PlanCardStyle) -> AnyView {
         switch displayStyle {
 
@@ -2549,40 +2628,7 @@ struct PaywallRenderer: View {
         case "radio_list":
             return AnyView(VStack(spacing: cardStyle.cardGap ?? 8) {
                 ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
-                    Button { selectPlan(plan.id) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: selectedPlanId == plan.id ? "largecircle.fill.circle" : "circle")
-                                .foregroundColor(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                                .font(.title3)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(loc("plan.\(index).name", plan.displayName))
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
-                                HStack(spacing: 4) {
-                                    Text(loc("plan.\(index).price", plan.displayPrice)).font(.caption.bold()).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
-                                    if let period = plan.displayPeriod {
-                                        Text("/ \(period)").font(.caption).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                                    }
-                                }
-                            }
-                            Spacer()
-                            if let badge = plan.badge {
-                                Text(badge)
-                                    .font(.caption2.bold())
-                                    .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(PaywallBadgeFill.view(cardStyle))
-                                    .clipShape(Capsule())
-                            }
-                        }
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
-                    .contentShape(Rectangle())
-                    .buttonStyle(.plain)
+                    radioListRow(plan: plan, index: index, cardStyle: cardStyle)
                 }
             })
 
