@@ -4,7 +4,8 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- Full-flow rebuild walk (opt-in): every `<KEY>.json` in `.walk-cov/flows10/` (next to this package) is `{ surface, device }`,
+ Full-flow rebuild walk (opt-in): every `<KEY>.json` in `.walk-cov/flows10/` (next to this package) is `{ surface, device }`
+ (plus an optional `locale` the frames are drawn in),
  where `device` is the DEVICE copy the console's sync writes for a hand-authored onboarding flow or paywall. It is decoded
  as the SDK decodes the synced entry and drawn by the production renderer in a 393x852 key window. An onboarding flow is
  drawn once per step, inside the real `OnboardingFlowHost` opened at that step (progress, back chevron and chrome as a
@@ -18,8 +19,18 @@ final class FlowsWalkTests: XCTestCase {
             .appendingPathComponent(".walk-cov/flows10")
     }
 
-    private func shoot(_ view: AnyView, to url: URL) throws -> [String] {
-        let hosted = PhoneFrameHost(view.environment(\.colorScheme, .light))
+    /// The locale a walk file asks its frames to be drawn in: its optional top-level `locale` (`"en_US"`), else the
+    /// Mac's. Both SDKs order a date wheel's columns by locale (shared fixture `date_wheel_model`), so a rebuilt
+    /// screen whose original was captured in another region than the Mac's drew its wheel in the wrong order. The
+    /// value lives in the walk file, next to the flow it describes, so no flow is named here.
+    static func walkLocale(_ obj: [String: Any]) -> Locale? {
+        guard let id = obj["locale"] as? String, !id.isEmpty else { return nil }
+        return Locale(identifier: id)
+    }
+
+    private func shoot(_ view: AnyView, locale: Locale?, to url: URL) throws -> [String] {
+        let framed = view.environment(\.colorScheme, .light)
+        let hosted = PhoneFrameHost(locale.map { AnyView(framed.environment(\.locale, $0)) } ?? AnyView(framed))
         // 1.0 s + at most 0.3 s to settle: past entry animations, inside the shortest auto_advance (1.5 s) of a rebuilt
         // flow, so an auto-advancing step is captured as itself rather than as the step after it.
         hosted.spin(1.0)
@@ -41,13 +52,14 @@ final class FlowsWalkTests: XCTestCase {
             guard let obj = try JSONSerialization.jsonObject(with: raw) as? [String: Any],
                   let surface = obj["surface"] as? String, let device = obj["device"] else { continue }
             let data = try JSONSerialization.data(withJSONObject: device)
+            let locale = Self.walkLocale(obj)
             switch surface {
             case "paywall":
                 let config = try JSONDecoder().decode(PaywallConfig.self, from: data)
                 let presentation = ResolvedSurfacePresentation.resolve(config.layout?.presentation, dismissible: config.dismiss?.allowed ?? true)
                 let labels = try shoot(AnyView(PresentedSurface(presentation: presentation, greedy: true, fill: .white, onDismiss: {}) {
                     PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
-                }), to: out.appendingPathComponent("\(key).png"))
+                }), locale: locale, to: out.appendingPathComponent("\(key).png"))
                 print("[flows10] \(key) paywall labels=\(labels)")
             case "onboarding":
                 let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: data)
@@ -55,13 +67,52 @@ final class FlowsWalkTests: XCTestCase {
                     let view = AnyView(OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, initialStepIndex: index,
                                                           onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in }, onStepSkipped: { _, _ in },
                                                           onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in }))
-                    let labels = try shoot(view, to: out.appendingPathComponent(String(format: "%@-%02d.png", key, index + 1)))
+                    let labels = try shoot(view, locale: locale, to: out.appendingPathComponent(String(format: "%@-%02d.png", key, index + 1)))
                     print("[flows10] \(key) step \(index + 1)/\(flow.steps.count) labels=\(labels)")
                 }
             default:
                 continue
             }
         }
+    }
+
+    // MARK: the walk locale reaches the date wheel
+
+    /// The x of the wheel column whose accessibility label is `name`, in a phone-framed step drawn in `locale`.
+    private func columnX(_ name: String, locale: Locale?) throws -> CGFloat? {
+        let json = #"""
+        {"id":"probe","name":"probe","version":1,"settings":{"show_progress":false,"allow_back":false,"dismiss_allowed":false},
+         "steps":[{"id":"s1","type":"custom","layout":{"content_blocks":[
+           {"id":"d","type":"date_wheel_picker","field_id":"d","picker_mode":"date","default_date_value":"1995-02-18",
+            "min_date":"1920-01-01","max_date":"2012-12-31","field_config":{"picker_variant":"wheel"}}]}}]}
+        """#
+        let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
+        let host = AnyView(OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, initialStepIndex: 0,
+                                              onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in }, onStepSkipped: { _, _ in },
+                                              onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in }))
+        let framed = host.environment(\.colorScheme, .light)
+        let phone = PhoneFrameHost(locale.map { AnyView(framed.environment(\.locale, $0)) } ?? AnyView(framed))
+        phone.spin(1.0)
+        let match = phone.elements().first { ($0.accessibilityLabel ?? "") == name }
+        let x = match?.accessibilityFrame.minX
+        phone.close()
+        return x
+    }
+
+    /// A walk file's `locale` orders the date wheel: en_US draws Month left of Day, en_GB draws Day left of Month.
+    /// THE CONTROL is en_GB: a harness whose locale never reached the wheel would draw both in the Mac's one order.
+    func testTheWalkLocaleOrdersTheDateWheel() throws {
+        XCTAssertEqual(Self.walkLocale(["locale": "en_US"])?.identifier, "en_US")
+        XCTAssertNil(Self.walkLocale(["locale": ""]), "blank: the Mac's locale")
+        XCTAssertNil(Self.walkLocale([:]), "absent: the Mac's locale")
+        let us = Locale(identifier: "en_US"), gb = Locale(identifier: "en_GB")
+        let usMonth = try XCTUnwrap(try columnX("Month", locale: us), "en_US: the month column is drawn")
+        let usDay = try XCTUnwrap(try columnX("Day", locale: us), "en_US: the day column is drawn")
+        let gbMonth = try XCTUnwrap(try columnX("Month", locale: gb), "en_GB: the month column is drawn")
+        let gbDay = try XCTUnwrap(try columnX("Day", locale: gb), "en_GB: the day column is drawn")
+        NSLog("[walk-locale] us month=\(usMonth) day=\(usDay) gb month=\(gbMonth) day=\(gbDay)")
+        XCTAssertLessThan(usMonth, usDay, "en_US: month/day/year")
+        XCTAssertLessThan(gbDay, gbMonth, "control: en_GB is day/month/year")
     }
 }
 
