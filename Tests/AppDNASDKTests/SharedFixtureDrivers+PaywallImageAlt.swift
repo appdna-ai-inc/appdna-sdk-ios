@@ -277,6 +277,10 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in
             let o = c.objectValue ?? [:]
             switch o["op"]?.stringValue {
+            case "number_band":
+                // An authored highlight colour: the themed column's band opacity (null would mean the system wheel drew it).
+                let band = WheelPickerBlockView.authoredBand(o["highlight_color"]?.stringValue)
+                return band == nil ? NSNull() : DateWheelBand.opacity
             case "columns":
                 return DateWheelModel.dateColumns(locale: Locale(identifier: o["locale"]?.stringValue ?? "en-US")).map { $0.rawValue }
             case "days":
