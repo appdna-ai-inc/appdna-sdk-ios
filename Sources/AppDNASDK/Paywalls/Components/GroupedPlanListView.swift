@@ -25,6 +25,15 @@ struct GroupedPlanListView: View {
     private var ink: Color { PaywallTextDefaults.readable(on: fillHex) }
     private var hairline: Color { Color(hex: cardStyle.unselectedBorderColor ?? "#000000").opacity(cardStyle.unselectedBorderColor == nil ? 0.1 : 1) }
 
+    private var radioPositionValue: String { PaywallPurchaseElements.radioPosition(raw: cardStyle.radioPosition) }
+    /// The row's circle: `radio_color` / `radio_unselected_color` when authored, else the accent / the faded ink.
+    private func circle(_ selected: Bool) -> some View {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .font(.title3)
+            .foregroundColor(selected ? (cardStyle.radioColor.map { Color(hex: $0) } ?? accent)
+                                      : (cardStyle.radioUnselectedColor.map { Color(hex: $0) } ?? ink.opacity(0.25)))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
@@ -45,6 +54,10 @@ struct GroupedPlanListView: View {
         let selected = selectedPlanId == plan.id
         return Button { selectPlan(plan.id) } label: {
             HStack(alignment: .center, spacing: 12) {
+                // `radio_position: leading`: the circle before the row's text (Android / console same).
+                if radioPositionValue == "leading" {
+                    circle(selected).accessibilityIdentifier("paywall.plans.grouped_circle_leading")
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         if let qty = plan.packQuantity {
@@ -89,9 +102,9 @@ struct GroupedPlanListView: View {
                         Text(line).font(.caption).foregroundColor(ink.opacity(0.65))
                     }
                 }
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundColor(selected ? accent : ink.opacity(0.25))
+                if radioPositionValue == "trailing" {
+                    circle(selected).accessibilityIdentifier("paywall.plans.grouped_circle")
+                }
             }
             .padding(.horizontal, cardStyle.cardPadding ?? 16)
             .padding(.vertical, 14)

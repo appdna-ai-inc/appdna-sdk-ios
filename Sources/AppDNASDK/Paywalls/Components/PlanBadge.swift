@@ -54,7 +54,8 @@ enum PaywallPlanBadge {
     static func cardPosition(_ raw: String?) -> String {
         let p = (raw ?? "top_right").replacingOccurrences(of: "-", with: "_").lowercased()
         switch p {
-        case "top_left", "top_center", "top_right", "inline", "top_banner", "bottom_banner": return p
+        // `trailing`: in the name row at its trailing edge, inside the card (Android / console same).
+        case "top_left", "top_center", "top_right", "inline", "trailing", "top_banner", "bottom_banner": return p
         default: return "top_right"
         }
     }

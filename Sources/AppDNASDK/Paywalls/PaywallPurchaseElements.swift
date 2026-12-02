@@ -115,6 +115,45 @@ enum PaywallPurchaseElements {
         }
     }
 
+    // MARK: plan selection circle, badge, testimonial author, text_link ink
+
+    /// Plans `radio_position`: `leading` draws the selection circle before the plan's text, centred on the row, in the
+    /// layouts that draw it at a row end (`vertical_stack`, `grouped_list`); `none` draws none (the card shows the
+    /// selection); anything else trails, as before. Android / console same.
+    static func radioPosition(_ d: PaywallSectionData?) -> String { radioPosition(raw: d?.radioPosition) }
+    static func radioPosition(raw: String?) -> String {
+        switch raw?.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "leading": return "leading"
+        case "none": return "none"
+        default: return "trailing"
+        }
+    }
+
+    /// The circle's authored colours: `radio_color` fills the selected one, `radio_unselected_color` rings the rest.
+    static func radioColors(_ d: PaywallSectionData?) -> (selected: String?, unselected: String?) {
+        (nonBlank(d?.radioColor), nonBlank(d?.radioUnselectedColor))
+    }
+
+    /// The `text_link` dismiss's words: the authored `dismiss.text` (trimmed), else "No thanks". Android / console same.
+    static func textLinkDismissText(_ text: String?) -> String { nonBlank(text) ?? "No thanks" }
+
+    /// A `minimal` testimonial's author pill colour (`author_bg_color`), or nil for the "— name" caption.
+    static func testimonialAuthorPill(_ d: PaywallSectionData?) -> String? { nonBlank(d?.authorBgColor) }
+
+    /// Where the `text_link` dismiss ink comes from: the authored `dismiss.color` ("authored"); else, with a pinned panel
+    /// on the cta section, read off that PANEL ("panel", its colour); else off the page ("page", nil).
+    static func textLinkDismissInk(dismissColor: String?, cta: PaywallSectionData?) -> (kind: String, hex: String?) {
+        if let c = nonBlank(dismissColor) { return ("authored", c) }
+        if let p = pinnedPanel(cta) { return ("panel", p.hex) }
+        return ("page", nil)
+    }
+
+    /// `carousel_cards` `carousel_card_layout: name_row`: the plan's image (else icon) beside a large name, its description
+    /// under them, left-aligned; no price and no selection circle. Anything else is the centred `stacked` card.
+    static func carouselCardLayout(raw: String?) -> String {
+        raw?.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "-", with: "_") == "name_row" ? "name_row" : "stacked"
+    }
+
     // MARK: features title + chips
 
     /// A features section's heading ("What's included"), or nil for none.
@@ -480,5 +519,49 @@ struct PaywallSegmentedControl: View {
         // every child and replaced each segment's own `paywall.plans.segment`, so nothing could find a segment by id.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("paywall.plans.segmented_custom")
+    }
+}
+
+
+/// A `carousel_cards` card with `carousel_card_layout: name_row`: the plan's image (else its icon) beside a large name,
+/// the description under them, left-aligned, in the card's selected / unselected fill and border. Android / console same.
+struct PaywallNameRowPlanCard: View {
+    let plan: PaywallPlan
+    let index: Int
+    let selected: Bool
+    let cardStyle: PlanCardStyle
+    let nameSize: CGFloat?
+    let pageBackgroundHex: String?
+    let loc: (String, String) -> String
+
+    var body: some View {
+        let fillHex = selected ? cardStyle.selectedBgColor : cardStyle.unselectedBgColor
+        let ink: Color = selected ? (cardStyle.selectedTextColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex))
+                                  : PaywallTextDefaults.readable(on: pageBackgroundHex)
+        let border = Color(hex: (selected ? cardStyle.selectedBorderColor : cardStyle.unselectedBorderColor) ?? (selected ? (AppDNA.brandAccentHex ?? "#6366F1") : "#00000022"))
+        let radius = cardStyle.cardCornerRadius ?? 16
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                if let s = plan.image_url, let url = URL(string: s) {
+                    BundledAsyncImage(url: url) { img in img.resizable().scaledToFit() } placeholder: { Color.clear }
+                        .frame(width: 32, height: 32)
+                } else if let icon = plan.icon, !icon.isEmpty {
+                    Image(systemName: icon).font(.title2).foregroundColor(ink)
+                }
+                Text(loc("plan.\(index).name", plan.displayName))
+                    .font(.system(size: nameSize ?? 26, weight: .bold))
+                    .foregroundColor(ink)
+                    .lineLimit(1)
+            }
+            if let desc = plan.description, !desc.isEmpty {
+                Text(loc("plan.\(index).description", desc)).font(.system(size: 13)).foregroundColor(ink.opacity(0.7))
+            }
+        }
+        .padding(cardStyle.cardPadding ?? 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: radius).fill(fillHex.map { Color(hex: $0) } ?? Color.clear))
+        .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: selected ? 2 : 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paywall.plans.carousel_name_row")
     }
 }
