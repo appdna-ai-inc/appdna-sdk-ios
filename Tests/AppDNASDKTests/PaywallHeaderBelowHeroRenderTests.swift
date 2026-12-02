@@ -9,8 +9,11 @@ import SwiftUI
 final class PaywallHeaderBelowHeroRenderTests: XCTestCase {
     private let title = "A synthetic headline long enough to wrap across several lines on a phone"
 
-    private func titleFrame(headerFirst: Bool) throws -> CGRect {
-        let header = "{ \"id\": \"h\", \"type\": \"header\", \"config\": { \"title\": \"\(title)\" } }"
+    /// The title's drawn width in points: the horizontal extent of its pixels, drawn in a colour nothing else on the
+    /// page uses. (The package-test accessibility tree does not publish the header's static text, so it is measured
+    /// from the render instead.)
+    private func titleWidth(headerFirst: Bool) throws -> CGFloat {
+        let header = "{ \"id\": \"h\", \"type\": \"header\", \"config\": { \"title\": \"\(title)\", \"title_style\": { \"color\": \"#FF0000\", \"font_size\": 28 } } }"
         let above = "{ \"id\": \"s\", \"type\": \"spacer\", \"config\": { \"spacer_height\": 120 } }"
         let sections = headerFirst ? header : "\(above), \(header)"
         let json = """
@@ -25,23 +28,37 @@ final class PaywallHeaderBelowHeroRenderTests: XCTestCase {
         let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
             .environment(\.colorScheme, .light))
         defer { h.close() }
-        _ = h.wait(HostedStep.lookupTimeout) { h.labels().contains(self.title) }
-        let el = try XCTUnwrap(h.elements().first { $0.accessibilityLabel == self.title }, "\(h.labels())")
-        return el.accessibilityFrame
+        h.spin(0.8)
+        let img = SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.6, timeout: 6)
+        let cg = try XCTUnwrap(img.cgImage)
+        let w = cg.width, hgt = cg.height
+        var buf = [UInt8](repeating: 0, count: w * hgt * 4)
+        let ctx = try XCTUnwrap(CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
+        var minX = w, maxX = -1
+        for row in 0..<hgt {
+            for col in 0..<w {
+                let i = (row * w + col) * 4
+                if buf[i] > 200 && buf[i + 1] < 60 && buf[i + 2] < 60 { minX = min(minX, col); maxX = max(maxX, col) }
+            }
+        }
+        XCTAssertGreaterThanOrEqual(maxX, 0, "CONTROL: the red title is drawn")
+        return CGFloat(max(0, maxX - minX + 1)) * 393 / CGFloat(w)
     }
 
     func testAHeaderBelowAnotherSectionKeepsTheWholeWidth() throws {
-        let first = try titleFrame(headerFirst: true)
-        let below = try titleFrame(headerFirst: false)
+        let first = try titleWidth(headerFirst: true)
+        let below = try titleWidth(headerFirst: false)
         // CONTROL: the first-section header reserves the 48pt close footprint on each side (393 - 2*20 - 2*48 = 257).
-        XCTAssertLessThanOrEqual(first.width, 258, "the first header leaves room for the close control: \(first)")
+        XCTAssertLessThanOrEqual(first, 258, "the first header leaves room for the close control: \(first)")
         // Below a section, the title's lines span the page padding only (393 - 2*20 = 353).
-        XCTAssertGreaterThan(below.width, first.width + 60, "the header below a section is not narrowed: \(below) vs \(first)")
+        XCTAssertGreaterThan(below, first + 60, "the header below a section is not narrowed: \(below) vs \(first)")
     }
 
     func testAFirstHeaderNoLongerAddsAnExtraSideMargin() throws {
         // 393 - 2*20 (page) - 2*48 (close) = 257. With the old extra 16pt per side it was at most 225.
-        let first = try titleFrame(headerFirst: true)
-        XCTAssertGreaterThan(first.width, 235, "only the close control's footprint is reserved, as on Android: \(first)")
+        let first = try titleWidth(headerFirst: true)
+        XCTAssertGreaterThan(first, 235, "only the close control's footprint is reserved, as on Android: \(first)")
     }
 }

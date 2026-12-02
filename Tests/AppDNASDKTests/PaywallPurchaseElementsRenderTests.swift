@@ -272,7 +272,7 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
     }
 
     func testAColouredSegmentedToggleIsTheCustomControlAndSelects() throws {
-        let (h, _) = try paywall2(plans: ##""plan_display_style": "segmented_toggle", "selected_bg_color": "#3C3A3B", "selected_text_color": "#FFFFFF", "unselected_bg_color": "#F5F0EC","##,
+        let (h, _) = try paywall2(plans: ##""plan_display_style": "segmented_toggle", "selected_bg_color": "#00C853", "selected_text_color": "#FF00FF", "unselected_bg_color": "#F5F0EC","##,
                                   cta: #""cta_action": "purchase""#)
         defer { h.close() }
         _ = h.wait(HostedStep.lookupTimeout) { h.elements().contains { self.identifierOf($0) == "paywall.plans.segment" } }
@@ -285,8 +285,9 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         let after = h.elements().filter { identifierOf($0) == "paywall.plans.segment" }
         XCTAssertTrue(after.contains { $0.accessibilityTraits.contains(.selected) && ($0.accessibilityLabel ?? "").contains("Weekly") },
                       "the tapped segment is selected")
-        // Pixels as well as the tree: the authored pill (#3C3A3B) is drawn, and the native picker never draws it.
-        XCTAssertGreaterThan(pixels(in: h, r: 0x3C, g: 0x3A, b: 0x3B), 300, "the authored selected pill is drawn")
+        // Pixels as well as the tree: the authored pill (#00C853, a green nothing else on the page uses) is drawn, and the
+        // native picker never draws it. (A dark grey pill was too close to the native picker's own text and antialiasing.)
+        XCTAssertGreaterThan(pixels(in: h, r: 0x00, g: 0xC8, b: 0x53), 300, "the authored selected pill is drawn")
     }
 
     /// How many pixels of the hosted paywall are this colour (within a small tolerance).
@@ -309,7 +310,7 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         defer { h.close() }
         h.spin(0.5)
         XCTAssertFalse(h.elements().contains { identifierOf($0) == "paywall.plans.segment" }, "no custom segments without the colour keys")
-        XCTAssertLessThan(pixels(in: h, r: 0x3C, g: 0x3A, b: 0x3B), 50, "CONTROL: the native picker draws no authored pill colour")
+        XCTAssertLessThan(pixels(in: h, r: 0x00, g: 0xC8, b: 0x53), 20, "CONTROL: the native picker draws no authored pill colour")
         XCTAssertEqual(PaywallSegmentedLook.resolve(nil, accent: "#6366F1").custom, false)
     }
 
