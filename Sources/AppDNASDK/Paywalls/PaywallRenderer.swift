@@ -2140,15 +2140,17 @@ struct PaywallRenderer: View {
         LazyVGrid(columns: gridColumns, spacing: gridSpacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(spacing: 8) {
-                    if let icon = item.icon {
-                        // Check if it's an emoji or SF Symbol
-                        if icon.count <= 2 && icon.unicodeScalars.allSatisfy({ $0.value > 127 }) {
-                            Text(icon)
-                                .font(.system(size: iconSz))
-                        } else {
-                            Image(systemName: icon)
+                    if let icon = item.icon, let kind = IconGridIcon.kind(icon) {
+                        // An emoji or a shared name draws through `NamedIcon`, as the features list does; anything
+                        // else is still tried as an SF Symbol name, so an authored "star.fill" keeps drawing.
+                        let name = icon.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if kind == "symbol", UIImage(systemName: name) != nil {
+                            Image(systemName: name)
                                 .font(.system(size: iconSz * 0.6))
                                 .foregroundColor(Color(hex: iconClr))
+                                .frame(width: iconSz, height: iconSz)
+                        } else if let ref = NamedIcon.reference(name, color: iconClr, size: Double(iconSz)) {
+                            IconView(ref: ref, size: iconSz)
                                 .frame(width: iconSz, height: iconSz)
                         }
                     }

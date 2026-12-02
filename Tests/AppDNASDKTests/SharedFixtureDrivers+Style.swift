@@ -44,6 +44,7 @@ extension SharedFixtureTests {
         case "split_plan_price": runSplitPlanPrice(f, h)
         case "resolve_plan_offer_colours": runPlanOfferColours(f, h)
         case "resolve_unstyled_secondary_ink": runUnstyledSecondaryInk(f, h)
+        case "resolve_icon_grid_icon": runIconGridIcon(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
         case "resolve_list_marker_ink": runListMarkerInk(f, h)
         case "resolve_element_container": runElementContainer(f, h)
@@ -1663,6 +1664,19 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in
             let r = UnstyledSecondaryInk.resolve(onDark: c.objectValue?["on_dark"]?.boolValue ?? false)
             return ["color": r.hex, "alpha": r.alpha] as [String: Any]
+        }
+    }
+
+    // MARK: resolve_icon_grid_icon
+
+    /// What an icon-grid item's icon is, through the REAL `IconGridIcon.kind`.
+    private func runIconGridIcon(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_icon_grid_icon needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            IconGridIcon.kind(c.objectValue?["value"]?.stringValue).map { $0 as Any } ?? NSNull()
         }
     }
 

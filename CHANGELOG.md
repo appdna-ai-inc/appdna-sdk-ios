@@ -37,6 +37,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   loading checklist's unstyled pending rows use the same colour.
 - A survey's or message's quieter text (scale end labels, captions, "Not now") steps closer to the text colour when
   its usual 40% blend toward the background would fall below 4.5:1; a near-black brand text colour measured 4.39:1.
+- A paywall `icon_grid` item whose `icon` is a picker name (`zap`, `check`, `dollar-sign`) draws that icon, as the
+  features list does; the grid tried every name as an SF Symbol, so names that are not one drew nothing. SF Symbol
+  names keep drawing.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that
