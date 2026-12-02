@@ -430,6 +430,66 @@ struct CalendarMonthModel {
     }
 }
 
+/**
+ #2788 — a month calendar's type: the weekday header's letters (`weekday_format`: `letter` S M T, the default; `short`
+ Sun Mon; `short_upper` SUN MON) and size (`weekday_font_size`, 8–24, unset 12), the day numerals' size (`day_font_size`,
+ 10–32, unset 15), the month heading's size (`month_label_font_size`, 12–36, unset 20) and weight
+ (`month_label_font_weight`, 100–900, unset 700), and a › after the heading (`month_label_chevron`). Unset = the calendar
+ as it shipped. Twin of Android `CalendarMonthLook` and the console's `calendarMonthLook`; shared fixture
+ `dto_parsing/calendar_month_look`.
+ */
+struct CalendarMonthLook: Equatable {
+    static let weekdaySets: [String: [String]] = [
+        "letter": ["S", "M", "T", "W", "T", "F", "S"],
+        "short": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        "short_upper": ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
+    ]
+
+    let weekdays: [String]
+    let weekdayFontSize: Double
+    let dayFontSize: Double
+    let monthLabelFontSize: Double
+    let monthLabelFontWeight: Int
+    let monthLabelChevron: Bool
+
+    private static func num(_ raw: Any?, _ fallback: Double, _ lo: Double, _ hi: Double) -> Double {
+        guard let n = BlockLooks.number(raw) else { return fallback }
+        return BlockLooks.clamp(n, lo, hi)
+    }
+
+    init(fieldConfig cfg: [String: Any]?) {
+        let fmt = ((cfg?["weekday_format"] as? String) ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        weekdays = Self.weekdaySets[fmt] ?? Self.weekdaySets["letter"]!
+        weekdayFontSize = Self.num(cfg?["weekday_font_size"], 12, 8, 24)
+        dayFontSize = Self.num(cfg?["day_font_size"], 15, 10, 32)
+        monthLabelFontSize = Self.num(cfg?["month_label_font_size"], 20, 12, 36)
+        monthLabelFontWeight = Int((Self.num(cfg?["month_label_font_weight"], 700, 100, 900) / 100).rounded()) * 100
+        let chev = cfg?["month_label_chevron"]
+        monthLabelChevron = (chev as? Bool) == true || (chev as? String) == "true"
+    }
+
+    var headingWeight: Font.Weight {
+        switch monthLabelFontWeight {
+        case ..<200: return .thin
+        case ..<300: return .ultraLight
+        case ..<400: return .light
+        case ..<500: return .regular
+        case ..<600: return .medium
+        case ..<700: return .semibold
+        case ..<800: return .bold
+        case ..<900: return .heavy
+        default: return .black
+        }
+    }
+
+    private static func fmt(_ n: Double) -> String { n == n.rounded() ? String(Int(n)) : String(n) }
+
+    /// The one-line summary the shared fixture compares across the three renderers.
+    var summary: String {
+        "wd:\(weekdays.joined(separator: ","))@\(Self.fmt(weekdayFontSize))|day:\(Self.fmt(dayFontSize))|label:\(Self.fmt(monthLabelFontSize))/\(monthLabelFontWeight)|chev:\(monthLabelChevron ? 1 : 0)"
+    }
+}
+
 /// Month calendar. Renders `months_shown` (default 1) consecutive month grids stacked vertically.
 /// SINGLE mode (`range_selectable` false): tapping an in-month day highlights it. For a single displayed
 /// month this preserves the legacy contract — `inputValues[fid] = day` (Int) and `("day_selected", String(day))`
@@ -478,14 +538,16 @@ struct CalendarMonthBlockView: View {
         let dayInk = model.dayColor.map { Color(hex: $0) } ?? Color.white.opacity(0.9)
         let weekdayInk = model.weekdayColor.map { Color(hex: $0) } ?? Color.white.opacity(0.5)
         let labelInk = model.monthLabelColor.map { Color(hex: $0) } ?? Color.white
-        let weekdays = ["S", "M", "T", "W", "T", "F", "S"]
+        // #2788 — weekday letters / size, day numeral size, month heading size / weight and its › (`CalendarMonthLook`).
+        let look = CalendarMonthLook(fieldConfig: cfg?.mapValues { $0.value })
+        let weekdays = look.weekdays
         let cells = (0..<(m.offset + m.days)).map { $0 - m.offset + 1 }
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
         VStack(spacing: 8) {
             if model.showNav {
                 HStack(spacing: 12) {
-                    Text(m.label).font(.system(size: 20, weight: .bold)).foregroundColor(labelInk)
+                    monthHeading(m.label, look: look, ink: labelInk, accent: accent)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button { navOffset -= 1 } label: {
                         Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold))
@@ -503,11 +565,11 @@ struct CalendarMonthBlockView: View {
                     .accessibilityLabel("Next month")
                 }
             } else {
-                Text(m.label).font(.system(size: 20, weight: .bold)).foregroundColor(labelInk).frame(maxWidth: .infinity)
+                monthHeading(m.label, look: look, ink: labelInk, accent: accent).frame(maxWidth: .infinity)
             }
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
-                    Text(weekdays[i]).font(.system(size: 12, weight: .medium)).foregroundColor(weekdayInk).frame(maxWidth: .infinity)
+                    Text(weekdays[i]).font(.system(size: CGFloat(look.weekdayFontSize), weight: .medium)).foregroundColor(weekdayInk).frame(maxWidth: .infinity)
                 }
             }
             LazyVGrid(columns: columns, spacing: 0) {
@@ -536,7 +598,7 @@ struct CalendarMonthBlockView: View {
                                 Circle().stroke(accent, lineWidth: 1.5).frame(width: 34, height: 34)
                             }
                             Text("\(day)")
-                                .font(.system(size: 15, weight: (isToday || isSelected) ? .bold : .regular))
+                                .font(.system(size: CGFloat(look.dayFontSize), weight: (isToday || isSelected) ? .bold : .regular))
                                 .foregroundColor(isSelected ? .white : dayInk)
                                 .opacity(disabled ? 0.3 : 1)
                         }
@@ -558,6 +620,20 @@ struct CalendarMonthBlockView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// The month heading, and the › after it when `month_label_chevron` is on (`CalendarMonthLook`).
+    private func monthHeading(_ label: String, look: CalendarMonthLook, ink: Color, accent: Color) -> some View {
+        HStack(spacing: 4) {
+            Text(label).font(.system(size: CGFloat(look.monthLabelFontSize), weight: look.headingWeight)).foregroundColor(ink)
+            if look.monthLabelChevron {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: CGFloat(look.monthLabelFontSize) * 0.7, weight: .semibold))
+                    .foregroundColor(accent)
+                    .accessibilityLabel("Month chevron")
+                    .accessibilityIdentifier("calendar.month_chevron")
             }
         }
     }
