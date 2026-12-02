@@ -100,6 +100,23 @@ final class PaywallScrollCueRenderTests: XCTestCase {
         return rows
     }
 
+    /**
+     The cue rows once the renderer has caught up with a scroll: polled every 0.1s until `drawn` matches what is
+     expected, or 4s pass (then the last frame is returned and the assertion fails on it). A fixed 0.8s settle was
+     enough on a warm simulator and too short on a cold one: the first run after a build took 7.9s for this test and
+     the cue had not come back yet when the frame was read.
+     */
+    private func cueRows(_ host: UIViewController, _ name: String, scrollBottom: CGFloat, expectDrawn: Bool) -> [Int] {
+        let deadline = Date().addingTimeInterval(4)
+        var rows = cueRows(snapshot(host), scrollBottom: scrollBottom)
+        while rows.isEmpty == expectDrawn && Date() < deadline {
+            settle(0.1)
+            rows = cueRows(snapshot(host), scrollBottom: scrollBottom)
+        }
+        _ = snapshot(host, name)
+        return rows
+    }
+
     func testTheCueShowsWhileTheBodyContinuesAndGoesAtTheEnd() throws {
         let h = host(try config(rows: 30))
         let s = try XCTUnwrap(bodyScrollView(in: h.host.view), "no paywall scroll view in the hosted hierarchy")
@@ -108,17 +125,15 @@ final class PaywallScrollCueRenderTests: XCTestCase {
         // Where the visible body ends: the scroll view's bottom less the pinned group's inset.
         let visibleBottom = s.convert(CGPoint(x: 0, y: s.bounds.maxY - s.adjustedContentInset.bottom), to: h.host.view).y
 
-        let atTop = cueRows(snapshot(h.host, "top"), scrollBottom: visibleBottom)
+        let atTop = cueRows(h.host, "top", scrollBottom: visibleBottom, expectDrawn: true)
         XCTAssertFalse(atTop.isEmpty, "🔴 at the top, with \(Int(limit))pt below, the chevron is drawn above the pinned group")
 
         s.setContentOffset(CGPoint(x: 0, y: limit), animated: false)
-        settle(0.8)
-        let atEnd = cueRows(snapshot(h.host, "end"), scrollBottom: visibleBottom)
+        let atEnd = cueRows(h.host, "end", scrollBottom: visibleBottom, expectDrawn: false)
         XCTAssertTrue(atEnd.isEmpty, "🔴 scrolled to the end the cue is gone, but light pixels remain at rows \(atEnd)")
 
         s.setContentOffset(CGPoint(x: 0, y: max(0, limit - 120)), animated: false)
-        settle(0.8)
-        XCTAssertFalse(cueRows(snapshot(h.host, "back"), scrollBottom: visibleBottom).isEmpty, "scrolled back up, the cue returns")
+        XCTAssertFalse(cueRows(h.host, "back", scrollBottom: visibleBottom, expectDrawn: true).isEmpty, "scrolled back up, the cue returns")
         print("[scroll-cue] max offset \(limit), visible bottom \(visibleBottom), cue rows at top \(atTop.prefix(4))…")
     }
 
