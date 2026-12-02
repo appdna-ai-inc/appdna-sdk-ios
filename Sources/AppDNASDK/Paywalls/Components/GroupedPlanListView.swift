@@ -40,11 +40,21 @@ struct GroupedPlanListView: View {
 
     private var radioPositionValue: String { PaywallPurchaseElements.radioPosition(raw: cardStyle.radioPosition) }
     /// The row's circle: `radio_color` / `radio_unselected_color` when authored, else the accent / the faded ink.
+    @ViewBuilder
     private func circle(_ selected: Bool) -> some View {
-        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-            .font(.title3)
-            .foregroundColor(selected ? (cardStyle.radioColor.map { Color(hex: $0) } ?? accent)
-                                      : (cardStyle.radioUnselectedColor.map { Color(hex: $0) } ?? ink.opacity(0.25)))
+        let sel = cardStyle.radioColor.map { Color(hex: $0) } ?? accent
+        let unsel = cardStyle.radioUnselectedColor.map { Color(hex: $0) } ?? ink.opacity(0.25)
+        if let look = cardStyle.indicator {
+            // #2728 — the drawn indicator, its check inked readable on the selected colour (Android / console same).
+            let selHex = cardStyle.radioColor ?? Self.checkHex(border: cardStyle.selectedBorderColor, selectedText: cardStyle.selectedTextColor,
+                                                               fillHex: fillHex, inkHex: PaywallTextDefaults.readableHex(on: fillHex),
+                                                               accentHex: AppDNA.brandAccentHex ?? "#6366F1")
+            PaywallPlanIndicatorView(look: look, selected: selected, sel: sel, unsel: unsel, checkInk: PaywallTextDefaults.readable(on: selHex))
+        } else {
+            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundColor(selected ? sel : unsel)
+        }
     }
 
     var body: some View {

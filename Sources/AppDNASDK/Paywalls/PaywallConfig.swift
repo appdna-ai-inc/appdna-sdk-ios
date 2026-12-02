@@ -718,6 +718,11 @@ struct PaywallSectionData: Codable {
     /// The selected circle's fill and the unselected ring. Unset = today's colours.
     let radioColor: String?
     let radioUnselectedColor: String?
+    /// #2728 — the indicator's look: `radio_style` `check` | `dot`, `radio_unselected_style` `ring` | `filled`, and
+    /// `radio_size` (12-48). Unset = today's circle (`PaywallPlanIndicator.resolve`).
+    let radioStyle: String?
+    let radioUnselectedStyle: String?
+    let radioSize: CGFloat?
     /// `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name.
     let carouselCardLayout: String?
     let selectedScale: CGFloat?
@@ -909,6 +914,9 @@ struct PaywallSectionData: Codable {
         case radioPosition = "radio_position"
         case radioColor = "radio_color"
         case radioUnselectedColor = "radio_unselected_color"
+        case radioStyle = "radio_style"
+        case radioUnselectedStyle = "radio_unselected_style"
+        case radioSize = "radio_size"
         case carouselCardLayout = "carousel_card_layout"
         case selectedScale = "selected_scale"
         case strikethroughColor = "strikethrough_color"

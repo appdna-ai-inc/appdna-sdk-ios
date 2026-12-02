@@ -680,12 +680,22 @@ struct PlanCard: View {
     private var radioPositionValue: String { PaywallPurchaseElements.radioPosition(raw: cardStyle.radioPosition) }
     /// The selection circle: `radio_color` / `radio_unselected_color` when authored, else the selected text (or border)
     /// colour and the unselected border, as before.
+    @ViewBuilder
     private var selectionCircle: some View {
         let sel = cardStyle.radioColor.map { Color(hex: $0) } ?? selectedTextColor ?? selectedBorder
         let unsel = cardStyle.radioUnselectedColor.map { Color(hex: $0) } ?? unselectedBorder
-        return Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.title2)
-            .foregroundColor(isSelected ? sel : unsel)
+        if let look = cardStyle.indicator {
+            // #2728 — an authored `radio_style` / `radio_unselected_style` / `radio_size`: the drawn indicator, its check
+            // inked readable on the selected colour (Android / console same).
+            let selHex = cardStyle.radioColor ?? cardStyle.selectedTextColor ?? cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")
+            PaywallPlanIndicatorView(look: look, selected: isSelected, sel: sel, unsel: unsel,
+                                     checkInk: PaywallTextDefaults.readable(on: selHex))
+                .accessibilityIdentifier("paywall.plan.indicator")
+        } else {
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.title2)
+                .foregroundColor(isSelected ? sel : unsel)
+        }
     }
     /// the badge is the full-width strip across the card's top, not a straddling pill.
     private var badgeIsBanner: Bool { badgePositionValue == "top_banner" || badgePositionValue == "bottom_banner" }
@@ -804,6 +814,8 @@ struct PlanCardStyle {
     var radioPosition: String? = nil
     var radioColor: String? = nil
     var radioUnselectedColor: String? = nil
+    /// #2728 — the drawn indicator (`radio_style` / `radio_unselected_style` / `radio_size`); nil = the SF Symbol circle.
+    var indicator: PaywallPlanIndicator? = nil
     // `carousel_card_layout`: `stacked` (default) or `name_row`.
     var carouselCardLayout: String? = nil
     // Show flags
@@ -852,6 +864,7 @@ struct PlanCardStyle {
         self.radioPosition = data?.radioPosition
         self.radioColor = PaywallPurchaseElements.radioColors(data).selected
         self.radioUnselectedColor = PaywallPurchaseElements.radioColors(data).unselected
+        self.indicator = PaywallPlanIndicator.resolve(data)
         self.carouselCardLayout = data?.carouselCardLayout
         self.showIcon = data?.showPlanIcons ?? false
         self.showImage = data?.showPlanImages ?? false

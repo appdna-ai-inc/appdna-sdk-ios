@@ -762,6 +762,13 @@ extension SharedFixtureTests {
             if type == "features_look" { return "\(E.featuresTitle(d) ?? "")|\(E.isChipsLayout(d))" }
             if type == "segmented" { return "\(d?.showSelectedPrice != false)" }
             if type == "segmented_width" { return E.segmentedWidth(d) }
+            if type == "plans_indicator" {
+                guard let look = PaywallPlanIndicator.resolve(d) else { return "none" }
+                func enc(_ p: (disc: String?, ring: String?, dot: String?, check: String?)) -> String {
+                    [("disc", p.disc), ("ring", p.ring), ("dot", p.dot), ("check", p.check)].compactMap { k, v in v.map { "\(k)=\($0)" } }.joined(separator: ",")
+                }
+                return "\(look.style)|\(look.unselected)|\(n(look.size))|\(n(look.ring))|\(n(look.dot))|\(enc(look.parts(selected: true, sel: "S", unsel: "U", checkInk: "K")))|\(enc(look.parts(selected: false, sel: "S", unsel: "U", checkInk: "K")))"
+            }
             if type == "plans_radio" {
                 let t = E.radioColors(d)
                 return "\(E.radioPosition(d))|\(t.selected ?? "")|\(t.unselected ?? "")"

@@ -674,3 +674,70 @@ extension View {
     }
 }
 
+
+/// #2728 — the plan selection indicator's drawn look on `vertical_stack` and `grouped_list`: `radio_style` `check` (a
+/// filled disc with a check, today's look) or `dot` (a ring with a centre dot); `radio_unselected_style` `ring` (today)
+/// or `filled` (a filled disc in the unselected colour, which a selected `dot` sits on); `radio_size` 12-48 (default 22).
+/// Nil when none of the three is authored, and each layout draws its SF Symbol circle as before. Android `PlanIndicator`
+/// and the console `planIndicator` resolve the same; pinned by `dto_parsing/paywall_purchase_elements` (`plans_indicator`).
+struct PaywallPlanIndicator: Equatable {
+    let style: String        // "check" | "dot"
+    let unselected: String   // "ring" | "filled"
+    let size: CGFloat
+    /// The ring's stroke: max(1.5, round(size / 5) / 2).
+    let ring: CGFloat
+    /// The centre dot's diameter: size / 2.
+    let dot: CGFloat
+
+    /// The check's polyline in a 100 x 100 box over the disc (stroke size x 0.1, round caps). Console / Android same.
+    static let checkPoints: [CGPoint] = [CGPoint(x: 28, y: 52), CGPoint(x: 44, y: 67), CGPoint(x: 73, y: 36)]
+
+    static func resolve(_ d: PaywallSectionData?) -> PaywallPlanIndicator? {
+        func word(_ s: String?) -> String { s?.trimmingCharacters(in: .whitespaces).lowercased() ?? "" }
+        let st = word(d?.radioStyle), un = word(d?.radioUnselectedStyle)
+        let style: String? = st == "dot" ? "dot" : st == "check" ? "check" : nil
+        let unselected: String? = un == "filled" ? "filled" : un == "ring" ? "ring" : nil
+        let raw = d?.radioSize.flatMap { $0.isFinite ? $0 : nil }
+        if style == nil && unselected == nil && raw == nil { return nil }
+        let size = min(max(raw ?? 22, 12), 48)
+        return PaywallPlanIndicator(style: style ?? "check", unselected: unselected ?? "ring", size: size,
+                                    ring: max(1.5, (size / 5).rounded() / 2), dot: size / 2)
+    }
+
+    /// What one plan's indicator draws, in the caller's colours: a filled `disc`, a stroked `ring`, the centre `dot`,
+    /// and the `check`'s ink.
+    func parts<T>(selected: Bool, sel: T, unsel: T, checkInk: T) -> (disc: T?, ring: T?, dot: T?, check: T?) {
+        let filled = unselected == "filled"
+        if !selected { return filled ? (unsel, nil, nil, nil) : (nil, unsel, nil, nil) }
+        if style == "check" { return (sel, nil, nil, checkInk) }
+        return filled ? (unsel, nil, sel, nil) : (nil, sel, sel, nil)
+    }
+}
+
+/// The indicator `PaywallPlanIndicator` describes, drawn at its size.
+struct PaywallPlanIndicatorView: View {
+    let look: PaywallPlanIndicator
+    let selected: Bool
+    let sel: Color
+    let unsel: Color
+    let checkInk: Color
+
+    var body: some View {
+        let p = look.parts(selected: selected, sel: sel, unsel: unsel, checkInk: checkInk)
+        let s = look.size
+        ZStack {
+            if let disc = p.disc { Circle().fill(disc) }
+            if let ring = p.ring { Circle().inset(by: look.ring / 2).stroke(ring, lineWidth: look.ring) }
+            if let dot = p.dot { Circle().fill(dot).frame(width: look.dot, height: look.dot) }
+            if let check = p.check {
+                Path { path in
+                    let pts = PaywallPlanIndicator.checkPoints.map { CGPoint(x: $0.x * s / 100, y: $0.y * s / 100) }
+                    path.move(to: pts[0]); pts.dropFirst().forEach { path.addLine(to: $0) }
+                }
+                .stroke(check, style: StrokeStyle(lineWidth: s * 0.1, lineCap: .round, lineJoin: .round))
+            }
+        }
+        .frame(width: s, height: s)
+        .accessibilityHidden(true)
+    }
+}
