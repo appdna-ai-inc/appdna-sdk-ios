@@ -753,6 +753,7 @@ extension SharedFixtureTests {
             }
             if type == "testimonial" { return E.testimonialAuthorPill(d) ?? "" }
             if type == "plans_carousel" { return E.carouselCardLayout(raw: d?.carouselCardLayout) }
+            if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
             if type == "text_link_ink" {
                 let k = E.textLinkDismissInk(dismissColor: o["dismiss_color"]?.foundation as? String, cta: d)
                 return "\(k.kind)|\(k.hex ?? "")"

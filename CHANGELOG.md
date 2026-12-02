@@ -10,6 +10,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 - Plan cards (`vertical_stack`) and `grouped_list` rows take `radio_position` (`leading` puts the selection circle
   before the plan's text, `none` draws none; `trailing` stays the default) and `radio_color` / `radio_unselected_color`.
 - `badge_position: trailing` draws a plan's badge in its name row at the trailing edge, inside the card.
+- The console can now author a `text_link` dismiss's words (`dismiss.text`, "No thanks" when unset), which the SDK
+  already drew; it is trimmed, and a blank value falls back to "No thanks".
 - `carousel_cards` takes `carousel_card_layout: name_row`: the plan's image beside a large name and its description,
   left-aligned, with no price line or selection circle.
 - A `minimal` testimonial takes `author_bg_color`: the author's name on a capsule of that colour, without the dash.

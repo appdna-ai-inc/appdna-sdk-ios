@@ -20,6 +20,8 @@ struct HeaderSection: View {
      caller resolves it with the same arithmetic the control is laid out with.
      */
     var closeInset: CGFloat = 0
+    /// The space above the title: 40 as the first body section, 0 below another (`PaywallHeaderInset.topInset`).
+    var topInset: CGFloat = 40
     /**
      The background this header is drawn on, so an unauthored title colour is readable on
      it. It used `.primary`: black in light appearance, white in dark, on a paywall that forces no
@@ -110,7 +112,7 @@ struct HeaderSection: View {
             } }
             .applyElementStyle(elementStyle("subtitle"))
         }
-        .padding(.top, 40)
+        .padding(.top, topInset)
         // Only the close control's footprint on each side, inside the page's own padding, as Android lays it out. An
         // extra 16pt here narrowed every header by 32pt, so a large title wrapped a line earlier than on Android.
         .padding(.horizontal, closeInset)

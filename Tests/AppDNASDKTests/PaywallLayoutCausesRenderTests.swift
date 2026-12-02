@@ -192,4 +192,17 @@ final class PaywallLayoutCausesRenderTests: XCTestCase {
         defer { h.close() }
         XCTAssertTrue(h.labels().contains { $0.contains("$59.99") }, "\(h.labels())")
     }
+
+    func testATextLinkDrawsItsAuthoredWords() throws {
+        let h = try host("""
+        { "id": "pw_dt", "dismiss": { "allowed": true, "style": "text_link", "text": "NO THANKS" },
+          "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "plans": [ { "id": "y", "product_id": "app.synthetic.year", "label": "Annual", "price_display": "$59.99",
+                       "use_store_price": false, "is_default": true } ],
+          "cta": { "text": "Continue", "style": { "bg_color": "#FF8800", "text_color": "#FFFFFF" } } }
+        """)
+        defer { h.close() }
+        XCTAssertTrue(h.labels().contains("NO THANKS"), "\(h.labels())")
+    }
 }

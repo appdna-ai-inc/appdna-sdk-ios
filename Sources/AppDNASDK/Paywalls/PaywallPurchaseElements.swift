@@ -134,6 +134,9 @@ enum PaywallPurchaseElements {
         (nonBlank(d?.radioColor), nonBlank(d?.radioUnselectedColor))
     }
 
+    /// The `text_link` dismiss's words: the authored `dismiss.text` (trimmed), else "No thanks". Android / console same.
+    static func textLinkDismissText(_ text: String?) -> String { nonBlank(text) ?? "No thanks" }
+
     /// A `minimal` testimonial's author pill colour (`author_bg_color`), or nil for the "— name" caption.
     static func testimonialAuthorPill(_ d: PaywallSectionData?) -> String? { nonBlank(d?.authorBgColor) }
 

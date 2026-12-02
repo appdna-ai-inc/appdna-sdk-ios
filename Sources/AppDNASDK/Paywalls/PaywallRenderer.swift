@@ -636,7 +636,7 @@ struct PaywallRenderer: View {
                     // zone, and a CTA section that already offers a dismiss button gets no second one (Android same).
                     if showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(style: config.dismiss?.style, config: config) {
                         Button { triggerDismiss() } label: {
-                            Text(loc("dismiss.text", config.dismiss?.text ?? "No thanks"))
+                            Text(loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)))
                                 .font(.subheadline)
                                 .foregroundColor(textLinkDismissInk)
                                 .padding(.vertical, 8)
@@ -1221,9 +1221,12 @@ struct PaywallRenderer: View {
      */
     /// The close control's reserve for a header: only the FIRST section drawn in the body sits beside the close control.
     private func headerCloseInset(for section: PaywallSection) -> CGFloat {
+        PaywallHeaderInset.resolve(config.dismiss, isFirstSection: isFirstBodySection(section))
+    }
+    /// Whether this section is the first one the body draws (not the CTA, a sticky footer or a pinned bottom-zone section).
+    private func isFirstBodySection(_ section: PaywallSection) -> Bool {
         let first = orderedSections.first { $0.type != "cta" && $0.type != "sticky_footer" && !(bottomZoneIds.contains($0.id ?? "") && $0.zone == "bottom") }
-        let isFirst = first.map { $0.id == section.id && $0.type == section.type } ?? true
-        return PaywallHeaderInset.resolve(config.dismiss, isFirstSection: isFirst)
+        return first.map { $0.id == section.id && $0.type == section.type } ?? true
     }
     /// the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels.
     private var pagePadding: CGFloat { config.layout?.padding ?? 20 }
@@ -1282,7 +1285,8 @@ struct PaywallRenderer: View {
         switch section.type {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
-                                         closeInset: headerCloseInset(for: section))
+                                         closeInset: headerCloseInset(for: section),
+                                         topInset: PaywallHeaderInset.topInset(isFirstSection: isFirstBodySection(section)))
                 .applyContainerStyle(section.style?.container))
         case "features":
             // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
@@ -3601,6 +3605,10 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
  title reflows the moment the button appears.
  */
 enum PaywallHeaderInset {
+    /// The space above a header's title: 40 as the FIRST body section (it clears the close control and the top of the
+    /// page), 0 below another section, where the section spacing alone separates them. Android / console same.
+    static func topInset(isFirstSection: Bool) -> CGFloat { isFirstSection ? 40 : 0 }
+
     /// The horizontal padding a centred header title needs on BOTH sides, in points.
     /// `isFirstSection` false: the header sits below another section (a hero image, a chart), so the close control
     /// floats over THAT section, not beside the title, and the title keeps the whole width.
