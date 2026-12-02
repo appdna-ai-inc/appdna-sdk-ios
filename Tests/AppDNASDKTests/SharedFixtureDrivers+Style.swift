@@ -2123,6 +2123,9 @@ extension SharedFixtureTests {
                 let r = TimelineLook.resolve(cfg)
                 return ["cards": r.cards, "card_color": r.cardColor ?? "", "card_radius": r.cardRadius,
                         "current_border": r.currentBorderColor ?? "", "line_width": r.lineWidth] as [String: Any]
+            case "radio_ring":
+                guard let r = RadioRingLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "size": r.size, "stroke": r.stroke, "color": r.color] as [String: Any]
             case "date_wheel_columns":
                 let r = DateWheelColumnsLook.resolve(cfg)
                 return ["columns": (r.order ?? []).map(\.rawValue), "full_month_names": r.fullMonthNames] as [String: Any]

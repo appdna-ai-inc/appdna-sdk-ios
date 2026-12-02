@@ -679,6 +679,8 @@ enum BlockKeyTypes {
             "provider_layout": "string",
             "radio_border_color": "string",
             "radio_shape": "string",
+            "radio_size": "number",
+            "radio_stroke_width": "number",
             "radio_unselected_fill_color": "string",
             "rotation": "number",
             "route_casing_color": "string",

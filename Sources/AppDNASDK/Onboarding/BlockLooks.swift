@@ -747,3 +747,53 @@ enum DateWheelColumnsLook {
         return Resolved(order: order, fullMonthNames: month == "full")
     }
 }
+
+/// #2738 — a select option's round radio drawn as an authored ring. `field_config.radio_size` (diameter, default 22,
+/// clamped 12–40) and `field_config.radio_stroke_width` (default 2, clamped 0.5–6); once either is set the unselected
+/// ring takes `radio_border_color` (default `#9CA3AF`) and a selected one is drawn in the option's fill colour (a ring
+/// with a dot half its size; a disc with a check for multi-select or `radio_fill: "checkmark"`). Neither set: nil, the
+/// radio as before. Android `RadioRingLook`, console `resolveRadioRing`; shared fixture `dto_parsing/block_look_radio_ring`.
+enum RadioRingLook {
+    struct Resolved: Equatable {
+        let size: Double
+        let stroke: Double
+        let color: String
+    }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved? {
+        let size = BlockLooks.number(fc?["radio_size"])
+        let stroke = BlockLooks.number(fc?["radio_stroke_width"])
+        if size == nil && stroke == nil { return nil }
+        return Resolved(
+            size: size.map { BlockLooks.clamp($0, 12, 40) } ?? 22,
+            stroke: stroke.map { BlockLooks.clamp($0, 0.5, 6) } ?? 2,
+            color: BlockLooks.string(fc?["radio_border_color"]) ?? "#9CA3AF"
+        )
+    }
+}
+
+/// The ring `RadioRingLook` resolves: unselected, a ring in its colour; selected, a ring and a dot half its size in the
+/// option's fill (single), or a filled disc with a white check (multi-select / `radio_fill: "checkmark"`).
+struct RadioRingView: View {
+    let look: RadioRingLook.Resolved
+    let isSelected: Bool
+    let check: Bool
+    let fill: Color
+
+    var body: some View {
+        let size = CGFloat(look.size), stroke = CGFloat(look.stroke)
+        ZStack {
+            if isSelected && check {
+                Circle().fill(fill)
+                Image(systemName: "checkmark")
+                    .font(.system(size: size * 0.5, weight: .bold))
+                    .foregroundColor(.white)
+            } else {
+                Circle().strokeBorder(isSelected ? fill : Color(hex: look.color), lineWidth: stroke)
+                if isSelected { Circle().fill(fill).frame(width: size * 0.5, height: size * 0.5) }
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityIdentifier(isSelected ? "select_indicator_authored_ring_selected" : "select_indicator_authored_ring")
+    }
+}

@@ -2084,6 +2084,7 @@ struct FormInputSelectBlock: View {
     @ViewBuilder
     private func optionIndicator(isSelected: Bool, fillCol: Color, radioFill: String, look: OptionIndicatorLook.Resolved) -> some View {
         let unselectedFill: Color? = isSelected ? nil : look.unselectedFill.map { Color(hex: $0) }
+        let ringLook = RadioRingLook.resolve(block.field_config?.mapValues { $0.value })
         if look.box {
             ZStack {
                 RoundedRectangle(cornerRadius: CGFloat(look.boxRadius))
@@ -2103,6 +2104,9 @@ struct FormInputSelectBlock: View {
                 .fill(disc)
                 .frame(width: 22, height: 22)
                 .accessibilityIdentifier("select_indicator_disc")
+        } else if let ring = ringLook, !Self.isEmojiRadioFill(radioFill) {
+            // #2738 — `radio_size` / `radio_stroke_width`: the authored ring (Android + console parity).
+            RadioRingView(look: ring, isSelected: isSelected, check: isMultiSelect || radioFill == "checkmark", fill: fillCol)
         } else {
             radioIndicator(isSelected: isSelected, fillCol: fillCol, radioFill: radioFill)
         }
@@ -2131,6 +2135,11 @@ struct FormInputSelectBlock: View {
     }
 
     @ViewBuilder
+    /// An emoji `radio_fill` (short, all non-ASCII) draws its glyph, as `radioIndicator` does.
+    static func isEmojiRadioFill(_ radioFill: String) -> Bool {
+        radioFill.count <= 2 && !radioFill.isEmpty && radioFill.unicodeScalars.allSatisfy({ $0.value > 127 })
+    }
+
     private func radioIndicator(isSelected: Bool, fillCol: Color, radioFill: String) -> some View {
         switch radioFill {
         case "checkmark":
