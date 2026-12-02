@@ -67,6 +67,12 @@ enum PaywallPurchaseElements {
     /// The footer note chip's text ("Pay with qualifying FSA/HSA"), or nil for none.
     static func footerNoteText(_ d: PaywallSectionData?) -> String? { nonBlank(d?.footerNoteText) }
 
+    /// `segmented_toggle`'s width: `hug` sizes the control to its plan names and centres it; anything else (or nothing)
+    /// is `fill`, the full row it has always taken. Pinned by `dto_parsing/paywall_purchase_elements` (`segmented_width`).
+    static func segmentedWidth(_ d: PaywallSectionData?) -> String {
+        d?.segmentedWidth?.trimmingCharacters(in: .whitespaces).lowercased() == "hug" ? "hug" : "fill"
+    }
+
     /// Whether the row under the CTA draws: a note chip, or Restore placed there.
     static func hasFooterRow(_ d: PaywallSectionData?) -> Bool {
         footerNoteText(d) != nil || (restorePlacement(d) == "footer_row" && (d?.showRestore ?? false))
@@ -431,6 +437,8 @@ struct PaywallSegmentedControl: View {
     let label: (Int, PaywallPlan) -> String
     let look: PaywallSegmentedLook.Resolved
     let pageBackgroundHex: String?
+    /// `segmented_width: hug`: each name is padded to its own width and the control is as wide as they are.
+    var hug: Bool = false
     @Namespace private var pill
 
     var body: some View {
@@ -447,7 +455,8 @@ struct PaywallSegmentedControl: View {
                         .font(.subheadline.weight(selected ? .semibold : .medium))
                         .foregroundColor(selected ? selectedInk : ink.opacity(0.8))
                         .lineLimit(1)
-                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, hug ? 18 : 0)
+                        .frame(maxWidth: hug ? nil : .infinity)
                         .padding(.vertical, 9)
                         .background {
                             if selected {
@@ -464,6 +473,7 @@ struct PaywallSegmentedControl: View {
             }
         }
         .padding(3)
+        .fixedSize(horizontal: hug, vertical: false)
         .background(Capsule().fill(trackHex.map { Color(hex: $0) } ?? Color.clear))
         .overlay(Capsule().stroke(ink.opacity(trackHex == nil ? 0.15 : 0), lineWidth: 1))
         // A CONTAINER of the segment buttons, not one element: an identifier on a plain container is pushed down onto

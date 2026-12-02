@@ -314,6 +314,22 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         XCTAssertEqual(PaywallSegmentedLook.resolve(nil, accent: "#6366F1").custom, false)
     }
 
+    /// `segmented_width: hug` sizes the coloured control to its names: its track (a blue nothing else uses) covers clearly
+    /// fewer pixels than the same control at `fill`. The `fill` render is the control in the same test.
+    func testAHuggingSegmentedToggleIsNarrowerThanAFillingOne() throws {
+        func track(_ width: String) throws -> Int {
+            let (h, _) = try paywall2(plans: ##""plan_display_style": "segmented_toggle", "selected_bg_color": "#00C853", "unselected_bg_color": "#2962FF", "segmented_width": "\##(width)","##,
+                                      cta: #""cta_action": "purchase""#)
+            defer { h.close() }
+            _ = h.wait(HostedStep.lookupTimeout) { h.elements().contains { self.identifierOf($0) == "paywall.plans.segment" } }
+            return pixels(in: h, r: 0x29, g: 0x62, b: 0xFF)
+        }
+        let fill = try track("fill"), hug = try track("hug")
+        XCTAssertGreaterThan(fill, 300, "CONTROL: the harness sees the filling track")
+        XCTAssertGreaterThan(hug, 100, "the hugging track is drawn")
+        XCTAssertLessThan(Double(hug), Double(fill) * 0.8, "hug \(hug) px must be clearly narrower than fill \(fill) px")
+    }
+
     // MARK: - v6 fixes: an empty plan-bound list, a one-line footer Restore
 
     func testAPlanBoundListTheSelectedPlanLeavesEmptyDrawsNoHeading() throws {

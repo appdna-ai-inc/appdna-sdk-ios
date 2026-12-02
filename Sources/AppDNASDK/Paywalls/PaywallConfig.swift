@@ -628,6 +628,8 @@ struct PaywallSectionData: Codable {
     let layoutType: String?
     /// `segmented_toggle`: `false` hides the selected plan's price line under the toggle (the page states the price).
     let showSelectedPrice: Bool?
+    /// `segmented_toggle`: `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row.
+    let segmentedWidth: String?
     /// The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling).
     let cardBgColor: String?
     let cardTextColor: String?
@@ -883,6 +885,7 @@ struct PaywallSectionData: Codable {
         case planFilter = "plan_filter"
         case layoutType = "layout_type"
         case showSelectedPrice = "show_selected_price"
+        case segmentedWidth = "segmented_width"
         case cardBgColor = "card_bg_color"
         case cardTextColor = "card_text_color"
         case cardBorderRadius = "card_border_radius"
