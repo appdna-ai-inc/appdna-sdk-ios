@@ -113,12 +113,10 @@
    "graph_nodes": {
     "paywall_trigger_back": {
      "type": "paywall_trigger",
-     "data": {
-      "paywall_id": "back_walk_pw",
-      "on_dismiss_target": "back_winback",
-      "on_success_target": "back_winback",
-      "skip_if_subscribed": false
-     }
+     "paywall_id": "back_walk_pw",
+     "on_dismiss_target": "back_winback",
+     "on_success_target": "back_winback",
+     "skip_if_subscribed": false
     }
    }
   }

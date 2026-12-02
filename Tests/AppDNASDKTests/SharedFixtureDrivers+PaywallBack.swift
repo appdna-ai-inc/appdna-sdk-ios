@@ -90,7 +90,8 @@ extension SharedFixtureTests {
             // pushes nothing, so the flow's history while the paywall is up is the history before it.
             historyAfter = historyBefore
             let trigger = (flowDoc as? [String: Any]).flatMap { ($0["graph_nodes"] as? [String: Any])?[nodeId] as? [String: Any] }
-            let triggerData = trigger?["data"] as? [String: Any]
+            // graph_nodes entries are flat, as published: `{type, paywall_id, on_dismiss_target, ...}`.
+            let triggerData = trigger
             AppDNA.paywall.setDelegate(spy)
             delegate = OnboardingPaywallBridge(
                 onPurchased: { route = triggerData?["on_success_target"] as? String },
