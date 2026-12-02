@@ -41,6 +41,7 @@ extension SharedFixtureTests {
         case "bottom_zone_overflows": runBottomZoneOverflows(f, h)
         case "bottom_zone_degrade": runBottomZoneDegrade(f, h)
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
+        case "resolve_unstyled_secondary_ink": runUnstyledSecondaryInk(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
         case "resolve_element_container": runElementContainer(f, h)
         case "resolve_plan_period": runPlanPeriod(f, h)
@@ -1600,6 +1601,20 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in
             let t = PaywallTextDefaults.testimonialCard(on: c.objectValue?["value"]?.stringValue)
             return ["fill": t.fill, "fill_alpha": t.fillAlpha, "border": t.border, "border_alpha": t.borderAlpha] as [String: Any]
+        }
+    }
+
+    // MARK: resolve_unstyled_secondary_ink
+
+    /// The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`.
+    private func runUnstyledSecondaryInk(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_unstyled_secondary_ink needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let r = UnstyledSecondaryInk.resolve(onDark: c.objectValue?["on_dark"]?.boolValue ?? false)
+            return ["color": r.hex, "alpha": r.alpha] as [String: Any]
         }
     }
 

@@ -19,6 +19,11 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- Unstyled secondary text on onboarding steps now meets a 4.5:1 contrast: an input's placeholder is #636874 on a light
+  step (it was the system placeholder grey, about 1.7:1 on white) and white at 60% on a dark one (was 50%), and a
+  loading checklist's unstyled pending rows use the same colour.
+- A survey's or message's quieter text (scale end labels, captions, "Not now") steps closer to the text colour when
+  its usual 40% blend toward the background would fall below 4.5:1; a near-black brand text colour measured 4.39:1.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
