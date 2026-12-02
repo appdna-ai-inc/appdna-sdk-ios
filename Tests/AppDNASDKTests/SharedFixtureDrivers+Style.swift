@@ -42,6 +42,7 @@ extension SharedFixtureTests {
         case "bottom_zone_degrade": runBottomZoneDegrade(f, h)
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
+        case "resolve_list_marker_ink": runListMarkerInk(f, h)
         case "resolve_element_container": runElementContainer(f, h)
         case "resolve_plan_period": runPlanPeriod(f, h)
         case "resolve_location_search": runLocationSearch(f, h)
@@ -1586,6 +1587,22 @@ extension SharedFixtureTests {
                 return NSNull()
             }
             return PaywallBottomZone.overflows(pinned: pinned, viewport: viewport)
+        }
+    }
+
+    // MARK: resolve_list_marker_ink
+
+    /// A list marker's colour and strength, through the REAL `ListMarkerInk.resolve`.
+    private func runListMarkerInk(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_list_marker_ink needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue
+            let m = ListMarkerInk.resolve(style: o?["style"]?.stringValue, textColor: o?["text_color"]?.stringValue,
+                                          checkColor: o?["check_color"]?.stringValue)
+            return ["color": m.color.map { $0 as Any } ?? NSNull(), "alpha": m.alpha] as [String: Any]
         }
     }
 

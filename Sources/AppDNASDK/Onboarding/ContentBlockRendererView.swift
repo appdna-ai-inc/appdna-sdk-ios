@@ -1979,7 +1979,9 @@ struct ContentBlockRendererView: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array((block.items ?? []).enumerated()), id: \.offset) { index, item in
                 HStack(spacing: 10) {
-                    listMarker(style: block.list_style ?? "bullet", index: index, checkColor: block.check_color, ink: ink)
+                    listMarker(style: block.list_style ?? "bullet", index: index, checkColor: block.check_color,
+                               marker: ListMarkerInk.resolve(style: block.list_style, textColor: block.style?.color, checkColor: block.check_color),
+                               ink: ink)
                     // Localize each list item using block id + index key
                     let itemText = Text(loc?("block.\(block.id).item.\(index)", item) ?? item)
                     if let style = block.style {
@@ -1999,20 +2001,24 @@ struct ContentBlockRendererView: View {
         }
     }
 
-    private func listMarker(style: String, index: Int, checkColor: String? = nil, ink: Color = .primary) -> AnyView {
+    /// `marker` is `ListMarkerInk.resolve`: the item's own ink (the list's authored text colour, else `ink`, the
+    /// unstyled ink read off the background) and its strength. A number is drawn at full strength, so it meets the
+    /// contrast its item text does; at 0.6 a near-black brand ink fell below WCAG AA.
+    private func listMarker(style: String, index: Int, checkColor: String? = nil, marker: ListMarkerInk.Resolved, ink: Color = .primary) -> AnyView {
+        let markerColor = (marker.color.map { Color(hex: $0) } ?? ink).opacity(marker.alpha)
         switch style {
         case "numbered":
             return AnyView(Text("\(index + 1).")
                 .font(.subheadline.weight(.semibold))
-                .foregroundColor(ink.opacity(0.6)))
+                .foregroundColor(markerColor))
         case "check":
             // Honor authored check_color (editor default green #22C55E); was hardcoded brandAccent.
             return AnyView(Image(systemName: "checkmark.circle.fill")
                 .font(.subheadline)
-                .foregroundColor(Color(hex: checkColor ?? "#22C55E")))
+                .foregroundColor(markerColor))
         default:
             return AnyView(Circle()
-                .fill(ink.opacity(0.5))
+                .fill(markerColor)
                 .frame(width: 6, height: 6))
         }
     }
