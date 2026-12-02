@@ -1,0 +1,25 @@
+{
+ "messages": {
+  "deeplink_walk_msg": {
+   "name": "deeplink_walk_msg",
+   "message_type": "modal",
+   "priority": 1,
+   "content": {
+    "title": "A synthetic offer",
+    "body": "The button opens a screen in the host app.",
+    "cta_text": "Open the offer",
+    "cta_action": {
+     "type": "deep_link",
+     "url": "appdnasample://offer?from=message"
+    },
+    "dismiss_text": "Not now",
+    "background_color": "#FFFFFF",
+    "button_color": "#6D28D9"
+   },
+   "trigger_rules": {
+    "event": "deeplink_walk_msg",
+    "frequency": "every_time"
+   }
+  }
+ }
+}

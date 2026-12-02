@@ -1,0 +1,166 @@
+// DeepLinkHostRoutingWalkUITests.swift — SPEC-561: a link an author configured opens a screen in the HOST app.
+//
+// Synthetic and serverless: the onboarding flow (`WalkFlows/deeplink-walk.json`) and the message
+// (`WalkFlows/deeplink-walk-messages.json`) are seeded into the SDK's caches before `configure`, and the host declares
+// the synthetic `appdnasample` scheme. The host "navigates" by showing `host.linkScreen`, which names the link, how it
+// arrived (`via=delegate` — the host's AppDNADeepLinkDelegate — or `via=system` — the OS handed it to `onOpenURL`) and
+// its `appdna_source`.
+//
+// Operated, screen by screen (Rule 24): each button is TAPPED and where it lands is read back.
+//   1. onboarding: "Open settings in the app" (`link` → `appdnasample://settings`) with a delegate → delegate, source
+//      onboarding. 🔴 Before #2758 this tap handed the host scheme to SFSafariViewController and the app CRASHED;
+//   2. the same tap with NO delegate → the OS opens it → `onOpenURL` (via=system);
+//   3. control: "Read the terms" (https) still opens the in-app browser, not the host screen;
+//   4. "Book after onboarding" (`link_on_complete`) on the last step → the flow finishes → delegate, source onboarding;
+//   5. a message's "Open the offer" CTA (`deep_link`) → delegate, source in_app_message.
+// Push (warm and cold) is `DeepLinkPushWalkUITests` below: it needs an operator to `simctl push`.
+import XCTest
+
+private func shot(_ app: XCUIApplication, _ test: XCTestCase, _ name: String) {
+    let png = app.screenshot().pngRepresentation
+    let a = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+    a.name = name; a.lifetime = .keepAlways; test.add(a)
+    let dir = "/tmp/deeplink-walk"
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    try? png.write(to: URL(fileURLWithPath: "\(dir)/i-\(name).png"))
+}
+
+private func linkScreenSays(_ app: XCUIApplication, _ fragment: String, timeout: TimeInterval = 10) -> Bool {
+    let via = app.staticTexts["host.linkScreen.via"]
+    guard via.waitForExistence(timeout: timeout) else { return false }
+    return via.label.contains(fragment)
+}
+
+final class DeepLinkHostRoutingWalkUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    private func launch(delegate: String, extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaSeedOnboarding", "deeplink-walk", "-appdnaFlow", "deeplink_walk_flow",
+                                "-appdnaDeepLinkDelegate", delegate, "-appdnaLogLevel", "debug"] + extra
+        app.launch()
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30), "the host did not launch")
+        return app
+    }
+
+    private func openFlow(_ app: XCUIApplication) {
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = app.buttons["Open settings in the app"].waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented, "the seeded flow never presented")
+    }
+
+    func testAnOnboardingButtonOpensTheHostScreenThroughTheDelegate() {
+        let app = launch(delegate: "now")
+        openFlow(app)
+        shot(app, self, "1-onboarding-links")
+        app.buttons["Open settings in the app"].tap()
+        XCTAssertEqual(app.state, .runningForeground, "the app must still be running (it crashed before #2758)")
+        XCTAssertTrue(linkScreenSays(app, "via=delegate source=onboarding"), "the host's delegate must receive the link")
+        XCTAssertTrue(app.staticTexts["appdnasample://settings?tab=account"].exists)
+        shot(app, self, "2-onboarding-host-screen-delegate")
+    }
+
+    func testWithNoDelegateTheSystemOpensTheLinkIntoTheApp() {
+        let app = launch(delegate: "none")
+        openFlow(app)
+        app.buttons["Open settings in the app"].tap()
+        XCTAssertTrue(linkScreenSays(app, "via=system"), "with no delegate the OS must open the link, back into the app")
+        shot(app, self, "3-onboarding-host-screen-system")
+    }
+
+    func testAWebLinkStillOpensTheInAppBrowser() {
+        let app = launch(delegate: "now")
+        openFlow(app)
+        app.buttons["Read the terms"].tap()
+        // SFSafariViewController's own Done button: the in-app browser is up.
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "a web page must still open in the in-app browser")
+        XCTAssertFalse(app.staticTexts["host.linkScreen.via"].exists, "a web page is not a screen in the app")
+        shot(app, self, "4-onboarding-web-page")
+    }
+
+    func testAnAfterOnboardingLinkOpensWhenTheFlowFinishes() {
+        let app = launch(delegate: "now")
+        openFlow(app)
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.buttons["Book after onboarding"].waitForExistence(timeout: 10))
+        shot(app, self, "5-onboarding-finish-step")
+        app.buttons["Book after onboarding"].tap()
+        XCTAssertTrue(linkScreenSays(app, "via=delegate source=onboarding", timeout: 15))
+        XCTAssertTrue(app.staticTexts["appdnasample://booking"].exists)
+        shot(app, self, "6-after-onboarding-host-screen")
+    }
+
+    func testAMessageCtaOpensTheHostScreen() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaSeedMessages", "deeplink-walk-messages", "-appdnaDeepLinkDelegate", "now",
+                                "-appdnaAutoPresent", "track:deeplink_walk_msg", "-appdnaAutoPresentDelay", "4",
+                                "-appdnaLogLevel", "debug"]
+        app.launch()
+        let cta = app.buttons["Open the offer"]
+        XCTAssertTrue(cta.waitForExistence(timeout: 30), "the seeded message never showed")
+        shot(app, self, "7-message")
+        cta.tap()
+        XCTAssertTrue(linkScreenSays(app, "via=delegate source=in_app_message", timeout: 15))
+        XCTAssertTrue(app.staticTexts["appdnasample://offer?from=message"].exists)
+        shot(app, self, "8-message-host-screen")
+    }
+}
+
+// The push half. An OPERATOR sends the push with `xcrun simctl push` when this test prints a READY line:
+//   PUSH-WALK-READY warm  → send `dlwalk-warm.apns`  (the app is in the background)
+//   PUSH-WALK-READY cold  → send `dlwalk-cold.apns`  (the app has been terminated)
+// Both carry `action: {type: deep_link, value: appdnasample://inbox?...}`. The cold run sets the host's delegate
+// 1.5 s AFTER its first screen appears (`late:1.5`, persisted, because a notification tap launches the app with no
+// arguments), so the link reaches the SDK before any delegate exists and must be HELD for it (#2759).
+final class DeepLinkPushWalkUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    private func tapBanner(_ title: String, timeout: TimeInterval) -> Bool {
+        let banner = springboard.descendants(matching: .any)
+            .containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        guard banner.waitForExistence(timeout: timeout) else { return false }
+        banner.tap()
+        return true
+    }
+
+    private func grantPush(_ app: XCUIApplication) {
+        let alertAllow = springboard.alerts.buttons["Allow"]
+        if alertAllow.waitForExistence(timeout: 15) { alertAllow.tap() }
+    }
+
+    func testAPushTappedWarmOpensTheHostScreen() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaDeepLinkDelegate", "now", "-appdnaAutoPresent", "push", "-appdnaAutoPresentDelay", "2"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30))
+        grantPush(app)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(springboard.wait(for: .runningForeground, timeout: 10))
+        print("PUSH-WALK-READY warm")
+        XCTAssertTrue(tapBanner("Deep link walk warm", timeout: 120), "the operator's push banner never showed")
+        XCTAssertTrue(linkScreenSays(app, "via=delegate source=push", timeout: 15), "a warm push tap must reach the delegate")
+        XCTAssertTrue(app.staticTexts["appdnasample://inbox?from=push-warm"].exists)
+        shot(app, self, "9-push-warm-host-screen")
+    }
+
+    func testAPushTappedColdOpensTheHostScreenThroughALateDelegate() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaDeepLinkDelegate", "late:1.5", "-appdnaAutoPresent", "push", "-appdnaAutoPresentDelay", "2"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30))
+        grantPush(app)
+        app.terminate()
+        XCTAssertTrue(springboard.wait(for: .runningForeground, timeout: 10))
+        print("PUSH-WALK-READY cold")
+        XCTAssertTrue(tapBanner("Deep link walk cold", timeout: 120), "the operator's push banner never showed")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the tap must launch the app")
+        XCTAssertTrue(linkScreenSays(app, "via=delegate source=push", timeout: 20),
+                      "a cold push tap must be held until the late delegate is set, then delivered to it")
+        XCTAssertTrue(app.staticTexts["appdnasample://inbox?from=push-cold"].exists)
+        shot(app, self, "10-push-cold-host-screen")
+    }
+}

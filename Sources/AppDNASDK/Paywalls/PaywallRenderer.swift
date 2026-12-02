@@ -421,7 +421,7 @@ struct PaywallRenderer: View {
                             bgColor: ctaSec.data?.restoreBgColor,
                             cornerRadius: ctaSec.data?.restoreCornerRadius.map { CGFloat($0) },
                             // The restore link's action is authorable too; unset restores.
-                            onRestore: { performButtonAction(ctaSec.data?.restoreAction, url: nil, default: "restore") }
+                            onRestore: { performButtonAction(ctaSec.data?.restoreAction, url: ctaSec.data?.restoreUrl, default: "restore") }
                         )
                         // The CTA↔Restore gap on the path where the restore link is
                         // rendered OUTSIDE the CTA button. Hoisted into a typed local: inlining
@@ -441,7 +441,7 @@ struct PaywallRenderer: View {
                                 // button accepted a tap it could do nothing with.
                                 canPurchase: selectedPlanId != nil,
                                 // The CTA's action is authorable; unset still purchases.
-                                onTap: { performButtonAction(ctaSec.data?.ctaAction, url: nil, default: "purchase") },
+                                onTap: { performButtonAction(ctaSec.data?.ctaAction, url: ctaSec.data?.ctaUrl, default: "purchase") },
                                 loc: loc,
                                 sectionStyle: ctaSec.style,
                                 ctaGradient: ctaSec.data?.ctaGradient,
@@ -976,8 +976,8 @@ struct PaywallRenderer: View {
             triggerDismiss()
         case "link":
             onAction?(.linkTapped)
-            if let raw = url, let parsed = URL(string: raw) {
-                InAppBrowser.present(url: parsed)
+            if let raw = url?.trimmingCharacters(in: .whitespacesAndNewlines), let parsed = URL(string: raw) {
+                InAppBrowser.present(url: parsed, source: "paywall")
             }
         case "purchase":
             handleCTATap()
@@ -1714,7 +1714,7 @@ struct PaywallRenderer: View {
                             // so users stay in the app.
                             Button {
                                 onAction?(.linkTapped)   // reported before the browser opens
-                                InAppBrowser.present(url: url)
+                                InAppBrowser.present(url: url, source: "paywall")
                             } label: {
                                 Text(link.label ?? "")
                                     .font(.system(size: size))
@@ -1733,7 +1733,7 @@ struct PaywallRenderer: View {
         // returns .handled so SwiftUI doesn't pass the URL to UIApplication.
         .environment(\.openURL, OpenURLAction { url in
             onAction?(.linkTapped)   // A markdown link inside the legal paragraph counts
-            InAppBrowser.present(url: url)
+            InAppBrowser.present(url: url, source: "paywall")
             return .handled
         })
     }
@@ -1756,7 +1756,7 @@ struct PaywallRenderer: View {
         case "restore":
             onRestore()
         case "link":
-            URLSafety.open(url)
+            if let url { ConfigLink.open(url, source: "paywall") }
         default:
             break
         }

@@ -17,8 +17,10 @@ final class DeepLinkHandledTests: XCTestCase {
     private final class SpyDeepLinkDelegate: AppDNADeepLinkDelegate {
         private(set) var url: URL?
         private(set) var params: [String: String] = [:]
+        private(set) var urls: [String] = []
         func onDeepLinkReceived(url: URL, params: [String: String]) {
             self.url = url
+            self.urls.append(url.absoluteString)
             self.params = params
         }
     }
@@ -73,6 +75,166 @@ final class DeepLinkHandledTests: XCTestCase {
 
         XCTAssertTrue(events.isEmpty)
         XCTAssertNil(delegate.url)
+    }
+
+    // MARK: - Cold start: a link that arrives before the host's delegate (#2759)
+
+    /// A push tapped while the app was not running is routed right after `configure`, often before the host has
+    /// set its deep-link delegate. RED before #2759: `delegate?.onDeepLinkReceived` went to nil and the link was
+    /// lost, so the host opened on its home screen.
+    func testALinkThatArrivesBeforeTheDelegateIsDeliveredWhenTheDelegateIsSet() throws {
+        let module = AppDNA.DeepLinksModule()
+        var events: [String] = []
+        module.trackEvent = { name, _ in events.append(name) }
+
+        let url = try XCTUnwrap(URL(string: "myapp://settings?tab=account"))
+        module.handleURL(url)
+        XCTAssertEqual(module.pendingCount, 1, "held, not dropped")
+        XCTAssertTrue(events.isEmpty, "not 'handled' while nobody has received it")
+
+        let delegate = SpyDeepLinkDelegate()
+        module.setDelegate(delegate)
+        XCTAssertEqual(delegate.url, url)
+        XCTAssertEqual(delegate.params["tab"], "account")
+        XCTAssertEqual(events, ["deep_link_handled"])
+        XCTAssertEqual(module.pendingCount, 0)
+
+        // Delivered ONCE: setting a delegate again does not replay it.
+        let second = SpyDeepLinkDelegate()
+        module.setDelegate(second)
+        XCTAssertNil(second.url)
+    }
+
+    /// A link held longer than the max age is dropped: navigating there minutes later is not what the tap asked for.
+    func testAStaleHeldLinkIsNotDelivered() throws {
+        let module = AppDNA.DeepLinksModule()
+        var clock = Date(timeIntervalSince1970: 1_000)
+        module.now = { clock }
+        module.handleURL(try XCTUnwrap(URL(string: "myapp://old")))
+        clock = clock.addingTimeInterval(AppDNA.DeepLinksModule.pendingMaxAge + 1)
+        module.handleURL(try XCTUnwrap(URL(string: "myapp://fresh")))
+        let delegate = SpyDeepLinkDelegate()
+        module.setDelegate(delegate)
+        XCTAssertEqual(delegate.urls, ["myapp://fresh"], "only the fresh link is delivered")
+    }
+
+    /// Control: with a delegate already set the link is delivered at once and nothing is held.
+    func testWithADelegateNothingIsHeld() throws {
+        let module = AppDNA.DeepLinksModule()
+        let delegate = SpyDeepLinkDelegate()
+        module.setDelegate(delegate)
+        module.handleURL(try XCTUnwrap(URL(string: "myapp://now")))
+        XCTAssertEqual(delegate.url?.absoluteString, "myapp://now")
+        XCTAssertEqual(module.pendingCount, 0)
+    }
+
+    // MARK: - SPEC-561: the router (SDK-originated links)
+
+    private func routerModule(configured: Bool) -> (AppDNA.DeepLinksModule, () -> [URL], () -> Void) {
+        let module = AppDNA.DeepLinksModule()
+        module.trackEvent = { _, _ in }
+        var opened: [URL] = []
+        module.systemOpen = { opened.append($0) }
+        var scheduled: [() -> Void] = []
+        module.schedule = { _, work in scheduled.append(work) }
+        if configured { module.configuredAt = module.now() }
+        return (module, { opened }, { scheduled.forEach { $0() }; scheduled = [] })
+    }
+
+    func testARoutedLinkReachesTheDelegateWithItsSourceAndTheOSIsNotAsked() throws {
+        let (module, opened, _) = routerModule(configured: true)
+        var props: [String: Any] = [:]
+        module.trackEvent = { _, p in props = p }
+        let delegate = SpyDeepLinkDelegate()
+        module.setDelegate(delegate)
+        module.route(try XCTUnwrap(URL(string: "myapp://settings?tab=account")), source: "in_app_message")
+        XCTAssertEqual(delegate.urls, ["myapp://settings?tab=account"])
+        XCTAssertEqual(delegate.params["appdna_source"], "in_app_message")
+        XCTAssertEqual(delegate.params["tab"], "account")
+        XCTAssertEqual(props["source"] as? String, "in_app_message")
+        XCTAssertEqual(opened(), [])
+    }
+
+    /// Warm, no delegate: the OS opens it at once (a host scheme comes back into the host app). RED before SPEC-561
+    /// for push: the link went to a nil delegate and nothing happened.
+    func testWithNoDelegateOutsideTheColdStartWindowTheOSOpensItAtOnce() throws {
+        let (module, opened, fire) = routerModule(configured: false)
+        let savedSchemes = URLSafety.hostSchemes
+        URLSafety.hostSchemes = ["myapp"]
+        defer { URLSafety.hostSchemes = savedSchemes }
+        let url = try XCTUnwrap(URL(string: "myapp://settings"))
+        module.route(url, source: "push")
+        XCTAssertEqual(opened(), [url])
+        fire()
+        XCTAssertEqual(opened(), [url], "once")
+    }
+
+    /// Cold: held; a delegate set inside the grace receives it, and the OS is never asked.
+    func testColdStartLinkGoesToADelegateSetDuringTheGrace() throws {
+        let (module, opened, fire) = routerModule(configured: true)
+        module.route(try XCTUnwrap(URL(string: "myapp://settings")), source: "push")
+        XCTAssertEqual(module.pendingCount, 1)
+        XCTAssertEqual(opened(), [])
+        let delegate = SpyDeepLinkDelegate()
+        module.setDelegate(delegate)
+        XCTAssertEqual(delegate.urls, ["myapp://settings"])
+        XCTAssertEqual(delegate.params["appdna_source"], "push")
+        fire()
+        XCTAssertEqual(opened(), [], "delivered to the host, so the grace has nothing left to open")
+    }
+
+    /// Cold, and no delegate ever: after the grace the OS opens it.
+    func testColdStartLinkFallsBackToTheOSAfterTheGrace() throws {
+        let (module, opened, fire) = routerModule(configured: true)
+        let savedSchemes = URLSafety.hostSchemes
+        URLSafety.hostSchemes = ["myapp"]
+        defer { URLSafety.hostSchemes = savedSchemes }
+        var clock = Date()
+        module.now = { clock }
+        module.configuredAt = clock
+        let url = try XCTUnwrap(URL(string: "myapp://settings"))
+        module.route(url, source: "push")
+        XCTAssertEqual(opened(), [], "held during the grace")
+        clock = clock.addingTimeInterval(AppDNA.DeepLinksModule.coldStartGrace)
+        fire()
+        XCTAssertEqual(opened(), [url])
+        XCTAssertEqual(module.pendingCount, 0)
+    }
+
+    /// The host's own `handleURL` never goes back to the OS: the OS gave it to the host, and handing it back loops.
+    func testTheHostsOwnHandleURLIsNeverOpenedWithTheOS() throws {
+        let (module, opened, fire) = routerModule(configured: true)
+        module.handleURL(try XCTUnwrap(URL(string: "myapp://settings")))
+        fire()
+        XCTAssertEqual(opened(), [])
+        XCTAssertEqual(module.pendingCount, 1)
+    }
+
+    // MARK: - #2766: the host's own shouldOpen
+
+    private final class VetoDelegate: AppDNADeepLinkDelegate {
+        var allow: Bool; var urls: [String] = []
+        init(allow: Bool) { self.allow = allow }
+        func shouldOpen(url: URL, params: [String: String]) -> Bool { allow }
+        func onDeepLinkReceived(url: URL, params: [String: String]) { urls.append(url.absoluteString) }
+    }
+
+    /// RED before #2766: the native module never asked `shouldOpen`, so a host could not veto a link.
+    func testTheHostsShouldOpenVetoSuppressesALinkAndItsEvent() throws {
+        let module = AppDNA.DeepLinksModule()
+        var events: [String] = []
+        module.trackEvent = { name, _ in events.append(name) }
+        let host = VetoDelegate(allow: false)
+        module.setDelegate(host)
+        module.handleURL(try XCTUnwrap(URL(string: "myapp://settings")))
+        module.route(try XCTUnwrap(URL(string: "myapp://offer")), source: "push")
+        XCTAssertEqual(host.urls, [])
+        XCTAssertEqual(events, [])
+        // Control: allowing delivers both.
+        host.allow = true
+        module.handleURL(try XCTUnwrap(URL(string: "myapp://settings")))
+        XCTAssertEqual(host.urls, ["myapp://settings"])
+        XCTAssertEqual(events, ["deep_link_handled"])
     }
 
     // MARK: - Push tap routing

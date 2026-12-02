@@ -516,6 +516,10 @@ final class SharedFixtureTests: XCTestCase {
             runRestorePurchases(fixture, harness)
         case "show_message":                   runShowMessage(fixture, harness)
         case "tap_link":                       runTapLink(fixture, harness)
+        case "open_config_link":               runOpenConfigLink(fixture, harness)
+        case "open_deep_link":                 runOpenDeepLink(fixture, harness)
+        case "post_purchase_link":             runPostPurchaseLink(fixture, harness)
+        case "resolve_cta_footer":             runResolveCtaFooter(fixture, harness)
         case "pick_measurement":               await runPickMeasurement(fixture, harness)
         case "fetch_remote_config":            runFetchRemoteConfig(fixture, harness)
         case "merge_step_override":            runMergeStepOverride(fixture, harness)
@@ -1543,6 +1547,13 @@ final class SharedFixtureTests: XCTestCase {
         var opened: [URL] = []
         let manager = ScreenManager()
         manager.urlOpener = { opened.append($0) }
+        // SPEC-561: a `deepLink` goes through the deep-link router; with no delegate and no configure it reaches
+        // the system opener, so spy that too.
+        let realSystemOpen = AppDNA.deepLinks.systemOpen
+        let realConfiguredAt = AppDNA.deepLinks.configuredAt
+        AppDNA.deepLinks.systemOpen = { opened.append($0) }
+        AppDNA.deepLinks.configuredAt = nil
+        defer { AppDNA.deepLinks.systemOpen = realSystemOpen; AppDNA.deepLinks.configuredAt = realConfiguredAt }
         manager.handleAction(sectionAction, screenId: screenId, startTime: Date(), completion: nil)
 
         // The allow-path opens on the main queue — give it a turn, so "nothing opened" means the veto
@@ -1550,6 +1561,104 @@ final class SharedFixtureTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.2))
 
         h.state["deep_link_opened"] = !opened.isEmpty
+    }
+
+    // MARK: - Driver: open_config_link
+    //
+    // REAL: `InAppBrowser.destination(for:)`, the decision `InAppBrowser.present` switches on (#2758). The host's
+    // own schemes are stood in through `URLSafety.hostSchemes`, which XCTest's Bundle.main cannot declare.
+
+    private func runOpenConfigLink(_ f: Fixture, _ h: Harness) {
+        let action = f.action.raw
+        guard let raw = action["url"]?.stringValue, let url = URL(string: raw) else {
+            return XCTFail("[\(f.id)] open_config_link needs action.url")
+        }
+        let schemes = Set((action["host_schemes"]?.arrayValue ?? []).compactMap { $0.stringValue })
+        let realSchemes = URLSafety.hostSchemes
+        URLSafety.hostSchemes = schemes
+        defer { URLSafety.hostSchemes = realSchemes }
+        switch InAppBrowser.destination(for: url) {
+        case .refused: h.state["opened_via"] = "refused"
+        case .inAppBrowser: h.state["opened_via"] = "in_app_browser"
+        case .system: h.state["opened_via"] = "system"
+        case .app: h.state["opened_via"] = "app"
+        }
+    }
+
+    // MARK: - Driver: open_deep_link
+    //
+    // REAL: a fresh `AppDNA.DeepLinksModule` (the type behind `AppDNA.deepLinks`): `handleURL`, then `setDelegate`
+    // when the fixture says the host sets it after the link arrived (#2759).
+
+    private func runOpenDeepLink(_ f: Fixture, _ h: Harness) {
+        let action = f.action.raw
+        guard let raw = action["url"]?.stringValue, let url = URL(string: raw) else {
+            return XCTFail("[\(f.id)] open_deep_link needs action.url")
+        }
+        final class Collect: AppDNADeepLinkDelegate {
+            var urls: [String] = []
+            var allow = true
+            func shouldOpen(url: URL, params: [String: String]) -> Bool { allow }
+            func onDeepLinkReceived(url: URL, params: [String: String]) { urls.append(url.absoluteString) }
+        }
+        let module = AppDNA.DeepLinksModule()
+        var handled = 0
+        module.trackEvent = { name, _ in if name == DeepLinkAnalytics.event { handled += 1 } }
+        let spy = Collect()
+        spy.allow = action["should_open"]?.boolValue ?? true
+        module.handleURL(url)
+        switch action["delegate"]?.stringValue {
+        case "set_after": module.setDelegate(spy)
+        case "never": break
+        default: return XCTFail("[\(f.id)] open_deep_link: delegate must be set_after or never")
+        }
+        h.state["delivered_urls"] = spy.urls
+        h.state["deep_link_handled_count"] = handled
+        h.state["held"] = module.pendingCount
+    }
+
+    // MARK: - Driver: post_purchase_link
+    //
+    // REAL: `PostPurchaseLink.deliver`, the one call `PaywallManager` (and the onboarding paywall bridge) make for a
+    // `deep_link` post-purchase action, against the REAL `AppDNA.deepLinks` router.
+
+    private func runPostPurchaseLink(_ f: Fixture, _ h: Harness) {
+        let action = f.action.raw
+        guard let url = action["url"]?.stringValue else { return XCTFail("[\(f.id)] post_purchase_link needs action.url") }
+        final class PaywallSpy: AppDNAPaywallDelegate {
+            var urls: [String] = []
+            func onPostPurchaseDeepLink(paywallId: String, url: String) { urls.append(url) }
+        }
+        final class LinkSpy: AppDNADeepLinkDelegate {
+            var urls: [String] = []; var source: String?
+            func onDeepLinkReceived(url: URL, params: [String: String]) { urls.append(url.absoluteString); source = params["appdna_source"] }
+        }
+        let paywall = PaywallSpy(); let links = LinkSpy()
+        let previousSink = AppDNA.deepLinks.trackEvent
+        AppDNA.deepLinks.trackEvent = { _, _ in }
+        AppDNA.deepLinks.setDelegate(links)
+        defer { AppDNA.deepLinks.setDelegate(nil); AppDNA.deepLinks.resetPendingForTesting(); AppDNA.deepLinks.trackEvent = previousSink }
+        PostPurchaseLink.deliver(paywallId: "pw_fixture", url: url, to: action["paywall_delegate"]?.boolValue == true ? paywall : nil)
+        h.state["paywall_delegate_urls"] = paywall.urls
+        h.state["deep_link_urls"] = links.urls
+        if let s = links.source { h.state["deep_link_source"] = s }
+    }
+
+    // MARK: - Driver: resolve_cta_footer
+    //
+    // REAL: `CTAFooterModel.resolve`, the one call `CTAFooterSectionRenderer` makes (#2768).
+
+    private func runResolveCtaFooter(_ f: Fixture, _ h: Harness) {
+        let data = (f.action.raw["data"]?.foundation as? [String: Any]) ?? [:]
+        let m = CTAFooterModel.resolve(data)
+        func enc(_ b: CTAFooterModel.Button?) -> Any {
+            guard let b else { return "none" }
+            return ["text": b.text, "action": b.action, "action_value": b.actionValue ?? "none",
+                    "bg_color": b.bgColor ?? "none", "text_color": b.textColor ?? "none", "corner_radius": b.cornerRadius]
+        }
+        h.state["primary"] = enc(m.primary)
+        h.state["secondary"] = enc(m.secondary)
+        h.state["disclaimer"] = m.disclaimer ?? "none"
     }
 
     // MARK: - Driver: pick_measurement
@@ -2737,6 +2846,7 @@ final class SharedFixtureTests: XCTestCase {
         AppDNA.deepLinks.trackEvent = { name, props in h.tracker.track(event: name, properties: props) }
         defer {
             AppDNA.deepLinks.setDelegate(nil)
+            AppDNA.deepLinks.resetPendingForTesting()
             AppDNA.deepLinks.trackEvent = previousSink
         }
         PushTapRouter.routeSink = { type, value in
