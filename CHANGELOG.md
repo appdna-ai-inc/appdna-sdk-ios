@@ -28,6 +28,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- **A flow step that opens a paywall is reported as viewed once, not again when the paywall closes.** Closing a
+  full-screen paywall over a step re-ran the step's appear work, so `onboarding_step_viewed`, `onOnboardingStepChanged`
+  and `onBeforeStepRender` fired a second time for a step the user never left. Android already reported one view.
 - A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
   device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
   on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.

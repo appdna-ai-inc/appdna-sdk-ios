@@ -50,6 +50,10 @@ struct OnboardingFlowHost: View {
     /// When the current step's auto-advance timer started, the clock its countdown draws from.
     @State private var autoAdvanceStartedAt = Date()
     @State private var presentationSerial = 0
+    /// The step view last reported (`onboarding_step_viewed`, `onOnboardingStepChanged`, the host-data hook, a store
+    /// review prompt). The container's `onAppear` fires again when a modal it presented (a paywall) is dismissed;
+    /// the step under it was never left, so that is not a new view. Android reports on `currentIndex` changes only.
+    @State private var lastViewedStepKey: String?
     /// The per-step interaction data layer, its stamps, the flow-level
     /// `callSeq`, the current presentation and one `InteractionCoordinator` per presentation. The SAME
     /// instance is handed to the step router (`@ObservedObject`), so a `dataContext`-only reply
@@ -751,6 +755,11 @@ struct OnboardingFlowHost: View {
                 advanceOrComplete()
             }
         }
+        // A step that is still the one last viewed is not viewed again: the container re-appears when a paywall it
+        // presented closes, and also when that paywall routed to a new step whose `onChange` already reported it.
+        let viewKey = "\(presentationSerial):\(currentIndex):\(step.id)"
+        if lastViewedStepKey == viewKey { return }
+        lastViewedStepKey = viewKey
         // 🔴 BOUNDED. This `await` used to have no timeout at all, which was mostly harmless
         // while few hosts did real work in this hook — every host is now asked to FETCH
         // DATA here, so a customer awaiting their own backend on a bad connection, with no
