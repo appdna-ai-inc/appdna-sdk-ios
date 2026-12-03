@@ -285,7 +285,8 @@ final class PaywallManager {
         let dismissGuard = PaywallDismissGuard()
         let buildAndPresent: () -> Void = { [weak self] in
             guard let self else { return }
-            let paywallView = PaywallRenderer(
+            // the paywall drawn with the config for the device appearance (its dark variant in dark).
+            let paywallView = PaywallAppearanceResolved(config: config) { config in PaywallRenderer(
                 config: config,
                 onPlanSelected: { [weak self] plan, metadata in
                     self?.handlePurchase(paywallId: id, plan: plan, config: config, metadata: metadata, delegate: delegate, viewController: viewController, contentStamp: contentStamp)
@@ -312,7 +313,7 @@ final class PaywallManager {
                 onAction: { action in
                     delegate?.onPaywallAction(paywallId: id, action: action)
                 }
-            )
+            ) }
             /*
              A paywall authored as a bottom sheet or a centred card is presented over the app on a transparent
              controller, with its own backdrop; a backdrop tap or a swipe down closes it as the close button does.

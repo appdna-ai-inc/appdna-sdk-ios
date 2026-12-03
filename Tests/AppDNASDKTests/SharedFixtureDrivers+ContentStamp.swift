@@ -157,9 +157,11 @@ extension SharedFixtureTests {
             delegate: nil
         )
         await waitForEvent(h, "paywall_view", after: start)
-        guard let paywall = (presenter.captured as? UIHostingController<PresentedSurface<PaywallRenderer>>)?.rootView.content() else {
+        // The paywall is drawn inside the appearance resolver (the dark variant in dark mode); this harness runs light.
+        guard let wrapper = (presenter.captured as? UIHostingController<PresentedSurface<PaywallAppearanceResolved<PaywallRenderer>>>)?.rootView.content() else {
             return XCTFail("[\(f.id)] paywall '\(id)' was not presented")
         }
+        let paywall = wrapper.content(wrapper.config)
         for name in drive {
             switch name {
             case "paywall_view": break  // emitted by present

@@ -29,12 +29,16 @@ extension SharedFixtureTests {
         switch f.action.kind {
         case "decode_message_cta": runDecodeMessageCta(f, h)
         case "decode_message_hero": runDecodeMessageHero(f, h)
+        // the design system's light/dark pairs (SharedFixtureDrivers+DarkPairs.swift).
+        case "resolve_dark_pairs": runResolveDarkPairs(f, h)
         case "decode_pending_delivery": runDecodePendingDelivery(f, h)
         // The ids the journey in-app message listener follows (SharedFixtureDrivers+PendingFollow.swift).
         case "follow_pending_messages": runFollowPendingMessages(f, h)
         // A config-driven message triggered with no foreground scene (SharedFixtureDrivers+HoldConfigMessages.swift).
         case "hold_config_messages": await runHoldConfigMessages(f, h)
         case "resolve_message_dismiss": runResolveMessageDismiss(f, h)
+        // a flow's and a paywall's dark appearance (SharedFixtureDrivers+DarkVariant.swift).
+        case "resolve_dark_variant": runResolveDarkVariant(f, h)
         // Paywall image alt text (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
         case "resolve_paywall_image_alt": runPaywallImageAlt(f, h)
         // The trial badge and plan accent colours (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
