@@ -42,7 +42,6 @@ final class CalendarMonthLookRenderTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(last, 0, "CONTROL: the numeral is drawn in the cell \(cell)")
         let height = last < 0 ? 0 : CGFloat(last - first + 1) / s
-        NSLog("[ifx calendar] cell=\(cell) numeral=\(height)")
         return height
     }
 

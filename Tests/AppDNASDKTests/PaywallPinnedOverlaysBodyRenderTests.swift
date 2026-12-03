@@ -32,7 +32,7 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
             ]
           },
           "plans": [ { "id": "a", "product_id": "a", "label": "Yearly", "price_display": "$10/year", "is_default": true, "sort_order": 0 } ],
-          "cta": { "text": "Continue" },
+          "cta": { "text": "Continue", "style": { "bg_color": "#111111", "text_color": "#FFFFFF" } },
           "dismiss": { "allowed": true, "style": "x_button" }
         }
         """
@@ -42,7 +42,8 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
     private func render(overlays: Bool, _ name: String) throws -> UIImage {
         var bought: [String] = []
         let view = PaywallRenderer(config: try config(overlays: overlays), onPlanSelected: { p, _ in bought.append(p.id) }, onRestore: {}, onDismiss: { _ in })
-            .frame(width: size.width, height: size.height)
+        // Fills the window: a fixed frame the window's height is centred in the safe area, which put the CTA button, not the
+        // band under it, at the sampled row.
         let host = UIHostingController(rootView: view)
         host.view.bounds = CGRect(origin: .zero, size: size)
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))
@@ -83,12 +84,6 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
         let over = try render(overlays: true, "overlays")
         let bandY = size.height - 4
         let p = row(plain, yPt: bandY), o = row(over, yPt: bandY)
-        for (n, img) in [("default", plain), ("overlays", over)] {
-            let profile = stride(from: CGFloat(540), to: size.height, by: 12).map { y -> String in
-                let r = row(img, yPt: y); return "\(Int(y)):\(r.purple)/\(r.lightBlue)/\(r.red)"
-            }
-            NSLog("[ifx pinned \(n)] y:purple/lightBlue/red \(profile.joined(separator: " "))")
-        }
         print("[pinned-under] default band \(p), overlays band \(o), default mid \(row(plain, yPt: size.height / 3)), overlays mid \(row(over, yPt: size.height / 3))")
         XCTAssertGreaterThan(row(plain, yPt: size.height / 3).red, 100, "CONTROL: the body still draws (red) mid-screen by default")
         XCTAssertGreaterThan(row(over, yPt: size.height / 3).red, 100, "CONTROL: the body still draws (red) mid-screen with the key")

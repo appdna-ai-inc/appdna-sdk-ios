@@ -51,7 +51,6 @@ final class ContentOnNavRowRenderTests: XCTestCase {
     func testTheHeadingStartsOnTheNavRowAndUnsetKeepsItBelow() throws {
         let on = try headingTop(onNav: true)
         let off = try headingTop(onNav: false)
-        NSLog("[ifx navrow] on=\(on) off=\(off)")
         XCTAssertGreaterThan(off - on, 30, "on the nav row the heading starts a chrome's height higher (on \(on), off \(off))")
     }
 }

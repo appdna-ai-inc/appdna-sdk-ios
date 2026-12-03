@@ -182,7 +182,6 @@ final class MeasurementPickerRenderTests: XCTestCase {
         let text = count(try frame(ruler(##","needle_color":"#FF00FF","needle_width":0.5,"needle_height":1"##)), 255, 0, 255)
         let plain = count(try frame(ruler(##","needle_color":"#FF00FF""##)), 255, 0, 255) - text
         let long = count(try frame(ruler(##","needle_color":"#FF00FF","needle_width":6,"needle_height":80"##)), 255, 0, 255) - text
-        NSLog("[ifx needle] text=\(text) plain=\(plain) long=\(long)")
         XCTAssertGreaterThan(plain, 100, "control: the harness sees the default needle")
         XCTAssertGreaterThan(long, plain * 3, "a 6 x 80 needle paints far more than 2 x 46")
     }
