@@ -746,3 +746,68 @@ struct ReviewsCarouselView: View {
         return map[name.lowercased()] ?? "\u{1F464}" // fallback: bust silhouette
     }
 }
+
+/**
+ A paged row of cards: one full-width page per card, paged by a horizontal drag (past 50pt), with page dots below.
+
+ The `carousel_cards` plan style. It was a `TabView` in `.page` style, whose page view controller did not page from a
+ drag across a card inside the paywall's vertical scroll body on a real device (only the first plan was reachable).
+ This is the offset pager the onboarding carousel already uses on devices. It opens on `initialPage` (the selected
+ plan, as Android's pager does), and its dots are an adjustable page control, so VoiceOver can page it too.
+ */
+struct PaywallCardPager<Card: View>: View {
+    let count: Int
+    let initialPage: Int
+    let height: CGFloat
+    /// The dots' colour: the page's readable ink, at full strength for the current page and 35% for the others.
+    let dotHex: String
+    @ViewBuilder let card: (Int) -> Card
+    @State private var page: Int? = nil
+
+    private var current: Int { min(max(page ?? initialPage, 0), max(count - 1, 0)) }
+
+    func go(_ delta: Int) { page = min(max(current + delta, 0), max(count - 1, 0)) }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    ForEach(0..<count, id: \.self) { i in
+                        card(i).frame(width: geo.size.width, height: geo.size.height)
+                    }
+                }
+                .offset(x: -CGFloat(current) * geo.size.width)
+                .animation(.easeInOut(duration: 0.25), value: current)
+                // Horizontal only, and simultaneous with the cards' own taps, so a tap still selects a plan and a
+                // vertical drag still scrolls the page.
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 15).onEnded { v in
+                        guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                        if v.translation.width < -50 { go(1) } else if v.translation.width > 50 { go(-1) }
+                    }
+                )
+            }
+            .frame(height: height)
+            .clipped()
+            if count > 1 {
+                HStack(spacing: 8) {
+                    ForEach(0..<count, id: \.self) { i in
+                        Circle().fill(Color(hex: dotHex).opacity(i == current ? 1 : 0.35)).frame(width: 7, height: 7)
+                    }
+                }
+                // The dots are a page control, as UIKit's is: adjustable, so VoiceOver pages the cards with a swipe.
+                .accessibilityElement()
+                .accessibilityLabel("Plan")
+                .accessibilityValue("\(current + 1) of \(count)")
+                .accessibilityIdentifier("paywall.plans.card_pager")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: go(1)
+                    case .decrement: go(-1)
+                    @unknown default: break
+                    }
+                }
+            }
+        }
+    }
+}

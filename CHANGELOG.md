@@ -13,8 +13,27 @@ the project uses [Semantic Versioning](https://semver.org/).
   AppDNA's own billing. The SDK never finishes the transaction on this path. Without a controller nothing changes.
 - `sdk_initialized` and `session_start` carry `billing_provider` and `purchase_controller`, so the console can check the
   app against Monetization → Setup → Purchases handled by.
+- A paywall whose body is longer than the screen draws a scroll cue just above the pinned group (the CTA and anything
+  pinned with it): a short fade in the page colour with a small down chevron. It shows only while more than 8 pt of the
+  body remain below the visible area and goes away at the end; a paywall that fits shows none. No configuration. The
+  fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
+  device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
+  on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.
+- An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
+  attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
+- **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that
+  started at 12 (or 00) and 00, so a wheel opening at 12:00 had nothing above the band and could not be scrolled from 12
+  to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour wheels; VoiceOver's
+  adjust wraps with them. The AM/PM, year, month and day columns stay finite, and the stored answer is unchanged.
+- A button gated on an Agreement that holds several consents (`cta_dependencies` with `all_selected`, `answered` or
+  `min_selected`) now turns active as its consents are ticked. Each consent is stored under `<field_id>.<consent_id>`, and
+  the gate read `field_id` alone, so the button stayed inactive with every box ticked and the step could not be passed.
+- A paywall header below another section (a hero image, a chart) keeps the full width: the close control's footprint
+  is reserved only when the header is the first section, because below that the close floats over the section above.
+  The header also no longer adds a 16pt margin on each side, so a large title wraps where it does on Android.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
   settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
 - A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;

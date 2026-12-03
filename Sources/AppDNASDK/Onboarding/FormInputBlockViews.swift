@@ -2278,7 +2278,7 @@ struct FormInputSelectBlock: View {
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
-                                    .frame(maxWidth: .infinity, minHeight: optionHeight, alignment: cellFrameAlign)
+                                    .frame(maxWidth: .infinity, minHeight: optionHeight, maxHeight: .infinity, alignment: cellFrameAlign)
                                     .padding(10)
 
                                     // Toggle icon badge. Position, size, and
@@ -2335,6 +2335,9 @@ struct FormInputSelectBlock: View {
                         }
                     }
                 }
+                // One height per row, the tallest cell's: with `maxHeight: .infinity` on each cell, a date line that wraps in
+                // one tile and not its neighbour no longer draws a ragged row (a 3-column sign grid, walked on a simulator).
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             // Tooltip below grid

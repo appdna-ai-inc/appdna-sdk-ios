@@ -277,6 +277,13 @@ struct PaywallRenderer: View {
     @State private var toggleStates: [String: Bool] = [:]
     // Scroll offset for collapse-on-scroll sections
     @State private var scrollOffset: CGFloat = 0
+    /// The scroll body's content bottom and its visible bottom (both in the scroll view's own space), so the
+    /// overflow scroll cue knows how much body is still below the pinned zone (`PaywallScrollCue`).
+    @State private var scrollContentBottom: CGFloat = 0
+    @State private var scrollVisibleBottom: CGFloat = 0
+    private var showsScrollCue: Bool {
+        PaywallScrollCue.visible(remainingBelow: Double(scrollContentBottom - scrollVisibleBottom))
+    }
     // Promo input state
     @State private var promoCode: String = ""
     @State private var promoState: PromoState = .idle
@@ -361,6 +368,14 @@ struct PaywallRenderer: View {
                     }
                 }
                 .padding(config.layout?.padding ?? 20)
+                // Where the body ends (window coordinates), for the overflow scroll cue. Read INSIDE the scroll
+                // content; nothing is wrapped around the ScrollView itself, which must stay the direct child of
+                // `.safeAreaInset` below or it stops insetting the scroll content for the pinned group.
+                .background(GeometryReader { geo in
+                    let bottom = geo.frame(in: .global).maxY
+                    Color.clear.onAppear { scrollContentBottom = bottom }
+                        .onChange(of: bottom) { scrollContentBottom = $0 }
+                })
             }
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
@@ -512,20 +527,37 @@ struct PaywallRenderer: View {
                 // The pinned group's own height: what the user loses body height to, and what the
                 // cap is measured on.
                 .background(GeometryReader { geo in
-                    Color.clear.onAppear { recordPinnedHeight(geo.size.height) }
+                    // …and where the visible body ends: this group's top edge (window coordinates).
+                    let top = geo.frame(in: .global).minY
+                    Color.clear.onAppear { recordPinnedHeight(geo.size.height); scrollVisibleBottom = top }
                         .onChange(of: geo.size.height) { recordPinnedHeight($0) }
+                        .onChange(of: top) { scrollVisibleBottom = $0 }
                 })
                 .padding(.bottom, config.layout?.footer_padding ?? 8)
                 // A short fade from the page colour above the pinned group, so a body row that
                 // continues under it reads as "more below" rather than as a row cut in half.
+                // The overflow scroll cue: drawn only while the body continues below (`PaywallScrollCue`), with a small
+                // chevron, so a paywall whose author content outgrows one screen says so instead of looking finished.
                 .overlay(alignment: .top) {
-                    if pinnedZoneBackdrop != .clear {
-                        LinearGradient(colors: [pinnedZoneBackdrop.opacity(0), pinnedZoneBackdrop], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 20)
-                            .offset(y: -20)
-                            .allowsHitTesting(false)
+                    if showsScrollCue {
+                        ZStack(alignment: .bottom) {
+                            if pinnedZoneBackdrop != .clear {
+                                LinearGradient(colors: [pinnedZoneBackdrop.opacity(0), pinnedZoneBackdrop], startPoint: .top, endPoint: .bottom)
+                            }
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(PaywallScrollCue.inkAlpha))
+                                .padding(.bottom, 2)
+                                .accessibilityIdentifier("paywall-scroll-cue")
+                                .accessibilityHidden(true)
+                        }
+                        .frame(height: 20)
+                        .offset(y: -20)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
                     }
                 }
+                .animation(.easeInOut(duration: 0.2), value: showsScrollCue)
                 // The page's colour behind the pinned group, edge to edge and under the home indicator. A
                 // `safeAreaInset` floats over the scroll body, so without it the body scrolled UNDER the pinned plans
                 // and showed through them: a generated paywall drew its feature rows through the gap between the plan
@@ -1083,7 +1115,12 @@ struct PaywallRenderer: View {
      `switch section.type` arm is attributed to that section by `check:authorability`, and the
      header has no `dismiss` field of its own.
      */
-    private var headerCloseInset: CGFloat { PaywallHeaderInset.resolve(config.dismiss) }
+    /// The close control's reserve for a header: only the FIRST section drawn in the body sits beside the close control.
+    private func headerCloseInset(for section: PaywallSection) -> CGFloat {
+        let first = orderedSections.first { $0.type != "cta" && $0.type != "sticky_footer" && !(bottomZoneIds.contains($0.id ?? "") && $0.zone == "bottom") }
+        let isFirst = first.map { $0.id == section.id && $0.type == section.type } ?? true
+        return PaywallHeaderInset.resolve(config.dismiss, isFirstSection: isFirst)
+    }
 
     /**
      The page's own background, so text nobody authored can be read against IT rather than
@@ -1100,6 +1137,10 @@ struct PaywallRenderer: View {
         }
         if let hex = pageBackgroundHex { return Color(hex: hex) }
         return .clear
+    }
+
+    private var testimonialCard: (fill: String, fillAlpha: Double, border: String, borderAlpha: Double) {
+        PaywallTextDefaults.testimonialCard(on: pageBackgroundHex)
     }
 
     private var pageBackgroundHex: String? {
@@ -1120,7 +1161,7 @@ struct PaywallRenderer: View {
         switch section.type {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
-                                         closeInset: headerCloseInset)
+                                         closeInset: headerCloseInset(for: section))
                 .applyContainerStyle(section.style?.container))
         case "features":
             return AnyView(FeatureList(
@@ -1482,8 +1523,9 @@ struct PaywallRenderer: View {
         return Group {
             if layout == "card" {
                 content
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: "#F9FAFB")))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#E5E7EB"), lineWidth: 1))
+                    // The card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: testimonialCard.fill).opacity(testimonialCard.fillAlpha)))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: testimonialCard.border).opacity(testimonialCard.borderAlpha), lineWidth: 1))
                     .padding(.horizontal)
             } else {
                 content
@@ -2946,9 +2988,14 @@ struct PaywallRenderer: View {
 
         // Carousel cards: horizontally swipeable rich cards
         case "carousel_cards":
+            // One card per page with dots, paged by a horizontal drag. Not a `TabView`: its page view controller did
+            // not page from a drag across a card inside the paywall's vertical scroll body on a real device.
             return AnyView(
-                TabView {
-                    ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
+                PaywallCardPager(count: plans.count,
+                                 initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
+                                 height: 200,
+                                 dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                        let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             VStack(spacing: 8) {
                                 if let trial = plan.trialLabel {
@@ -2978,10 +3025,7 @@ struct PaywallRenderer: View {
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
                         .contentShape(Rectangle())
                     .buttonStyle(.plain)
-                    }
                 }
-                .tabViewStyle(.page(indexDisplayMode: plans.count > 1 ? .always : .never))
-                .frame(height: 200)
             )
 
         // Accordion: expandable/collapsible rows
@@ -3386,7 +3430,10 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
  */
 enum PaywallHeaderInset {
     /// The horizontal padding a centred header title needs on BOTH sides, in points.
-    static func resolve(_ dismiss: PaywallDismiss?) -> CGFloat {
+    /// `isFirstSection` false: the header sits below another section (a hero image, a chart), so the close control
+    /// floats over THAT section, not beside the title, and the title keeps the whole width.
+    static func resolve(_ dismiss: PaywallDismiss?, isFirstSection: Bool = true) -> CGFloat {
+        guard isFirstSection else { return 0 }
         let style = dismiss?.style ?? "x_button"
         let neverDismissable = !(dismiss?.isAllowed ?? true) && (dismiss?.delaySeconds ?? 0) <= 0
         let reservesTopCorner = !neverDismissable
