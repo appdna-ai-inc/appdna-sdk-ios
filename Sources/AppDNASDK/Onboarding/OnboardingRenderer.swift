@@ -821,6 +821,8 @@ struct OnboardingFlowHost: View {
         // No host call, no event, nothing stored: the user has not done anything on this step.
         if let target = ForgotPasswordStep.targetIndex(rawData, flow: flow, currentIndex: currentIndex) {
             OnboardingPressedButton.shared.clear()
+            // A press still with the host did not complete this step.
+            pendingStepCompletion = nil
             navigate(to: target)
             return
         }
