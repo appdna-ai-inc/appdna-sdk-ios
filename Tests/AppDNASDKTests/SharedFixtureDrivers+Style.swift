@@ -771,6 +771,10 @@ extension SharedFixtureTests {
             if type == "segmented_padding" { return E.segmentedPadding(d).map(n) ?? "" }
             if type == "segmented_weight" { return E.segmentedFontWeight(d).map(String.init) ?? "" }
             if type == "timeline_subtitle_size" { return n(E.timelineSubtitleSize(d)) }
+            if type == "guarantee_look" {
+                let g = E.guaranteeLook(d)
+                return "\(g.inline ? "inline" : "stacked")|\(g.symbol)|\(n(g.iconSize))|\(g.iconHex)|\(n(g.fontSize))|\(g.textHex ?? "")"
+            }
             if type == "plan_label" {
                 guard let lk = E.planLabelLook(d?.plans?.first) else { return "none" }
                 return "\(lk.color ?? "")|\(lk.size.map(n) ?? "")|\(lk.weight.map(String.init) ?? "")"

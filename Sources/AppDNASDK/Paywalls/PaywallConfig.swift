@@ -660,6 +660,8 @@ struct PaywallSectionData: Codable {
     let segmentedPadding: CGFloat?
     /// #2834 — one weight for every plan name on the capsule control (regular / medium / semibold / bold); nil = today's.
     let segmentedFontWeight: String?
+    /// `guarantee_layout` on a guarantee section: `stacked` (unset) or `inline` (`PaywallPurchaseElements.guaranteeLook`).
+    let guaranteeLayout: String?
     /// The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling).
     let cardBgColor: String?
     let cardTextColor: String?
@@ -982,6 +984,7 @@ struct PaywallSectionData: Codable {
         case segmentedFontSize = "segmented_font_size"
         case segmentedPadding = "segmented_padding"
         case segmentedFontWeight = "segmented_font_weight"
+        case guaranteeLayout = "guarantee_layout"
         case cardBgColor = "card_bg_color"
         case cardTextColor = "card_text_color"
         case cardBorderRadius = "card_border_radius"

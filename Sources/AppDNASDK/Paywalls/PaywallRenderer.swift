@@ -1588,7 +1588,24 @@ struct PaywallRenderer: View {
     @ViewBuilder
     private func guaranteeSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> some View {
         let hasContent = data?.guaranteeText != nil || data?.title != nil || data?.text != nil || data?.description != nil
-        if hasContent {
+        let look = PaywallPurchaseElements.guaranteeLook(data)
+        if hasContent && look.inline, let line = data?.guaranteeText ?? data?.text {
+            // `guarantee_layout: inline` — ONE centred row: the icon, then the text, no capsule (console / Android same).
+            HStack(spacing: 6) {
+                Image(systemName: look.symbol)
+                    .font(.system(size: look.iconSize))
+                    .foregroundColor(Color(hex: look.iconHex))
+                    .accessibilityHidden(true)
+                Text(loc("guarantee.badge", line))
+                    .font(.system(size: look.fontSize))
+                    .foregroundColor(look.textHex.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex))
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal)
+            .accessibilityIdentifier("paywall.guarantee.inline")
+            .applyContainerStyle(style?.container)
+        } else if hasContent {
             VStack(spacing: 8) {
                 // Icon: an SF Symbol name, else the default shield (`GuaranteeIcon`).
                 Image(systemName: GuaranteeIcon.symbol(data?.icon))

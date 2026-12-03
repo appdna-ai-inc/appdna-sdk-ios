@@ -221,6 +221,35 @@ enum PaywallPurchaseElements {
         return w == 0 ? nil : w
     }
 
+    /// A `guarantee` section's look. `guarantee_layout` (trimmed, any case): `stacked` (unset, today's look) is the 28pt
+    /// icon in the accent above a tinted capsule; `inline` is ONE centred row: the icon at `font_size + 4` in
+    /// `icon_color` (else the accent), then the text at `font_size` (8-40, default 13) in `text_color` (else the page
+    /// ink), no capsule. Accent `accent_color`, default #22C55E. Android / console same; pinned by
+    /// `paywall_purchase_elements` (`guarantee_look`).
+    struct GuaranteeLook: Equatable {
+        let inline: Bool
+        let symbol: String
+        let iconSize: CGFloat
+        let iconHex: String
+        let fontSize: CGFloat
+        let textHex: String?
+    }
+    static func guaranteeLook(_ d: PaywallSectionData?) -> GuaranteeLook {
+        let raw = d?.guaranteeLayout?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        func nonBlank(_ s: String?) -> String? {
+            guard let t = s?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+            return t
+        }
+        let accent = nonBlank(d?.accentColor) ?? "#22C55E"
+        let symbol = GuaranteeIcon.symbol(d?.icon)
+        guard raw == "inline" else {
+            return GuaranteeLook(inline: false, symbol: symbol, iconSize: 28, iconHex: accent, fontSize: 12, textHex: nil)
+        }
+        let size = d?.fontSize.flatMap { $0.isFinite ? min(max($0, 8), 40) : nil } ?? 13
+        return GuaranteeLook(inline: true, symbol: symbol, iconSize: size + 4, iconHex: nonBlank(d?.iconColor) ?? accent,
+                             fontSize: size, textHex: nonBlank(d?.textColor))
+    }
+
     /// #2834 — an icon-disc timeline step's body size: `item_subtitle_font_size` clamped 10-24; unset = 14, as before.
     static func timelineSubtitleSize(_ d: PaywallSectionData?) -> CGFloat {
         d?.itemSubtitleFontSize.flatMap { $0.isFinite ? min(max($0, 10), 24) : nil } ?? 14
