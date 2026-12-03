@@ -2337,7 +2337,8 @@ extension SharedFixtureTests {
 
     // MARK: resolve_measurement_ruler_labels
 
-    /// flows10 — `ruler_labels` through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    /// flows10 — `ruler_labels`, `unit_toggle_style` and `ruler_fill_color` (#2829) through the REAL `ContentBlock` decode
+    /// and `parseMeasurementConfig`.
     private func runMeasurementRulerLabels(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_measurement_ruler_labels needs action.cases")
@@ -2358,7 +2359,7 @@ extension SharedFixtureTests {
                   let mc = parseMeasurementConfig(block) else {
                 XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
             }
-            return "\(mc.rulerLabels)|\(mc.unitTogglePill)"
+            return "\(mc.rulerLabels)|\(mc.unitTogglePill)|\(mc.rulerFill ?? "none")"
         }
     }
 

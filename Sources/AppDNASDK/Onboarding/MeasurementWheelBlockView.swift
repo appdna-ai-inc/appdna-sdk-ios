@@ -154,6 +154,9 @@ struct MeasurementConfig {
     var rulerLabels: Bool = true
     /// flows10 — `field_config.unit_toggle_style: "pill"`: a small hugging pill; anything else = today's segmented bar.
     var unitTogglePill: Bool = false
+    /// #2829 — `field_config.ruler_fill_color`: the ruler band shaded from its leading edge to the needle; nil = no shade
+    /// (today's look). `measurementRulerFill`, fixture `dto_parsing/measurement_ruler_labels`.
+    var rulerFill: String? = nil
 }
 
 /// Coerce a JSON-decoded value (Int/Double/String) to Double. `field_config`
@@ -261,8 +264,17 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
         valueFontSize: vfs,
         unitFontSize: ufs,
         rulerLabels: measurementRulerLabels(cfg.mapValues { $0.value }),
-        unitTogglePill: measurementUnitTogglePill(cfg.mapValues { $0.value })
+        unitTogglePill: measurementUnitTogglePill(cfg.mapValues { $0.value }),
+        rulerFill: measurementRulerFill(cfg.mapValues { $0.value })
     )
+}
+
+/// #2829 — `field_config.ruler_fill_color`: a non-blank string (trimmed) is the shade's colour; absent, blank or not a
+/// string = no shade. Console `measurementRulerFill`, Android `measurementRulerFill`.
+func measurementRulerFill(_ cfg: [String: Any]?) -> String? {
+    guard let s = cfg?["ruler_fill_color"] as? String else { return nil }
+    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    return t.isEmpty ? nil : t
 }
 
 /// `field_config.ruler_labels`: only a real `false` hides the ruler's numbers (absent = drawn, today's look).
@@ -525,6 +537,14 @@ struct MeasurementWheelBlockView: View {
         GeometryReader { geo in
             let sidePad = geo.size.width / 2
             ZStack {
+                // #2829 — the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
+                if let fill = config.rulerFill {
+                    Rectangle()
+                        .fill(Color(hex: fill))
+                        .frame(width: geo.size.width / 2, height: geo.size.height)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("measurement.ruler_fill")
+                }
                 if #available(iOS 17.0, *) {
                     // The tape opens on the selection. `.scrollPosition(id:)` alone does not move it when the view first
                     // appears, so the needle sat on the FIRST tick with every tick to its right; scroll there explicitly.

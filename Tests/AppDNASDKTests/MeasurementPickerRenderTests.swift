@@ -124,4 +124,37 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertGreaterThan(sides.right, 0, "harness: ticks are drawn")
         XCTAssertGreaterThan(sides.left, sides.right / 3, "ticks on the left of the needle too")
     }
+
+    // MARK: #2829 — ruler_fill_color
+
+    private func ruler(_ extra: String) -> String {
+        ##"{"measurement_type":"weight","measurement_style":"ruler","measurement_default":77,"unit_default":"kg","ruler_labels":false,"units":\##(units)\##(extra)}"##
+    }
+
+    /// Pure-green pixels left and right of the frame's centre column.
+    private func greenSides(_ px: [UInt8]) -> (left: Int, right: Int) {
+        let w = Int(size.width * UIScreen.main.scale)
+        var l = 0, r = 0
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let red: Int = Int(px[i]), green: Int = Int(px[i + 1]), blue: Int = Int(px[i + 2])
+            guard red < 14, green > 241, blue < 14 else { continue }
+            if (i / 4) % w < w / 2 { l += 1 } else { r += 1 }
+        }
+        return (l, r)
+    }
+
+    /// The shade reaches the pixels on the LEADING half only (red before #2829: no key drew it). Control: unset = none.
+    func testRulerFillColorShadesTheLeadingHalfOfTheTape() throws {
+        let shaded = greenSides(try frame(ruler(##","ruler_fill_color":"#00FF00""##)))
+        let plain = greenSides(try frame(ruler("")))
+        XCTAssertEqual(plain.left + plain.right, 0, "control: no shade unset")
+        XCTAssertGreaterThan(shaded.left, 2000, "the leading half is shaded")
+        XCTAssertLessThan(shaded.right, shaded.left / 50, "the trailing half is not")
+    }
+
+    func testABlankRulerFillColorIsNoShade() throws {
+        let blank = greenSides(try frame(ruler(##","ruler_fill_color":"   ""##)))
+        XCTAssertEqual(blank.left + blank.right, 0)
+    }
 }
+
