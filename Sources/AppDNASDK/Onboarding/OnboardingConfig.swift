@@ -248,6 +248,22 @@ public struct HeaderBand: Codable, Equatable {
     enum CodingKeys: String, CodingKey { case color, bottom_padding, hidden }
 }
 
+/// the fade behind a floating bottom zone (`StepPresentation.bottomZoneFade`).
+public struct BottomZoneFade: Codable, Equatable {
+    public var color: String?
+    public var height: CGFloat?
+
+    public init(color: String? = nil, height: CGFloat? = nil) { self.color = color; self.height = height }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        color = c.lenient(String.self, .color)
+        height = c.lenient(CGFloat.self, .height)
+    }
+
+    enum CodingKeys: String, CodingKey { case color, height }
+}
+
 /// a hairline at the foot of the onboarding chrome (`StepPresentation.navDivider`): flow-wide in settings, or a
 /// step's own, where `hidden: true` removes the flow's.
 public struct NavDivider: Codable, Equatable {
@@ -557,12 +573,15 @@ public struct OnboardingStep: Codable, Identifiable {
     /// #2796 — the step's content starts on the nav row, the chrome drawn over it (`StepPresentation.contentOnNavRow`).
     /// Read root → `layout` → `config`.
     public internal(set) var content_on_nav_row: Bool? = nil
+    /// the bottom zone floats over the scrolling content, and the fade behind it. Root → `layout` → `config`.
+    public internal(set) var bottom_zone_floats: Bool? = nil
+    public internal(set) var bottom_zone_fade: BottomZoneFade? = nil
     /// #2781 — how full the continuous progress bar is drawn on this step (0–1), over the step count. Root → `layout` → `config`.
     public internal(set) var progress_override: Double? = nil
 
     private enum CodingKeys: String, CodingKey {
         case id, name, type, config, layout, hook, hide_progress, hide_back, content_blocks, next_step_rules
-        case nav_accessory, nav_title, page_sheet, header_band, nav_divider, swipe_advances, back_button_style, hide_nav_logo, content_on_nav_row, progress_override
+        case nav_accessory, nav_title, page_sheet, header_band, nav_divider, swipe_advances, back_button_style, hide_nav_logo, content_on_nav_row, bottom_zone_floats, bottom_zone_fade, progress_override
         case request_store_review
         case auto_advance_seconds, wait_for_host, tap_anywhere_advances
         case auto_advance_indicator
@@ -572,7 +591,7 @@ public struct OnboardingStep: Codable, Identifiable {
     /// The step-root `sheets`, read only when the config source has none. Not a `CodingKeys` case: the
     /// decoded sheets live on `config`, which is what the cache encodes.
     private enum RootSheetsKey: String, CodingKey { case sheets }
-    private enum NavAccessoryKey: String, CodingKey { case nav_accessory, nav_title, page_sheet, header_band, nav_divider, swipe_advances, back_button_style, hide_nav_logo, content_on_nav_row, progress_override }
+    private enum NavAccessoryKey: String, CodingKey { case nav_accessory, nav_title, page_sheet, header_band, nav_divider, swipe_advances, back_button_style, hide_nav_logo, content_on_nav_row, bottom_zone_floats, bottom_zone_fade, progress_override }
 
     /// Only `content_blocks` of a `config` / `layout` object, as raw JSON.
     private struct RawBlocksOnly: Decodable {
@@ -617,6 +636,8 @@ public struct OnboardingStep: Codable, Identifiable {
         self.back_button_style = ladder(BackButtonStyle.self, .back_button_style, .back_button_style)
         self.hide_nav_logo = ladder(Bool.self, .hide_nav_logo, .hide_nav_logo)
         self.content_on_nav_row = ladder(Bool.self, .content_on_nav_row, .content_on_nav_row)
+        self.bottom_zone_floats = ladder(Bool.self, .bottom_zone_floats, .bottom_zone_floats)
+        self.bottom_zone_fade = ladder(BottomZoneFade.self, .bottom_zone_fade, .bottom_zone_fade)
         self.progress_override = ladder(Double.self, .progress_override, .progress_override)
         // Same root-then-layout ladder as the two flags above, for the same reason: the
         // console has published per-step flags inside `layout` before.
@@ -732,6 +753,8 @@ public struct OnboardingStep: Codable, Identifiable {
         try c.encodeIfPresent(back_button_style, forKey: .back_button_style)
         try c.encodeIfPresent(hide_nav_logo, forKey: .hide_nav_logo)
         try c.encodeIfPresent(content_on_nav_row, forKey: .content_on_nav_row)
+        try c.encodeIfPresent(bottom_zone_floats, forKey: .bottom_zone_floats)
+        try c.encodeIfPresent(bottom_zone_fade, forKey: .bottom_zone_fade)
         try c.encodeIfPresent(progress_override, forKey: .progress_override)
         /*
          🔴 `request_store_review` was NOT encoded, and this encoder is the SDK's own onboarding

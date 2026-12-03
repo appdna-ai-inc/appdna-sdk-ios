@@ -356,6 +356,29 @@ struct StepPresentation: Equatable {
     /// a hairline at the foot of the chrome column (a step's own `nav_divider`, else the flow's).
     var navDivider: NavLine? = nil
 
+    /// the bottom zone floats over the scrolling content (which runs on under it), and the fade behind it.
+    var bottomZoneFloats: Bool = false
+    var bottomZoneFade: Fade? = nil
+
+    struct Fade: Equatable {
+        let color: String
+        let height: CGFloat
+    }
+    static let defaultFadeHeight: CGFloat = 48
+    static let maxFadeHeight: CGFloat = 300
+
+    /// a step's floating bottom zone and its fade (the fade only when the zone floats).
+    static func bottomZone(step: OnboardingStep?) -> (floats: Bool, fade: Fade?) {
+        let floats = step?.bottom_zone_floats == true
+        guard floats, let color = nonBlank(step?.bottom_zone_fade?.color) else { return (floats, nil) }
+        let h = step?.bottom_zone_fade?.height
+        let height: CGFloat = {
+            guard let h, h.isFinite, h >= 0, h <= maxFadeHeight else { return defaultFadeHeight }
+            return h
+        }()
+        return (true, Fade(color: color, height: height))
+    }
+
     struct NavLine: Equatable {
         let color: String
         let thickness: CGFloat
@@ -384,6 +407,7 @@ struct StepPresentation: Equatable {
         let sheet = step?.page_sheet
         let band = step?.header_band ?? settings.header_band
         let bandColor = band?.hidden == true ? nil : nonBlank(band?.color)
+        let zone = bottomZone(step: step)
         let divider = step?.nav_divider ?? settings.nav_divider
         let dividerColor = divider?.hidden == true ? nil : nonBlank(divider?.color)
         let dividerThickness: CGFloat = {
@@ -403,7 +427,9 @@ struct StepPresentation: Equatable {
             },
             headerBand: bandColor.map { Band(color: $0, bottomPadding: nonNegative(band?.bottom_padding, defaultBandPadding)) },
             contentOnNavRow: step?.content_on_nav_row == true,
-            navDivider: dividerColor.map { NavLine(color: $0, thickness: dividerThickness) }
+            navDivider: dividerColor.map { NavLine(color: $0, thickness: dividerThickness) },
+            bottomZoneFloats: zone.floats,
+            bottomZoneFade: zone.fade
         )
     }
 
@@ -421,7 +447,8 @@ struct StepPresentation: Equatable {
         let s = pageSheet.map { "\($0.backdropColor)@\(fmt($0.topInset))/r\(fmt($0.cornerRadius))/peek:\($0.peek ? ($0.peekColor ?? "default") : "off")" } ?? "-"
         let b = headerBand.map { "\($0.color)@\(fmt($0.bottomPadding))" } ?? "-"
         let d = navDivider.map { "|navdiv:\($0.color)@\(fmt($0.thickness))" } ?? ""
-        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)"
+        let fl = bottomZoneFloats ? "|float" + (bottomZoneFade.map { ":\($0.color)@\(fmt($0.height))" } ?? "") : ""
+        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)\(fl)"
     }
 }
 

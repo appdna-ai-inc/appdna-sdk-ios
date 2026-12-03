@@ -2512,7 +2512,10 @@ struct OnboardingStepRouter: View {
             // Interaction options / patches are already layered into the ONE list
             // (`resolvedStep`), so nothing is layered again at draw time.
             rawResolvedIds: r.rawResolvedIds,
-            gateBlocks: withSheets(r.blocks)
+            gateBlocks: withSheets(r.blocks),
+            // a floating bottom zone and its fade (`StepPresentation.bottomZone`).
+            bottomZoneFloats: StepPresentation.bottomZone(step: step).floats,
+            bottomZoneFade: StepPresentation.bottomZone(step: step).fade
         )
     }
 
