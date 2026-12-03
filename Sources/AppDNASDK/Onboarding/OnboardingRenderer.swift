@@ -953,14 +953,16 @@ struct OnboardingFlowHost: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: showLoadingTimer)
 
         Task {
-            let result = await delegate?.onBeforeStepAdvance(
+            // #2909 — a host that never implemented the hook (or whose delegate is gone) has not signed anyone in.
+            let decision = await delegate?.onBeforeStepAdvance(
                 flowId: flow.id,
                 fromStepId: step.id,
                 stepIndex: currentIndex,
                 stepType: step.type.rawValue,
                 responses: responses,
                 stepData: data
-            ) ?? .proceed
+            ) ?? AuthAdvanceGuard.unhandled
+            let result = AuthAdvanceGuard.resolve(decision, action: data?["action"] as? String)
 
             let durationMs = Int(Date().timeIntervalSince(startTime) * 1000)
 
@@ -3091,6 +3093,22 @@ enum SocialLoginStepData {
 /// without a delegate, `handleStepCompleted` logs a warning and stays on the
 /// step — credentials never silently flow into `responses` without a side
 /// effect (sign in, register, send OTP, etc.) actually being performed.
+/// #2909 — a sign-in press waits for the host's answer. The default `onBeforeStepAdvance` answers `unhandled`: nobody
+/// looked at the press. On an auth action that is not a success, so the step stays; on any other press it is the plain
+/// advance it always was. An explicit `.proceed` from the host is still the host's decision. Android `AuthAdvanceGuard`.
+enum AuthAdvanceGuard {
+    private static let key = "__appdna_unhandled"
+    static let message = "Sign-in isn't available right now. Please try again later."
+    static var unhandled: StepAdvanceResult { .proceedWithData([key: true]) }
+
+    static func resolve(_ result: StepAdvanceResult, action: String?) -> StepAdvanceResult {
+        guard case .proceedWithData(let data) = result, data[key] as? Bool == true else { return result }
+        guard let action, AuthActionPolicy.bridgeFloorActions.contains(action) else { return .proceed }
+        Log.warning("[Onboarding] '\(action)' was pressed but the onboarding delegate does not implement onBeforeStepAdvance, so nobody signed the user in. The step stays.")
+        return .block(message: message)
+    }
+}
+
 enum AuthActionPolicy {
     static let delegateRequiredActions: Set<String> = [
         // existing

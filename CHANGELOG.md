@@ -7,6 +7,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Sign-in inside onboarding: `onBeforeStepAdvance` can answer `.complete` or `.completeWithDeepLink(url:)`. The flow ends
+  and the link (or the pressed button's "After sign-in, open") opens. "Forgot password?" can open its own step. On a step
+  with a sign-in action, email and phone are removed from responses, events and the step webhook, as passwords already were.
 - Keep RevenueCat or Adapty for purchases and let AppDNA run the paywall: `AppDNA.billing.setPurchaseController(_:)`
   takes an `AppDNAPurchaseController` (a few lines that call your provider). Under `.revenueCat` / `.adapty`, a paywall
   plan tap and the restore button call it, and the paywall routes, dismisses and emits `purchase_*` events as with
@@ -19,6 +22,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A sign-in or account press no longer advances when the onboarding delegate does not implement `onBeforeStepAdvance`.
+  The step stays and shows "Sign-in isn't available right now. Please try again later." Other steps advance as before.
 - A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
   device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
   on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.

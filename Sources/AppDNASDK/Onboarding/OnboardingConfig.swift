@@ -1443,7 +1443,7 @@ public extension AppDNAOnboardingDelegate {
         responses: [String: Any],
         stepData: [String: Any]?
     ) async -> StepAdvanceResult {
-        return .proceed
+        return AuthAdvanceGuard.unhandled
     }
 
     func onBeforeStepRender(

@@ -35,6 +35,34 @@ extension SharedFixtureTests {
         h.state["redacted"] = redacted
     }
 
+    /// #2909 — REAL `AuthAdvanceGuard`: the delegate protocol's own default answer is the `unhandled` case.
+    func runAuthUnhandledDecision(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            return XCTFail("[\(f.id)] auth_unhandled_decision needs action.cases")
+        }
+        final class SilentHost: AppDNAOnboardingDelegate {}
+        let host = SilentHost()
+        var silent: StepAdvanceResult?
+        let done = expectation(description: "default answer")
+        Task {
+            silent = await host.onBeforeStepAdvance(flowId: "f", fromStepId: "s", stepIndex: 0, stepType: "custom", responses: [:], stepData: nil)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let answer: StepAdvanceResult
+            switch o["answer"]?.stringValue {
+            case "unhandled": answer = silent ?? .proceed
+            case "proceed": answer = .proceed
+            case "block": answer = .block(message: "no")
+            case "complete": answer = .complete
+            default: XCTFail("[\(f.id)] unknown answer"); answer = .proceed
+            }
+            return StepAdvanceResultNaming.name(AuthAdvanceGuard.resolve(answer, action: o["action"]?.stringValue))
+        }
+    }
+
     func runForgotPasswordTarget(_ f: Fixture, _ h: Harness) {
         guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue else {
             return XCTFail("[\(f.id)] forgot_password_target needs setup.config steps and action.cases")
