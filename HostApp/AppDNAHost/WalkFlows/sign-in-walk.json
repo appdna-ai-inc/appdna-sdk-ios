@@ -336,6 +336,60 @@
      }
     }
    ]
+  },
+  "test_mode_flow": {
+   "id": "test_mode_flow",
+   "name": "Test mode",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "sign_in_test_mode": true
+   },
+   "steps": [
+    {
+     "id": "tm",
+     "name": "TM",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "t_h",
+        "type": "heading",
+        "text": "Test mode step",
+        "level": 1
+       },
+       {
+        "id": "t_s",
+        "type": "social_login",
+        "button_style": "outlined",
+        "providers": [
+         {
+          "type": "google",
+          "label": "Continue with Google"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "tm2",
+     "name": "TM2",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "t2_h",
+        "type": "heading",
+        "text": "Past the sign-in",
+        "level": 1
+       }
+      ]
+     }
+    }
+   ]
   }
  }
 }

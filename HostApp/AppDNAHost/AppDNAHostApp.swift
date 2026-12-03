@@ -109,7 +109,8 @@ enum Launch {
             UserDefaults.standard.removeObject(forKey: "ai.appdna.sdk.ddl_failed_attempts")
         }
         #endif
-        AppDNA.configure(apiKey: key, environment: .sandbox)
+        // `-appdnaEnvironment production`: what a setting refused outside sandbox does (#2909 test mode).
+        AppDNA.configure(apiKey: key, environment: arg("appdnaEnvironment") == "production" ? .production : .sandbox)
         deferredLinkCheckIfAsked()
         /*
          `-appdnaLogLevel info` (or debug). The SDK defaults to `.warning`, so every `Log.info` is

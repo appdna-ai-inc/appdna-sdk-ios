@@ -26,10 +26,10 @@ private func shot(_ app: XCUIApplication, _ test: XCTestCase, _ name: String) {
 final class SignInWalkUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    private func launch(flow: String = "sign_in_walk_flow", handler: String = "1") -> XCUIApplication {
+    private func launch(flow: String = "sign_in_walk_flow", handler: String = "1", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-appdnaSeedOnboarding", "sign-in-walk", "-appdnaFlow", flow,
-                                "-appdnaSignInHandler", handler, "-appdnaLogLevel", "debug"]
+                                "-appdnaSignInHandler", handler, "-appdnaLogLevel", "debug"] + extra
         app.launch()
         XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30), "the host did not launch")
         return app
@@ -135,6 +135,41 @@ final class SignInWalkUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["host.deepLinkScreen"].waitForExistence(timeout: 15), "the social press reaches the host")
         XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://home?via=google")
         shot(app, self, "11-social-with-empty-fields")
+    }
+
+    /// #2909 test mode: the published setting works with sandbox + a test key, and is ignored with a live key or in
+    /// production, where the host is asked (its own link opens).
+    private func testModePress(_ extra: [String], _ name: String) -> XCUIApplication {
+        let app = launch(flow: "test_mode_flow", extra: extra)
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = app.staticTexts["Test mode step"].waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented)
+        app.buttons["Continue with Google"].tap()
+        sleep(3)
+        shot(app, self, name)
+        return app
+    }
+
+    func testTestModeSkipsSignInInSandboxWithATestKey() {
+        let app = testModePress(["-appdnaApiKey", "adn_test_0123456789abcdef0123"], "14-test-mode-sandbox")
+        XCTAssertTrue(app.staticTexts["Past the sign-in"].exists)
+        XCTAssertTrue(app.staticTexts["Test mode: sign-in skipped"].exists)
+        XCTAssertFalse(app.staticTexts["host.deepLinkScreen"].exists, "the host was not asked")
+    }
+
+    func testTestModeIsIgnoredWithALiveKey() {
+        let app = testModePress(["-appdnaApiKey", "adn_live_0123456789abcdef0123"], "15-test-mode-live-key")
+        XCTAssertFalse(app.staticTexts["Past the sign-in"].exists)
+        XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://home?via=google", "the host decided")
+    }
+
+    func testTestModeIsIgnoredInProduction() {
+        let app = testModePress(["-appdnaApiKey", "adn_test_0123456789abcdef0123", "-appdnaEnvironment", "production"], "16-test-mode-production")
+        XCTAssertFalse(app.staticTexts["Past the sign-in"].exists)
+        XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://home?via=google", "the host decided")
     }
 
     /// #2927: the email provider emits two actions; one tap must leave one step.
