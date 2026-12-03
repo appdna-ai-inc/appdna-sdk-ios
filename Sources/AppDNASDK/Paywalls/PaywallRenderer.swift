@@ -2324,15 +2324,25 @@ struct PaywallRenderer: View {
 
     @ViewBuilder
     private func promoInputSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> some View {
+        // the field's own fill, ink, placeholder, border and radius (the ink read off the FIELD, not the page).
+        let field = PromoFieldStyle.resolve(data)
         HStack(spacing: 8) {
-            TextField(data?.placeholder ?? "Promo code", text: $promoCode)
+            // Unauthored placeholder = the field ink at 50% (Android the same), readable on whatever the fill is.
+            TextField(text: $promoCode, prompt: Text(data?.placeholder ?? "Promo code")
+                .foregroundColor(field.placeholder.map { Color(hex: $0) } ?? Color(hex: field.ink).opacity(0.5))) {
+                Text(data?.placeholder ?? "Promo code")
+            }
                 .textFieldStyle(.plain)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(Color(hex: "#F9FAFB"))
-                .cornerRadius(8)
-                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
-                .font(.subheadline)
+                .background(Color(hex: field.fill))
+                .cornerRadius(field.radius)
+                .overlay(
+                    RoundedRectangle(cornerRadius: field.radius)
+                        .stroke(field.border.map { Color(hex: $0) } ?? .clear, lineWidth: field.borderWidth)
+                )
+                .foregroundColor(Color(hex: field.ink))
+                .font(field.inputFontSize.map { .system(size: $0) } ?? .subheadline)
 
             Button {
                 // Submit promo code via delegate callback.
@@ -2350,17 +2360,19 @@ struct PaywallRenderer: View {
                 }
             } label: {
                 if case .loading = promoState {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(Color(hex: field.buttonInk))
                 } else {
                     Text(loc("promo.button", data?.buttonText ?? "Apply"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
+                        .font((field.buttonFontSize.map { Font.system(size: $0) } ?? .subheadline)
+                            .weight(resolveCTAFontWeight(field.buttonFontWeight)))
+                        // the label reads on the BUTTON's fill, not the page's.
+                        .foregroundColor(Color(hex: field.buttonInk))
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(Color(hex: data?.accentColor ?? (AppDNA.brandAccentHex ?? "#6366F1")))
-            .cornerRadius(8)
+            .background(Color(hex: field.buttonFill))
+            .cornerRadius(field.radius)
             .disabled(promoState == .loading)
         }
 

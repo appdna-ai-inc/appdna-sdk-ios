@@ -40,6 +40,7 @@ extension SharedFixtureTests {
         // a flow's and a paywall's dark appearance (SharedFixtureDrivers+DarkVariant.swift).
         case "resolve_dark_variant": runResolveDarkVariant(f, h)
         case "resolve_dark_page": runResolveDarkPage(f, h)
+        case "resolve_promo_field": runResolvePromoField(f, h)
         case "resolve_design_system_layout": runResolveDesignSystemLayout(f, h)
         // Paywall image alt text (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
         case "resolve_paywall_image_alt": runPaywallImageAlt(f, h)
