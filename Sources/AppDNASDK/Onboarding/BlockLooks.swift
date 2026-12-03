@@ -1102,6 +1102,16 @@ enum GridCellVerticalAlignment {
 /// its widest value (`sizer`) at the wheel's font size and band weight, `field_config.wheel_column_gap` (0–80, default 24)
 /// apart, the group centred; anything else keeps today's even columns. Android `WheelLayoutLook`, console
 /// `resolveWheelLayout`; shared fixture `dto_parsing/block_look_wheel_layout`.
+/// #2859 — `field_config.wheel_band_color`: the date wheel's selection band in that colour, drawn as authored (its own
+/// alpha); absent, blank or not a string = nil, the highlight at `DateWheelBand.opacity` (today's look). Android
+/// `WheelBandColorLook`, console `resolveWheelBandColor`; shared fixture `dto_parsing/block_look_wheel_band_color`.
+enum WheelBandColorLook {
+    static func resolve(_ fc: [String: Any]?) -> String? {
+        guard let v = BlockLooks.string(fc?["wheel_band_color"])?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty else { return nil }
+        return v
+    }
+}
+
 enum WheelLayoutLook {
     struct Look: Equatable {
         let capsule: Bool

@@ -97,4 +97,15 @@ final class WheelLayoutRenderTests: XCTestCase {
     func testTheControlUnsetKeepsARoundedBand() throws {
         XCTAssertTrue(cornerIsTinted(try render([:])))
     }
+
+    /// #2859 — `wheel_band_color` is the band, drawn as authored (pure magenta here), instead of the green highlight at 10%.
+    /// RED before: the band was always the highlight. Control: unset, the band row reads green-tinted.
+    func testAnAuthoredBandColourIsDrawnAsAuthored() throws {
+        let s = try render(["wheel_band_color": "#FF00FF"])
+        let midY = s.height / 2
+        let magenta = (0..<s.width).filter { let c = rgb(s, $0, midY); return c.0 > 230 && c.2 > 230 && c.1 < 30 }.count
+        XCTAssertGreaterThan(magenta, s.width / 3, "the band row is magenta across the wheel")
+        let plain = try render([:])
+        XCTAssertGreaterThan((0..<plain.width).filter { isBand(rgb(plain, $0, plain.height / 2)) }.count, plain.width / 3, "control: unset is the green tint")
+    }
 }

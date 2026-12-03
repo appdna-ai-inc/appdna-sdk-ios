@@ -2258,6 +2258,9 @@ extension SharedFixtureTests {
                                           "scale_x": WheelRowLook.scaleX(look, scale: (v["scale"] as? NSNumber)?.doubleValue ?? 1)]
                 if let f = look.selectedFontSize { out["selected_size"] = f }
                 return out
+            case "wheel_band_color":
+                guard let c = WheelBandColorLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "color": c] as [String: Any]
             case "wheel_layout":
                 let look = WheelLayoutLook.resolve(cfg)
                 let sizer = WheelLayoutLook.sizer((v["column"] as? String) ?? "")

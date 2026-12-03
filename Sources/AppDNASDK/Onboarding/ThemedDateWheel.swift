@@ -199,6 +199,9 @@ struct ThemedDateWheel: View {
     /// #2826 — `wheel_selected_font_size` / `wheel_row_scale` (`WheelRowLook`); the default keeps every row at `fontSize`,
     /// shrunk uniformly on a curved drum.
     var rows: WheelRowLook.Look = WheelRowLook.Look(selectedFontSize: nil, verticalOnly: false)
+    /// #2859 — `wheel_band_color` (`WheelBandColorLook`): the band drawn in that colour as authored; nil keeps the
+    /// highlight at `DateWheelBand.opacity`.
+    var bandColor: String? = nil
 
     @SwiftUI.Environment(\.calendar) private var calendar
     @SwiftUI.Environment(\.locale) private var locale
@@ -292,7 +295,7 @@ struct ThemedDateWheel: View {
         } ?? .bold
         ZStack {
             RoundedRectangle(cornerRadius: CGFloat(WheelLayoutLook.bandRadius(layout, rowHeight: Double(rowHeight))))
-                .fill(highlight.opacity(DateWheelBand.opacity))
+                .fill(bandColor.map { Color(hex: $0) } ?? highlight.opacity(DateWheelBand.opacity))
                 .frame(height: rowHeight)
                 .overlay(alignment: .top) { if let lineColor, lineWidth > 0 { Rectangle().fill(lineColor).frame(height: lineWidth) } }
                 .overlay(alignment: .bottom) { if let lineColor, lineWidth > 0 { Rectangle().fill(lineColor).frame(height: lineWidth) } }
