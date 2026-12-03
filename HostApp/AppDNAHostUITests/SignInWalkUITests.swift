@@ -172,6 +172,22 @@ final class SignInWalkUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://home?via=google", "the host decided")
     }
 
+    /// The control for every "no credential stored" claim: an ordinary typed answer IS kept where the grep looks.
+    func testAnOrdinaryTypedAnswerIsStored() {
+        let app = launch(flow: "plain_answer_flow")
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = app.staticTexts["Plain answer step"].waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented)
+        type(app.textFields.firstMatch, "visiblenick")
+        app.staticTexts["Plain answer step"].tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Plain done"].waitForExistence(timeout: 10))
+        sleep(2)
+    }
+
     /// #2927: the email provider emits two actions; one tap must leave one step.
     func testTheEmailProviderLeavesExactlyOneStep() {
         let app = launch(flow: "email_double_flow")

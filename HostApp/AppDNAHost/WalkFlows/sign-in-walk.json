@@ -390,6 +390,61 @@
      }
     }
    ]
+  },
+  "plain_answer_flow": {
+   "id": "plain_answer_flow",
+   "name": "Plain",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "pa",
+     "name": "PA",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "p_h",
+        "type": "heading",
+        "text": "Plain answer step",
+        "level": 1
+       },
+       {
+        "id": "p_n",
+        "type": "input_text",
+        "field_id": "nickname",
+        "field_label": "Nickname",
+        "field_required": true
+       },
+       {
+        "id": "p_b",
+        "type": "button",
+        "text": "Save",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "pb",
+     "name": "PB",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "q_h",
+        "type": "heading",
+        "text": "Plain done",
+        "level": 1
+       }
+      ]
+     }
+    }
+   ]
   }
  }
 }
