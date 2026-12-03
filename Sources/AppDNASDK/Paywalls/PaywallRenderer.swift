@@ -565,12 +565,15 @@ struct PaywallRenderer: View {
                         // reason this file already type-erases its 45-case section switch with AnyView.
                         let restoreGapOuter: CGFloat = ctaSec.data?.restoreGap ?? 8
                         let consentLine = PaywallPurchaseElements.consentText(ctaSec.data)
+                        // An authored `consent_gap` replaces the group's spacing under the consent row (typed local: see above).
+                        let consentPad: CGFloat = (PaywallPurchaseElements.consentGap(ctaSec.data) ?? restoreGapOuter) - restoreGapOuter
                         VStack(spacing: restoreGapOuter) {
                             if showRestore && restorePosition == "above" {
                                 restoreView
                             }
                             if let consentLine {
                                 consentRow(consentLine, data: ctaSec.data)
+                                    .padding(.bottom, consentPad)
                             }
                             CTAButton(
                                 cta: config.cta,
@@ -1488,7 +1491,10 @@ struct PaywallRenderer: View {
             let ctaText = ctaLabel(topLevelText ?? sectionText)
             let consentLine = PaywallPurchaseElements.consentText(section.data)
             return AnyView(VStack(spacing: 8) {
-              if let consentLine { consentRow(consentLine, data: section.data) }
+              if let consentLine {
+                  consentRow(consentLine, data: section.data)
+                      .padding(.bottom, (PaywallPurchaseElements.consentGap(section.data) ?? 8) - 8)
+              }
               CTAButton(
                 cta: config.cta,
                 isPurchasing: isPurchasing,

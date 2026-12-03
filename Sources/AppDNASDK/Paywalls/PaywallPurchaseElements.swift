@@ -187,6 +187,12 @@ enum PaywallPurchaseElements {
         min(max(d?.consentFontSize ?? defaultConsentFontSize, 9), 20)
     }
 
+    /// The space between the consent row and the CTA under it: `consent_gap` clamped 0-40; nil when unset (the CTA
+    /// group's own spacing: `restore_gap`, default 8). Android / console same (unset 8); pinned by `consent_gap`.
+    static func consentGap(_ d: PaywallSectionData?) -> CGFloat? {
+        d?.consentGap.flatMap { $0.isFinite ? min(max($0, 0), 40) : nil }
+    }
+
     // MARK: restore placement + footer row
 
     /// Where the CTA section's Restore link goes: `above` / `below` the CTA (today), `top_right` (the top corner, beside a

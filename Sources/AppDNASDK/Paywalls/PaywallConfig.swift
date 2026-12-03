@@ -642,6 +642,8 @@ struct PaywallSectionData: Codable {
     /// the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5).
     let consentCheckboxBorderColor: String?
     let consentCheckboxBorderWidth: CGFloat?
+    /// The space between the consent row and the CTA under it (0-40); unset keeps today's. `PaywallPurchaseElements.consentGap`.
+    let consentGap: CGFloat?
     /// the gated CTA's face and label colours while the unticked consent gates it (either alone).
     let ctaDisabledBgColor: String?
     let ctaDisabledTextColor: String?
@@ -997,6 +999,7 @@ struct PaywallSectionData: Codable {
         case consentDimsCta = "consent_dims_cta"
         case consentCheckboxBorderColor = "consent_checkbox_border_color"
         case consentCheckboxBorderWidth = "consent_checkbox_border_width"
+        case consentGap = "consent_gap"
         case ctaDisabledBgColor = "cta_disabled_bg_color"
         case ctaDisabledTextColor = "cta_disabled_text_color"
         case planFilter = "plan_filter"
