@@ -495,6 +495,34 @@ enum SocialProviderGlyph {
     }
 }
 
+/// #2825 — a `social_login` provider's own `font_weight`: a CSS-style weight (a number or numeric string, rounded to the
+/// nearest 100, clamped 100–900). Unset or unreadable is 600, the semibold every surface drew before the key existed.
+/// Android `SocialLabelWeightLook`, console `resolveSocialLabelWeight`; shared fixture
+/// `dto_parsing/block_look_social_label_weight`.
+enum SocialLabelWeightLook {
+    static let defaultWeight = 600
+
+    static func resolve(_ raw: Any?) -> Int {
+        guard let w = BlockLooks.number(raw) else { return defaultWeight }
+        return Int(BlockLooks.clamp((w / 100).rounded() * 100, 100, 900))
+    }
+
+    /// The weight as SwiftUI's.
+    static func fontWeight(_ w: Int) -> Font.Weight {
+        switch w {
+        case ..<150: return .ultraLight
+        case ..<250: return .thin
+        case ..<350: return .light
+        case ..<450: return .regular
+        case ..<550: return .medium
+        case ..<650: return .semibold
+        case ..<750: return .bold
+        case ..<850: return .heavy
+        default: return .black
+        }
+    }
+}
+
 /// An `orbiting_icons` loader: `orbit_duration_ms` 0 (or below) keeps the icons still at their authored
 /// `icon_orbit_angle`s (any positive value is the period of one turn, default 6000), and `show_progress_line: true`
 /// draws a thin progress line above the orbit — a 2pt track in `ring_color` (default #D1D5DB), filled in the loader's

@@ -2276,6 +2276,9 @@ extension SharedFixtureTests {
             case "date_wheel_columns":
                 let r = DateWheelColumnsLook.resolve(cfg)
                 return ["columns": (r.order ?? []).map(\.rawValue), "full_month_names": r.fullMonthNames] as [String: Any]
+            case "social_label_weight":
+                let weights = (block.providers ?? []).map { SocialLabelWeightLook.resolve($0.font_weight?.value) }
+                return ["weights": weights] as [String: Any]
             case "social_provider_icon":
                 let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
                 return ["glyphs": glyphs] as [String: Any]

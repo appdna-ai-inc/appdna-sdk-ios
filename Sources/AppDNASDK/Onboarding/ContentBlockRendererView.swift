@@ -2573,7 +2573,9 @@ struct ContentBlockRendererView: View {
                         // Per-provider label size. `.body` is ~17pt, which is the size this
                         // rendered at before the field existed, so an unset value is byte-identical to
                         // the previous behaviour rather than a silent restyle of every existing flow.
-                        .font(.system(size: provider.font_size.map { CGFloat($0) } ?? 17, weight: .semibold))
+                        // #2825 — the provider's own `font_weight`, else the semibold it always was.
+                        .font(.system(size: provider.font_size.map { CGFloat($0) } ?? 17,
+                                      weight: SocialLabelWeightLook.fontWeight(SocialLabelWeightLook.resolve(provider.font_weight?.value))))
                 }
             }
             .padding(.horizontal, textAlign == "leading" && iconOnlySize == nil ? 16 : 0)

@@ -451,6 +451,7 @@ enum BlockKeyTypes {
             "corner_radius": "number",
             "enabled": "bool",
             "font_size": "number",
+            "font_weight": "any",
             "icon_style": "string",
             "icon_url": "string",
             "label": "string",
