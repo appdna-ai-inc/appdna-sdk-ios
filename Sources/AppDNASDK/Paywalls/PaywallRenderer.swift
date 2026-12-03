@@ -670,7 +670,10 @@ struct PaywallRenderer: View {
 
                     // The `text_link` dismiss ("No thanks"), the LAST row of the pinned group: it floated over the CTA
                     // zone, and a CTA section that already offers a dismiss button gets no second one (Android same).
-                    if showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(style: config.dismiss?.style, config: config) {
+                    // #2858 — a force-choice paywall (allowed false, no delayed reveal) draws no text link either, as Android
+                    // and the console: `showDismiss` is true at once whenever there is no delay, whatever `allowed` says.
+                    if showDismiss && !(!(config.dismiss?.isAllowed ?? true) && (config.dismiss?.delaySeconds ?? 0) <= 0)
+                        && PaywallPurchaseElements.drawsTextLinkDismiss(style: config.dismiss?.style, config: config) {
                         Button { triggerDismiss() } label: {
                             Text(loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)))
                                 // #2734 — the authored weight (a bold "NO THANKS"); unset regular, as before.
