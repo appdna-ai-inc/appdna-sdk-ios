@@ -274,6 +274,30 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertNil(pixels(try gatedButton(dims: true)).rows(black, minRun: 200), "no solid black face: faded to 50%")
     }
 
+    // MARK: - #2854 consent ring
+
+    private func consentRow(_ json: String) throws -> some View {
+        PaywallConsentRow(text: "I agree", checked: .constant(false), data: try XCTUnwrap(PaywallSectionData.decodeForTest(json)),
+                          accentHex: "#000000", pageBackgroundHex: "#FFFFFF")
+            .frame(width: 300).padding(8).background(Color.white)
+    }
+
+    func testAnAuthoredRingDrawsTheUntickedBoxInItsColourAndWidth() throws {
+        let d = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "consent_checkbox_border_color": " #FF00FF ", "consent_checkbox_border_width": 9 }"#))
+        XCTAssertEqual(PaywallPurchaseElements.consentRingColor(d), "#FF00FF")
+        XCTAssertEqual(PaywallPurchaseElements.consentRingWidth(d), 4)
+        let thick = pixels(try consentRow(#"{ "consent_checkbox_border_color": "#FF00FF", "consent_checkbox_border_width": 4 }"#)).count(magenta)
+        let thin = pixels(try consentRow(#"{ "consent_checkbox_border_color": "#FF00FF", "consent_checkbox_border_width": 1 }"#)).count(magenta)
+        XCTAssertGreaterThan(thin, 20, "a 1pt magenta ring is drawn")
+        XCTAssertGreaterThan(thick, thin * 2, "a 4pt ring draws well over twice the 1pt ring's pixels")
+    }
+
+    func testControlAnUnsetRingDrawsNoMagenta() throws {
+        XCTAssertEqual(pixels(try consentRow("{}")).count(magenta), 0)
+        XCTAssertEqual(PaywallPurchaseElements.consentRingWidth(try XCTUnwrap(PaywallSectionData.decodeForTest("{}"))), 1.5)
+        XCTAssertNil(PaywallPurchaseElements.consentRingColor(try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "consent_checkbox_border_color": "  " }"#))))
+    }
+
     // MARK: - #2810 gated disabled colours
 
     private func greyGated(_ look: PaywallPurchaseElements.CtaDisabledLook?) throws -> some View {

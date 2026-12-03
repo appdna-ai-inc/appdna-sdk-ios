@@ -139,6 +139,16 @@ enum PaywallPurchaseElements {
     }
     /// #2775 — false only when authored false: the gated CTA is then drawn at full strength (still gated).
     static func consentDimsCta(_ d: PaywallSectionData?) -> Bool { d?.consentDimsCta != false }
+    /// #2854 — the UNTICKED ring's colour: `consent_checkbox_border_color` trimmed when non-blank, else nil (the text
+    /// ink at 50%, today's). Android / console same name.
+    static func consentRingColor(_ d: PaywallSectionData?) -> String? {
+        guard let c = d?.consentCheckboxBorderColor?.trimmingCharacters(in: .whitespaces), !c.isEmpty else { return nil }
+        return c
+    }
+    /// #2854 — the ring's width on both states, clamped 1-4, default 1.5.
+    static func consentRingWidth(_ d: PaywallSectionData?) -> CGFloat {
+        min(max(d?.consentCheckboxBorderWidth ?? 1.5, 1), 4)
+    }
     /// #2810 — the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
     /// `cta_disabled_text_color` (label), each non-blank (trimmed), either alone; with either set the button is drawn in
     /// them unfaded. nil when neither is set (today's fade). Android / console `ctaDisabledLook`.
@@ -430,7 +440,9 @@ struct PaywallConsentRow: View {
                 let box = RoundedRectangle(cornerRadius: PaywallPurchaseElements.consentCheckboxShape(data) == "circle" ? boxSize / 2 : 5)
                 ZStack {
                     box.fill(checked ? Color(hex: boxHex) : Color.clear)
-                    box.stroke(checked ? Color(hex: boxHex) : ink.opacity(0.5), lineWidth: 1.5)
+                    // #2854 — the authored ring: the unticked colour (else the ink at 50%) and the width on both states.
+                    box.stroke(checked ? Color(hex: boxHex) : (PaywallPurchaseElements.consentRingColor(data).map { Color(hex: $0) } ?? ink.opacity(0.5)),
+                               lineWidth: PaywallPurchaseElements.consentRingWidth(data))
                     if checked {
                         Image(systemName: "checkmark")
                             .font(.system(size: boxSize * 12 / 22, weight: .bold))
