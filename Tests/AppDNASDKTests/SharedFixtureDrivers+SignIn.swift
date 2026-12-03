@@ -35,6 +35,28 @@ extension SharedFixtureTests {
         h.state["redacted"] = redacted
     }
 
+    /// #2909 — REAL `SignInTestMode`: the refusals and the answers, plus the real settings decode.
+    func runSignInTestMode(_ f: Fixture, _ h: Harness) {
+        guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue,
+              let presses = f.action.raw["presses"]?.arrayValue else {
+            return XCTFail("[\(f.id)] sign_in_test_mode needs setup.config, action.cases and action.presses")
+        }
+        h.state["parsed"] = flow.settings.sign_in_test_mode ?? NSNull()
+        h.state["active"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            return SignInTestMode.isActive(setting: o["setting"]?.foundation as? Bool,
+                                           environment: o["environment"]?.stringValue == "sandbox" ? .sandbox : .production,
+                                           apiKey: o["api_key"]?.stringValue)
+        }
+        h.state["answers"] = presses.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let a = o["action"]?.stringValue ?? ""
+            guard SignInTestMode.actions.contains(a) else { return "not_answered" }
+            if SignInTestMode.ignores(action: a, provider: o["provider"]?.stringValue) { return "ignored" }
+            return StepAdvanceResultNaming.name(SignInTestMode.answer(step: flow.steps.first, pressedButtonId: o["button"]?.stringValue, action: a))
+        }
+    }
+
     /// #2909 — REAL `StepAutoAdvance.delaySeconds(for:)` / `tapAnywhereAdvances`, the flow host's two questions.
     func runStepSelfAdvance(_ f: Fixture, _ h: Harness) {
         guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue else {

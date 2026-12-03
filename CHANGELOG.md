@@ -7,6 +7,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `settings.sign_in_test_mode` on an onboarding flow: a sign-in press moves on without signing anyone in, only with the
+  sandbox environment and an `adn_test_` key. Off by default; ignored anywhere else.
 - Sign-in inside onboarding: `onBeforeStepAdvance` can answer `.complete` or `.completeWithDeepLink(url:)`. The flow ends
   and the link (or the pressed button's "After sign-in, open") opens. "Forgot password?" can open its own step. On a step
   with a sign-in action, email and phone are removed from responses, events and the step webhook, as passwords already were.

@@ -63,6 +63,7 @@ extension SharedFixtureTests {
         case "forgot_password_target":    runForgotPasswordTarget(f, h)
         case "auth_unhandled_decision":   runAuthUnhandledDecision(f, h)
         case "step_self_advance":         runStepSelfAdvance(f, h)
+        case "sign_in_test_mode":         runSignInTestMode(f, h)
         case "parse_window_date":         runParseWindowDate(f, h)
         case "countdown_initial_seconds": runCountdownInitialSeconds(f, h)
         case "form_date_bounds":          runFormDateBounds(f, h)

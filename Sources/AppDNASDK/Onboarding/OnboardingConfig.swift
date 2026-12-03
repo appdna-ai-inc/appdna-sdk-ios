@@ -201,6 +201,8 @@ public struct OnboardingSettings: Codable {
      the one iOS context the stamp changes is a top / centre zone whose blocks all hug (`ThreeZoneStepLayout`).
      */
     public var placement_rules: Int? = nil
+    /// #2909 — skip sign-in while testing. Honoured only with a sandbox key and environment (`SignInTestMode`).
+    public var sign_in_test_mode: Bool? = nil
 
     public init(show_progress: Bool = true, allow_back: Bool = true, skip_to_step: String? = nil,
                 progress_style: String? = nil, progress_color: String? = nil, progress_track_color: String? = nil,
@@ -253,12 +255,13 @@ public struct OnboardingSettings: Codable {
         // per-step backgrounds and the platform default, which is what shipped before it existed.
         self.background = try? c.decodeIfPresent(BackgroundStyleConfig.self, forKey: .background)
         self.placement_rules = c.lenient(Int.self, .placement_rules)
+        self.sign_in_test_mode = c.lenient(Bool.self, .sign_in_test_mode)
     }
 
     enum CodingKeys: String, CodingKey {
         case show_progress, allow_back, skip_to_step, progress_style
         case progress_color, progress_track_color, progress_height, progress_gradient_colors, progress_skip_label, progress_flash_color, back_button_style, dismiss_allowed, dismiss_button_style
-        case content_padding, block_spacing, haptic, particle_effect, background, placement_rules
+        case content_padding, block_spacing, haptic, particle_effect, background, placement_rules, sign_in_test_mode
     }
 }
 

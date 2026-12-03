@@ -849,7 +849,10 @@ struct OnboardingFlowHost: View {
         // disk anyway. Nothing is emitted or stored now — the user sees the toast, and that is all.
         // SPEC-564: a step webhook no longer receives credentials (they go to the host's handler only), so a
         // server hook cannot stand in for the delegate on an auth action any more.
-        if requiresDelegate && delegate == nil {
+        // #2909 — sign-in test mode (sandbox environment and a test key only): the host is not asked.
+        let testMode = SignInTestMode.actions.contains(actionString) && SignInTestMode.isActive(flow)
+        if testMode, SignInTestMode.ignores(action: actionString, provider: data?["provider"] as? String) { return }
+        if requiresDelegate && delegate == nil && !testMode {
             Log.warning("[Onboarding] '\(actionString)' action received but no delegate is set. Implement AppDNAOnboardingDelegate to handle the action.")
             showErrorToast("Sign-in isn't available right now. Please try again later.")
             return
@@ -891,6 +894,15 @@ struct OnboardingFlowHost: View {
         // The persist stays here even for a hook step: the hook is HANDED `responses`, and if it blocks
         // we stay on the step and the user's typed values must survive the re-render.
         SessionDataStore.shared.setOnboardingResponses(responses)
+
+        if testMode {
+            Log.warning("[Onboarding] \(SignInTestMode.message) ('\(actionString)'). Nobody was signed in.")
+            pendingStepCompletion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
+            handleHookResult(SignInTestMode.answer(step: step, pressedButtonId: OnboardingPressedButton.shared.peek(), action: actionString), step: step)
+            successMessage = SignInTestMode.message
+            withAnimation { showSuccess = true }
+            return
+        }
 
         // Determine hook type — client delegate takes priority over server hook
         if delegate != nil {
