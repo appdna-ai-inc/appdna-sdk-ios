@@ -213,4 +213,34 @@ final class ChartRenderTests: XCTestCase {
         let m = try XCTUnwrap(ChartModel.from(try block(fc).field_config?.mapValues { $0.value }))
         XCTAssertEqual(m.accessibilityLabel, "Chart: a 0, b 10. Goal: b.")
     }
+
+    // `grid_top_value`: the main line runs 0 -> 10 (plot y 10…94, no labels), guide lines in pure green at 35%. With the
+    // top guide line at 5 the lines sit at y 52 / 73 / 94 (red before: always 10 / 52 / 94). Control: unset keeps y 10.
+    private func gridLine(_ f: (px: [UInt8], w: Int, h: Int, scale: CGFloat), _ y: CGFloat) -> Bool {
+        for x in stride(from: 0.0, to: 200.0, by: 1.0) {
+            for dy in stride(from: -1.0, through: 1.0, by: 0.5) {
+                let c = rgb(f, x, y + dy)
+                if c.1 > 240 && c.0 < 235 && c.2 < 235 && c.0 > 60 { return true }
+            }
+        }
+        return false
+    }
+    private func gridChart(_ extra: [String: Any]) -> [String: Any] {
+        var fc: [String: Any] = [
+            "chart_type": "line", "color": "#FF0000", "label_color": "#00FF00", "show_fill": false, "show_labels": false,
+            "animate": false, "show_grid": true, "points": [["label": "a", "value": 0], ["label": "b", "value": 10]],
+        ]
+        for (k, v) in extra { fc[k] = v }
+        return fc
+    }
+
+    func testTheTopGuideLineSitsAtTheAuthoredValue() throws {
+        let f = try render(try block(gridChart(["grid_top_value": 5])))
+        XCTAssertTrue(gridLine(f, 52), "a guide line at the value's level (y 52)")
+        XCTAssertTrue(gridLine(f, 73), "the middle one halfway to the bottom (y 73)")
+        XCTAssertFalse(gridLine(f, 10), "none at the plot's top (y 10)")
+        let plain = try render(try block(gridChart([:])))
+        XCTAssertTrue(gridLine(plain, 10), "control: unset keeps a guide line at the plot's top (y 10)")
+        XCTAssertFalse(gridLine(plain, 73), "control: and none at y 73")
+    }
 }

@@ -64,6 +64,14 @@ public struct ChartModel: Equatable {
     public var seriesBadgeText: String = ""
     public var seriesBadgeImageUrl: String = ""
     public var hasSeriesBadge: Bool { !seriesBadgeText.isEmpty || !seriesBadgeImageUrl.isEmpty }
+    /// `grid_top_value`: the top guide line's position from the plot's top, 0 (the top, today's look) to 1 (the bottom),
+    /// on the points' shared scale (`gridTop(type:values:raw:)`). The middle line sits halfway from it to the bottom.
+    public var gridTop: Double = 0
+    /// The three guide lines' positions from the plot's top (0...1).
+    public var gridLines: [Double] { [0, 0.5, 1].map { gridTop + $0 * (1 - gridTop) } }
+    /// The badge pill's text colour, read off its fill (the series `color`): dark on a light fill, white on a dark one
+    /// (`PaywallTextDefaults.readableHex`). Android `ChartModel.seriesBadgeTextColor`, console `chartSeriesBadgeInk`.
+    public var seriesBadgeTextColor: String { PaywallTextDefaults.readableHex(on: color) }
 
     public static let defaultBarWidth: Double = 0.56
     /// the series badge's row height.
@@ -137,6 +145,16 @@ public struct ChartModel: Equatable {
         return values.map { roundTo3(($0 - lo) / (hi - lo)) }
     }
 
+    /// `grid_top_value` as a fraction of the plot from its top, on the same scale as `fractions` (lo / hi over every
+    /// drawn value). Unreadable, or a flat scale, is 0; a value outside the plot clamps to its edge. Console
+    /// `chartGridTop`, Android `ChartModel.gridTop`; shared fixture `dto_parsing/chart_grid_top`.
+    public static func gridTop(type: String, values: [Double], raw: Any?) -> Double {
+        guard let v = number(raw), let mn = values.min(), let hi = values.max() else { return 0 }
+        let lo = type == "bar" ? min(0, mn) : mn
+        guard hi - lo != 0 else { return 0 }
+        return roundTo3(1 - min(1, max(0, (v - lo) / (hi - lo))))
+    }
+
     public static func highlightIndex(_ raw: Any?, count: Int) -> Int {
         if let s = raw as? String, s == "last" { return count > 0 ? count - 1 : -1 }
         guard let n = number(raw), n == n.rounded(), n >= 0, n < Double(count) else { return -1 }
@@ -156,7 +174,8 @@ public struct ChartModel: Equatable {
         guard pts.count >= minPoints else { return nil }
         let compare = type == "line" ? points(c["compare_points"]) : []
         let hasCompare = compare.count == pts.count
-        let both = fractions(type: type, values: pts.map(\.value) + (hasCompare ? compare.map(\.value) : []))
+        let allValues = pts.map(\.value) + (hasCompare ? compare.map(\.value) : [])
+        let both = fractions(type: type, values: allValues)
         var m = ChartModel(
             type: type,
             points: pts,
@@ -188,6 +207,7 @@ public struct ChartModel: Equatable {
         m.compareLabelOffsetY = clamp(number(c["compare_label_offset_y"]) ?? 0, -120, 120)
         m.seriesBadgeText = text(c["series_badge_text"]) ?? ""
         m.seriesBadgeImageUrl = text(c["series_badge_image_url"]) ?? ""
+        m.gridTop = gridTop(type: type, values: allValues, raw: c["grid_top_value"])
         return m
     }
 
@@ -332,7 +352,7 @@ struct ChartView: View {
         let n = m.points.count
         ZStack(alignment: .topLeading) {
             if m.showGrid {
-                ForEach([CGFloat(0), 0.5, 1], id: \.self) { g in
+                ForEach(m.gridLines.map { CGFloat($0) }, id: \.self) { g in
                     Path { p in
                         p.move(to: CGPoint(x: 0, y: m.top + g * plotH))
                         p.addLine(to: CGPoint(x: width, y: m.top + g * plotH))
@@ -509,7 +529,7 @@ struct ChartView: View {
                 Text(model.seriesLabel).font(.system(size: 12, weight: .semibold)).foregroundColor(color).lineLimit(1)
             }
             if !model.seriesBadgeText.isEmpty {
-                Text(model.seriesBadgeText).font(.system(size: 10, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                Text(model.seriesBadgeText).font(.system(size: 10, weight: .semibold)).foregroundColor(Color(hex: model.seriesBadgeTextColor)).lineLimit(1)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(color))
             }

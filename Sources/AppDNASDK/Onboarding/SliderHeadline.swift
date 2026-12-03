@@ -63,6 +63,26 @@ enum SliderHeadline {
         return CGFloat(min(80, n))
     }
 
+    /// `slider_thumb_size`: the thumb's diameter, points (a number or numeric string), clamped 12–48; else nil (the
+    /// slider's own 24-point thumb). Console `sliderThumbSize`, Android `SliderHeadline.thumbSize`.
+    static func thumbSize(_ fc: [String: Any]?) -> CGFloat? {
+        guard let n = geoNum(fc?["slider_thumb_size"]), n > 0 else { return nil }
+        return CGFloat(min(48, max(12, n)))
+    }
+
+    /// The thumb's drop shadow, the shape of a button's (`ButtonShadowLook`): `slider_thumb_shadow_color` turns it on;
+    /// `slider_thumb_shadow_blur` (a CSS blur, 0–40, unset 8; drawn as a radius of `blur / 2`), `slider_thumb_shadow_x` /
+    /// `slider_thumb_shadow_y` (-20–20, unset 0 / 2). No colour: nil, the slider's own faint shadow. Console
+    /// `sliderThumbShadow`, Android `SliderHeadline.thumbShadow`; shared fixture `dto_parsing/slider_headline_thumb`.
+    static func thumbShadow(_ fc: [String: Any]?) -> ButtonShadowLook? {
+        guard let raw = fc?["slider_thumb_shadow_color"] as? String else { return nil }
+        let color = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !color.isEmpty else { return nil }
+        func n(_ k: String, _ d: Double, _ lo: Double, _ hi: Double) -> Double { min(hi, max(lo, geoNum(fc?[k]) ?? d)) }
+        return ButtonShadowLook(color: color, blur: n("slider_thumb_shadow_blur", 8, 0, 40),
+                                x: n("slider_thumb_shadow_x", 0, -20, 20), y: n("slider_thumb_shadow_y", 2, -20, 20))
+    }
+
     private static func geoNum(_ v: Any?) -> Double? {
         if v is Bool { return nil }
         if let d = v as? Double, d.isFinite { return d }

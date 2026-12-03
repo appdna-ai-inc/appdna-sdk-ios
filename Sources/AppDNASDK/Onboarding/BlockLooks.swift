@@ -509,6 +509,17 @@ enum SocialIconSizeLook {
     }
 }
 
+/// A `social_login` provider's own `icon_spacing`: the space between its glyph and its label in points (a number or
+/// numeric string), clamped 0–40. Unset, negative or unreadable is nil: the button keeps the space it drew before the key
+/// existed. Android `SocialIconSpacingLook`, console `resolveSocialIconSpacing`; shared fixture
+/// `dto_parsing/block_look_social_icon_spacing`.
+enum SocialIconSpacingLook {
+    static func resolve(_ raw: Any?) -> Double? {
+        guard let n = BlockLooks.number(raw), n >= 0 else { return nil }
+        return BlockLooks.clamp(n, 0, 40)
+    }
+}
+
 enum SocialLabelWeightLook {
     static let defaultWeight = 600
 
@@ -1213,9 +1224,30 @@ enum SegmentedBarLook {
         return Look(proportional: proportional, capsule: capsule, fraction: fraction)
     }
 
-    /// How much of segment `index` (0-based, of `total`) is filled, 0–1. Whole segments unless proportional.
-    static func fill(_ look: Look, index: Int, total: Int, filled: Int) -> Double {
+    /// How much of segment `index` (0-based, of `total`) is filled, 0–1. Whole segments unless proportional. With
+    /// `weights`, a proportional fill runs over the weighted track: segment `index` holds `fraction × sum − (weights before
+    /// it)` of its own weight.
+    static func fill(_ look: Look, index: Int, total: Int, filled: Int, weights: [Double]? = nil) -> Double {
         guard look.proportional else { return index < filled ? 1 : 0 }
+        if let w = weights {
+            let before = w.prefix(index).reduce(0, +)
+            return BlockLooks.clamp((look.fraction * w.reduce(0, +) - before) / w[index], 0, 1)
+        }
         return BlockLooks.clamp(look.fraction * Double(total) - Double(index), 0, 1)
+    }
+
+    /// `field_config.segment_weights`: one positive number (or numeric string) per segment, each segment's share of the
+    /// track proportional to its weight; the count is then the number of weights. Entries that are not positive numbers
+    /// are dropped; fewer than 2 kept (or not an array) is nil and the track keeps `total_segments` equal parts. At most
+    /// 50. Android `SegmentedBarLook.weights`, console `resolveSegmentWeights`; shared fixture
+    /// `dto_parsing/block_look_segment_weights`.
+    static func weights(_ fc: [String: Any]?) -> [Double]? {
+        guard let raw = fc?["segment_weights"] as? [Any] else { return nil }
+        var out: [Double] = []
+        for v in raw {
+            if let n = BlockLooks.number(v), n > 0 { out.append(n) }
+            if out.count >= 50 { break }
+        }
+        return out.count >= 2 ? out : nil
     }
 }

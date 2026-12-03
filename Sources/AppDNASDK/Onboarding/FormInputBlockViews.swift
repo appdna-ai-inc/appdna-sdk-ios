@@ -2646,6 +2646,12 @@ struct FormInputSliderBlock: View {
             }
             }
 
+            // A headline slider's own thumb size and drop shadow (`slider_thumb_size`, `slider_thumb_shadow_*`); unset keeps
+            // the 24-point thumb and its faint shadow.
+            let headlineFc: [String: Any]? = SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value })
+                ? block.field_config?.mapValues { $0.value } : nil
+            let thumbD: CGFloat = SliderHeadline.thumbSize(headlineFc) ?? 24
+            let thumbShadow = SliderHeadline.thumbShadow(headlineFc)
             GeometryReader { geo in
                 let w = max(geo.size.width, 1)
                 let frac = maxVal > minVal ? CGFloat((value - minVal) / (maxVal - minVal)) : 0
@@ -2654,11 +2660,15 @@ struct FormInputSliderBlock: View {
                     Capsule().fill(trackCol).frame(height: 4)
                     Capsule().fill(fillCol).frame(width: w * clampedFrac, height: 4)
                     Circle().fill(thumbColor)
-                        .frame(width: 24, height: 24)
-                        .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-                        .offset(x: max(0, min(w - 24, w * clampedFrac - 12)))
+                        .frame(width: thumbD, height: thumbD)
+                        .shadow(color: thumbShadow.map { Color(hex: $0.color) } ?? .black.opacity(0.15),
+                                radius: thumbShadow.map { CGFloat($0.blur / 2) } ?? 2,
+                                x: thumbShadow.map { CGFloat($0.x) } ?? 0,
+                                y: thumbShadow.map { CGFloat($0.y) } ?? 1)
+                        .offset(x: max(0, min(w - thumbD, w * clampedFrac - thumbD / 2)))
+                        .accessibilityIdentifier("slider.thumb")
                 }
-                .frame(height: 24)
+                .frame(height: max(24, thumbD))
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
@@ -2680,7 +2690,7 @@ struct FormInputSliderBlock: View {
                         }
                 )
             }
-            .frame(height: 24)
+            .frame(height: max(24, thumbD))
             // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             .padding(.horizontal, SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value })
                      ? SliderHeadline.trackInset(block.field_config?.mapValues { $0.value }) : 0)

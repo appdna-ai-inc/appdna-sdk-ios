@@ -150,6 +150,10 @@ public struct NavAccessory: Codable {
     public var background_color: String?
     /// an `icon` button's ring.
     public var border_color: String? = nil
+    /// an `icon` button's circle diameter in pt (16–64; unset = 32).
+    public var button_size: CGFloat? = nil
+    /// an `icon` button's ring weight in pt (0.5–6; unset = 1.5).
+    public var border_width: CGFloat? = nil
     public var action: String?
     public var action_value: String?
 
@@ -171,12 +175,15 @@ public struct NavAccessory: Codable {
         font_size = c.lenient(CGFloat.self, .font_size)
         background_color = c.lenient(String.self, .background_color)
         border_color = c.lenient(String.self, .border_color)
+        button_size = c.lenient(CGFloat.self, .button_size)
+        border_width = c.lenient(CGFloat.self, .border_width)
         action = c.lenient(String.self, .action)
         action_value = c.lenient(String.self, .action_value)
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, text, emphasis_text, text_color, emphasis_color, font_size, background_color, border_color, action, action_value
+        case type, text, emphasis_text, text_color, emphasis_color, font_size, background_color, border_color, button_size,
+             border_width, action, action_value
     }
 }
 

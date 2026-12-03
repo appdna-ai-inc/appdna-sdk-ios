@@ -21,6 +21,21 @@ enum PaywallPurchaseElements {
               pinnedPanel(data) == nil else { return nil }
         return (hex, min(max(data?.pinnedFadeHeight ?? 64, 16), 200))
     }
+    /// Whether the scrolling body continues UNDER the pinned group (`pinned_overlays_body: true` on the `cta` section),
+    /// seen through the group's backdrop (`pinnedOverlayBackdrop`): a translucent `pinned_fade_color` shows the body's
+    /// last rows faded. Anything else: the body stops at the group's top edge (the default on every surface).
+    /// Android `PaywallPurchaseElements.pinnedOverlaysBody`, console `pinnedOverlaysBody`.
+    static func pinnedOverlaysBody(_ data: PaywallSectionData?) -> Bool { data?.pinnedOverlaysBody == true }
+    /// What the pinned group is drawn on when the body runs under it: an authored panel, else the fade colour, else the
+    /// page's solid colour, else nothing (nil: an image, video or gradient page shows the body through). Nil too when the
+    /// body does not run under the group.
+    static func pinnedOverlayBackdrop(_ data: PaywallSectionData?, pageHex: String?) -> String? {
+        guard pinnedOverlaysBody(data) else { return nil }
+        if let p = pinnedPanel(data) { return p.hex }
+        if let f = pinnedFade(data) { return f.hex }
+        guard let page = pageHex?.trimmingCharacters(in: .whitespaces), !page.isEmpty else { return nil }
+        return page
+    }
     /// The space between the panel's top edge and the first pinned row, when `pinned_panel_top_inset` is unset.
     static let defaultPinnedPanelTopInset: CGFloat = 20
     /// the space between an authored panel's top edge and the first pinned row: `pinned_panel_top_inset`
@@ -172,6 +187,12 @@ enum PaywallPurchaseElements {
         min(max(d?.consentFontSize ?? defaultConsentFontSize, 9), 20)
     }
 
+    /// The space between the consent row and the CTA under it: `consent_gap` clamped 0-40; nil when unset (the CTA
+    /// group's own spacing: `restore_gap`, default 8). Android / console same (unset 8); pinned by `consent_gap`.
+    static func consentGap(_ d: PaywallSectionData?) -> CGFloat? {
+        d?.consentGap.flatMap { $0.isFinite ? min(max($0, 0), 40) : nil }
+    }
+
     // MARK: restore placement + footer row
 
     /// Where the CTA section's Restore link goes: `above` / `below` the CTA (today), `top_right` (the top corner, beside a
@@ -220,6 +241,15 @@ enum PaywallPurchaseElements {
         let weight: Int? = w > 0 ? w : nil
         if color == nil && size == nil && weight == nil { return nil }
         return (color, size, weight)
+    }
+
+    /// a plan's own PRICE weight on its card: `price_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600,
+    /// `bold` 700, any case). It wins over the section's `elements.price` weight, as `price_color` wins over its colour.
+    /// Nil when unset or unknown (today's price). Android / console same; pinned by `paywall_purchase_elements`
+    /// (`plan_price_weight`).
+    static func planPriceWeight(_ p: PaywallPlan?) -> Int? {
+        let w = paywallFontWeightValue(p?.price_font_weight, default: 0)
+        return w > 0 ? w : nil
     }
 
     /// a `hug` capsule control's per-segment padding: `segmented_padding` (4-32) on each side of a plan name, so
@@ -360,6 +390,15 @@ enum PaywallPurchaseElements {
     /// `layout_type: chips`: the rows as wrapping pills.
     static func isChipsLayout(_ d: PaywallSectionData?) -> Bool { featuresListLayout(d) == "chips" }
 
+    /// A features chip's box (`layout_type: chips`): ONE line of its text (1.2 x the item size, 14 unset; the system
+    /// font's own line is ~1.19) with 8 above and below and 14 each side, the ring drawn on its edge, chips 8 apart both
+    /// ways. Android / console the same; pinned by `paywall_purchase_elements` (`feature_chip_box`).
+    static func featureChipBox(_ size: Double?) -> (line: Double, height: Double, padV: CGFloat, padH: CGFloat, gap: CGFloat) {
+        let s = size.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 14
+        let line = (s * 1.2 * 100).rounded() / 100
+        return (line, ((line + 16) * 100).rounded() / 100, 8, 14, 8)
+    }
+
     /// a features section's `layout_type`, trimmed and case-folded: `chips`, `centered` (also `center` /
     /// `centred`: every row centred in the section, its text centre-aligned), else `list`. Console `featuresListLayout`;
     /// shared fixture `dto_parsing/paywall_features_list_layout`.
@@ -409,6 +448,16 @@ enum PaywallPurchaseElements {
     /// Pinned by `paywall_purchase_elements` (`footer_note_icon_style`).
     static func footerNoteIconStyle(_ d: PaywallSectionData?) -> String { iconStyle(d?.footerNoteIconStyle) }
 
+    /// A help glyph after the footer note chip: `footer_note_help_icon` (trimmed, non-blank) in `footer_note_help_color`
+    /// (nil = the chip's text colour), drawn in the chip icon's style; `footer_note_help_url` (non-blank) makes a tap open
+    /// it as a `link` action. Nil without an icon. Android / console same; pinned by `footer_note_help`.
+    static func footerNoteHelp(_ d: PaywallSectionData?) -> (icon: String, colorHex: String?, url: String?)? {
+        guard let icon = nonBlank(d?.footerNoteHelpIcon) else { return nil }
+        return (icon, nonBlank(d?.footerNoteHelpColor), nonBlank(d?.footerNoteHelpUrl))
+    }
+    static let footerNoteHelpSize: CGFloat = 16
+    static let footerNoteHelpGap: CGFloat = 10
+
     /// `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use.
     static func iconStyle(_ raw: String?) -> String {
         raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "outline" ? "outline" : "filled"
@@ -447,6 +496,21 @@ enum PaywallPurchaseElements {
 
     /// The glyph's colour on the disc (default white).
     static func discIconHex(_ item: PaywallGenericItem) -> String { nonBlank(item.icon_color) ?? "#FFFFFF" }
+
+    /// An icon-disc timeline's step gap: `step_gap` clamped 0-48; unset = 18, or 10 with `compact: true`.
+    /// Android / console same; pinned by `paywall_purchase_elements` (`timeline_step_gap`).
+    static func timelineStepGap(_ d: PaywallSectionData?) -> CGFloat {
+        if let g = d?.stepGap, g.isFinite { return min(max(g, 0), 48) }
+        return (d?.compact ?? false) ? 10 : 18
+    }
+
+    /// A disc's ring: the item's `icon_border_color` (trimmed, non-blank) drawn inside the disc's edge, the section's
+    /// `disc_border_width` wide (clamped 0.5-4, unset 1); nil = no ring. Android / console same; pinned by `timeline_disc_ring`.
+    static func discRing(_ item: PaywallGenericItem, _ d: PaywallSectionData?) -> (hex: String, width: CGFloat)? {
+        guard let hex = nonBlank(item.icon_border_color) else { return nil }
+        let w = d?.discBorderWidth.flatMap { $0.isFinite ? $0 : nil } ?? 1
+        return (hex, min(max(w, 0.5), 4))
+    }
 }
 
 /// The checkbox row above the CTA. The box toggles; with no link in the text the whole row toggles, with a link the
@@ -538,7 +602,7 @@ struct PaywallIconDiscTimeline: View {
         let disc = PaywallPurchaseElements.discSize(data)
         let width = PaywallPurchaseElements.connectorWidth(data)
         let showLine = data?.showLine ?? true
-        let gap: CGFloat = (data?.compact ?? false) ? 10 : 18
+        let gap: CGFloat = PaywallPurchaseElements.timelineStepGap(data)
         let ink = PaywallTextDefaults.readable(on: pageBackgroundHex)
         let titleColor = data?.titleTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink
         let subtitleColor = data?.subtitleTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink.opacity(0.7)
@@ -550,6 +614,11 @@ struct PaywallIconDiscTimeline: View {
                     VStack(spacing: 0) {
                         ZStack {
                             Circle().fill(Color(hex: PaywallPurchaseElements.discFillHex(item, data)))
+                            // The item's ring, inside the disc's edge (Android / console same).
+                            if let ring = PaywallPurchaseElements.discRing(item, data) {
+                                Circle().strokeBorder(Color(hex: ring.hex), lineWidth: ring.width)
+                                    .accessibilityIdentifier("paywall.timeline.disc_ring")
+                            }
                             if let ref = NamedIcon.reference(item.icon, color: PaywallPurchaseElements.discIconHex(item),
                                                              size: Double(disc * 0.5)) {
                                 IconView(ref: ref, size: disc * 0.5,
@@ -647,7 +716,8 @@ extension PaywallGenericItem {
     /// A plain feature string as an excluded rich row.
     init(excludedText text: String) {
         self.init(id: nil, title: nil, subtitle: nil, icon: nil, status: nil, label: nil, description: nil, text: text,
-                  image_url: nil, included: false, emoji: nil, color: nil, icon_color: nil, icon_bg_color: nil)
+                  image_url: nil, included: false, emoji: nil, color: nil, icon_color: nil, icon_bg_color: nil,
+                  icon_border_color: nil)
     }
 }
 
@@ -685,14 +755,15 @@ struct PaywallFeatureChips: View {
                 PaywallFeaturesTitle(text: title, style: titleStyle, pageBackgroundHex: pageBackgroundHex)
             }
             // A width to wrap at even when asked for an ideal size: the screen less the page's and this row's padding.
-            ChipFlowLayout(spacing: 8, unknownWidthFallback: UIScreen.main.bounds.width - 72) {
+            let box = PaywallPurchaseElements.featureChipBox(data?.itemFontSize.map { Double($0) })
+            ChipFlowLayout(spacing: box.gap, unknownWidthFallback: UIScreen.main.bounds.width - 72) {
                 ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
                     Text(chip)
                         .font(.system(size: data?.itemFontSize ?? 14))
                         .foregroundColor(textColor)
                         .lineLimit(1)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, box.padH)
+                        .padding(.vertical, box.padV)
                         .background(Capsule().fill(ink.opacity(0.06)))
                         .overlay(Capsule().stroke(ink.opacity(0.25), lineWidth: 1))
                         .accessibilityIdentifier("paywall.features.chip")
@@ -1006,5 +1077,18 @@ extension View {
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         default: background(fill.map { Color(hex: $0) } ?? Color.black.opacity(0.3)).clipShape(Circle())
         }
+    }
+}
+
+/// Where the paywall body stops being drawn when it does not run on under the pinned group: the group's top edge.
+enum PaywallBodyClip {
+    /// How far the mask reaches past the content's own frame (up, left and right), so a `bleed_top` hero and a section
+    /// that bleeds sideways are not cut by it.
+    static let overscan: CGFloat = 4000
+    /// The height (from the content's top) that stays visible: down to the pinned group's top. Unmeasured (0) keeps
+    /// everything visible until the group has been laid out.
+    static func visibleHeight(contentTop: CGFloat, pinnedTop: CGFloat) -> CGFloat {
+        guard pinnedTop > 0 else { return 100_000 }
+        return max(0, pinnedTop - contentTop)
     }
 }

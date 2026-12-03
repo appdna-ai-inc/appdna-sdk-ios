@@ -98,6 +98,8 @@ import Foundation
         "trending-up": "chart.line.uptrend.xyaxis",
         "activity": "waveform.path.ecg",
         "rocket": "flame.fill",
+        // an outline flame on every surface, as the console draws lucide `Flame` (no longer the colour emoji).
+        "fire": "flame",
         "sparkles": "sparkles",
         "crown": "crown.fill",
         "palette": "paintpalette.fill",

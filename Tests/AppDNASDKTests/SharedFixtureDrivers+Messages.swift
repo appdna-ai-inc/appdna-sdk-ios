@@ -91,6 +91,8 @@ extension SharedFixtureTests {
         case "resolve_segmented_label": runSegmentedLabel(f, h)
         // The record-mode placement matrix (SharedFixtureDrivers+BlockPlacement.swift).
         case "measure_block_placement": await runBlockPlacement(f, h)
+        // A block_style margin of either sign (SharedFixtureDrivers+BlockMargin.swift).
+        case "measure_block_margin": await runBlockMargin(f, h)
         // Every tracked event (SDK and host) → message / survey triggers (SharedFixtureDrivers+Triggers.swift).
         case "dispatch_triggers": runDispatchTriggers(f, h)
         default: return false

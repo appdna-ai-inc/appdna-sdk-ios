@@ -89,4 +89,27 @@ final class SegmentedBarRenderTests: XCTestCase {
         while !isMagenta(cap, x, mid) { x += 1 }
         XCTAssertTrue(isMagenta(cap, x, b[1]), "an inner segment end is square")
     }
+
+    /// Lengths of the magenta runs along the bar's centre row.
+    private func runs(_ r: Pixels) throws -> [Int] {
+        let b = try XCTUnwrap(box(r) { isMagenta(r, $0, $1) }, "harness: the magenta fill is not visible")
+        let y = (b[1] + b[3]) / 2
+        var out: [Int] = [], n = 0
+        for x in b[0]...(b[2] + 1) { if x <= b[2] && isMagenta(r, x, y) { n += 1 } else if n > 0 { out.append(n); n = 0 } }
+        return out
+    }
+
+    /// `segment_weights`: six segments in a 25/25/25/10/10/5 track, all filled; the magenta runs have the weighted widths
+    /// (red before: six equal segments). Control: unset draws six equal runs.
+    func testWeightedSegmentsShareTheTrackByWeight() throws {
+        let equal = try runs(try pixels([:], ["filled_segments": 6]))
+        XCTAssertEqual(equal.count, 6, "control: six runs \(equal)")
+        XCTAssertLessThanOrEqual((equal.max() ?? 0) - (equal.min() ?? 0), 2, "control: equal runs \(equal)")
+        let w = try runs(try pixels(["segment_weights": [25, 25, 25, 10, 10, 5]], ["filled_segments": 6]))
+        XCTAssertEqual(w.count, 6, "six runs \(w)")
+        let unit = Double(w.reduce(0, +)) / 100
+        for (i, k) in [25, 25, 25, 10, 10, 5].enumerated() where i < w.count {
+            XCTAssertLessThan(abs(Double(w[i]) - Double(k) * unit), 3, "run \(i) is \(k)% of the track: \(w[i])")
+        }
+    }
 }

@@ -642,6 +642,8 @@ struct PaywallSectionData: Codable {
     /// the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5).
     let consentCheckboxBorderColor: String?
     let consentCheckboxBorderWidth: CGFloat?
+    /// The space between the consent row and the CTA under it (0-40); unset keeps today's. `PaywallPurchaseElements.consentGap`.
+    let consentGap: CGFloat?
     /// the gated CTA's face and label colours while the unticked consent gates it (either alone).
     let ctaDisabledBgColor: String?
     let ctaDisabledTextColor: String?
@@ -675,6 +677,11 @@ struct PaywallSectionData: Codable {
     let footerNoteIcon: String?
     /// `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
     let footerNoteIconStyle: String?
+    /// A help glyph after the chip: its icon name, colour (unset = the chip's text) and the link a tap opens.
+    /// `PaywallPurchaseElements.footerNoteHelp`.
+    let footerNoteHelpIcon: String?
+    let footerNoteHelpColor: String?
+    let footerNoteHelpUrl: String?
     let footerNoteBgColor: String?
     let footerNoteTextColor: String?
     /// An opaque panel behind the whole pinned group (`cta` section), with rounded top corners.
@@ -685,6 +692,8 @@ struct PaywallSectionData: Codable {
     /// a fade into the pinned group (`PaywallPurchaseElements.pinnedFade`).
     let pinnedFadeColor: String?
     let pinnedFadeHeight: CGFloat?
+    /// The scrolling body continues under the pinned group (`PaywallPurchaseElements.pinnedOverlaysBody`).
+    let pinnedOverlaysBody: Bool?
     /// A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections).
     let ctaSubtitle: String?
     let ctaSubtitleColor: String?
@@ -718,6 +727,10 @@ struct PaywallSectionData: Codable {
     /// the icon-disc glyphs' style: `outline` draws each item's outline symbol (the SF name without `.fill`);
     /// unset / anything else keeps today's filled symbols. Read through `PaywallPurchaseElements.timelineIconStyle`.
     let iconStyle: String?
+    /// The space under each icon-disc step (0-48); unset = 18, or 10 with `compact`. `PaywallPurchaseElements.timelineStepGap`.
+    let stepGap: CGFloat?
+    /// The width of an item's disc ring (`icon_border_color`), clamped 0.5-4; unset = 1. `PaywallPurchaseElements.discRing`.
+    let discBorderWidth: CGFloat?
     /// The console's timeline title keys, honoured by the `icon_disc` look.
     let titleTextColor: String?
     let titleFontSize: CGFloat?
@@ -991,6 +1004,7 @@ struct PaywallSectionData: Codable {
         case consentDimsCta = "consent_dims_cta"
         case consentCheckboxBorderColor = "consent_checkbox_border_color"
         case consentCheckboxBorderWidth = "consent_checkbox_border_width"
+        case consentGap = "consent_gap"
         case ctaDisabledBgColor = "cta_disabled_bg_color"
         case ctaDisabledTextColor = "cta_disabled_text_color"
         case planFilter = "plan_filter"
@@ -1010,6 +1024,9 @@ struct PaywallSectionData: Codable {
         case footerNoteText = "footer_note_text"
         case footerNoteIcon = "footer_note_icon"
         case footerNoteIconStyle = "footer_note_icon_style"
+        case footerNoteHelpIcon = "footer_note_help_icon"
+        case footerNoteHelpColor = "footer_note_help_color"
+        case footerNoteHelpUrl = "footer_note_help_url"
         case footerNoteBgColor = "footer_note_bg_color"
         case footerNoteTextColor = "footer_note_text_color"
         case pinnedPanelColor = "pinned_panel_color"
@@ -1017,6 +1034,7 @@ struct PaywallSectionData: Codable {
         case pinnedPanelTopInset = "pinned_panel_top_inset"
         case pinnedFadeColor = "pinned_fade_color"
         case pinnedFadeHeight = "pinned_fade_height"
+        case pinnedOverlaysBody = "pinned_overlays_body"
         case ctaSubtitle = "cta_subtitle"
         case ctaSubtitleColor = "cta_subtitle_color"
         case ctaSubtitleFontSize = "cta_subtitle_font_size"
@@ -1037,6 +1055,8 @@ struct PaywallSectionData: Codable {
         case connectorTail = "connector_tail"
         case titleInline = "title_inline"
         case iconStyle = "icon_style"
+        case stepGap = "step_gap"
+        case discBorderWidth = "disc_border_width"
         case titleTextColor = "title_text_color"
         case titleFontSize = "title_font_size"
         case titleFontWeight = "title_font_weight"
@@ -1173,6 +1193,8 @@ struct PaywallPlan: Codable, Identifiable {
     let label_color: String?
     let label_font_size: Double?
     let label_font_weight: String?
+    /// this plan's PRICE weight on its card (`PaywallPurchaseElements.planPriceWeight`).
+    let price_font_weight: String?
     /// This plan's subtitle type. Section-level `elements.description` styles every plan
     /// identically, which is the opposite of what an author wants when one tier should read
     /// differently.
@@ -1288,6 +1310,7 @@ struct PaywallPlan: Codable, Identifiable {
         case description_badge
         case price_color, subtitle_color, subtitle_font_size, subtitle_align
         case label_color, label_font_size, label_font_weight
+        case price_font_weight
         case display_mode, text_only_font_size, text_only_color
         case quantity, unit_label, per_unit_price_display, per_unit_format
         case productId = "product_id"
@@ -1345,6 +1368,7 @@ struct PaywallPlan: Codable, Identifiable {
         self.label_color = try? c.decodeIfPresent(String.self, forKey: .label_color)
         self.label_font_size = PaywallPlan.looseDouble(c, .label_font_size)
         self.label_font_weight = try? c.decodeIfPresent(String.self, forKey: .label_font_weight)
+        self.price_font_weight = try? c.decodeIfPresent(String.self, forKey: .price_font_weight)
         self.subtitle_color = try? c.decodeIfPresent(String.self, forKey: .subtitle_color)
         self.subtitle_font_size = PaywallPlan.looseDouble(c, .subtitle_font_size)
         self.subtitle_align = try? c.decodeIfPresent(String.self, forKey: .subtitle_align)
@@ -1619,6 +1643,7 @@ struct PaywallGenericItem: Codable {
     let color: String?         // timeline item color
     let icon_color: String?    // timeline `icon_disc`: the glyph's colour (default white)
     let icon_bg_color: String? // timeline `icon_disc`: the disc's fill (default `color`, then the status colour)
+    let icon_border_color: String? // timeline `icon_disc`: a ring inside the disc's edge (unset = none)
 
     /// Display text — try text, title, label
     var displayText: String? { text ?? title ?? label }

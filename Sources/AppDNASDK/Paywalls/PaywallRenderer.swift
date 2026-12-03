@@ -220,6 +220,9 @@ struct PaywallRenderer: View {
         HStack(spacing: 8) {
             if let note = PaywallPurchaseElements.footerNoteText(data) {
                 PaywallFooterNoteChip(text: loc("cta.footer_note", note), data: data, pageBackgroundHex: pageBackgroundHex)
+                if let help = PaywallPurchaseElements.footerNoteHelp(data) {
+                    footerHelpGlyph(help, data: data)
+                }
             }
             Spacer(minLength: 8)
             if PaywallPurchaseElements.restorePlacement(data) == "footer_row" && (data?.showRestore ?? false) {
@@ -228,6 +231,30 @@ struct PaywallRenderer: View {
             }
         }
         .padding(.horizontal)
+    }
+
+    /// The help glyph after the footer note chip; with a URL, a tap opens it as a `link` action (Android / console same).
+    @ViewBuilder
+    private func footerHelpGlyph(_ help: (icon: String, colorHex: String?, url: String?), data: PaywallSectionData?) -> some View {
+        let ink = PaywallTextDefaults.readable(on: pageBackgroundHex)
+        let chipInk = data?.footerNoteTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink.opacity(0.85)
+        let color = help.colorHex.map { Color(hex: $0) } ?? chipInk
+        let size = PaywallPurchaseElements.footerNoteHelpSize
+        let glyph = Group {
+            if let ref = NamedIcon.reference(help.icon, size: Double(size)) {
+                IconView(ref: ref, size: size, outline: PaywallPurchaseElements.footerNoteIconStyle(data) == "outline")
+                    .foregroundColor(color)
+            }
+        }
+        .padding(.leading, PaywallPurchaseElements.footerNoteHelpGap - 8)
+        if let url = help.url {
+            Button { performButtonAction("link", url: url, default: "link") } label: { glyph }
+                .buttonStyle(.plain)
+                .accessibilityLabel("More information")
+                .accessibilityIdentifier("paywall.footer.help")
+        } else {
+            glyph.accessibilityHidden(true).accessibilityIdentifier("paywall.footer.help")
+        }
     }
 
     /// The CTA's second line, localised (plan tokens follow the selection); nil for a one-line button.
@@ -492,6 +519,23 @@ struct PaywallRenderer: View {
                     Color.clear.onAppear { scrollContentBottom = bottom }
                         .onChange(of: bottom) { scrollContentBottom = $0 }
                 })
+                // The body stops at the pinned group's top edge, as Android and the console draw it: the group floats
+                // over the scroll view (`safeAreaInset`), so without this the rows scrolled UNDER it and showed through a
+                // translucent group backdrop or an image page. Masked here, on the content, so the ScrollView itself
+                // stays the direct child of `.safeAreaInset`. `pinned_overlays_body: true` keeps the rows under the group.
+                .mask(alignment: .topLeading) {
+                    if bodyStopsAtPinnedGroup {
+                        GeometryReader { geo in
+                            let o = PaywallBodyClip.overscan
+                            Rectangle()
+                                .frame(width: geo.size.width + 2 * o,
+                                       height: PaywallBodyClip.visibleHeight(contentTop: geo.frame(in: .global).minY, pinnedTop: scrollVisibleBottom) + o)
+                                .offset(x: -o, y: -o)
+                        }
+                    } else {
+                        Rectangle().padding(-PaywallBodyClip.overscan)
+                    }
+                }
             }
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
@@ -548,12 +592,15 @@ struct PaywallRenderer: View {
                         // reason this file already type-erases its 45-case section switch with AnyView.
                         let restoreGapOuter: CGFloat = ctaSec.data?.restoreGap ?? 8
                         let consentLine = PaywallPurchaseElements.consentText(ctaSec.data)
+                        // An authored `consent_gap` replaces the group's spacing under the consent row (typed local: see above).
+                        let consentPad: CGFloat = (PaywallPurchaseElements.consentGap(ctaSec.data) ?? restoreGapOuter) - restoreGapOuter
                         VStack(spacing: restoreGapOuter) {
                             if showRestore && restorePosition == "above" {
                                 restoreView
                             }
                             if let consentLine {
                                 consentRow(consentLine, data: ctaSec.data)
+                                    .padding(.bottom, consentPad)
                             }
                             CTAButton(
                                 cta: config.cta,
@@ -1339,9 +1386,24 @@ struct PaywallRenderer: View {
     /// the authored fade into the pinned group, if any.
     private var pinnedFadeLook: (hex: String, height: CGFloat)? { PaywallPurchaseElements.pinnedFade(ctaSection?.data) }
 
+    /// Whether the body runs on under the pinned group (`pinned_overlays_body: true` on the cta section).
+    private var pinnedOverlaysBody: Bool { PaywallPurchaseElements.pinnedOverlaysBody(ctaSection?.data) }
+    /// The body is clipped at the pinned group's top edge: the default, whenever something is pinned.
+    private var bodyStopsAtPinnedGroup: Bool { !pinnedOverlaysBody }
+
     @ViewBuilder
     private var pinnedZoneBackground: some View {
-        if let panel = pinnedPanel {
+        if pinnedOverlaysBody {
+            // the body runs on under the group: the group is drawn on its own backdrop over it (panel, fade colour,
+            // else the page's solid colour, else nothing), the same rule as Android and the console.
+            if let panel = pinnedPanel {
+                TopRoundedRectangle(radius: panel.radius).fill(Color(hex: panel.hex)).ignoresSafeArea(edges: .bottom)
+            } else if let hex = PaywallPurchaseElements.pinnedOverlayBackdrop(ctaSection?.data, pageHex: pageBackgroundHex) {
+                Color(hex: hex).ignoresSafeArea(edges: .bottom)
+            } else {
+                Color.clear
+            }
+        } else if let panel = pinnedPanel {
             TopRoundedRectangle(radius: panel.radius).fill(Color(hex: panel.hex)).ignoresSafeArea(edges: .bottom)
         } else if let fade = pinnedFadeLook {
             Color(hex: fade.hex).ignoresSafeArea(edges: .bottom)
@@ -1456,7 +1518,10 @@ struct PaywallRenderer: View {
             let ctaText = ctaLabel(topLevelText ?? sectionText)
             let consentLine = PaywallPurchaseElements.consentText(section.data)
             return AnyView(VStack(spacing: 8) {
-              if let consentLine { consentRow(consentLine, data: section.data) }
+              if let consentLine {
+                  consentRow(consentLine, data: section.data)
+                      .padding(.bottom, (PaywallPurchaseElements.consentGap(section.data) ?? 8) - 8)
+              }
               CTAButton(
                 cta: config.cta,
                 isPurchasing: isPurchasing,

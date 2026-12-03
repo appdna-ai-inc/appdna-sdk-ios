@@ -67,6 +67,7 @@ extension SharedFixtureTests {
         case "resolve_animated_loading_percent": runAnimatedLoadingPercent(f, h)
         case "resolve_slider_headline": runSliderHeadline(f, h)
         case "resolve_slider_headline_geometry": runSliderHeadlineGeometry(f, h)
+        case "resolve_slider_headline_thumb": runSliderHeadlineThumb(f, h)
         case "resolve_input_trailing_button": runInputTrailingButton(f, h)
         case "resolve_text_gradient": runTextGradient(f, h)
         case "resolve_overlay_gradient": runOverlayGradient(f, h)
@@ -74,8 +75,10 @@ extension SharedFixtureTests {
         case "resolve_measurement_ruler_labels": runMeasurementRulerLabels(f, h)
         case "resolve_measurement_ruler_ticks": runMeasurementRulerTicks(f, h)
         case "resolve_measurement_ruler_needle": runMeasurementRulerNeedle(f, h)
+        case "resolve_measurement_ruler_major_tick_color": runMeasurementRulerMajorTickColor(f, h)
         case "resolve_chart": runChart(f, h)
         case "resolve_chart_extras": runChartExtras(f, h)
+        case "resolve_chart_grid_top": runChartGridTop(f, h)
         case "resolve_chart_stacked_pair": runChartStackedPair(f, h)
         case "resolve_features_layout": runFeaturesLayout(f, h)
         case "resolve_features_list_layout": runFeaturesListLayout(f, h)
@@ -782,6 +785,18 @@ extension SharedFixtureTests {
             }
             if type == "timeline_icon_style" { return E.timelineIconStyle(d) }
             if type == "footer_note_icon_style" { return E.footerNoteIconStyle(d) }
+            if type == "footer_note_help" {
+                guard let h = E.footerNoteHelp(d) else { return "none" }
+                return "\(h.icon)|\(h.colorHex ?? "")|\(h.url ?? "")"
+            }
+            if type == "consent_gap" { return E.consentGap(d).map(n) ?? "" }
+            if type == "timeline_step_gap" { return n(E.timelineStepGap(d)) }
+            if type == "timeline_disc_ring" {
+                guard let item = d?.items?.first, let r = E.discRing(item, d) else { return "none" }
+                return "\(r.hex)|\(n(r.width))"
+            }
+            if type == "feature_chip_box" { let b = E.featureChipBox(d?.itemFontSize.map { Double($0) }); return "\(n(CGFloat(b.line)))|\(n(CGFloat(b.height)))|\(n(b.padV))|\(n(b.padH))|\(n(b.gap))" }
+            if type == "plan_price_weight" { return E.planPriceWeight(d?.plans?.first).map(String.init) ?? "" }
             if type == "plan_label" {
                 guard let lk = E.planLabelLook(d?.plans?.first) else { return "none" }
                 return "\(lk.color ?? "")|\(lk.size.map(n) ?? "")|\(lk.weight.map(String.init) ?? "")"
@@ -812,6 +827,7 @@ extension SharedFixtureTests {
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
             if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
             if type == "pinned_fade" { return E.pinnedFade(d).map { "\($0.hex)|\(n($0.height))" } ?? "" }
+            if type == "pinned_overlays_body" { return "\(E.pinnedOverlaysBody(d))|\(E.pinnedOverlayBackdrop(d, pageHex: o["page"]?.foundation as? String) ?? "")" }
             if type == "consent_ring" { return "\(E.consentRingColor(d) ?? "")|\(n(E.consentRingWidth(d)))" }
             if type == "consent_look" { return "\(E.consentCheckboxShape(d))|\(n(E.consentCheckboxSize(d)))|\(E.consentDimsCta(d))" }
             if type == "cta_disabled_look" { return E.ctaDisabledLook(d).map { "\($0.bg ?? "")|\($0.text ?? "")" } ?? "none" }
@@ -2234,7 +2250,7 @@ extension SharedFixtureTests {
                 return ["color": r.color ?? "", "size": r.size ?? 0] as [String: Any]
             case "grid_cell_vertical_alignment":
                 return ["alignment": GridCellVerticalAlignment.resolve(cfg)]
-            case "calendar_month_look":
+            case "calendar_month_type":
                 return ["summary": CalendarMonthLook(fieldConfig: cfg).summary]
             case "select_wheel":
                 let look = SelectWheelLook(block: block, options: block.field_options ?? [])
@@ -2307,11 +2323,24 @@ extension SharedFixtureTests {
                 let r4 = { (v: Double) -> Double in (v * 10000).rounded() / 10000 }
                 return ["proportional": look.proportional, "capsule": look.capsule, "fraction": r4(look.fraction),
                         "fills": (0..<max(total, 0)).map { r4(SegmentedBarLook.fill(look, index: $0, total: total, filled: filled)) }] as [String: Any]
+            case "segment_weights":
+                let w = SegmentedBarLook.weights(cfg)
+                let filled = block.filled_segments ?? 0
+                let total = w?.count ?? (block.total_segments ?? 0)
+                let look = SegmentedBarLook.resolve(cfg, progressValue: block.progress_value, filled: filled, total: total)
+                let r4 = { (v: Double) -> Double in (v * 10000).rounded() / 10000 }
+                return ["weights": w.map { $0.map { String(format: "%g", $0) }.joined(separator: ",") } ?? "none",
+                        "fills": (0..<max(total, 0)).map { r4(SegmentedBarLook.fill(look, index: $0, total: total, filled: filled, weights: w)) }] as [String: Any]
             case "social_icon_size":
                 let sizes = (block.providers ?? []).map { p -> String in
                     SocialIconSizeLook.resolve(p.icon_size?.value).map { String(format: "%g", $0) } ?? "none"
                 }
                 return ["sizes": sizes] as [String: Any]
+            case "social_icon_spacing":
+                let spacings = (block.providers ?? []).map { p -> String in
+                    SocialIconSpacingLook.resolve(p.icon_spacing?.value).map { String(format: "%g", $0) } ?? "none"
+                }
+                return ["spacings": spacings] as [String: Any]
             case "social_label_weight":
                 let weights = (block.providers ?? []).map { SocialLabelWeightLook.resolve($0.font_weight?.value) }
                 return ["weights": weights] as [String: Any]
@@ -2438,6 +2467,32 @@ extension SharedFixtureTests {
             }
             let t = mc.rulerTicks
             return "\(n(t.width))|\(n(t.height))|\(n(t.majorHeight))|\(t.interval)|\(t.spacing.map(n) ?? "none")|\(t.unitWeight)"
+        }
+    }
+
+    // MARK: resolve_measurement_ruler_major_tick_color
+
+    /// The ruler's major tick colour through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    private func runMeasurementRulerMajorTickColor(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_measurement_ruler_major_tick_color needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no extra"); return ""
+            }
+            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler", "units": [
+                ["id": "kg", "label": "kg", "min": 30, "max": 200, "step": 0.1, "decimals": 1, "factor": 1, "offset": 0],
+            ]]
+            for (k, v) in extra { fc[k] = v }
+            let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let mc = parseMeasurementConfig(block) else {
+                XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
+            }
+            return mc.rulerMajorTickColor ?? "none"
         }
     }
 
@@ -2622,6 +2677,31 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: resolve_slider_headline_thumb
+
+    /// The headline slider's thumb size and drop shadow through the REAL `ContentBlock` decode.
+    private func runSliderHeadlineThumb(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_slider_headline_thumb needs action.cases")
+            return
+        }
+        func n(_ d: Double) -> String { String(format: "%g", d) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            let json: [String: Any] = ["id": "sl", "type": "input_slider", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let fc = block.field_config?.mapValues { $0.value }
+            let size = SliderHeadline.thumbSize(fc).map { n(Double($0)) } ?? "none"
+            let sh = SliderHeadline.thumbShadow(fc).map { "\($0.color),\(n($0.blur)),\(n($0.x)),\(n($0.y))" } ?? "none"
+            return "\(size)|\(sh)"
+        }
+    }
+
     // MARK: resolve_slider_headline_geometry
 
     /// the headline slider's stop glyph box and track inset through the REAL `ContentBlock` decode.
@@ -2722,7 +2802,29 @@ extension SharedFixtureTests {
             return [m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
                     m.compareColor, m.seriesLabel, m.compareLabel,
                     m.points.map { opt($0.color) }, m.points.map { opt($0.valueLabel) }, m.points.map { opt($0.valueLabelColor) },
-                    m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl] as [Any]
+                    m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl,
+                    m.seriesBadgeTextColor] as [Any]
+        }
+    }
+
+    // MARK: resolve_chart_grid_top
+
+    /// A chart's `grid_top_value` through the REAL `ContentBlock` decode and `ChartModel`.
+    private func runChartGridTop(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart_grid_top needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let m = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) else {
+                XCTFail("[\(f.id)] a case did not decode to a chart")
+                return NSNull()
+            }
+            return String(format: "%g", m.gridTop)
         }
     }
 

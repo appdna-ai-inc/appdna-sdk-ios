@@ -2587,7 +2587,8 @@ struct ContentBlockRendererView: View {
                 onAction(emit.action, emit.value)
             }
         } label: {
-            HStack(spacing: 10) {
+            // The provider's own glyph-to-label space (`icon_spacing`); nil keeps 10, the Facebook mark's clear space.
+            HStack(spacing: SocialIconSpacingLook.resolve(provider.icon_spacing?.value).map { CGFloat($0) } ?? 10) {
                 // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
                 let glyph = SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon)
                 // the provider's own glyph size; nil keeps each glyph's size.
@@ -3133,7 +3134,9 @@ struct ContentBlockRendererView: View {
         let variant = block.progress_variant ?? "continuous"
         // Auto-bind to step index when no explicit values set
         // Clamp; ForEach(0..<totalSegs) crashes on a negative/huge count.
-        let totalSegs = min(max(block.total_segments ?? totalSteps, 0), 50)
+        // Unequal segments (`field_config.segment_weights`): one weight per segment, and the count follows the weights.
+        let segWeights = SegmentedBarLook.weights(block.field_config?.mapValues { $0.value })
+        let totalSegs = segWeights?.count ?? min(max(block.total_segments ?? totalSteps, 0), 50)
         let filledSegs: Int = {
             if let explicit = block.filled_segments { return explicit }
             // Auto-bind: current step index + 1 (1-based fill). Note: when only
@@ -3207,23 +3210,28 @@ struct ContentBlockRendererView: View {
         )
         let barView = AnyView(
             Group {
-                if variant == "segmented" && (segLook.proportional || segLook.capsule) {
+                if variant == "segmented" && (segLook.proportional || segLook.capsule || segWeights != nil) {
                     // a proportional fill (a segment can be part-filled) and/or a capsule track (only the
-                    // two outer ends rounded; inner segment ends square). `SegmentedBarLook`.
-                    HStack(spacing: gap) {
-                        ForEach(0..<totalSegs, id: \.self) { index in
-                            let amount = CGFloat(SegmentedBarLook.fill(segLook, index: index, total: totalSegs, filled: filledSegs))
-                            GeometryReader { g in
+                    // two outer ends rounded; inner segment ends square). `SegmentedBarLook`. Weighted segments share
+                    // the track (after the gaps) by their weights; otherwise equally.
+                    GeometryReader { outer in
+                        let weightSum = segWeights?.reduce(0, +) ?? Double(max(totalSegs, 1))
+                        let room = max(0, outer.size.width - gap * CGFloat(max(totalSegs - 1, 0)))
+                        HStack(spacing: gap) {
+                            ForEach(0..<totalSegs, id: \.self) { index in
+                                let amount = CGFloat(SegmentedBarLook.fill(segLook, index: index, total: totalSegs, filled: filledSegs, weights: segWeights))
+                                let segW = room * CGFloat((segWeights?[index] ?? 1) / weightSum)
                                 ZStack(alignment: .leading) {
                                     Rectangle().fill(trackCol)
-                                    Rectangle().fill(fillColor).frame(width: g.size.width * amount)
+                                    Rectangle().fill(fillColor).frame(width: segW * amount)
                                 }
+                                .frame(width: segW, height: barH)
+                                .clipShape(RoundedRectangle(cornerRadius: segLook.capsule ? 0 : barRadius))
                             }
-                            .frame(height: barH)
-                            .clipShape(RoundedRectangle(cornerRadius: segLook.capsule ? 0 : barRadius))
                         }
+                        .clipShape(RoundedRectangle(cornerRadius: segLook.capsule ? barH / 2 : 0))
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: segLook.capsule ? barH / 2 : 0))
+                    .frame(height: barH)
                     .accessibilityIdentifier("progress_segmented_look")
                 } else if variant == "segmented" {
                     // Segmented: individual rounded bars
