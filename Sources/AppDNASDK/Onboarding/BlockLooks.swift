@@ -1165,3 +1165,37 @@ enum OrbitSpacing {
                  ringOpacity: BlockLooks.number(fc?["ring_opacity"]).map { BlockLooks.clamp($0, 0, 1) } ?? 0.5)
     }
 }
+
+/// #2828 — a segmented `progress_bar`'s fill and track. `field_config.segment_fill: "proportional"` fills the segments
+/// continuously to `fraction` — `progress_value` (0–1, or 0–100 when above 1; clamped) when set, else `filled / total` —
+/// so the fill can end part-way through a segment; anything else fills whole segments, as before.
+/// `field_config.segment_track_shape: "capsule"` rounds only the track's two outer ends (half the bar height) and leaves
+/// every inner segment end square; anything else rounds each segment by `corner_radius`, as before. Android
+/// `SegmentedBarLook`, console `resolveSegmentedBar`; shared fixture `dto_parsing/block_look_segmented_bar`.
+enum SegmentedBarLook {
+    struct Look: Equatable {
+        let proportional: Bool
+        let capsule: Bool
+        let fraction: Double
+    }
+
+    static func resolve(_ fc: [String: Any]?, progressValue: Any?, filled: Int, total: Int) -> Look {
+        let proportional = BlockLooks.string(fc?["segment_fill"])?.trimmingCharacters(in: .whitespaces).lowercased() == "proportional"
+        let capsule = BlockLooks.string(fc?["segment_track_shape"])?.trimmingCharacters(in: .whitespaces).lowercased() == "capsule"
+        let fraction: Double
+        if !proportional {
+            fraction = total > 0 ? BlockLooks.clamp(Double(min(filled, total)) / Double(total), 0, 1) : 0
+        } else if let pv = BlockLooks.number(progressValue) {
+            fraction = BlockLooks.clamp(pv > 1 ? pv / 100 : pv, 0, 1)
+        } else {
+            fraction = total > 0 ? BlockLooks.clamp(Double(filled) / Double(total), 0, 1) : 0
+        }
+        return Look(proportional: proportional, capsule: capsule, fraction: fraction)
+    }
+
+    /// How much of segment `index` (0-based, of `total`) is filled, 0–1. Whole segments unless proportional.
+    static func fill(_ look: Look, index: Int, total: Int, filled: Int) -> Double {
+        guard look.proportional else { return index < filled ? 1 : 0 }
+        return BlockLooks.clamp(look.fraction * Double(total) - Double(index), 0, 1)
+    }
+}

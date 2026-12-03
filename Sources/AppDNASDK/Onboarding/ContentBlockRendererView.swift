@@ -3110,6 +3110,9 @@ struct ContentBlockRendererView: View {
             : AnyShapeStyle(fillColor)
         let trackCol = Color(hex: block.track_color ?? "#E5E7EB")
         let gap = CGFloat(block.segment_gap ?? 4)
+        // #2828 — the segmented variant's fill and track (`field_config.segment_fill` / `segment_track_shape`).
+        let segLook = SegmentedBarLook.resolve(block.field_config?.mapValues { $0.value }, progressValue: block.progress_value,
+                                               filled: filledSegs, total: totalSegs)
         // Explicit continuous fill from `progress_value`
         // (0–1 fraction OR 0–100 percent), clamped. When unset the bar keeps
         // auto-binding to the step index (filledSegs/totalSegs). Matches the
@@ -3158,7 +3161,25 @@ struct ContentBlockRendererView: View {
         )
         let barView = AnyView(
             Group {
-                if variant == "segmented" {
+                if variant == "segmented" && (segLook.proportional || segLook.capsule) {
+                    // #2828 — a proportional fill (a segment can be part-filled) and/or a capsule track (only the
+                    // two outer ends rounded; inner segment ends square). `SegmentedBarLook`.
+                    HStack(spacing: gap) {
+                        ForEach(0..<totalSegs, id: \.self) { index in
+                            let amount = CGFloat(SegmentedBarLook.fill(segLook, index: index, total: totalSegs, filled: filledSegs))
+                            GeometryReader { g in
+                                ZStack(alignment: .leading) {
+                                    Rectangle().fill(trackCol)
+                                    Rectangle().fill(fillColor).frame(width: g.size.width * amount)
+                                }
+                            }
+                            .frame(height: barH)
+                            .clipShape(RoundedRectangle(cornerRadius: segLook.capsule ? 0 : barRadius))
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: segLook.capsule ? barH / 2 : 0))
+                    .accessibilityIdentifier("progress_segmented_look")
+                } else if variant == "segmented" {
                     // Segmented: individual rounded bars
                     HStack(spacing: gap) {
                         ForEach(0..<totalSegs, id: \.self) { index in

@@ -2276,6 +2276,13 @@ extension SharedFixtureTests {
             case "date_wheel_columns":
                 let r = DateWheelColumnsLook.resolve(cfg)
                 return ["columns": (r.order ?? []).map(\.rawValue), "full_month_names": r.fullMonthNames] as [String: Any]
+            case "segmented_bar":
+                let filled = block.filled_segments ?? 0
+                let total = block.total_segments ?? 0
+                let look = SegmentedBarLook.resolve(cfg, progressValue: block.progress_value, filled: filled, total: total)
+                let r4 = { (v: Double) -> Double in (v * 10000).rounded() / 10000 }
+                return ["proportional": look.proportional, "capsule": look.capsule, "fraction": r4(look.fraction),
+                        "fills": (0..<max(total, 0)).map { r4(SegmentedBarLook.fill(look, index: $0, total: total, filled: filled)) }] as [String: Any]
             case "social_label_weight":
                 let weights = (block.providers ?? []).map { SocialLabelWeightLook.resolve($0.font_weight?.value) }
                 return ["weights": weights] as [String: Any]
