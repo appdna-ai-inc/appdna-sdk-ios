@@ -2831,7 +2831,7 @@ struct PaywallRenderer: View {
             : PaywallTextDefaults.readable(on: tileHex)
         let offer = PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
                                              accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1",
-                                             tile: tileHex)
+                                             tile: tileHex, page: pageBackgroundHex)
         let flipped = selected && cardStyle.selectedTextColor != nil
         let lines = PlanPriceLines.split(loc("plan.\(index).price", plan.displayPrice))
         let secondary = lines.secondary ?? plan.displayPeriod.map { "/ \($0)" }
@@ -3498,7 +3498,8 @@ struct PaywallRenderer: View {
                                         Text(savings).font(.caption.bold()).foregroundColor(Color(hex: PlanOfferColours.resolve(
                                             trialTextColor: nil, savingsTextColor: cardStyle.savingsTextColor,
                                             accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1",
-                                            tile: (selectedPlanId == plan.id ? cardStyle.selectedBgColor : nil) ?? pageBackgroundHex).savings))
+                                            tile: (selectedPlanId == plan.id ? cardStyle.selectedBgColor : nil) ?? pageBackgroundHex,
+                                            page: pageBackgroundHex).savings))
                                     }
                                     if let features = plan.features, !features.isEmpty {
                                         ForEach(features, id: \.self) { f in

@@ -227,7 +227,8 @@ struct PlanCard: View {
         PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
                                  accent: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"),
                                  tile: Self.offerTileHex(selected: isSelected, selectedBg: cardStyle.selectedBgColor,
-                                                         unselectedBg: cardStyle.unselectedBgColor, pageBackground: pageBackgroundHex))
+                                                         unselectedBg: cardStyle.unselectedBgColor, pageBackground: pageBackgroundHex),
+                                 page: pageBackgroundHex)
     }
 
     /**

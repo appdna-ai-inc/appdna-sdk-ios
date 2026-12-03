@@ -31,12 +31,31 @@ enum PlanOfferColours {
     static let defaultSavings = "#22C55E"
     static let darkSavings = "#166534"
 
-    static func resolve(trialTextColor: String?, savingsTextColor: String?, accent: String, tile: String? = nil) -> (trial: String, savings: String) {
+    static func resolve(trialTextColor: String?, savingsTextColor: String?, accent: String, tile: String? = nil, page: String? = nil) -> (trial: String, savings: String) {
         func pick(_ v: String?) -> String? {
             guard let t = v?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return nil }
             return t
         }
-        return (pick(trialTextColor) ?? accent, pick(savingsTextColor) ?? defaultSavingsColour(accent: accent, tile: tile))
+        return (pick(trialTextColor) ?? accent, pick(savingsTextColor) ?? defaultSavingsColour(accent: accent, tile: opaqueTile(tile, over: page)))
+    }
+
+    /// A tile as it is seen: `#RRGGBBAA` composited over `page`, or nil (unknown) when the page has no flat colour.
+    static func opaqueTile(_ tile: String?, over page: String?) -> String? {
+        func hexOf(_ s: String) -> String {
+            let t = s.trimmingCharacters(in: .whitespaces)
+            return t.hasPrefix("#") ? String(t.dropFirst()) : t
+        }
+        guard let tile else { return nil }
+        let hex = hexOf(tile)
+        guard hex.count == 8 else { return tile }
+        guard let v = UInt32(hex, radix: 16) else { return nil }
+        let a = Int(v & 0xFF)
+        if a == 255 { return "#" + String(hex.prefix(6)) }
+        guard let page, hexOf(page).count >= 6, let p = UInt32(hexOf(page).prefix(6), radix: 16) else { return nil }
+        func mix(_ shift: UInt32) -> Int {
+            (Int((v >> (shift + 8)) & 0xFF) * a + Int((p >> shift) & 0xFF) * (255 - a) + 127) / 255
+        }
+        return String(format: "#%02X%02X%02X", mix(16), mix(8), mix(0))
     }
 
     /// The savings line's colour when nobody authored one, read off `tile`.
