@@ -36,7 +36,9 @@ enum PlanOfferColours {
             guard let t = v?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return nil }
             return t
         }
-        return (pick(trialTextColor) ?? accent, pick(savingsTextColor) ?? defaultSavingsColour(accent: accent, tile: opaqueTile(tile, over: page)))
+        let t = opaqueTile(tile, over: page)
+        return (pick(trialTextColor) ?? defaultTrialColour(accent: accent, tile: t),
+                pick(savingsTextColor) ?? defaultSavingsColour(accent: accent, tile: t))
     }
 
     /// A tile as it is seen: `#RRGGBBAA` composited over `page`, or nil (unknown) when the page has no flat colour.
@@ -56,6 +58,24 @@ enum PlanOfferColours {
             (Int((v >> (shift + 8)) & 0xFF) * a + Int((p >> shift) & 0xFF) * (255 - a) + 127) / 255
         }
         return String(format: "#%02X%02X%02X", mix(16), mix(8), mix(0))
+    }
+
+    /// #2914: the trial line's colour when nobody authored one: the accent when it reads at AA on `tile`; on a light tile
+    /// (one #111827 reads on) an accent that does not is darkened, every channel scaled by the largest whole percentage
+    /// that reaches 4.5:1. A dark or unknown tile, or an accent that is not a colour, keeps the accent.
+    static func defaultTrialColour(accent: String, tile: String?) -> String {
+        guard let t = tile, let r = PaywallTextDefaults.contrastRatio(accent, t), r < 4.5,
+              (PaywallTextDefaults.contrastRatio(PaywallTextDefaults.dark, t) ?? 0) >= 4.5 else { return accent }
+        var h = accent.trimmingCharacters(in: .whitespaces)
+        if h.hasPrefix("#") { h = String(h.dropFirst()) }
+        if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
+        guard let v = UInt32(h.prefix(6), radix: 16) else { return accent }
+        for k in stride(from: 99, through: 0, by: -1) {
+            func ch(_ shift: UInt32) -> Int { (Int((v >> shift) & 0xFF) * k + 50) / 100 }
+            let hex = String(format: "#%02X%02X%02X", ch(16), ch(8), ch(0))
+            if (PaywallTextDefaults.contrastRatio(hex, t) ?? 0) >= 4.5 { return hex }
+        }
+        return accent
     }
 
     /// The savings line's colour when nobody authored one, read off `tile`.

@@ -247,7 +247,12 @@ struct PlanCard: View {
     /// `selected_text_color`; unauthored, the accent (the selected card keeps its text colour, as before).
     private var trialLineColor: Color {
         if isSelected && (selectedTextColor != nil || cardStyle.trialTextColor == nil) { return effectiveTextColor }
-        return Color(hex: offerColours.trial)
+        // #2914: read off the card as it is drawn here: an unselected card is white at 10% over the page. (A selected card
+        // reaches this line only with an authored colour, so its tile decides nothing.)
+        let tile = cardStyle.unselectedBgColor ?? PaywallTextDefaults.composite(PaywallTextDefaults.light, over: pageBackgroundHex, alpha: 0.1)
+        return Color(hex: PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: nil,
+                                                   accent: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"),
+                                                   tile: tile, page: pageBackgroundHex).trial)
     }
 
     var body: some View {
