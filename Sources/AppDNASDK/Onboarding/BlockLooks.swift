@@ -1123,3 +1123,17 @@ enum WheelRowLook {
     /// The horizontal scale of a row the drum scales by `scale`: 1 when the squash is vertical only.
     static func scaleX(_ look: Look, scale: Double) -> Double { look.verticalOnly ? 1 : scale }
 }
+
+/// #2830 — an `orbiting_icons` loader's spacing and ring. `field_config.progress_line_gap` (points, a number or numeric
+/// string, clamped 20–120, default 20) is the space between the progress line and the orbit; the caption stays
+/// `stackSpacing` below the orbit, so the two can differ. `field_config.ring_opacity` (0–1, default 0.5) is the orbit
+/// ring's opacity. Android `OrbitSpacing`, console `resolveOrbitSpacing`; shared fixture `dto_parsing/block_look_orbit_spacing`.
+enum OrbitSpacing {
+    static let stackSpacing: Double = 20
+    struct Resolved: Equatable { let lineGap: Double; let ringOpacity: Double }
+
+    static func resolve(_ fc: [String: Any]?) -> Resolved {
+        Resolved(lineGap: BlockLooks.number(fc?["progress_line_gap"]).map { BlockLooks.clamp($0, stackSpacing, 120) } ?? stackSpacing,
+                 ringOpacity: BlockLooks.number(fc?["ring_opacity"]).map { BlockLooks.clamp($0, 0, 1) } ?? 0.5)
+    }
+}

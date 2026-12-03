@@ -162,6 +162,34 @@ final class Flows10V9nRenderTests: XCTestCase {
         XCTAssertLessThan(all.minY, control.minY - 10, "…above the orbit")
     }
 
+    // MARK: #2830 orbiting_icons — the line-to-orbit gap (progress_line_gap)
+
+    /// The hub's centre (blue) minus the line's top (magenta), in points, for a loader with a 2pt magenta line, an
+    /// invisible ring (ring_opacity 0) and a yellow icon.
+    private func lineToHub(_ extra: [String: Any]) throws -> CGFloat {
+        var fc: [String: Any] = ["size": 200, "orbit_radius": 80, "central_size": 24, "central_bg_color": "#0000FF",
+                                 "ring_color": "#FF00FF", "ring_opacity": 0, "show_progress_line": true, "orbit_duration_ms": 0]
+        extra.forEach { fc[$0.key] = $0.value }
+        let block: [String: Any] = [
+            "id": "o", "type": "animated_loading", "loading_variant": "orbiting_icons", "text": "",
+            "auto_advance": false, "total_duration_ms": 60000, "progress_color": "#00FF00",
+            "loading_items": [["label": "Working", "icon_bg_color": "#FFFF00", "icon_size": 30, "icon_orbit_angle": 0, "duration_ms": 60000]],
+            "field_config": fc,
+        ]
+        let r = try pixels(render([block]))
+        let line = try XCTUnwrap(box(r, magenta), "harness: the magenta line is visible")
+        let hub = try XCTUnwrap(box(r, { r, g, b in b > 220 && r < 40 && g < 40 }), "harness: the blue hub is visible")
+        return hub.midY - line.minY
+    }
+
+    func testProgressLineGapMovesTheOrbitAwayFromTheLine() throws {
+        let control = try lineToHub([:])
+        // 2pt line + 20pt spacing + half the 200pt box.
+        XCTAssertEqual(control, 122, accuracy: 3, "control: the default 20pt gap")
+        let gapped = try lineToHub(["progress_line_gap": 58])
+        XCTAssertEqual(gapped - control, 38, accuracy: 2, "the gap adds 38pt between the line and the orbit")
+    }
+
     // MARK: social_login — an envelope on the email provider
 
     private func social(_ email: [String: Any]) -> [String: Any] {

@@ -852,11 +852,14 @@ struct OrbitingIconsLoaderView: View {
         let showPercentage = block.show_percentage ?? false
         let pctLocation = (cfg?["percentage_location"]?.value as? String) ?? "below"
         let orbitLook = OrbitLook.resolve(cfg?.mapValues { $0.value })
+        // #2830 — `progress_line_gap` (line to orbit) and `ring_opacity` (`OrbitSpacing`); the caption stays 20 below.
+        let orbitSpacing = OrbitSpacing.resolve(cfg?.mapValues { $0.value })
 
-        VStack(spacing: 20) {
+        VStack(spacing: CGFloat(OrbitSpacing.stackSpacing)) {
             // `show_progress_line`: a thin line above the orbit, filled as the loader runs.
             if orbitLook.progressLine {
                 orbitProgressLine(trackHex: ringColorHex ?? "#D1D5DB")
+                    .padding(.bottom, CGFloat(orbitSpacing.lineGap - OrbitSpacing.stackSpacing))
             }
             ZStack {
                 // Animated background (optional)
@@ -874,7 +877,7 @@ struct OrbitingIconsLoaderView: View {
                 let effectiveRingColor = ringColorHex ?? "#D1D5DB"
                 // Use configured opacity or a visible default (0.5) so rings
                 // are clearly visible on both light and dark backgrounds.
-                let ringOpacity = CGFloat((cfgDouble(cfg?["ring_opacity"])) ?? 0.5)
+                let ringOpacity = CGFloat(orbitSpacing.ringOpacity)
                 Circle()
                     .stroke(Color(hex: effectiveRingColor).opacity(ringOpacity), lineWidth: ringWidth)
                     .frame(width: orbitRadius * 2, height: orbitRadius * 2)
