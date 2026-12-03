@@ -196,6 +196,8 @@ struct ContentView: View {
             AppDNA.deepLinks.setDelegate(TrackedEventLog.shared)
             // SPEC-564: `-appdnaSignInHandler 1` installs the synthetic sign-in handler (`onBeforeStepAdvance`).
             if Launch.arg("appdnaSignInHandler") == "1" { AppDNA.onboarding.setDelegate(TrackedEventLog.shared) }
+            // #2909: `silent` sets a delegate that does NOT implement `onBeforeStepAdvance`.
+            if Launch.arg("appdnaSignInHandler") == "silent" { AppDNA.onboarding.setDelegate(SilentSignInHost.shared) }
             Launch.autoPresentIfAsked()
             refreshLocationReadback()
             probeStoreIfAsked()
@@ -218,4 +220,9 @@ struct ContentView: View {
             }
         }
     }
+}
+
+/// #2909 — a host that set an onboarding delegate and never implemented `onBeforeStepAdvance`.
+final class SilentSignInHost: AppDNAOnboardingDelegate {
+    static let shared = SilentSignInHost()
 }

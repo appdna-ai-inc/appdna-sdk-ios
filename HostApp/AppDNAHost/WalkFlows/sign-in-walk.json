@@ -178,6 +178,80 @@
      }
     }
    ]
+  },
+  "social_gate_flow": {
+   "id": "social_gate_flow",
+   "name": "Social gate",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "account",
+     "name": "Account",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "a_h",
+        "type": "heading",
+        "text": "Create your profile",
+        "level": 1
+       },
+       {
+        "id": "a_n",
+        "type": "input_text",
+        "field_id": "nickname",
+        "field_label": "Nickname",
+        "field_required": true
+       },
+       {
+        "id": "a_e",
+        "type": "input_email",
+        "field_id": "email",
+        "field_label": "Email",
+        "field_required": true
+       },
+       {
+        "id": "a_b",
+        "type": "button",
+        "text": "Sign up",
+        "action": "register"
+       },
+       {
+        "id": "a_s",
+        "type": "social_login",
+        "button_style": "outlined",
+        "auth_success_link": "appdnasample://home?via=social-authored",
+        "providers": [
+         {
+          "type": "google",
+          "label": "Continue with Google"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "after",
+     "name": "After",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "z_h",
+        "type": "heading",
+        "text": "You should not be here",
+        "level": 1
+       }
+      ]
+     }
+    }
+   ]
   }
  }
 }

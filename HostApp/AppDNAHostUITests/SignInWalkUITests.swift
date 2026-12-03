@@ -26,10 +26,10 @@ private func shot(_ app: XCUIApplication, _ test: XCTestCase, _ name: String) {
 final class SignInWalkUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    private func launch() -> XCUIApplication {
+    private func launch(flow: String = "sign_in_walk_flow", handler: String = "1") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-appdnaSeedOnboarding", "sign-in-walk", "-appdnaFlow", "sign_in_walk_flow",
-                                "-appdnaSignInHandler", "1", "-appdnaLogLevel", "debug"]
+        app.launchArguments += ["-appdnaSeedOnboarding", "sign-in-walk", "-appdnaFlow", flow,
+                                "-appdnaSignInHandler", handler, "-appdnaLogLevel", "debug"]
         app.launch()
         XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30), "the host did not launch")
         return app
@@ -113,6 +113,39 @@ final class SignInWalkUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://welcome-new")
         XCTAssertTrue(app.staticTexts["host.authLog"].label.contains("action=register"))
         shot(app, self, "09-sign-up-home")
+    }
+
+    private func openSocialGate(_ app: XCUIApplication) {
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = app.staticTexts["Create your profile"].waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented, "the social gate flow never presented")
+    }
+
+    /// #2909: a required Nickname and Email, both empty, hold "Sign up" but never the social press.
+    func testASocialPressIsNotHeldByRequiredFieldsButSignUpIs() {
+        let app = launch(flow: "social_gate_flow")
+        openSocialGate(app)
+        app.buttons["Sign up"].tap()
+        XCTAssertFalse(app.staticTexts["You should not be here"].waitForExistence(timeout: 3), "RED CONTROL: sign-up is held")
+        shot(app, self, "10-sign-up-held")
+        app.buttons["Continue with Google"].tap()
+        XCTAssertTrue(app.staticTexts["host.deepLinkScreen"].waitForExistence(timeout: 15), "the social press reaches the host")
+        XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://home?via=google")
+        shot(app, self, "11-social-with-empty-fields")
+    }
+
+    /// #2909: nobody signed the user in, so the step stays.
+    func testAHostWithoutTheHookNeverAdvancesASocialPress() {
+        let app = launch(flow: "social_gate_flow", handler: "silent")
+        openSocialGate(app)
+        app.buttons["Continue with Google"].tap()
+        XCTAssertTrue(app.staticTexts["Sign-in isn't available right now. Please try again later."].waitForExistence(timeout: 8), "the user is told")
+        XCTAssertTrue(app.staticTexts["Create your profile"].exists)
+        XCTAssertFalse(app.staticTexts["You should not be here"].exists)
+        shot(app, self, "12-silent-host-stays")
     }
 
     func testTheSocialButtonReachesTheHost() {
