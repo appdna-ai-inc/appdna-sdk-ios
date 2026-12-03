@@ -51,7 +51,11 @@ public struct StackedPairModel: Equatable {
     public let dividerColor: String
     /// `title_font_weights`: line 1 and line 2's weights, 100–900.
     public let titleWeights: [Int]
+    /// `value_font_weight`: the big figures' weight, 100–900 (unset 600).
+    public let valueWeight: Int
     public let averageColor: String
+    /// `average_line_style`: "dashed" (unset) or "dotted".
+    public let averageStyle: String
     public let barWidth: Double
     public let showGrid: Bool
     public let showLabels: Bool
@@ -137,7 +141,9 @@ public struct StackedPairModel: Equatable {
             panelsJoined: ChartModel.flag(c["panels_joined"], false),
             dividerColor: ChartModel.text(c["divider_color"]) ?? "",
             titleWeights: titleWeights(c["title_font_weights"]),
+            valueWeight: valueWeight(c["value_font_weight"]),
             averageColor: ChartModel.text(c["average_color"]) ?? defaultAverageColor,
+            averageStyle: averageStyle(c["average_line_style"]),
             barWidth: ChartModel.barWidth(c["bar_width"]),
             showGrid: ChartModel.flag(c["show_grid"], false),
             showLabels: ChartModel.flag(c["show_labels"], true),
@@ -156,6 +162,27 @@ public struct StackedPairModel: Equatable {
             guard i < list.count, let n = ChartModel.number(list[i]) else { return defaultTitleWeight }
             return min(900, max(100, Int((n / 100).rounded()) * 100))
         }
+    }
+
+    public static let defaultValueWeight = 600
+
+    /// `value_font_weight`: rounded to the nearest 100 and clamped 100–900; unset or unreadable = 600. Console
+    /// `stackedPairValueWeight`, Android `StackedPairModel.valueWeight`.
+    static func valueWeight(_ raw: Any?) -> Int {
+        guard let n = ChartModel.number(raw) else { return defaultValueWeight }
+        return min(900, max(100, Int((n / 100).rounded()) * 100))
+    }
+
+    /// `average_line_style`: "dotted" (trimmed, any case); anything else is "dashed". Console `stackedPairAverageStyle`.
+    static func averageStyle(_ raw: Any?) -> String {
+        (raw as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "dotted" ? "dotted" : "dashed"
+    }
+
+    /// The average line's stroke: a 1.5 dash 4 on 3, or round 1.5 dots 4 apart (a zero-length dash, round cap).
+    static func averageStroke(_ style: String) -> StrokeStyle {
+        style == "dotted"
+            ? StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [0, 4])
+            : StrokeStyle(lineWidth: 1.5, dash: [4, 3])
     }
 
     /// The SwiftUI weight a title line is drawn at.
@@ -361,7 +388,7 @@ struct StackedPairView: View {
             }
             if !p.valueText.isEmpty {
                 Text(p.valueText)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 22, weight: StackedPairModel.fontWeight(m.valueWeight)))
                     .foregroundColor(Color(hex: m.valueColor))
                     .lineLimit(1)
                     .fixedSize()
@@ -384,7 +411,7 @@ struct StackedPairView: View {
                     path.move(to: CGPoint(x: innerX, y: y))
                     path.addLine(to: CGPoint(x: innerX + innerW, y: y))
                 }
-                .stroke(Color(hex: m.averageColor), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .stroke(Color(hex: m.averageColor), style: StackedPairModel.averageStroke(m.averageStyle))
                 .accessibilityIdentifier("appdna.chart.pair.average")
             }
             if r.dayH > 0 {

@@ -11,6 +11,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character at about half that width.
 
 ### Added
+- A `stacked_pair` chart takes `value_font_weight` (the big figures' weight, 100-900) and `average_line_style` (`dashed` or `dotted`: round 1.5pt dots) (#2865). Unset keeps semibold figures and the dashed line.
 - A paywall's close / back control can sit on a rounded square (`dismiss.glyph_background: rounded_square`, `glyph_corner_radius` 0-24, default 10) in an authored fill (`glyph_bg_color`, also for the disc); a `cta` section's button takes a shadow or glow (`button_shadow_color`, `button_shadow_blur`, `button_shadow_x`, `button_shadow_y`, the onboarding button's keys); a `header` section's `top_inset` (0-120) replaces its space above the title (#2833). Unset keeps today's disc, no shadow and 40 / 0.
 - An onboarding `input_slider` headline's stop can be an image (`stop_icons` entry `{ image_url }`, drawn at the stop size as authored) and the other stops' opacity is authorable (`stop_icon_inactive_opacity`, 0-1) (#2835). Unset keeps today's icons at 35%.
 - A line chart's comparison fill takes `compare_fill: above_baseline`: it fills only where the second line rises above its first value, between the line and that value's level (#2868). Other values are unchanged.

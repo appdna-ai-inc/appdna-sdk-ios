@@ -136,6 +136,60 @@ final class StackedPairRenderTests: XCTestCase {
         XCTAssertEqual(StackedPairModel.from(pair)?.titleWeights, [500, 500], "control: unset is medium on both lines")
     }
 
+    /// #2865 — panel 1's average at 8 of 10 sits at y 26; the longest dark run along it, x 110…196 in 0.5pt steps
+    /// (in points), and how many points are inked.
+    private func averageRun(_ f: Frame) -> (longest: Double, inked: Double) {
+        let xs = stride(from: CGFloat(110), through: 196, by: 0.5)
+        let dark = xs.map { x in [CGFloat(25.5), 26, 26.5].map { y in rgb(f, x, y).0 }.min()! < 160 }
+        var best = 0, run = 0
+        for d in dark { run = d ? run + 1 : 0; best = max(best, run) }
+        return (Double(best) * 0.5, Double(dark.filter { $0 }.count) * 0.5)
+    }
+
+    private var withAverage: [String: Any] {
+        var fc = pair
+        fc["average_color"] = "#000000"
+        var panels = fc["panels"] as! [[String: Any]]
+        panels[1]["average"] = 8
+        fc["panels"] = panels
+        return fc
+    }
+
+    func testDottedAverageDrawsDotsNotDashes() throws {
+        var fc = withAverage
+        fc["average_line_style"] = "dotted"
+        let r = averageRun(try render(try block(fc)))
+        XCTAssertLessThanOrEqual(r.longest, 2, "dots: no dark run longer than 2pt")
+        XCTAssertGreaterThanOrEqual(r.inked, 5, "dots: the line is still drawn")
+    }
+
+    func testControlUnsetAverageIsDashed() throws {
+        let r = averageRun(try render(try block(withAverage)))
+        XCTAssertGreaterThanOrEqual(r.longest, 3, "control: a 4-on-3 dash has runs of 3pt+")
+        XCTAssertGreaterThanOrEqual(r.inked, 20, "control: the harness sees the line")
+    }
+
+    /// #2865 — `value_font_weight`: a heavier figure lays down more ink than a light one, same text and colour.
+    func testValueWeightThickensTheFigure() throws {
+        func ink(_ weight: Int) throws -> Int {
+            var fc = pair
+            fc["value_color"] = "#000000"
+            fc["value_font_weight"] = weight
+            var panels = fc["panels"] as! [[String: Any]]
+            panels[0]["value_text"] = "88h 88m"
+            fc["panels"] = panels
+            let f = try render(try block(fc))
+            var n = 0
+            // ink = how much darker than white, summed: a thin weight antialiases to grey.
+            for x in 0..<94 { for y in 0..<40 { n += 255 - rgb(f, CGFloat(x), CGFloat(y)).0 } }
+            return n
+        }
+        let light = try ink(200), heavy = try ink(900)
+        XCTAssertGreaterThan(light, 3_000, "control: the figure is drawn at all")
+        XCTAssertGreaterThan(Double(heavy), Double(light) * 1.15, "900 lays down more ink than 200")
+        XCTAssertEqual(StackedPairModel.from(pair)?.valueWeight, 600, "control: unset is semibold")
+    }
+
     func testVoiceOverReadsTheTitlesAndFigures() throws {
         let fc: [String: Any] = [
             "chart_type": "stacked_pair",
