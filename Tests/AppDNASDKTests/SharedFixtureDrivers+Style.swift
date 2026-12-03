@@ -842,6 +842,7 @@ extension SharedFixtureTests {
                 guard let p = E.pinnedPanel(d) else { return "" }
                 return "\(p.hex)|\(Int(p.radius))"
             }
+            if type == "pinned_panel_inset" { return "\(Int(E.pinnedPanelTopInset(d)))" }
             if type == "cta_restore" {
                 return "\(E.restorePlacement(d))|\(E.hasFooterRow(d))|\(E.footerNoteText(d) ?? "")"
             }

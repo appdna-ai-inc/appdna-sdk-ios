@@ -1335,7 +1335,7 @@ struct PaywallRenderer: View {
 
     /// The authored panel behind the pinned group, if any (`pinned_panel_color` / `pinned_panel_radius`).
     private var pinnedPanel: (hex: String, radius: CGFloat)? { PaywallPurchaseElements.pinnedPanel(ctaSection?.data) }
-    private var pinnedPanelTopInset: CGFloat { pinnedPanel == nil ? 0 : PaywallPurchaseElements.pinnedPanelTopInset }
+    private var pinnedPanelTopInset: CGFloat { PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data) }
     /// #2776 — the authored fade into the pinned group, if any.
     private var pinnedFadeLook: (hex: String, height: CGFloat)? { PaywallPurchaseElements.pinnedFade(ctaSection?.data) }
 

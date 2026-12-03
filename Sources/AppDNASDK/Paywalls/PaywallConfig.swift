@@ -678,6 +678,8 @@ struct PaywallSectionData: Codable {
     /// An opaque panel behind the whole pinned group (`cta` section), with rounded top corners.
     let pinnedPanelColor: String?
     let pinnedPanelRadius: CGFloat?
+    /// #2866 — the space between the panel's top edge and the first pinned row (0-40, unset 20).
+    let pinnedPanelTopInset: CGFloat?
     /// #2776 — a fade into the pinned group (`PaywallPurchaseElements.pinnedFade`).
     let pinnedFadeColor: String?
     let pinnedFadeHeight: CGFloat?
@@ -1006,6 +1008,7 @@ struct PaywallSectionData: Codable {
         case footerNoteTextColor = "footer_note_text_color"
         case pinnedPanelColor = "pinned_panel_color"
         case pinnedPanelRadius = "pinned_panel_radius"
+        case pinnedPanelTopInset = "pinned_panel_top_inset"
         case pinnedFadeColor = "pinned_fade_color"
         case pinnedFadeHeight = "pinned_fade_height"
         case ctaSubtitle = "cta_subtitle"

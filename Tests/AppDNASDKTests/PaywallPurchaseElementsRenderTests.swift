@@ -378,6 +378,22 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         XCTAssertLessThan(pixels(in: h, r: 0xE8, g: 0xD9, b: 0xB5), 50, "no panel colour without the key")
     }
 
+    /// #2866 — `pinned_panel_top_inset`: the space between the panel's top edge and the first pinned row. At 0 the
+    /// pinned group is the same height and bottom-anchored, so the panel is 20pt shorter: about 20 × the screen's
+    /// width fewer panel-coloured points than unset (20, the CONTROL), and the CONTROL's own panel is drawn.
+    func testPinnedPanelTopInsetZeroDrawsThePanel20ptShorter() throws {
+        let unset = try paywall2(plans: "", cta: "\"pinned_panel_color\": \"#E8D9B5\", \"cta_action\": \"purchase\"")
+        let full = pixels(in: unset.0, r: 0xE8, g: 0xD9, b: 0xB5)
+        unset.0.close()
+        let zero = try paywall2(plans: "", cta: "\"pinned_panel_color\": \"#E8D9B5\", \"cta_action\": \"purchase\", \"pinned_panel_top_inset\": 0")
+        let short = pixels(in: zero.0, r: 0xE8, g: 0xD9, b: 0xB5)
+        zero.0.close()
+        XCTAssertGreaterThan(full, 20_000, "CONTROL: the panel is drawn")
+        // 20pt × ~393pt at scale >= 1, less the rounded corners: at least 6,000 points.
+        XCTAssertGreaterThan(full - short, 6_000, "inset 0: the panel is about 20pt shorter (\(full) -> \(short))")
+        XCTAssertEqual(PaywallPurchaseElements.pinnedPanelTopInset(nil), 0, "no panel: no inset")
+    }
+
     // MARK: - the grouped list's selected check
 
     func testAGroupedListWhoseBorderIsTheCardFillStillShowsTheSelectedCheck() throws {

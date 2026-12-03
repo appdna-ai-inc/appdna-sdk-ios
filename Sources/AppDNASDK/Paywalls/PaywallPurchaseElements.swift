@@ -21,8 +21,14 @@ enum PaywallPurchaseElements {
               pinnedPanel(data) == nil else { return nil }
         return (hex, min(max(data?.pinnedFadeHeight ?? 64, 16), 200))
     }
-    /// The space between the panel's top edge and the first pinned row.
-    static let pinnedPanelTopInset: CGFloat = 20
+    /// The space between the panel's top edge and the first pinned row, when `pinned_panel_top_inset` is unset.
+    static let defaultPinnedPanelTopInset: CGFloat = 20
+    /// #2866 — the space between an authored panel's top edge and the first pinned row: `pinned_panel_top_inset`
+    /// clamped 0-40, unset 20. No panel = 0. Console `pinnedPanelTopInset`, Android `PaywallPurchaseElements.pinnedPanelTopInset`.
+    static func pinnedPanelTopInset(_ data: PaywallSectionData?) -> CGFloat {
+        guard pinnedPanel(data) != nil else { return 0 }
+        return min(max(data?.pinnedPanelTopInset ?? defaultPinnedPanelTopInset, 0), 40)
+    }
 
     static let defaultConsentFontSize: CGFloat = 13
     static let defaultSubtitleFontSize: CGFloat = 12
