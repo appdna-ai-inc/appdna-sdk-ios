@@ -220,6 +220,9 @@ struct PaywallRenderer: View {
         HStack(spacing: 8) {
             if let note = PaywallPurchaseElements.footerNoteText(data) {
                 PaywallFooterNoteChip(text: loc("cta.footer_note", note), data: data, pageBackgroundHex: pageBackgroundHex)
+                if let help = PaywallPurchaseElements.footerNoteHelp(data) {
+                    footerHelpGlyph(help, data: data)
+                }
             }
             Spacer(minLength: 8)
             if PaywallPurchaseElements.restorePlacement(data) == "footer_row" && (data?.showRestore ?? false) {
@@ -228,6 +231,30 @@ struct PaywallRenderer: View {
             }
         }
         .padding(.horizontal)
+    }
+
+    /// The help glyph after the footer note chip; with a URL, a tap opens it as a `link` action (Android / console same).
+    @ViewBuilder
+    private func footerHelpGlyph(_ help: (icon: String, colorHex: String?, url: String?), data: PaywallSectionData?) -> some View {
+        let ink = PaywallTextDefaults.readable(on: pageBackgroundHex)
+        let chipInk = data?.footerNoteTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink.opacity(0.85)
+        let color = help.colorHex.map { Color(hex: $0) } ?? chipInk
+        let size = PaywallPurchaseElements.footerNoteHelpSize
+        let glyph = Group {
+            if let ref = NamedIcon.reference(help.icon, size: Double(size)) {
+                IconView(ref: ref, size: size, outline: PaywallPurchaseElements.footerNoteIconStyle(data) == "outline")
+                    .foregroundColor(color)
+            }
+        }
+        .padding(.leading, PaywallPurchaseElements.footerNoteHelpGap - 8)
+        if let url = help.url {
+            Button { performButtonAction("link", url: url, default: "link") } label: { glyph }
+                .buttonStyle(.plain)
+                .accessibilityLabel("More information")
+                .accessibilityIdentifier("paywall.footer.help")
+        } else {
+            glyph.accessibilityHidden(true).accessibilityIdentifier("paywall.footer.help")
+        }
     }
 
     /// The CTA's second line, localised (plan tokens follow the selection); nil for a one-line button.

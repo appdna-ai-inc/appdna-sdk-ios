@@ -677,6 +677,11 @@ struct PaywallSectionData: Codable {
     let footerNoteIcon: String?
     /// `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
     let footerNoteIconStyle: String?
+    /// A help glyph after the chip: its icon name, colour (unset = the chip's text) and the link a tap opens.
+    /// `PaywallPurchaseElements.footerNoteHelp`.
+    let footerNoteHelpIcon: String?
+    let footerNoteHelpColor: String?
+    let footerNoteHelpUrl: String?
     let footerNoteBgColor: String?
     let footerNoteTextColor: String?
     /// An opaque panel behind the whole pinned group (`cta` section), with rounded top corners.
@@ -1019,6 +1024,9 @@ struct PaywallSectionData: Codable {
         case footerNoteText = "footer_note_text"
         case footerNoteIcon = "footer_note_icon"
         case footerNoteIconStyle = "footer_note_icon_style"
+        case footerNoteHelpIcon = "footer_note_help_icon"
+        case footerNoteHelpColor = "footer_note_help_color"
+        case footerNoteHelpUrl = "footer_note_help_url"
         case footerNoteBgColor = "footer_note_bg_color"
         case footerNoteTextColor = "footer_note_text_color"
         case pinnedPanelColor = "pinned_panel_color"

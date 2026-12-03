@@ -430,6 +430,16 @@ enum PaywallPurchaseElements {
     /// Pinned by `paywall_purchase_elements` (`footer_note_icon_style`).
     static func footerNoteIconStyle(_ d: PaywallSectionData?) -> String { iconStyle(d?.footerNoteIconStyle) }
 
+    /// A help glyph after the footer note chip: `footer_note_help_icon` (trimmed, non-blank) in `footer_note_help_color`
+    /// (nil = the chip's text colour), drawn in the chip icon's style; `footer_note_help_url` (non-blank) makes a tap open
+    /// it as a `link` action. Nil without an icon. Android / console same; pinned by `footer_note_help`.
+    static func footerNoteHelp(_ d: PaywallSectionData?) -> (icon: String, colorHex: String?, url: String?)? {
+        guard let icon = nonBlank(d?.footerNoteHelpIcon) else { return nil }
+        return (icon, nonBlank(d?.footerNoteHelpColor), nonBlank(d?.footerNoteHelpUrl))
+    }
+    static let footerNoteHelpSize: CGFloat = 16
+    static let footerNoteHelpGap: CGFloat = 10
+
     /// `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use.
     static func iconStyle(_ raw: String?) -> String {
         raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "outline" ? "outline" : "filled"
