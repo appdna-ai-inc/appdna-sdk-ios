@@ -795,6 +795,7 @@ extension SharedFixtureTests {
                 guard let item = d?.items?.first, let r = E.discRing(item, d) else { return "none" }
                 return "\(r.hex)|\(n(r.width))"
             }
+            if type == "plan_price_weight" { return E.planPriceWeight(d?.plans?.first).map(String.init) ?? "" }
             if type == "plan_label" {
                 guard let lk = E.planLabelLook(d?.plans?.first) else { return "none" }
                 return "\(lk.color ?? "")|\(lk.size.map(n) ?? "")|\(lk.weight.map(String.init) ?? "")"

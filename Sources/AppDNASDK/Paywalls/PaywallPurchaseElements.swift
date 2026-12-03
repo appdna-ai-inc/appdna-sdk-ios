@@ -243,6 +243,15 @@ enum PaywallPurchaseElements {
         return (color, size, weight)
     }
 
+    /// a plan's own PRICE weight on its card: `price_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600,
+    /// `bold` 700, any case). It wins over the section's `elements.price` weight, as `price_color` wins over its colour.
+    /// Nil when unset or unknown (today's price). Android / console same; pinned by `paywall_purchase_elements`
+    /// (`plan_price_weight`).
+    static func planPriceWeight(_ p: PaywallPlan?) -> Int? {
+        let w = paywallFontWeightValue(p?.price_font_weight, default: 0)
+        return w > 0 ? w : nil
+    }
+
     /// a `hug` capsule control's per-segment padding: `segmented_padding` (4-32) on each side of a plan name, so
     /// the control is as wide as the names plus twice it. Nil when unset (18). A `fill` control shares the row and has
     /// none. Android / console same; pinned by `paywall_purchase_elements` (`segmented_padding`).

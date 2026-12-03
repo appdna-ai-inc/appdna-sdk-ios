@@ -13,6 +13,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 - An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character at about half that width.
 
 ### Added
+- A plan takes its own price weight on its card: `price_font_weight` (`regular`, `medium`, `semibold`, `bold`), winning over the section's `elements.price` weight. Unset keeps today's price.
+- A plan takes its own price weight on its card: `price_font_weight` (`regular`, `medium`, `semibold`, `bold`), winning over the section's `elements.price` weight. Unset keeps today's price.
 - A `cta` section's pinned panel takes `pinned_panel_top_inset` (0-40): the space between the panel's top edge and the first pinned row. Unset keeps 20.
 - A `stacked_pair` chart takes `value_font_weight` (the big figures' weight, 100-900) and `average_line_style` (`dashed` or `dotted`: circular 1.5pt dots). Unset keeps semibold figures and the dashed line.
 - A paywall's close / back control can sit on a rounded square (`dismiss.glyph_background: rounded_square`, `glyph_corner_radius` 0-24, default 10) in an authored fill (`glyph_bg_color`, also for the disc); a `cta` section's button takes a shadow or glow (`button_shadow_color`, `button_shadow_blur`, `button_shadow_x`, `button_shadow_y`, the onboarding button's keys); a `header` section's `top_inset` (0-120) replaces its space above the title. Unset keeps today's disc, no shadow and 40 / 0.
