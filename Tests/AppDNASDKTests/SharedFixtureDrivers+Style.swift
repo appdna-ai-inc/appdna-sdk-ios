@@ -66,6 +66,7 @@ extension SharedFixtureTests {
         case "resolve_animated_loading_percent": runAnimatedLoadingPercent(f, h)
         case "resolve_slider_headline": runSliderHeadline(f, h)
         case "resolve_slider_headline_geometry": runSliderHeadlineGeometry(f, h)
+        case "resolve_slider_headline_thumb": runSliderHeadlineThumb(f, h)
         case "resolve_input_trailing_button": runInputTrailingButton(f, h)
         case "resolve_text_gradient": runTextGradient(f, h)
         case "resolve_overlay_gradient": runOverlayGradient(f, h)
@@ -2650,6 +2651,31 @@ extension SharedFixtureTests {
             let opText = op == op.rounded(.down) ? "\(Int(op))" : "\(op)"
             let names = stops.map { ($0.library == "image" ? "img:" : "") + ($0.name ?? "") }.joined(separator: ",")
             return "\(SliderHeadline.isHeadline(fc))|\(sizeText)|\(stops.count)|\(names)|\(active)|\(SliderHeadline.valueText(num("value"), step: num("step"), unit: block.unit))|\(opText)"
+        }
+    }
+
+    // MARK: resolve_slider_headline_thumb
+
+    /// The headline slider's thumb size and drop shadow through the REAL `ContentBlock` decode.
+    private func runSliderHeadlineThumb(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_slider_headline_thumb needs action.cases")
+            return
+        }
+        func n(_ d: Double) -> String { String(format: "%g", d) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            let json: [String: Any] = ["id": "sl", "type": "input_slider", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let fc = block.field_config?.mapValues { $0.value }
+            let size = SliderHeadline.thumbSize(fc).map { n(Double($0)) } ?? "none"
+            let sh = SliderHeadline.thumbShadow(fc).map { "\($0.color),\(n($0.blur)),\(n($0.x)),\(n($0.y))" } ?? "none"
+            return "\(size)|\(sh)"
         }
     }
 
