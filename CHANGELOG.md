@@ -128,6 +128,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A published onboarding block, message or screen whose `block_style` mixes negative and positive margins carries each negative side under `signed_margin_*` (with `0` under `margin_*` for older SDKs); the signed value is drawn where present.
 - A paywall `header` section's image takes alt text (`alt`, the Console's **Alt Text** under **Header Image**), read by the same rule as an image section's: VoiceOver reads it as the image's description, and a blank or absent value makes the header image decorative and skipped. A header image used to have no description at all, so words drawn in it (a tier wordmark) were lost to screen readers. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 - A paywall header draws its 40pt space above the title only as the first section (it drew it under a hero or a chart
   too, leaving a ~56pt band). New: a header's `text_wrap: "balance"` wraps its title and subtitle balanced (no orphan word).
