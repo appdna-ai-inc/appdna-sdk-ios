@@ -499,6 +499,16 @@ enum SocialProviderGlyph {
 /// nearest 100, clamped 100–900). Unset or unreadable is 600, the semibold every surface drew before the key existed.
 /// Android `SocialLabelWeightLook`, console `resolveSocialLabelWeight`; shared fixture
 /// `dto_parsing/block_look_social_label_weight`.
+/// #2870 — a `social_login` provider's own `icon_size`: the glyph's size in points (a number or numeric string), clamped
+/// 10–48. Unset or unreadable is nil: the glyph keeps the size it drew before the key existed. Android
+/// `SocialIconSizeLook`, console `resolveSocialIconSize`; shared fixture `dto_parsing/block_look_social_icon_size`.
+enum SocialIconSizeLook {
+    static func resolve(_ raw: Any?) -> Double? {
+        guard let n = BlockLooks.number(raw), n > 0 else { return nil }
+        return BlockLooks.clamp(n, 10, 48)
+    }
+}
+
 enum SocialLabelWeightLook {
     static let defaultWeight = 600
 

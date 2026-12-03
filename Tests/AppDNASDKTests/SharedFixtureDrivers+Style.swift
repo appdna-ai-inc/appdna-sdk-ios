@@ -2302,6 +2302,11 @@ extension SharedFixtureTests {
                 let r4 = { (v: Double) -> Double in (v * 10000).rounded() / 10000 }
                 return ["proportional": look.proportional, "capsule": look.capsule, "fraction": r4(look.fraction),
                         "fills": (0..<max(total, 0)).map { r4(SegmentedBarLook.fill(look, index: $0, total: total, filled: filled)) }] as [String: Any]
+            case "social_icon_size":
+                let sizes = (block.providers ?? []).map { p -> String in
+                    SocialIconSizeLook.resolve(p.icon_size?.value).map { String(format: "%g", $0) } ?? "none"
+                }
+                return ["sizes": sizes] as [String: Any]
             case "social_label_weight":
                 let weights = (block.providers ?? []).map { SocialLabelWeightLook.resolve($0.font_weight?.value) }
                 return ["weights": weights] as [String: Any]

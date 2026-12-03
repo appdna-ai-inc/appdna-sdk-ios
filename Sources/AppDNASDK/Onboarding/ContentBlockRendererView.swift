@@ -2547,24 +2547,26 @@ struct ContentBlockRendererView: View {
             HStack(spacing: 10) {
                 // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
                 let glyph = SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon)
+                // #2870 — the provider's own glyph size; nil keeps each glyph's size.
+                let glyphSize = SocialIconSizeLook.resolve(provider.icon_size?.value).map { CGFloat($0) }
                 // Social-Login styling v2 — a custom icon_url overrides the built-in
                 // provider glyph (email still suppresses its glyph unless a URL is set).
                 if provider.show_icon == false {
                     EmptyView()
                 } else if let iconURL = provider.icon_url, !iconURL.isEmpty, let url = URL(string: iconURL) {
                     BundledAsyncImage(url: url) { image in
-                        image.resizable().aspectRatio(contentMode: .fit).frame(width: 20, height: 20)
+                        image.resizable().aspectRatio(contentMode: .fit).frame(width: glyphSize ?? 20, height: glyphSize ?? 20)
                     } placeholder: {
                         EmptyView()
                     }
                 } else if glyph == "envelope" {
-                    socialLoginIcon("email", iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex)
+                    socialLoginIcon("email", iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex, size: glyphSize)
                         .accessibilityIdentifier("social_login_email_mark")
                 } else if providerType != "email" {
                     // No glyph for the email provider (parity with Android): the
                     // envelope rendered awkwardly on the brand-tinted "Continue with Email"
                     // button and its reserved spacing offset the label. Plain centered CTA.
-                    socialLoginIcon(providerType, iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex)
+                    socialLoginIcon(providerType, iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex, size: glyphSize)
                 }
                 // Localize the provider label like Android (loc "block.<id>.provider.<index>"),
                 // falling back to the authored label then the brand default.
@@ -2599,7 +2601,8 @@ struct ContentBlockRendererView: View {
     /// Social login icon with configurable style.
     /// icon_style: "default", "monochrome_light" (white icons), "monochrome_dark" (black icons),
     ///             "filled" (colored bg), "outline" (border only).
-    private func socialLoginIcon(_ type: String, iconStyle: String? = nil, buttonTextColor: Color = .primary, btnStyle: String = "filled", backgroundHex: String? = nil) -> AnyView {
+    /// #2870 — `size`: the provider's `icon_size` (points); nil keeps each glyph's own size.
+    private func socialLoginIcon(_ type: String, iconStyle: String? = nil, buttonTextColor: Color = .primary, btnStyle: String = "filled", backgroundHex: String? = nil, size: CGFloat? = nil) -> AnyView {
         let style = iconStyle ?? "default"
         // Monochrome styles force icon color; default uses provider-native colors
         let monoColor: Color? = style == "monochrome_light" ? .white
@@ -2609,7 +2612,7 @@ struct ContentBlockRendererView: View {
         switch type {
         case "apple":
             return AnyView(Image(systemName: "applelogo")
-                .font(.body.weight(.medium))
+                .font(size.map { Font.system(size: $0, weight: .medium) } ?? Font.body.weight(.medium))
                 .foregroundColor(monoColor))
         case "google":
             if let mono = monoColor {
@@ -2617,7 +2620,7 @@ struct ContentBlockRendererView: View {
                 // white or black mark on a coloured button — the letterform stands in for it at
                 // these sizes, as it always has.
                 return AnyView(Text("G")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.system(size: size ?? 18, weight: .bold, design: .rounded))
                     .foregroundColor(mono))
             }
             /*
@@ -2647,7 +2650,7 @@ struct ContentBlockRendererView: View {
                 let mark = Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: 18, height: 18)
+                    .frame(width: size ?? 18, height: size ?? 18)
                 if GoogleMarkChip.isNeeded(buttonStyle: btnStyle, backgroundHex: backgroundHex, iconStyle: iconStyle) {
                     return AnyView(
                         mark
@@ -2658,11 +2661,11 @@ struct ContentBlockRendererView: View {
                 return AnyView(mark)
             }
             return AnyView(Text("G")
-                .font(.system(size: 18, weight: .bold, design: .rounded)))
+                .font(.system(size: size ?? 18, weight: .bold, design: .rounded)))
         case "email":
             // Drawn only when the provider opts in (`show_icon: true`): an outline envelope in the label's colour.
             return AnyView(Image(systemName: "envelope")
-                .font(.body.weight(.medium))
+                .font(size.map { Font.system(size: $0, weight: .medium) } ?? Font.body.weight(.medium))
                 .foregroundColor(monoColor ?? buttonTextColor))
         case "facebook":
             /*
@@ -2683,13 +2686,13 @@ struct ContentBlockRendererView: View {
                 return AnyView(Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: FacebookMark.size, height: FacebookMark.size)
+                    .frame(width: size ?? CGFloat(FacebookMark.size), height: size ?? CGFloat(FacebookMark.size))
                     .accessibilityIdentifier("social_login_facebook_mark_\(variant.rawValue)"))
             }
             let fbColor: Color = monoColor
                 ?? ((btnStyle == "outlined" || btnStyle == "minimal") ? Color(hex: "#1877F2") : buttonTextColor)
             return AnyView(Text("f")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .font(.system(size: size ?? 20, weight: .bold, design: .rounded))
                 .foregroundColor(fbColor))
         case "github":
             // No glyph (parity with Android, which renders no github icon, + console preview).
