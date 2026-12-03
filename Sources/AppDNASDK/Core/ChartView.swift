@@ -73,7 +73,7 @@ public struct ChartModel: Equatable {
     }
 
     /// #2836 — `compare_fill`: "below" | "above" (trimmed, any case), anything else "" (none).
-    static func compareFill(_ raw: Any?) -> String {
+    static func parseCompareFill(_ raw: Any?) -> String {
         let s = (raw as? String)?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
         return s == "below" || s == "above" ? s : ""
     }
@@ -180,7 +180,7 @@ public struct ChartModel: Equatable {
         m.barTrackColor = text(c["bar_track_color"]) ?? ""
         m.barWidth = barWidth(c["bar_width"])
         m.labelPosition = (c["label_position"] as? String) == "top" ? "top" : "bottom"
-        m.compareFill = compareFill(c["compare_fill"])
+        m.compareFill = parseCompareFill(c["compare_fill"])
         m.compareFillOpacity = clamp(number(c["compare_fill_opacity"]) ?? 0.15, 0, 1)
         m.compareLabelOffsetX = clamp(number(c["compare_label_offset_x"]) ?? 0, -120, 120)
         m.compareLabelOffsetY = clamp(number(c["compare_label_offset_y"]) ?? 0, -120, 120)
