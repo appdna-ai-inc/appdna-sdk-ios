@@ -816,7 +816,7 @@ extension SharedFixtureTests {
             if type == "plans_carousel" { return E.carouselCardLayout(raw: d?.carouselCardLayout) }
             if type == "scroll_cue_enabled" { return "\(PaywallScrollCue.enabled(o["scroll_cue"]?.foundation as? Bool))" }
             if type == "header_wrap" { return PaywallHeaderInset.textWrap(d?.textWrap) }
-            if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true, authored: d?.topInset)) }
+            if type == "header_top" { return n(PaywallHeaderInset.topInset(authored: d?.topInset)) }
             if type == "dismiss_square" {
                 return "\(n(E.dismissCornerRadius(config.dismiss?.glyphCornerRadius)))|\(E.dismissFill(config.dismiss?.glyphBgColor) ?? "")"
             }

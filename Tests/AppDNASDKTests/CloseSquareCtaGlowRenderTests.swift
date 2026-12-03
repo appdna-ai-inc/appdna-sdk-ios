@@ -128,9 +128,9 @@ final class CloseSquareCtaGlowRenderTests: XCTestCase {
 
     func testTopInsetMovesTheTitleUp() throws {
         let section = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "top_inset": 4 }"#))
-        let inset = PaywallHeaderInset.topInset(isFirstSection: true, authored: section.topInset)
+        let inset = PaywallHeaderInset.topInset(authored: section.topInset)
         XCTAssertEqual(inset, 4)
-        let control = try XCTUnwrap(pixels(try header(PaywallHeaderInset.topInset(isFirstSection: true)), topAligned: true).rows(black, minRun: 2))
+        let control = try XCTUnwrap(pixels(try header(PaywallHeaderInset.topInset()), topAligned: true).rows(black, minRun: 2))
         let moved = try XCTUnwrap(pixels(try header(inset), topAligned: true).rows(black, minRun: 2))
         let px = pixels(try header(inset), topAligned: true)
         let scale = Double(px.w) / 393
@@ -138,9 +138,9 @@ final class CloseSquareCtaGlowRenderTests: XCTestCase {
     }
 
     func testTheResolverClampsAndDefaults() {
-        XCTAssertEqual(PaywallHeaderInset.topInset(isFirstSection: true), 40)
-        XCTAssertEqual(PaywallHeaderInset.topInset(isFirstSection: false), 0)
-        XCTAssertEqual(PaywallHeaderInset.topInset(isFirstSection: false, authored: 300), 120)
+        XCTAssertEqual(PaywallHeaderInset.topInset(), 40)
+        XCTAssertEqual(PaywallHeaderInset.topInset(authored: 0), 0)
+        XCTAssertEqual(PaywallHeaderInset.topInset(authored: 300), 120)
         XCTAssertEqual(PaywallPurchaseElements.dismissCornerRadius(nil), 10)
         XCTAssertEqual(PaywallPurchaseElements.dismissGlyphBackground(" Rounded-Square "), "rounded_square")
     }

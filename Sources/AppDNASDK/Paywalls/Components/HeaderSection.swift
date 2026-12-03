@@ -20,7 +20,7 @@ struct HeaderSection: View {
      caller resolves it with the same arithmetic the control is laid out with.
      */
     var closeInset: CGFloat = 0
-    /// The space above the title: 40 as the first body section, 0 below another (`PaywallHeaderInset.topInset`).
+    /// The space above the title: 40, or the header's `top_inset` (`PaywallHeaderInset.topInset`).
     var topInset: CGFloat = 40
     /**
      The background this header is drawn on, so an unauthored title colour is readable on

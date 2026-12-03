@@ -710,7 +710,7 @@ struct PaywallSectionData: Codable {
     let buttonShadowBlur: Double?
     let buttonShadowX: Double?
     let buttonShadowY: Double?
-    /// a header's space above its title (0-120); unset = 40 first / 0 below (`PaywallHeaderInset.topInset`).
+    /// a header's space above its title (0-120); unset = 40 (`PaywallHeaderInset.topInset`).
     let topInset: CGFloat?
     /// Timeline: `icon_disc` draws each item as an icon in a filled disc joined by a solid (or gradient) connector,
     /// with the title and subtitle beside it. Absent / anything else draws today's small dots.

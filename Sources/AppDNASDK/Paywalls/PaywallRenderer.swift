@@ -1438,7 +1438,7 @@ struct PaywallRenderer: View {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
                                          closeInset: headerCloseInset(for: section),
-                                         topInset: PaywallHeaderInset.topInset(isFirstSection: isFirstBodySection(section), authored: section.data?.topInset))
+                                         topInset: PaywallHeaderInset.topInset(authored: section.data?.topInset))
                 .applyContainerStyle(section.style?.container))
         case "features":
             // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
@@ -3866,13 +3866,13 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
  title reflows the moment the button appears.
  */
 enum PaywallHeaderInset {
-    /// The space above a header's title: 40 as the FIRST body section (it clears the close control and the top of the
-    /// page), 0 below another section, where the section spacing alone separates them. Android / console same.
-    /// a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: a small inset puts a
-    /// nav title on the close control's row.
-    static func topInset(isFirstSection: Bool, authored: CGFloat? = nil) -> CGFloat {
+    /// The space above a header's title: 40 on EVERY header, first or below another section, as published paywalls were
+    /// authored against it (a later header's negative top margin cancels it). Android / console same.
+    /// a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: 0 closes the band under a
+    /// hero, a small inset puts a nav title on the close control's row.
+    static func topInset(authored: CGFloat? = nil) -> CGFloat {
         if let a = authored, a.isFinite { return min(max(a, 0), 120) }
-        return isFirstSection ? 40 : 0
+        return 40
     }
 
     /// Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default.
