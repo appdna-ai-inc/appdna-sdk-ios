@@ -78,7 +78,7 @@ struct BlockSheetView: View {
         case .close: onClose()
         case .openLink(let url):
             // The step's own `link` path: the in-app browser over whatever is on top (here, the sheet).
-            DispatchQueue.main.async { InAppBrowser.present(url: url) }
+            DispatchQueue.main.async { InAppBrowser.present(url: url, source: "onboarding") }
         case .ignored:
             Log.debug("[Onboarding] a sheet button with action \"\(action)\" does nothing inside a sheet — "
                 + "only next / continue (Done), dismiss (Close) and, in an option sheet, link act there")

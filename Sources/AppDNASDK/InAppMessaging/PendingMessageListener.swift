@@ -438,6 +438,12 @@ final class PendingMessageListener {
                         "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",
                         "source": "pending_messages",
                     ])
+                    // #2767 — the host's onMessageAction, as for a message shown by its trigger (`MessageManager`).
+                    let ctaType = config.content?.cta_action?.type?.rawValue ?? "dismiss"
+                    let ctaData: [String: Any]? = config.content?.cta_action?.url.map { ["url": $0] }
+                    DispatchQueue.main.async {
+                        AppDNA.inAppMessages.delegate?.onMessageAction(messageId: messageId, action: ctaType, data: ctaData)
+                    }
                     handleCTAAction(config.content?.cta_action)
                     // A `share` CTA opens the share sheet once the message is gone.
                     let share = MessageCTAShare.payload(config.content?.cta_action)
@@ -462,10 +468,11 @@ final class PendingMessageListener {
 
     private static func handleCTAAction(_ action: CTAAction?) {
         // dismiss / unknown / a link type with no link: nothing extra (the caller dismisses).
-        // Config-driven URL — scheme-checked before it reaches the OS.
-        guard let urlString = action?.linkToOpen, let url = URLSafety.sanitized(urlString) else { return }
+        // SPEC-561: a `deep_link` (or any non-web link) goes to the host's deep-link delegate first, else the OS; a
+        // web page opens with the system as before. Either way, scheme-checked before the OS sees it.
+        guard let urlString = action?.linkToOpen else { return }
         DispatchQueue.main.async {
-            UIApplication.shared.open(url)
+            ConfigLink.open(urlString, source: "in_app_message", forceRouter: action?.type == .deep_link)
         }
     }
 }

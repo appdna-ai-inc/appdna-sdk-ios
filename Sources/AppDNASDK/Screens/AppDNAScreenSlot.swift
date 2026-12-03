@@ -140,7 +140,7 @@ public struct AppDNAScreenSlot: View {
         case .openURL(let url):
             if let url = URLSafety.sanitized(url) { UIApplication.shared.open(url) }
         case .deepLink(let url):
-            if let url = URLSafety.sanitized(url) { UIApplication.shared.open(url) }
+            AppDNA.deepLinks.route(url, source: "screen")
         case .showScreen(let id):
             ScreenManager.shared.showScreen(id)
         case .showPaywall(let id):

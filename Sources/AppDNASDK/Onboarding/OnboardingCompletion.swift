@@ -79,9 +79,7 @@ enum OnboardingCompletion {
         // Through `URLSafety`, like every other config-driven open: the string comes from remote
         // config, and a tested guard nothing calls is not a guard.
         if let route = PendingCompletionRoute.shared.take() {
-            if !URLSafety.open(route) {
-                Log.warning("A CTA's after-onboarding link was refused: '\(route)'")
-            }
+            ConfigLink.open(route, source: "onboarding")
         }
     }
 }

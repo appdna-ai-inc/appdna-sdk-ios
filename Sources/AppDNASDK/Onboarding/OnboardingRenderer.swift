@@ -2056,7 +2056,7 @@ struct OnboardingStepRouter: View {
         // Keyboard dismiss handled by ScrollView .scrollDismissesKeyboard in ThreeZoneStepLayout
         // Intercept links to open in-app instead of Safari
         .environment(\.openURL, OpenURLAction { url in
-            InAppBrowser.present(url: url)
+            InAppBrowser.present(url: url, source: "onboarding")
             return .handled
         })
         // inputValues pre-populated from savedResponses in init()
@@ -2082,7 +2082,7 @@ struct OnboardingStepRouter: View {
                 // The sheet sits outside the step's own `openURL` (this overlay wraps it), so a link in the sheet
                 // opens in-app as one on the step does, not in Safari.
                 .environment(\.openURL, OpenURLAction { url in
-                    InAppBrowser.present(url: url)
+                    InAppBrowser.present(url: url, source: "onboarding")
                     return .handled
                 })
             }
@@ -2566,7 +2566,7 @@ struct OnboardingStepRouter: View {
         case "link":
             if let urlString = actionValue, let url = URL(string: urlString) {
                 DispatchQueue.main.async {
-                    InAppBrowser.present(url: url)
+                    InAppBrowser.present(url: url, source: "onboarding")
                 }
             }
             // Don't advance — user will return from in-app browser
@@ -3326,7 +3326,9 @@ private class OnboardingPaywallBridge: AppDNAPaywallDelegate {
     }
 
     func onPostPurchaseDeepLink(paywallId: String, url: String) {
-        forwardOnMain { $0.onPostPurchaseDeepLink(paywallId: paywallId, url: url) }
+        // SPEC-561: the HOST's paywall delegate decides, not this bridge — with none, the link goes to the router.
+        let deliver = { PostPurchaseLink.deliver(paywallId: paywallId, url: url, to: AppDNA.paywall.delegate) }
+        if Thread.isMainThread { deliver() } else { DispatchQueue.main.async(execute: deliver) }
     }
 
     func onPostPurchaseNextStep(paywallId: String) {

@@ -11,6 +11,7 @@
 import Foundation
 import Network
 import UIKit
+import SwiftUI
 import AppDNASDK
 
 final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPaywallDelegate, AppDNADeepLinkDelegate, AppDNAOnboardingDelegate {
@@ -102,9 +103,21 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
 
     /// A deep link the SDK delivered (`AppDNA.deepLinks.handleURL`), mirrored so a walk can read it.
     func onDeepLinkReceived(url: URL, params: [String: String]) {
-        record("deeplink:" + url.absoluteString)
-        note("deep link received: \(url.absoluteString)")
-        DispatchQueue.main.async { [weak self] in self?.deepLink = WalkDeepLink(url: url) }
+        // SPEC-561: which AppDNA surface routed it (`appdna_source`), or `-` for a link the host passed itself.
+        let source = params["appdna_source"] ?? "-"
+        record("deeplink:" + url.absoluteString + "|source=" + source)
+        note("deep link received: \(url.absoluteString) source=\(source)")
+        DispatchQueue.main.async { [weak self] in
+            self?.deepLink = WalkDeepLink(url: url, via: "delegate", source: source)
+            if !WalkMenu.isActive { HostLinkScreen.show(url: url, via: "delegate", source: source) }
+        }
+    }
+
+    /// SPEC-561: a link the OS gave the host (`onOpenURL`) — the router's fallback when no delegate is set.
+    func onOpenURLFromSystem(_ url: URL) {
+        record("openurl:" + url.absoluteString)
+        note("opened by the system: \(url.absoluteString)")
+        DispatchQueue.main.async { if !WalkMenu.isActive { HostLinkScreen.show(url: url, via: "system", source: "-") } }
     }
 
     /*
@@ -193,6 +206,26 @@ extension TrackedEventLog {
 struct WalkDeepLink: Identifiable {
     let id = UUID()
     let url: URL
+    var via: String = "delegate"
+    var source: String = "-"
+}
+
+/// SPEC-561 walks: the host app "navigating" to the linked screen — a full-screen page over whatever is on top
+/// (an onboarding flow, a message), naming the link, how it arrived (`delegate` or `system`) and its `appdna_source`.
+enum HostLinkScreen {
+    static func show(url: URL, via: String, source: String) {
+        let root = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        var top = root
+        while let next = top?.presentedViewController { top = next }
+        let page = UIHostingController(rootView: VStack(spacing: 16) {
+            Text("Host screen").font(.largeTitle.bold()).accessibilityIdentifier("host.linkScreen")
+            Text("\(url.host ?? "")\(url.path)").font(.title2.monospaced())
+            Text(url.absoluteString).font(.footnote.monospaced()).foregroundColor(.secondary)
+            Text("via=\(via) source=\(source)").font(.body.monospaced()).accessibilityIdentifier("host.linkScreen.via")
+        }.padding())
+        page.modalPresentationStyle = .fullScreen
+        top?.present(page, animated: false)
+    }
 }
 
 /// An onboarding delegate WITHOUT `onValidateInput`: a host that has not shipped the hook (walk menu `validator` off).

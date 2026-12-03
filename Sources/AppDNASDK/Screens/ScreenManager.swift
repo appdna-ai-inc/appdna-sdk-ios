@@ -485,11 +485,8 @@ internal class ScreenManager {
             }
 
         case .deepLink(let url):
-            // Same scheme-check as .openURL / the slot path / Android — a raw opener here was an
-            // allowlist bypass for full-screen SDUI deep-link CTAs.
-            if let url = URLSafety.sanitized(url) {
-                DispatchQueue.main.async { [urlOpener = self.urlOpener] in urlOpener(url) }
-            }
+            // SPEC-561: the host's deep-link delegate first, else the OS (scheme-checked there, as .openURL is).
+            DispatchQueue.main.async { AppDNA.deepLinks.route(url, source: "screen") }
 
         case .showPaywall(let id):
             if let paywallId = id {

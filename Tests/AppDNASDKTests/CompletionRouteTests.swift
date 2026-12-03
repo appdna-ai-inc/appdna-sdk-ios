@@ -31,6 +31,10 @@ final class CompletionRouteTests: XCTestCase {
         // The store is a shared single-shot; a route left by another test would make these pass for
         // the wrong reason.
         PendingCompletionRoute.shared.clear()
+        // SPEC-561: a host-scheme route goes through the deep-link router; with no delegate and outside the
+        // cold-start window, that is the system opener spied above.
+        AppDNA.deepLinks.setDelegate(nil)
+        AppDNA.deepLinks.configuredAt = nil
     }
 
     override func tearDown() {
