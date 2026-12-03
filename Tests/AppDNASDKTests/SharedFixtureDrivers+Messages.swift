@@ -80,6 +80,8 @@ extension SharedFixtureTests {
         case "resolve_text_input_border": runTextInputBorder(f, h)
         // A block's size, a bare number included (SharedFixtureDrivers+ElementSize.swift).
         case "resolve_element_size": runElementSize(f, h)
+        // A row's percentage children (SharedFixtureDrivers+RowPercent.swift).
+        case "resolve_row_percent_widths": runRowPercentWidths(f, h)
         // Keys whose type depends on the element they sit on (SharedFixtureDrivers+SharedTypeKeys.swift).
         case "decode_shared_type_keys": runSharedTypeKeys(f, h)
         // Live validation through the host (SharedFixtureDrivers+RemoteValidation.swift).

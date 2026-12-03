@@ -1160,6 +1160,20 @@ func relativeWidth(_ fraction: CGFloat, container: CGFloat) -> CGFloat {
     return (screen - (max(24, screen * 0.08) * 2)) * fraction
 }
 
+/// The width a ROW's percentage children are a fraction of. A percentage child of a row is a
+/// fraction of the ROW's inner width (as the console preview's flexbox draws it), not of the step column;
+/// and when the percentages plus the row's fixed children and gaps would not fit (`36%` + `52%` + a 32pt
+/// icon + gaps in a padded card), every percentage shrinks by the same factor, as CSS `flex-shrink` does,
+/// so the row never pushes the step wider than the phone. Returns `inner × scale` (a child of fraction `f`
+/// is `f ×` this), or 0 when the row is not measured yet (the caller falls back as before).
+/// Shared with Android `rowPercentContainer` and the `resolve_row_percent_widths` fixture.
+func rowPercentContainer(inner: CGFloat, reserved: CGFloat, fractionSum: CGFloat) -> CGFloat {
+    guard inner.isFinite, inner > 0 else { return 0 }
+    guard fractionSum > 0 else { return inner }
+    let scale = min(1, max(0, inner - reserved) / (fractionSum * inner))
+    return inner * scale
+}
+
 /// Does this block need an outer full-width box to align inside?
 ///
 /// Mirrors Android `needsOuterAlignmentBox`, and iOS needed it for the same reason Android did:

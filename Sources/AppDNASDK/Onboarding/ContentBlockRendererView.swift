@@ -166,6 +166,33 @@ private struct MultiButtonsWidthKey: PreferenceKey {
 }
 
 /// Carries the measured container width up from the renderer's own layout.
+/// A row's own inner width (its percentage children are fractions of it). A key of its own, so a
+/// row never feeds the step column's `ContainerWidthPrefKey` (that one keeps the widest value it sees).
+private struct RowInnerWidthPrefKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Publishes the width a row's percentage children resolve against (`rowPercentContainer`): the row
+/// takes the width it is offered, measures it, and hands its children that width, shrunk so the
+/// percentages, the fixed children and the gaps fit. Used only for a horizontal row holding a percentage.
+struct RowPercentScope: ViewModifier {
+    let budget: (reserved: CGFloat, fractionSum: CGFloat)?
+    let alignment: Alignment
+    @State private var inner: CGFloat = 0
+    @ViewBuilder func body(content: Content) -> some View {
+        if let budget {
+            content
+                .environment(\.appdnaContainerWidth, rowPercentContainer(inner: inner, reserved: budget.reserved, fractionSum: budget.fractionSum))
+                .frame(maxWidth: .infinity, alignment: alignment)
+                .background(GeometryReader { geo in Color.clear.preference(key: RowInnerWidthPrefKey.self, value: geo.size.width) })
+                .onPreferenceChange(RowInnerWidthPrefKey.self) { inner = $0 }
+        } else {
+            content
+        }
+    }
+}
+
 private struct ContainerWidthPrefKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
@@ -505,6 +532,22 @@ struct ContentBlockRendererView: View {
         )
         .onPreferenceChange(ContainerWidthPrefKey.self) { measuredContainerWidth = $0 }
         .environment(\.appdnaContainerWidth, measuredContainerWidth)
+    }
+
+    /// What a horizontal row holding a percentage child reserves for everything else (its fixed-width
+    /// children, its leading icon, its gaps) and the sum of its fractions; nil when no child is a percentage.
+    static func rowPercentBudget(_ children: [ContentBlock], gap: CGFloat, leadingIcon: CGFloat?) -> (reserved: CGFloat, fractionSum: CGFloat)? {
+        var fractions: CGFloat = 0, fixed: CGFloat = 0
+        for c in children {
+            switch SizeValue.parse(c.element_width) {
+            case .percent(let f)? where f < 1: fractions += f
+            case .px(let v)?: fixed += v
+            default: break
+            }
+        }
+        guard fractions > 0 else { return nil }
+        let items = children.count + (leadingIcon == nil ? 0 : 1)
+        return (fixed + (leadingIcon ?? 0) + gap * CGFloat(max(0, items - 1)), fractions)
     }
 
     /// Whether any of these blocks is a fraction of its container (`element_width` under 100%).
@@ -3544,6 +3587,11 @@ struct ContentBlockRendererView: View {
                 .if(applyDistribution) { view in
                     view.frame(maxWidth: .infinity, alignment: distAlignment)
                 }
+                // A percentage child is a fraction of THIS row (shrunk to fit), not of the step column:
+                // a result row of a 32pt icon + 36% + 52% in a padded card pushed the whole step off-screen.
+                .modifier(RowPercentScope(budget: Self.rowPercentBudget(childBlocks, gap: useSpacers ? 0 : rowGap,
+                                                                        leadingIcon: leadingIcon == nil ? nil : leadingIconBgSize),
+                                          alignment: applyDistribution ? distAlignment : .leading))
             }
         }
         // Row container styling: bg, border, blur, opacity
