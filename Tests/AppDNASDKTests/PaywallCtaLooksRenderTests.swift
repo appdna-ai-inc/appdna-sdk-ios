@@ -336,8 +336,8 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
 }
 
 
-private extension PaywallSectionData {
-    /// A section config decoded the way the paywall decode does.
+extension PaywallSectionData {
+    /// A section config decoded the way the paywall decode does (shared by the paywall render tests in this target).
     static func decodeForTest(_ json: String) -> PaywallSectionData? {
         try? JSONDecoder().decode(PaywallSectionData.self, from: Data(json.utf8))
     }
