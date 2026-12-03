@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2780 — `field_config.button_underline` underlines a button's label, through the REAL `ContentBlockRendererView`: an
+ `field_config.button_underline` underlines a button's label, through the REAL `ContentBlockRendererView`: an
  underline is one long horizontal run of the label's colour, as wide as the label. THE CONTROL, in the same test: the
  same button unset has no such run (a label of round glyphs has no long horizontal stroke), so a harness that cannot
  see an underline fails rather than passes. Mirrors Android `ButtonUnderlineRenderTest`. Synthetic data only.

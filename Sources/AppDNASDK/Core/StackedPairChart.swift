@@ -178,7 +178,7 @@ public struct StackedPairModel: Equatable {
         (raw as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "dotted" ? "dotted" : "dashed"
     }
 
-    /// The average line's stroke: a 1.5 dash 4 on 3, or round 1.5 dots 4 apart (a zero-length dash, round cap).
+    /// The average line's stroke: a 1.5 dash 4 on 3, or circular 1.5 dots 4 apart (a zero-length dash, round cap).
     static func averageStroke(_ style: String) -> StrokeStyle {
         style == "dotted"
             ? StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [0, 4])

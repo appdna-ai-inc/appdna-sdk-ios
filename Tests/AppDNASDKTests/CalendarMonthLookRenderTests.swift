@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import AppDNASDK
 
-/// #2788 — a month calendar's type through the REAL `ContentBlockRendererView`: the authored weekday labels and the ›
+/// a month calendar's type through the REAL `ContentBlockRendererView`: the authored weekday labels and the ›
 /// after the month heading are drawn, and the day numerals are larger. THE CONTROL, in the same test: the same calendar
 /// unset draws S M T, no › and 15pt numerals (all the old renderer could draw). Mirrors Android
 /// `CalendarMonthLookRenderTest`. Synthetic data only.

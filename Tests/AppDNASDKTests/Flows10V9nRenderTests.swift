@@ -162,7 +162,7 @@ final class Flows10V9nRenderTests: XCTestCase {
         XCTAssertLessThan(all.minY, control.minY - 10, "…above the orbit")
     }
 
-    // MARK: #2830 orbiting_icons — the line-to-orbit gap (progress_line_gap)
+    // MARK: orbiting_icons — the line-to-orbit gap (progress_line_gap)
 
     /// The hub's centre (blue) minus the line's top (magenta), in points, for a loader with a 2pt magenta line, an
     /// invisible ring (ring_opacity 0) and a yellow icon.

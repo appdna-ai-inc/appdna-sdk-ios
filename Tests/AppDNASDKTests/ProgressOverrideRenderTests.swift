@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2781 — a step's own `progress_override` (root → layout → config) is the fill of the continuous bar on that step.
+ a step's own `progress_override` (root → layout → config) is the fill of the continuous bar on that step.
  Pinned here: the REAL decoder reads it on every rung, the SDK's config cache keeps it across a cold start, and the
  bar the host draws (`ContinuousProgressBar`, fed `NavChrome.progressFraction` by `OnboardingRenderer.progress`) is
  drawn that full, read back as pixels. THE CONTROL, in the same test: the step without the key resolves no override

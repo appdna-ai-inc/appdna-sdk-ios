@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2796 — a step's `content_on_nav_row` starts its content at the top of the chrome rows, RENDERED through the real
+ a step's `content_on_nav_row` starts its content at the top of the chrome rows, RENDERED through the real
  `OnboardingFlowHost` and read back as pixels: the step's heading is pure blue, and its first blue row is found with and
  without the key. RED before: the host stacked the chrome above the content whatever was authored, so both renders put
  the heading at the same height. THE CONTROL (same test): unset, the heading starts below the nav row, so the two layouts

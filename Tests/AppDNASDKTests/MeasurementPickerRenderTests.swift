@@ -125,7 +125,7 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertGreaterThan(sides.left, sides.right / 3, "ticks on the left of the needle too")
     }
 
-    // MARK: #2829 — ruler_fill_color
+    // MARK: ruler_fill_color
 
     private func ruler(_ extra: String) -> String {
         ##"{"measurement_type":"weight","measurement_style":"ruler","measurement_default":77,"unit_default":"kg","ruler_labels":false,"units":\##(units)\##(extra)}"##
@@ -143,7 +143,7 @@ final class MeasurementPickerRenderTests: XCTestCase {
         return (l, r)
     }
 
-    /// The shade reaches the pixels on the LEADING half only (red before #2829: no key drew it). Control: unset = none.
+    /// The shade reaches the pixels on the LEADING half only (red before the fix: no key drew it). Control: unset = none.
     func testRulerFillColorShadesTheLeadingHalfOfTheTape() throws {
         let shaded = greenSides(try frame(ruler(##","ruler_fill_color":"#00FF00""##)))
         let plain = greenSides(try frame(ruler("")))
@@ -157,8 +157,8 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertEqual(blank.left + blank.right, 0)
     }
 
-    /// #2853 — authored tick geometry reaches the pixels: longer, wider ticks in a pure-red `tick_color` paint well over
-    /// twice the red of the default 2 x 18 / 32 ticks (red before #2853: the sizes were fixed). Control: the same colour
+    /// authored tick geometry reaches the pixels: longer, wider ticks in a pure-red `tick_color` paint well over
+    /// twice the red of the default 2 x 18 / 32 ticks (red before the fix: the sizes were fixed). Control: the same colour
     /// with no geometry keys draws the default amount, and `tick_width` alone widens it.
     func testRulerTickGeometryReachesThePixels() throws {
         let plain = count(try frame(ruler(##","tick_color":"#FF0000""##)), 255, 0, 0)
@@ -167,7 +167,7 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertGreaterThan(tall, plain * 3, "4 x 40 / 60 ticks paint far more red than 2 x 18 / 32")
     }
 
-    /// #2853 — `unit_font_weight` reaches the unit label: a bold unit in pure blue paints more blue than the default medium.
+    /// `unit_font_weight` reaches the unit label: a bold unit in pure blue paints more blue than the default medium.
     func testUnitFontWeightThickensTheUnitLabel() throws {
         let medium = count(try frame(ruler(##","unit_color":"#0000FF","unit_font_size":40""##)), 0, 0, 255)
         let heavy = count(try frame(ruler(##","unit_color":"#0000FF","unit_font_size":40,"unit_font_weight":900""##)), 0, 0, 255)
@@ -175,8 +175,8 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertGreaterThan(heavy, medium + medium / 5, "a black-weight unit paints over 20% more ink than medium")
     }
 
-    /// #2867 — `needle_width` / `needle_height` reach the pixels: a 6 x 80 magenta needle paints over three times the
-    /// magenta of today's 2 x 46 (red before #2867: the caret was fixed). Control: the default needle is visible.
+    /// `needle_width` / `needle_height` reach the pixels: a 6 x 80 magenta needle paints over three times the
+    /// magenta of today's 2 x 46 (red before the fix: the caret was fixed). Control: the default needle is visible.
     func testRulerNeedleGeometryReachesThePixels() throws {
         let plain = count(try frame(ruler(##","needle_color":"#FF00FF""##)), 255, 0, 255)
         let long = count(try frame(ruler(##","needle_color":"#FF00FF","needle_width":6,"needle_height":80""##)), 255, 0, 255)

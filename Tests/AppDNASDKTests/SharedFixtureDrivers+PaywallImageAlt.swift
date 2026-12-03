@@ -1,6 +1,6 @@
 // SharedFixtureDrivers+PaywallImageAlt.swift
 //
-//   resolve_paywall_image_alt  REAL: `PaywallConfig` decoding of a paywall with one image section (or, #2814, one
+//   resolve_paywall_image_alt  REAL: `PaywallConfig` decoding of a paywall with one image section (or one
 //                              header section, `section_type: "header"`, whose image is the header image) →
 //                              `PaywallImageAccessibility.label(_:)`, the value `imageSectionView` hands
 //                              VoiceOver as the image's `.accessibilityLabel`.
@@ -29,7 +29,7 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] case \(name): needs config")
                 return NSNull()
             }
-            // #2814 — `section_type: "header"` puts the config on a HEADER section (its image_url is the header image).
+            // `section_type: "header"` puts the config on a HEADER section (its image_url is the header image).
             let type = obj["section_type"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? "image"
             let paywall: [String: Any] = [
                 "id": "pw_alt_\(name)",

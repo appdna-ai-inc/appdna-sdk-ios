@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2738 — `field_config.radio_size` / `radio_stroke_width` draw a select option's round radio as an authored ring in
+ `field_config.radio_size` / `radio_stroke_width` draw a select option's round radio as an authored ring in
  `radio_border_color`, RENDERED through the real `ContentBlockRendererView` and read back as pixels. RED before: the
  radio was the SF Symbol circle in grey whatever was authored, so no magenta ring was drawn. THE CONTROL (same test
  file): `radio_border_color` alone still draws no magenta, so the harness can tell the two apart. Mirrors Android

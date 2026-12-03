@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2798 — a date wheel's `wheel_row_height` and `wheel_row_angle`, RENDERED through the real `ContentBlockRendererView`
+ a date wheel's `wheel_row_height` and `wheel_row_angle`, RENDERED through the real `ContentBlockRendererView`
  (`ThemedDateWheel`) and read back as pixels. Below the band the rows are blue; each row's digits form one band of ink,
  whose height is the row's scale. RED before: the rows were a flat 38pt whatever was authored, so the second row below the
  band was as tall as the first. THE CONTROL (same file): unset, the two rows are the same height. Mirrors Android

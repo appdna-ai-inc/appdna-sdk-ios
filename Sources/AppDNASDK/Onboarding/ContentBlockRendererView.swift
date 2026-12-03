@@ -530,7 +530,7 @@ struct ContentBlockRendererView: View {
             // Measured on the SLOT — after the negative padding has given the box its laid-out
             // size back — so the measurement cannot feed on its own result.
             .background(bleedEdgeReader(block))
-            // #2742 — `field_config.rotation` turns the block about its centre; its layout space does not change.
+            // `field_config.rotation` turns the block about its centre; its layout space does not change.
             .rotationEffect(.degrees(BlockTransform.resolve(block.field_config?.mapValues { $0.value }).rotation))
             .applyBlockPosition(
                 verticalAlign: block.vertical_align,
@@ -1437,7 +1437,7 @@ struct ContentBlockRendererView: View {
                 // 400 drew as the default semibold body. Same resolution as Android: the button's own `font_size`, else
                 // the style's, else 17; the style's weight, else semibold; the style's family. Nothing authored: the
                 // same `.body` semibold as always.
-                // #2780 — `button_underline` underlines the LABEL (never the icon), on every variant (`ButtonUnderline`).
+                // `button_underline` underlines the LABEL (never the icon), on every variant (`ButtonUnderline`).
                 Text(labelText)
                     .font(ButtonLabelFont.font(style: block.style, fontSize: block.font_size))
                     .underline(ButtonUnderline.resolve(block.field_config?.mapValues { $0.value }))
@@ -1485,7 +1485,7 @@ struct ContentBlockRendererView: View {
             )
             // A chunky "3D" bottom edge (`border_bottom_width` / `border_bottom_color`). Absent: untouched.
             .chunkyBottomEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? fillHex), cornerRadius: radius)
-            // #2808 — a soft drop shadow on the button's own shape (`button_shadow_*`); never on a `text` button.
+            // a soft drop shadow on the button's own shape (`button_shadow_*`); never on a `text` button.
             .buttonDropShadow(btnVariant == "text" ? nil : ButtonShadowLook.resolve(block.field_config?.mapValues { $0.value }))
         }
         .applyPressedStyle(block.pressed_style)
@@ -2547,7 +2547,7 @@ struct ContentBlockRendererView: View {
             HStack(spacing: 10) {
                 // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
                 let glyph = SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon)
-                // #2870 — the provider's own glyph size; nil keeps each glyph's size.
+                // the provider's own glyph size; nil keeps each glyph's size.
                 let glyphSize = SocialIconSizeLook.resolve(provider.icon_size?.value).map { CGFloat($0) }
                 // Social-Login styling v2 — a custom icon_url overrides the built-in
                 // provider glyph (email still suppresses its glyph unless a URL is set).
@@ -2575,7 +2575,7 @@ struct ContentBlockRendererView: View {
                         // Per-provider label size. `.body` is ~17pt, which is the size this
                         // rendered at before the field existed, so an unset value is byte-identical to
                         // the previous behaviour rather than a silent restyle of every existing flow.
-                        // #2825 — the provider's own `font_weight`, else the semibold it always was.
+                        // the provider's own `font_weight`, else the semibold it always was.
                         .font(.system(size: provider.font_size.map { CGFloat($0) } ?? 17,
                                       weight: SocialLabelWeightLook.fontWeight(SocialLabelWeightLook.resolve(provider.font_weight?.value))))
                 }
@@ -2601,7 +2601,7 @@ struct ContentBlockRendererView: View {
     /// Social login icon with configurable style.
     /// icon_style: "default", "monochrome_light" (white icons), "monochrome_dark" (black icons),
     ///             "filled" (colored bg), "outline" (border only).
-    /// #2870 — `size`: the provider's `icon_size` (points); nil keeps each glyph's own size.
+    /// `size`: the provider's `icon_size` (points); nil keeps each glyph's own size.
     private func socialLoginIcon(_ type: String, iconStyle: String? = nil, buttonTextColor: Color = .primary, btnStyle: String = "filled", backgroundHex: String? = nil, size: CGFloat? = nil) -> AnyView {
         let style = iconStyle ?? "default"
         // Monochrome styles force icon color; default uses provider-native colors
@@ -2774,7 +2774,7 @@ struct ContentBlockRendererView: View {
         }
     }
 
-    /// #2740 — every item on its own card (`TimelineLook`); the connector runs between the cards under the discs, in
+    /// every item on its own card (`TimelineLook`); the connector runs between the cards under the discs, in
     /// the completed colour below a completed item; a not-completed item's `icon` sits in its disc.
     private func timelineCardsBlock(_ block: ContentBlock, look: TimelineLook.Resolved) -> some View {
         let itemList = block.timeline_items ?? []
@@ -3023,7 +3023,7 @@ struct ContentBlockRendererView: View {
             )
             if #available(iOS 15.0, *) {
                 let textCol: Color? = rtStyle?.color.map { Color(hex: $0) }
-                // #2720 — field_config.link_underline: false draws the links with no underline.
+                // field_config.link_underline: false draws the links with no underline.
                 let attributed = MarkdownText.attributed(content, linkColor: linkCol, textColor: textCol, underlineMarkers: true,
                                                          linkUnderline: LinkUnderline.resolve(block: block))
                 // Unstyled runs take their ink from what is behind the block (light on a dark step or
@@ -3113,7 +3113,7 @@ struct ContentBlockRendererView: View {
             : AnyShapeStyle(fillColor)
         let trackCol = Color(hex: block.track_color ?? "#E5E7EB")
         let gap = CGFloat(block.segment_gap ?? 4)
-        // #2828 — the segmented variant's fill and track (`field_config.segment_fill` / `segment_track_shape`).
+        // the segmented variant's fill and track (`field_config.segment_fill` / `segment_track_shape`).
         let segLook = SegmentedBarLook.resolve(block.field_config?.mapValues { $0.value }, progressValue: block.progress_value,
                                                filled: filledSegs, total: totalSegs)
         // Explicit continuous fill from `progress_value`
@@ -3165,7 +3165,7 @@ struct ContentBlockRendererView: View {
         let barView = AnyView(
             Group {
                 if variant == "segmented" && (segLook.proportional || segLook.capsule) {
-                    // #2828 — a proportional fill (a segment can be part-filled) and/or a capsule track (only the
+                    // a proportional fill (a segment can be part-filled) and/or a capsule track (only the
                     // two outer ends rounded; inner segment ends square). `SegmentedBarLook`.
                     HStack(spacing: gap) {
                         ForEach(0..<totalSegs, id: \.self) { index in
@@ -3267,11 +3267,11 @@ struct ContentBlockRendererView: View {
                 let place = StackPlace.resolve(child.field_config?.mapValues { $0.value })
                 renderBlock(child).applyBlockContainerStyle(child)
                     .if(sizesChildren && child.element_width != nil) { $0.applyRelativeSizing(width: child.element_width, height: nil) }
-                    // #2741 — a child's own `stack_align` wins over the stack's alignment for that child (`StackPlace`).
+                    // a child's own `stack_align` wins over the stack's alignment for that child (`StackPlace`).
                     .if(place != nil) {
                         $0.frame(maxWidth: .infinity, maxHeight: hasHeight ? .infinity : nil, alignment: StackPlace.alignment(place ?? "center"))
                     }
-                    // #2742 — a nudge from that place (`stack_offset_x` / `_y`), past the stack's edge if need be.
+                    // a nudge from that place (`stack_offset_x` / `_y`), past the stack's edge if need be.
                     .offset(x: CGFloat(BlockTransform.resolve(child.field_config?.mapValues { $0.value }).offsetX),
                             y: CGFloat(BlockTransform.resolve(child.field_config?.mapValues { $0.value }).offsetY))
             }
@@ -3375,7 +3375,7 @@ struct ContentBlockRendererView: View {
                 standardRowBlock(block)
             }
         }
-        // #2744 — `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children.
+        // `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children.
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
             view.modifier(RowContainerChrome(
                 inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
@@ -3391,7 +3391,7 @@ struct ContentBlockRendererView: View {
         // imported key. Read spacing first so authored row gap isn't lost on-device.
         let rowGap = CGFloat(block.spacing ?? block.gap ?? 8)
         let direction = block.row_direction ?? "horizontal"
-        // #2703 — unset, an icon / small mark + text row is content-sized (`RowChildFill`).
+        // unset, an icon / small mark + text row is content-sized (`RowChildFill`).
         let childFill = RowChildFill.resolve(block)
 
         // Column ratios: "1:2", "1:1:2", "2:3" — proportional widths for horizontal layout.
@@ -3527,7 +3527,7 @@ struct ContentBlockRendererView: View {
                             // full-width frame (for `icon_alignment`), which made it as flexible as the fill column
                             // and split the row in half; fixing it to its ideal width hugs the glyph. Text keeps
                             // wrapping, so text-like children are left to the HStack.
-                            // A small mark (icon / small image) in a content-sized row (#2703's default) hugs its glyph
+                            // A small mark (icon / small image) in a content-sized row (the default) hugs its glyph
                             // too: unfixed, its full-width icon frame split the row in half and pushed the label right.
                             .fixedSize(horizontal: (sizing == "hug" && !RowChildSizing.yieldsWidth(child.type.rawValue, mode: sizing))
                                        || (sizing == "content" && RowChildFill.isSmallMark(child)), vertical: false)
@@ -3547,7 +3547,7 @@ struct ContentBlockRendererView: View {
             }
         }
         // Row container styling: bg, border, blur, opacity
-        // #2744 — `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children.
+        // `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children.
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
             view.modifier(RowContainerChrome(
                 inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,

@@ -45,7 +45,7 @@ struct GroupedPlanListView: View {
         let sel = cardStyle.radioColor.map { Color(hex: $0) } ?? accent
         let unsel = cardStyle.radioUnselectedColor.map { Color(hex: $0) } ?? ink.opacity(0.25)
         if let look = cardStyle.indicator {
-            // #2728 — the drawn indicator, its check inked readable on the selected colour (Android / console same).
+            // the drawn indicator, its check inked readable on the selected colour (Android / console same).
             let selHex = cardStyle.radioColor ?? Self.checkHex(border: cardStyle.selectedBorderColor, selectedText: cardStyle.selectedTextColor,
                                                                fillHex: fillHex, inkHex: PaywallTextDefaults.readableHex(on: fillHex),
                                                                accentHex: AppDNA.brandAccentHex ?? "#6366F1")

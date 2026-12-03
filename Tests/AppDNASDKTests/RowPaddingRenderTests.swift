@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2744 — `field_config.row_padding` sets a styled row's inner inset and clips its children to the row's corners,
+ `field_config.row_padding` sets a styled row's inner inset and clips its children to the row's corners,
  RENDERED through the real `ContentBlockRendererView` and read back as pixels: a magenta header band (its own
  `block_style.background_color`) inside a bordered card. RED before: a bordered row always inset its children 12pt, so
  the band was 24pt narrower than the card's inside either way. THE CONTROL (same test): the unset card, measured too.

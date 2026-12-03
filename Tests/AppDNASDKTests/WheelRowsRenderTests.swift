@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2826 — a date wheel's `wheel_selected_font_size` and `wheel_row_scale`, RENDERED through the real `ContentBlockRendererView`
+ a date wheel's `wheel_selected_font_size` and `wheel_row_scale`, RENDERED through the real `ContentBlockRendererView`
  (`ThemedDateWheel`, a one-column year wheel) and read back as pixels. The band row is green and the other rows blue, so
  the band row's ink height is its size, and a blue row's ink width is its horizontal scale. RED before: the band row was
  drawn at `font_size` whatever was authored, and a curved row shrank on both axes, so the row two below the band was

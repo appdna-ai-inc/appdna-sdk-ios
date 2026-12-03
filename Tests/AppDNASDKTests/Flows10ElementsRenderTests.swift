@@ -55,7 +55,7 @@ final class Flows10ElementsRenderTests: XCTestCase {
         XCTAssertEqual(SliderHeadline.stopIcons(["stop_icons": ["🐢", ["library": "lucide", "name": "rabbit"], 5]]).count, 2)
     }
 
-    // #2835 — an image stop decodes as library `image` (a blank URL is dropped), and the inactive opacity is authorable.
+    // an image stop decodes as library `image` (a blank URL is dropped), and the inactive opacity is authorable.
     func testImageStopsAndInactiveOpacity() throws {
         let stops = SliderHeadline.stopIcons(["stop_icons": [["image_url": " https://cdn.example.com/slow.png "], ["image_url": " "], "🐇"]])
         XCTAssertEqual(stops.map { $0.library ?? "" }, ["image", "emoji"])

@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2848 — RENDERED through the real `PaywallRenderer` in a key window and read back as pixels: an icon-disc timeline's
+ RENDERED through the real `PaywallRenderer` in a key window and read back as pixels: an icon-disc timeline's
  `icon_style: outline` draws each glyph as its outline symbol (`lock.open`, `bell`, `hand.thumbsup`), which lays down
  less ink than the filled symbols drawn when the key is unset (the CONTROL, in the same test). The titles and bodies are
  drawn light so only the glyphs are counted. Android `TimelineIconStyleRenderTest` is the same; the rule is pinned by the

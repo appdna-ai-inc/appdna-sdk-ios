@@ -105,7 +105,7 @@ final class StackedPairRenderTests: XCTestCase {
 
     private func isYellow(_ c: (Int, Int, Int)) -> Bool { c.0 > 200 && c.1 > 200 && c.2 < 80 }
 
-    /// #2793 — `panels_joined`: one card across the gap between the panels, and a divider down its middle (x 100).
+    /// `panels_joined`: one card across the gap between the panels, and a divider down its middle (x 100).
     func testJoinedPanelsDrawOneCardAcrossTheGapAndADivider() throws {
         var fc = pair
         fc["panel_color"] = "#FFFF00"
@@ -136,7 +136,7 @@ final class StackedPairRenderTests: XCTestCase {
         XCTAssertEqual(StackedPairModel.from(pair)?.titleWeights, [500, 500], "control: unset is medium on both lines")
     }
 
-    /// #2865 — panel 1's average at 8 of 10 sits at y 26; the longest dark run along it, x 110…196 in 0.5pt steps
+    /// panel 1's average at 8 of 10 sits at y 26; the longest dark run along it, x 110…196 in 0.5pt steps
     /// (in points), and how many points are inked.
     private func averageRun(_ f: Frame) -> (longest: Double, inked: Double) {
         let xs = stride(from: CGFloat(110), through: 196, by: 0.5)
@@ -169,7 +169,7 @@ final class StackedPairRenderTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(r.inked, 20, "control: the harness sees the line")
     }
 
-    /// #2865 — `value_font_weight`: a heavier figure lays down more ink than a light one, same text and colour.
+    /// `value_font_weight`: a heavier figure lays down more ink than a light one, same text and colour.
     func testValueWeightThickensTheFigure() throws {
         func ink(_ weight: Int) throws -> Int {
             var fc = pair

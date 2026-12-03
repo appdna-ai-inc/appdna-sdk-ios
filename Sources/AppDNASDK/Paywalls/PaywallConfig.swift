@@ -386,13 +386,13 @@ struct PaywallSectionData: Codable {
     let bleed: Bool?
     /// with `bleed`, the photo fades into the page at its foot so a following header can overlap it.
     let fadeBottom: Bool?
-    /// #2735 — as the first body section, the image runs up under the status bar (`PaywallImageTopBleed`).
+    /// as the first body section, the image runs up under the status bar (`PaywallImageTopBleed`).
     var bleedTop: Bool? = nil
-    /// #2731 — `image_frame: "phone"`: the image as a phone's screen in a device frame (`PaywallPhoneFrame`).
+    /// `image_frame: "phone"`: the image as a phone's screen in a device frame (`PaywallPhoneFrame`).
     var imageFrame: String? = nil
-    /// #2731 — the framed device's width, % of the column (40–100, default 80).
+    /// the framed device's width, % of the column (40–100, default 80).
     var imageFrameWidth: Double? = nil
-    /// #2731 — the bezel's colour (default #111111).
+    /// the bezel's colour (default #111111).
     var imageFrameColor: String? = nil
 
     // Spacer section
@@ -446,7 +446,7 @@ struct PaywallSectionData: Codable {
     // Legal section
     let color: String?
     let links: [PaywallLink]?
-    /// #2720 — `false` (or "false") draws the legal text's links with no underline; unset keeps them underlined.
+    /// `false` (or "false") draws the legal text's links with no underline; unset keeps them underlined.
     var linkUnderline: AnyCodable? = nil
 
     // Divider section
@@ -635,14 +635,14 @@ struct PaywallSectionData: Codable {
     let consentTextColor: String?
     let consentLinkColor: String?
     let consentFontSize: CGFloat?
-    /// #2775 — the consent box's shape (`square` / `circle`), size (16-40) and whether the gated CTA is faded.
+    /// the consent box's shape (`square` / `circle`), size (16-40) and whether the gated CTA is faded.
     let consentCheckboxShape: String?
     let consentCheckboxSize: CGFloat?
     let consentDimsCta: Bool?
-    /// #2854 — the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5).
+    /// the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5).
     let consentCheckboxBorderColor: String?
     let consentCheckboxBorderWidth: CGFloat?
-    /// #2810 — the gated CTA's face and label colours while the unticked consent gates it (either alone).
+    /// the gated CTA's face and label colours while the unticked consent gates it (either alone).
     let ctaDisabledBgColor: String?
     let ctaDisabledTextColor: String?
     /// The row under the CTA: a note chip on the left ("Pay with qualifying FSA/HSA"), Restore on the right with
@@ -656,12 +656,12 @@ struct PaywallSectionData: Codable {
     let showSelectedPrice: Bool?
     /// `segmented_toggle`: `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row.
     let segmentedWidth: String?
-    /// #2736 — the segmented capsule control's height (24-64) and plan-name size (10-24); unset = today's size.
+    /// the segmented capsule control's height (24-64) and plan-name size (10-24); unset = today's size.
     let segmentedHeight: CGFloat?
     let segmentedFontSize: CGFloat?
-    /// #2791 — the space on each side of a plan name in a `hug` capsule control (4-32); unset = 18.
+    /// the space on each side of a plan name in a `hug` capsule control (4-32); unset = 18.
     let segmentedPadding: CGFloat?
-    /// #2834 — one weight for every plan name on the capsule control (regular / medium / semibold / bold); nil = today's.
+    /// one weight for every plan name on the capsule control (regular / medium / semibold / bold); nil = today's.
     let segmentedFontWeight: String?
     /// `guarantee_layout` on a guarantee section: `stacked` (unset) or `inline` (`PaywallPurchaseElements.guaranteeLook`).
     let guaranteeLayout: String?
@@ -673,35 +673,35 @@ struct PaywallSectionData: Codable {
     let itemFontSize: CGFloat?
     let footerNoteText: String?
     let footerNoteIcon: String?
-    /// #2848 — `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
+    /// `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
     let footerNoteIconStyle: String?
     let footerNoteBgColor: String?
     let footerNoteTextColor: String?
     /// An opaque panel behind the whole pinned group (`cta` section), with rounded top corners.
     let pinnedPanelColor: String?
     let pinnedPanelRadius: CGFloat?
-    /// #2866 — the space between the panel's top edge and the first pinned row (0-40, unset 20).
+    /// the space between the panel's top edge and the first pinned row (0-40, unset 20).
     let pinnedPanelTopInset: CGFloat?
-    /// #2776 — a fade into the pinned group (`PaywallPurchaseElements.pinnedFade`).
+    /// a fade into the pinned group (`PaywallPurchaseElements.pinnedFade`).
     let pinnedFadeColor: String?
     let pinnedFadeHeight: CGFloat?
     /// A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections).
     let ctaSubtitle: String?
     let ctaSubtitleColor: String?
     let ctaSubtitleFontSize: CGFloat?
-    /// #2729 — `inside` (unset) or `below` the button (`PaywallPurchaseElements.ctaSubtitlePosition`).
+    /// `inside` (unset) or `below` the button (`PaywallPurchaseElements.ctaSubtitlePosition`).
     let ctaSubtitlePosition: String?
-    /// #2733 — the CTA's chunky bottom edge, the onboarding button's keys (`PaywallPurchaseElements.ctaChunkyEdge`).
+    /// the CTA's chunky bottom edge, the onboarding button's keys (`PaywallPurchaseElements.ctaChunkyEdge`).
     let borderBottomWidth: Double?
     let borderBottomColor: String?
-    /// #2597 — `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`).
+    /// `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`).
     let ctaShape: String?
-    /// #2833 — a soft shadow / glow under the CTA, the onboarding button's keys (`PaywallPurchaseElements.ctaShadow`).
+    /// a soft shadow / glow under the CTA, the onboarding button's keys (`PaywallPurchaseElements.ctaShadow`).
     let buttonShadowColor: String?
     let buttonShadowBlur: Double?
     let buttonShadowX: Double?
     let buttonShadowY: Double?
-    /// #2833 — a header's space above its title (0-120); unset = 40 first / 0 below (`PaywallHeaderInset.topInset`).
+    /// a header's space above its title (0-120); unset = 40 first / 0 below (`PaywallHeaderInset.topInset`).
     let topInset: CGFloat?
     /// Timeline: `icon_disc` draws each item as an icon in a filled disc joined by a solid (or gradient) connector,
     /// with the title and subtitle beside it. Absent / anything else draws today's small dots.
@@ -711,11 +711,11 @@ struct PaywallSectionData: Codable {
     let connectorColor: String?
     let connectorGradient: PaywallGradient?
     let connectorWidth: CGFloat?
-    /// #2813 — the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none.
+    /// the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none.
     let connectorTail: CGFloat?
     /// an icon-disc item's title and subtitle as one paragraph beside the disc; unset = the title on its own line.
     let titleInline: Bool?
-    /// #2848 — the icon-disc glyphs' style: `outline` draws each item's outline symbol (the SF name without `.fill`);
+    /// the icon-disc glyphs' style: `outline` draws each item's outline symbol (the SF name without `.fill`);
     /// unset / anything else keeps today's filled symbols. Read through `PaywallPurchaseElements.timelineIconStyle`.
     let iconStyle: String?
     /// The console's timeline title keys, honoured by the `icon_disc` look.
@@ -740,7 +740,7 @@ struct PaywallSectionData: Codable {
     let badgeBorderWidth: CGFloat?   // Border width for badge
     let badgeIcon: String?           // SF Symbol or emoji before badge text
     let badgeFontSize: CGFloat?      // Badge text size in pt (default 11 = .caption2)
-    /// #2732 — a header's tier badge words (`PaywallHeaderBadge`); with `badge_italic` / `badge_gap`.
+    /// a header's tier badge words (`PaywallHeaderBadge`); with `badge_italic` / `badge_gap`.
     var badgeText: String? = nil
     var badgeItalic: Bool? = nil
     var badgeGap: Double? = nil
@@ -760,7 +760,7 @@ struct PaywallSectionData: Codable {
     /// The selected circle's fill and the unselected ring. Unset = today's colours.
     let radioColor: String?
     let radioUnselectedColor: String?
-    /// #2728 — the indicator's look: `radio_style` `check` | `dot`, `radio_unselected_style` `ring` | `filled`, and
+    /// the indicator's look: `radio_style` `check` | `dot`, `radio_unselected_style` `ring` | `filled`, and
     /// `radio_size` (12-48). Unset = today's circle (`PaywallPlanIndicator.resolve`).
     let radioStyle: String?
     let radioUnselectedStyle: String?
@@ -1169,7 +1169,7 @@ struct PaywallPlan: Codable, Identifiable {
     /// selected/unselected text colour, because the whole point is to make ONE tier's price stand
     /// out from the others; anything that could override it would defeat it.
     let price_color: String?
-    /// #2811 — this plan's NAME type on its card (`PaywallPurchaseElements.planLabelLook`): colour, size 8-48, weight.
+    /// this plan's NAME type on its card (`PaywallPurchaseElements.planLabelLook`): colour, size 8-48, weight.
     let label_color: String?
     let label_font_size: Double?
     let label_font_weight: String?
@@ -1478,7 +1478,7 @@ struct PaywallExtraButton: Codable, Identifiable {
     let style: String?
     /// Its own radius; unset inherits the CTA's.
     let corner_radius: Double?
-    /// #2734 — its label weight; unset = medium (`text`) / semibold (`filled`), as before.
+    /// its label weight; unset = medium (`text`) / semibold (`filled`), as before.
     let font_weight: String?
 
     /// Identifiable for ForEach without requiring the console to mint ids.
@@ -1496,13 +1496,13 @@ struct PaywallDismiss: Codable {
     private let _position: String?
     let color: String?
     let size: CGFloat?
-    /// #2734 — a `text_link`'s weight; unset = regular, as before.
+    /// a `text_link`'s weight; unset = regular, as before.
     let fontWeight: String?
-    /// #2774 — the shape behind the X / chevron (`disc` unset, `ring`, `none`) and the close glyph (`x` unset,
+    /// the shape behind the X / chevron (`disc` unset, `ring`, `none`) and the close glyph (`x` unset,
     /// `ellipsis`); resolved by `PaywallPurchaseElements.dismissGlyphBackground` / `dismissGlyph`.
     let glyphBackground: String?
     let glyph: String?
-    /// #2833 — a `rounded_square` backing's corner radius (0-24, unset 10) and the disc / square fill (unset = the
+    /// a `rounded_square` backing's corner radius (0-24, unset 10) and the disc / square fill (unset = the
     /// translucent default); `PaywallPurchaseElements.dismissCornerRadius` / `dismissFill`.
     let glyphCornerRadius: CGFloat?
     let glyphBgColor: String?

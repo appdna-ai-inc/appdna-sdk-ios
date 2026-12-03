@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2825 — a `social_login` provider's own `font_weight`, RENDERED through the real `ContentBlockRendererView` and read back
+ a `social_login` provider's own `font_weight`, RENDERED through the real `ContentBlockRendererView` and read back
  as ink: the same magenta "Continue with Email" label at a lighter weight lays down fewer magenta pixels, at a heavier one
  more. The CONTROL in the same test: unset draws exactly what an explicit 600 draws (the semibold it always was), so a
  harness that could not see the label, or a decode that dropped the key, fails rather than passes. Synthetic data only.

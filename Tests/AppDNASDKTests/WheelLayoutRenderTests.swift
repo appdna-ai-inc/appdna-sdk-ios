@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2807 — a date wheel's `wheel_band_shape` and `wheel_column_layout`, RENDERED through the real `ContentBlockRendererView`
+ a date wheel's `wheel_band_shape` and `wheel_column_layout`, RENDERED through the real `ContentBlockRendererView`
  (`ThemedDateWheel`) and read back as pixels. The rows off the band are blue; the band is the green highlight at 10%.
  RED before: the band was always radius 8 (its corner, 4pt in and 2pt down, was tinted) and the columns always spread
  evenly across the wheel. THE CONTROL (same file): unset keeps the tinted corner and the wide spread. Mirrors Android
@@ -98,7 +98,7 @@ final class WheelLayoutRenderTests: XCTestCase {
         XCTAssertTrue(cornerIsTinted(try render([:])))
     }
 
-    /// #2859 — `wheel_band_color` is the band, drawn as authored (pure magenta here), instead of the green highlight at 10%.
+    /// `wheel_band_color` is the band, drawn as authored (pure magenta here), instead of the green highlight at 10%.
     /// RED before: the band was always the highlight. Control: unset, the band row reads green-tinted.
     func testAnAuthoredBandColourIsDrawnAsAuthored() throws {
         let s = try render(["wheel_band_color": "#FF00FF"])

@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2784 — a date wheel's band row takes `field_config.wheel_selected_font_weight`, RENDERED through the real
+ a date wheel's band row takes `field_config.wheel_selected_font_weight`, RENDERED through the real
  `ContentBlockRendererView` (`ThemedDateWheel`) and read back as pixels. The band row is drawn green (`highlight_color`)
  and the other rows blue (`wheel_text_color`), so the band row's ink can be weighed on its own. RED before: the band row
  took the bold trait whatever was authored, so the 400 case carried as much ink as bold. THE CONTROL (same file): an

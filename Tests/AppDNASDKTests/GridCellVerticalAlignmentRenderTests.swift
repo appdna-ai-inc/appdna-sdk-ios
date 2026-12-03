@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #2787 — `field_config.grid_cell_vertical_alignment` places a grid Select tile's content up and down a tile taller than
+/// `field_config.grid_cell_vertical_alignment` places a grid Select tile's content up and down a tile taller than
 /// it, through the REAL `ContentBlockRendererView`. The tile label is drawn in pure red and the rows of red pixels inside
 /// the tile are read back. THE CONTROL, in the same test: unset (centre) and `top` must land in different places, so the
 /// pixel read can tell them apart. Mirrors Android `GridCellVerticalAlignmentRenderTest`. Synthetic data only.

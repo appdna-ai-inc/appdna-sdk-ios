@@ -5,9 +5,9 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2872 — a headline slider's `slider_track_inset`, RENDERED through the real `ContentBlockRendererView` and read back as
+ a headline slider's `slider_track_inset`, RENDERED through the real `ContentBlockRendererView` and read back as
  ink: a pure-red track (fill and rest) inset 60pt each side lays down well under the red of the full-width track (red
- before #2872: the track always spanned the block). `stop_icon_size` reaches the parsed size. CONTROL in the same test:
+ before the fix: the track always spanned the block). `stop_icon_size` reaches the parsed size. CONTROL in the same test:
  the harness sees the red track. Synthetic data only. Mirrors Android `SliderHeadlineRenderTest`.
 */
 @MainActor

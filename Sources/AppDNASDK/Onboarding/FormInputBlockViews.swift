@@ -483,7 +483,7 @@ struct FormInputPasswordBlock: View {
                     Button {
                         showPassword.toggle()
                     } label: {
-                        // #2822 — `reveal_icon_color` / `reveal_icon_size` (`PasswordRevealIconLook`); unset as before.
+                        // `reveal_icon_color` / `reveal_icon_size` (`PasswordRevealIconLook`); unset as before.
                         let eye = PasswordRevealIconLook.resolve(block.field_config?.mapValues { $0.value })
                         Group {
                             if let size = eye.size {
@@ -1238,7 +1238,7 @@ struct FormInputSelectBlock: View {
                 bubbleSelectView(options: options, fieldId: fieldId, scrolls: true)
             case "list":
                 listSelectView(options: options, fieldId: fieldId)
-            // #2789 — one choice on a spinning wheel of the option labels (`SelectWheelLook`).
+            // one choice on a spinning wheel of the option labels (`SelectWheelLook`).
             case "wheel":
                 wheelSelectView(options: options, fieldId: fieldId)
             default: // "dropdown"
@@ -1312,7 +1312,7 @@ struct FormInputSelectBlock: View {
                 defaultValue: block.field_config?["default_value"]?.value,
                 multi: isMultiSelect,
                 maxSelections: cfgDouble(block.field_config?["max_selections"]).map { Int($0) },
-                // #2789 — a wheel with no placeholder row always has an option in its band, so that option is the answer
+                // a wheel with no placeholder row always has an option in its band, so that option is the answer
                 // from the first frame, required or not (`SelectWheelLook.writesFirstRow`).
                 required: block.field_required == true && !SelectWheelLook.writesFirstRow(block),
                 firstOptionRule: (displayStyle == "bubble_scroll" && !isMultiSelect) || SelectWheelLook.writesFirstRow(block)
@@ -1596,7 +1596,7 @@ struct FormInputSelectBlock: View {
         }
     }
 
-    /// #2789 — the text-option wheel. A pick is a single answer whatever `multi_select` says: the placeholder row clears
+    /// the text-option wheel. A pick is a single answer whatever `multi_select` says: the placeholder row clears
     /// it, an option row records that option, through the dropdown's own single-pick write (`DropdownSelectPick`).
     @ViewBuilder
     private func wheelSelectView(options: [InputOption], fieldId: String) -> some View {
@@ -1826,7 +1826,7 @@ struct FormInputSelectBlock: View {
         let rowLook = OptionRowLook.resolve(chunkyCfg)
         // A checkbox box instead of a circle, and a trailing ✓ on the selected row only (`OptionIndicatorLook`).
         let indicatorLook = OptionIndicatorLook.resolve(chunkyCfg)
-        // #2772 — the authored space between the indicator and the row's next element; nil keeps the HStack's 12.
+        // the authored space between the indicator and the row's next element; nil keeps the HStack's 12.
         let indicatorGap = OptionIndicatorGapLook.resolve(chunkyCfg)
         let flushW = CGFloat(rowLook.flushImageWidth)
 
@@ -1891,7 +1891,7 @@ struct FormInputSelectBlock: View {
                     HStack(spacing: 12) {
                         // Radio on left — indicator tint uses checkmark_color when set (else fillCol).
                         if showRadio && radioOnLeft {
-                            // #2772 — `option_indicator_gap`: the space after the indicator (the row's own spacing is 12).
+                            // `option_indicator_gap`: the space after the indicator (the row's own spacing is 12).
                             optionIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill, look: indicatorLook)
                                 .padding(.trailing, indicatorGap.map { CGFloat($0) - 12 } ?? 0)
                         }
@@ -2139,14 +2139,14 @@ struct FormInputSelectBlock: View {
             .frame(width: 22, height: 22)
         } else if let disc = unselectedFill {
             // `radio_unselected_fill_color`: an unselected round indicator is a solid disc, no ring (Android + console parity).
-            // #2797 — the authored ring's size (`radio_size`), so the disc matches the selected ring; else 22.
+            // the authored ring's size (`radio_size`), so the disc matches the selected ring; else 22.
             let d = CGFloat(ringLook?.size ?? 22)
             Circle()
                 .fill(disc)
                 .frame(width: d, height: d)
                 .accessibilityIdentifier("select_indicator_disc")
         } else if let ring = ringLook, !Self.isEmojiRadioFill(radioFill) {
-            // #2738 — `radio_size` / `radio_stroke_width`: the authored ring (Android + console parity).
+            // `radio_size` / `radio_stroke_width`: the authored ring (Android + console parity).
             RadioRingView(look: ring, isSelected: isSelected, check: isMultiSelect || radioFill == "checkmark", fill: fillCol)
         } else {
             radioIndicator(isSelected: isSelected, fillCol: fillCol, radioFill: radioFill)
@@ -2367,7 +2367,7 @@ struct FormInputSelectBlock: View {
         // Block-level cell content alignment (default for every cell).
         // Individual options may override via option.cell_alignment.
         let blockCellAlignmentKey = (cfg?["grid_cell_alignment"]?.value as? String) ?? "center"
-        // #2787 — where the content sits up and down a tile taller than it (`GridCellVerticalAlignment`, centre unset).
+        // where the content sits up and down a tile taller than it (`GridCellVerticalAlignment`, centre unset).
         let cellVAlign = GridCellVerticalAlignment.vertical(cfg?.mapValues { $0.value })
 
         // Per-option image size for grid cells (previously hardcoded 40).
@@ -2607,7 +2607,7 @@ struct FormInputSliderBlock: View {
                                 let on = i == active
                                 Group {
                                     if ref.library == "image" {
-                                        // #2835 — an image stop, at the stop size, as authored (never tinted).
+                                        // an image stop, at the stop size, as authored (never tinted).
                                         BundledAsyncImage(url: URL(string: ref.name ?? "")) { img in img.resizable().scaledToFit() } placeholder: { Color.clear }
                                             .frame(width: SliderHeadline.stopSize(fc), height: SliderHeadline.stopSize(fc))
                                     } else {
@@ -2681,7 +2681,7 @@ struct FormInputSliderBlock: View {
                 )
             }
             .frame(height: 24)
-            // #2872 — a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
+            // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             .padding(.horizontal, SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value })
                      ? SliderHeadline.trackInset(block.field_config?.mapValues { $0.value }) : 0)
             .accessibilityIdentifier("slider.track")
@@ -2834,7 +2834,7 @@ struct ConsentRow: View {
         let checkmarkColor = Color(hex: cfg("checkmark_color") ?? "#FFFFFF")
         let textColor = Color(hex: consent.textColor ?? cfg("text_color") ?? "#8E8E93")
         let linkColor = Color(hex: consent.linkColor ?? cfg("link_color") ?? (AppDNA.brandAccentHex ?? "#6366F1"))
-        // #2783 — the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
+        // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
         let look = AgreementLook.resolve(block: block)
         HStack(alignment: .top, spacing: 10) {
             ZStack {
@@ -2901,7 +2901,7 @@ struct AgreementBlock: View {
         let agreementText = (block.field_config?["agreement_text"]?.value as? String)
             ?? block.text
             ?? "I agree to the [Terms of Service](https://example.com/terms) and [Privacy Policy](https://example.com/privacy)."
-        // #2783 — the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
+        // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
         let look = AgreementLook.resolve(block: block)
 
         HStack(alignment: .top, spacing: 10) {

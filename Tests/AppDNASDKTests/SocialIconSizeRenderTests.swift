@@ -5,9 +5,9 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2870 — a `social_login` provider's own `icon_size`, RENDERED through the real `ContentBlockRendererView` and read back as
+ a `social_login` provider's own `icon_size`, RENDERED through the real `ContentBlockRendererView` and read back as
  ink: a magenta email provider with its envelope on (`show_icon: true`) lays down more magenta with a 40pt envelope than
- with the default one (red before #2870: the envelope was fixed at `.body`). The CONTROL in the same test: the harness
+ with the default one (red before the fix: the envelope was fixed at `.body`). The CONTROL in the same test: the harness
  sees the label + envelope, and a decode that dropped the key draws exactly what unset draws. Synthetic data only.
  Mirrors Android `SocialIconSizeRenderTest`.
 */

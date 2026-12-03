@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import AppDNASDK
 
-/// #2789 — an `input_select` with `display_style: "wheel"` through the REAL `ContentBlockRendererView`, OPERATED through
+/// an `input_select` with `display_style: "wheel"` through the REAL `ContentBlockRendererView`, OPERATED through
 /// its adjustable accessibility element: it opens on its placeholder row with nothing stored, and each increment moves
 /// one row on and records that option. THE CONTROL, in the same test: the same block as a dropdown draws no wheel.
 /// Mirrors Android `SelectTextWheelRenderTest`. Synthetic data only.

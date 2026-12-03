@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2703 — RENDERED, through the real `ContentBlockRendererView`: a row of a 24 pt icon and a red label with
+ RENDERED, through the real `ContentBlockRendererView`: a row of a 24 pt icon and a red label with
  `row_child_fill` UNSET draws the label right after the icon. On the old default (every child an equal share) the
  label started in the right half of the row, ~140 pt from the icon. THE CONTROL: the same row authored
  `row_child_fill: true` still draws the label in the right half — the measurement can see the old layout.

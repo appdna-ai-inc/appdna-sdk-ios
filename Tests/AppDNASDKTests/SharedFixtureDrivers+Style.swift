@@ -751,7 +751,7 @@ extension SharedFixtureTests {
         func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(Double(v)) }
         h.state["results"] = cases.map { c -> Any in
             guard let o = c.objectValue, let type = o["type"]?.foundation as? String, let cfg = o["config"]?.foundation,
-                  // #2774 — a case's `dismiss` object rides on the document, decoded as the paywall's own.
+                  // a case's `dismiss` object rides on the document, decoded as the paywall's own.
                   let data = try? JSONSerialization.data(withJSONObject: (["id": "p", "name": "p", "layout": ["type": "stack", "sections": [["id": "s", "type": type, "config": cfg]]]] as [String: Any])
                       .merging(o["dismiss"].map { ["dismiss": $0.foundation as Any] } ?? [:]) { a, _ in a }),
                   let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
@@ -1559,7 +1559,7 @@ extension SharedFixtureTests {
      itself (Rule 25).
      */
     /// How the back control draws an authored glyph, through the REAL `NavBackGlyph` the nav row calls.
-    /// #2720 — each case drawn through the REAL markdown function its renderer calls, with the flag the REAL resolver
+    /// each case drawn through the REAL markdown function its renderer calls, with the flag the REAL resolver
     /// returns, then the drawn links, the links drawn underlined, and whether any non-link text is underlined counted.
     private func runLinkUnderline(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
@@ -2162,7 +2162,7 @@ extension SharedFixtureTests {
             guard let v = c.foundation as? [String: Any],
                   let look = v["look"] as? String,
                   let fc = v["field_config"] as? [String: Any],
-                  // #2703 — a case's `row` carries the row's own keys (children, row_child_fill, …), merged in.
+                  // a case's `row` carries the row's own keys (children, row_child_fill, …), merged in.
                   let data = try? JSONSerialization.data(withJSONObject: ([
                       "id": "look", "type": (v["block_type"] as? String) ?? "button", "field_config": fc,
                       "text": (v["text"] as? String) ?? "",
@@ -2386,7 +2386,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_measurement_ruler_labels
 
-    /// flows10 — `ruler_labels`, `unit_toggle_style` and `ruler_fill_color` (#2829) through the REAL `ContentBlock` decode
+    /// flows10 — `ruler_labels`, `unit_toggle_style` and `ruler_fill_color` through the REAL `ContentBlock` decode
     /// and `parseMeasurementConfig`.
     private func runMeasurementRulerLabels(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
@@ -2414,7 +2414,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_measurement_ruler_ticks
 
-    /// #2853 — the ruler's tick geometry and unit weight through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    /// the ruler's tick geometry and unit weight through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
     private func runMeasurementRulerTicks(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_measurement_ruler_ticks needs action.cases")
@@ -2442,7 +2442,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_measurement_ruler_needle
 
-    /// #2867 — the ruler's centre needle through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    /// the ruler's centre needle through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
     private func runMeasurementRulerNeedle(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_measurement_ruler_needle needs action.cases")
@@ -2623,7 +2623,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_slider_headline_geometry
 
-    /// #2872 — the headline slider's stop glyph box and track inset through the REAL `ContentBlock` decode.
+    /// the headline slider's stop glyph box and track inset through the REAL `ContentBlock` decode.
     private func runSliderHeadlineGeometry(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_slider_headline_geometry needs action.cases")
@@ -2765,7 +2765,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_features_layout
 
-    /// #2702 — a features section's columns and gap, through the REAL `PaywallSection` decode and the renderer's
+    /// a features section's columns and gap, through the REAL `PaywallSection` decode and the renderer's
     /// `PaywallFeatureLayout.resolve`.
     private func runFeaturesLayout(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
@@ -2787,7 +2787,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_features_list_layout
 
-    /// #2730 — a features section's row layout, through the REAL `PaywallSection` decode and the renderer's
+    /// a features section's row layout, through the REAL `PaywallSection` decode and the renderer's
     /// `PaywallPurchaseElements.featuresListLayout`.
     private func runFeaturesListLayout(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
@@ -2808,7 +2808,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_image_top_bleed
 
-    /// #2735 — how far a hero reaches up under the status bar, through the REAL `PaywallSection` decode and the
+    /// how far a hero reaches up under the status bar, through the REAL `PaywallSection` decode and the
     /// renderer's `PaywallImageTopBleed.resolve`.
     private func runImageTopBleed(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
@@ -2833,7 +2833,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_header_badge
 
-    /// #2732 — a header's tier badge, through the REAL `PaywallSection` decode and the renderer's `PaywallHeaderBadge.resolve`.
+    /// a header's tier badge, through the REAL `PaywallSection` decode and the renderer's `PaywallHeaderBadge.resolve`.
     private func runHeaderBadge(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_header_badge needs action.cases")
@@ -2854,7 +2854,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_image_phone_frame
 
-    /// #2731 — an image section's phone frame, through the REAL `PaywallSection` decode and the renderer's
+    /// an image section's phone frame, through the REAL `PaywallSection` decode and the renderer's
     /// `PaywallPhoneFrame.resolve`.
     private func runImagePhoneFrame(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {

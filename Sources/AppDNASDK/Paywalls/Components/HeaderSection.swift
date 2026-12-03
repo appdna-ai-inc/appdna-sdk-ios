@@ -95,14 +95,14 @@ struct HeaderSection: View {
                 } placeholder: {
                     Color.clear.frame(height: imageMaxHeight)
                 }
-                // #2814 — the header image's Alt Text (`alt`), read by the same rule as an image section's
+                // the header image's Alt Text (`alt`), read by the same rule as an image section's
                 // (`PaywallImageAccessibility`): one element read as its description, or decorative and hidden when
                 // blank. On the image itself, so it holds while the image loads as well as once it has drawn.
                 .authoredImageAccessibility(PaywallImageAccessibility.label(data))
                 .frame(maxWidth: .infinity, alignment: imageAlignment)
             }
 
-            // #2732 — a tier badge on its own row above the title, at the left, centre or right.
+            // a tier badge on its own row above the title, at the left, centre or right.
             if let badge = PaywallHeaderBadge.resolve(data), badge.position != "inline" {
                 PaywallHeaderBadgeView(badge: badge, text: loc?("section-header.badge_text", badge.text) ?? badge.text)
                     .frame(maxWidth: .infinity, alignment: badge.position == "top_left" ? .leading : badge.position == "top_right" ? .trailing : .center)
@@ -110,7 +110,7 @@ struct HeaderSection: View {
                     .padding(.bottom, CGFloat(badge.gap) - 8)
             }
 
-            // The title's authored container style, applied to the whole branch. `inline` (#2732): the badge after it.
+            // The title's authored container style, applied to the whole branch. `inline`: the badge after it.
             if let badge = PaywallHeaderBadge.resolve(data), badge.position == "inline" {
                 HStack(alignment: .center, spacing: CGFloat(badge.gap)) {
                     titleBlock
@@ -212,7 +212,7 @@ extension View {
 }
 
 /**
- #2732 — a header's tier badge: nil without `badge_text` (blank or absent: the header as it shipped). Drawn heavy in
+ a header's tier badge: nil without `badge_text` (blank or absent: the header as it shipped). Drawn heavy in
  `badge_text_color` (default white) at `badge_font_size` (8–32, default 14), italic with `badge_italic`, on a pill filled
  like a plan badge (`PaywallBadgeFill`: `badge_gradient`, else `badge_bg_color`, else #6366F1). `badge_position` (trimmed,
  any case, `-` = `_`) is `top_left` / `top_center` (default) / `top_right` above the title or `inline` after it;
@@ -240,7 +240,7 @@ enum PaywallHeaderBadge {
         let ink = d?.badgeTextColor?.trimmingCharacters(in: .whitespaces)
         return Resolved(
             text: text, position: position, fontSize: size, italic: d?.badgeItalic == true,
-            // `badge_text_color`, else white: written as a coalesce so the default reads as that field's (#2846).
+            // `badge_text_color`, else white: written as a coalesce so the default reads as that field's.
             textColor: ink.flatMap { $0.isEmpty ? nil : $0 } ?? "#FFFFFF",
             fill: PaywallBadgeFill.resolve(bgColor: d?.badgeBgColor, gradient: d?.badgeGradient, accent: nil),
             gap: min(max(d?.badgeGap ?? 8, 0), 120),
@@ -248,7 +248,7 @@ enum PaywallHeaderBadge {
     }
 }
 
-/// #2732 — the badge itself: the words on its fill, fully rounded.
+/// the badge itself: the words on its fill, fully rounded.
 struct PaywallHeaderBadgeView: View {
     let badge: PaywallHeaderBadge.Resolved
     let text: String

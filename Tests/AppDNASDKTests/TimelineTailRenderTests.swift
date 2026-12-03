@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2813 — the icon-disc timeline's rail continues below the last disc (`connector_tail`), RENDERED through the real
+ the icon-disc timeline's rail continues below the last disc (`connector_tail`), RENDERED through the real
  `PaywallRenderer` in a key window and read back as pixels: the rail is a colour nothing else on the page uses (a solid
  #3366CC), so the rows that carry it run from the first disc to the rail's end. Each check runs its CONTROL (the same
  paywall without the key) in the same test. Android `TimelineTailRenderTest` is the same; the rule is pinned by the

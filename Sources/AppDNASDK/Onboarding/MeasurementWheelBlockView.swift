@@ -154,18 +154,18 @@ struct MeasurementConfig {
     var rulerLabels: Bool = true
     /// flows10 — `field_config.unit_toggle_style: "pill"`: a small hugging pill; anything else = today's segmented bar.
     var unitTogglePill: Bool = false
-    /// #2829 — `field_config.ruler_fill_color`: the ruler band shaded from its leading edge to the needle; nil = no shade
+    /// `field_config.ruler_fill_color`: the ruler band shaded from its leading edge to the needle; nil = no shade
     /// (today's look). `measurementRulerFill`, fixture `dto_parsing/measurement_ruler_labels`.
     var rulerFill: String? = nil
-    /// #2853 — tick width / lengths / pitch, the major interval and the unit label's weight; unset = today's look.
+    /// tick width / lengths / pitch, the major interval and the unit label's weight; unset = today's look.
     /// `measurementRulerTicks`, fixture `dto_parsing/measurement_ruler_ticks`.
     var rulerTicks: MeasurementRulerTicks = measurementRulerTicks(nil)
-    /// #2867 — the centre needle's width / length; nil = today's 2 x 46. `measurementRulerNeedle`, fixture
+    /// the centre needle's width / length; nil = today's 2 x 46. `measurementRulerNeedle`, fixture
     /// `dto_parsing/measurement_ruler_needle`.
     var rulerNeedle: MeasurementRulerNeedle = measurementRulerNeedle(nil)
 }
 
-/// #2867 — a measurement ruler's centre needle. Console / Android `measurementRulerNeedle`.
+/// a measurement ruler's centre needle. Console / Android `measurementRulerNeedle`.
 struct MeasurementRulerNeedle: Equatable {
     /// Width (pt), 0.5-12; nil = 2.
     let width: Double?
@@ -173,7 +173,7 @@ struct MeasurementRulerNeedle: Equatable {
     let height: Double?
 }
 
-/// #2867 — `needle_width` / `needle_height`: a positive number (or a numeric string) wins, clamped to 0.5-12 / 1-200;
+/// `needle_width` / `needle_height`: a positive number (or a numeric string) wins, clamped to 0.5-12 / 1-200;
 /// else nil (today's needle). Console / Android `measurementRulerNeedle`, fixture `measurement_ruler_needle`.
 func measurementRulerNeedle(_ cfg: [String: Any]?) -> MeasurementRulerNeedle {
     func pos(_ k: String) -> Double? {
@@ -186,7 +186,7 @@ func measurementRulerNeedle(_ cfg: [String: Any]?) -> MeasurementRulerNeedle {
     )
 }
 
-/// #2853 — a measurement ruler's tick geometry and its unit label's weight. Console / Android `measurementRulerTicks`.
+/// a measurement ruler's tick geometry and its unit label's weight. Console / Android `measurementRulerTicks`.
 struct MeasurementRulerTicks: Equatable {
     let width: Double
     let height: Double
@@ -212,7 +212,7 @@ struct MeasurementRulerTicks: Equatable {
     }
 }
 
-/// #2853 — `tick_width`, `tick_height`, `major_tick_height`, `tick_spacing`, `major_tick_interval`: a positive number (or a
+/// `tick_width`, `tick_height`, `major_tick_height`, `tick_spacing`, `major_tick_interval`: a positive number (or a
 /// numeric string) wins, else 2 / 18 / 32 / none / 5; the interval is floored and must be >= 1. `unit_font_weight`:
 /// 100-900, rounded to a hundred, else 500. Console / Android `measurementRulerTicks`, fixture `measurement_ruler_ticks`.
 func measurementRulerTicks(_ cfg: [String: Any]?) -> MeasurementRulerTicks {
@@ -342,7 +342,7 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
     )
 }
 
-/// #2829 — `field_config.ruler_fill_color`: a non-blank string (trimmed) is the shade's colour; absent, blank or not a
+/// `field_config.ruler_fill_color`: a non-blank string (trimmed) is the shade's colour; absent, blank or not a
 /// string = no shade. Console `measurementRulerFill`, Android `measurementRulerFill`.
 func measurementRulerFill(_ cfg: [String: Any]?) -> String? {
     guard let s = cfg?["ruler_fill_color"] as? String else { return nil }
@@ -467,7 +467,7 @@ struct MeasurementWheelBlockView: View {
     @State private var hasUserInteracted: Bool = false
     @State private var didInit = false
 
-    /// The gap between tick columns: 12 (today's look), or 0 when `tick_spacing` sets each column's width (#2853).
+    /// The gap between tick columns: 12 (today's look), or 0 when `tick_spacing` sets each column's width.
     private var tickSpacing: CGFloat { config.rulerTicks.spacing == nil ? 12 : 0 }
 
     private var baseUnit: MeasurementUnit { config.units[0] }
@@ -611,7 +611,7 @@ struct MeasurementWheelBlockView: View {
         GeometryReader { geo in
             let sidePad = geo.size.width / 2
             ZStack {
-                // #2829 — the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
+                // the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
                 if let fill = config.rulerFill {
                     Rectangle()
                         .fill(Color(hex: fill))
@@ -656,7 +656,7 @@ struct MeasurementWheelBlockView: View {
                         }
                     }
                 }
-                // Fixed center caret (#2867: `needle_width` / `needle_height`, else 2 x 46).
+                // Fixed center caret (`needle_width` / `needle_height`, else 2 x 46).
                 Rectangle()
                     .fill(accentColor)
                     .frame(width: CGFloat(config.rulerNeedle.width ?? 2), height: CGFloat(config.rulerNeedle.height ?? 46))
@@ -664,7 +664,7 @@ struct MeasurementWheelBlockView: View {
             }
             .environment(\.layoutDirection, .leftToRight)
         }
-        // #2867 — a needle longer than the ruler grows it, so a long needle spans the whole band.
+        // a needle longer than the ruler grows it, so a long needle spans the whole band.
         .frame(height: max(84, CGFloat(config.rulerNeedle.height ?? 0)))
     }
 
@@ -686,7 +686,7 @@ struct MeasurementWheelBlockView: View {
                 Spacer().frame(height: 12)
             }
         }
-        // #2853 — `tick_spacing`: every column exactly the pitch wide (a wider number overflows it, centred), so the ticks
+        // `tick_spacing`: every column exactly the pitch wide (a wider number overflows it, centred), so the ticks
         // sit evenly; unset keeps today's columns 12 apart.
         .frame(width: config.rulerTicks.spacing.map { CGFloat($0) })
     }

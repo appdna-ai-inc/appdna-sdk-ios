@@ -111,23 +111,23 @@ struct CTAButton: View {
     /// Its colour (default: the label's colour at 85%) and size (default 12).
     var subtitleColor: String? = nil
     var subtitleFontSize: CGFloat? = nil
-    /// #2729 — `below` draws `subtitle` under the button, outside it; anything else keeps it inside.
+    /// `below` draws `subtitle` under the button, outside it; anything else keeps it inside.
     var subtitlePosition: String = "inside"
     private var subtitleBelow: Bool { subtitlePosition == "below" }
-    /// #2733 — the chunky bottom edge's two authored keys (`border_bottom_width`, `border_bottom_color`); nil = flat.
+    /// the chunky bottom edge's two authored keys (`border_bottom_width`, `border_bottom_color`); nil = flat.
     var bottomEdgeWidth: Double? = nil
     var bottomEdgeColor: String? = nil
-    /// #2773 — the face height (`PaywallPurchaseElements.ctaHeight`); nil keeps the vertical padding. A minimum when a
+    /// the face height (`PaywallPurchaseElements.ctaHeight`); nil keeps the vertical padding. A minimum when a
     /// second line sits inside the button.
     var faceHeight: CGFloat? = nil
-    /// #2775 — false keeps a disabled button at full strength (`consent_dims_cta: false` while only the consent gates it).
+    /// false keeps a disabled button at full strength (`consent_dims_cta: false` while only the consent gates it).
     var dimsWhenDisabled: Bool = true
-    /// #2810 — the gated colours (`cta_disabled_bg_color` / `cta_disabled_text_color`), passed only while the unticked
+    /// the gated colours (`cta_disabled_bg_color` / `cta_disabled_text_color`), passed only while the unticked
     /// consent gates the button; nil keeps today's look. Set: the face / label draw in them, unfaded.
     var disabledLook: PaywallPurchaseElements.CtaDisabledLook? = nil
-    /// #2597 — `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
+    /// `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
     var shape: String = "rounded"
-    /// #2833 — a soft shadow / glow under the button's own shape (`PaywallPurchaseElements.ctaShadow`); nil = none.
+    /// a soft shadow / glow under the button's own shape (`PaywallPurchaseElements.ctaShadow`); nil = none.
     var shadow: ButtonShadowLook? = nil
     private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
 
@@ -251,10 +251,10 @@ struct CTAButton: View {
                     }
                 }
             )
-            // #2733 — the face sits on a copy of its own shape (#2597: the pointed one too), `width` lower, and the row
+            // the face sits on a copy of its own shape (the pointed one too), `width` lower, and the row
             // grows by it.
             .paywallCTAChunkyEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? buttonBgHex), shape: outline)
-            // #2833 — the shadow / glow under the composited face (and edge), the onboarding button's modifier.
+            // the shadow / glow under the composited face (and edge), the onboarding button's modifier.
             .buttonDropShadow(shadow)
         }
         .disabled(isPurchasing || !canPurchase)
@@ -323,7 +323,7 @@ struct CTAButton: View {
         }
     }
 
-    /// The button, and under it, outside it, a `below` second line (#2729) at the page's readable ink x 60% unless
+    /// The button, and under it, outside it, a `below` second line at the page's readable ink x 60% unless
     /// authored, the Restore link's default.
     private var subscribeGroup: some View {
         VStack(spacing: PaywallPurchaseElements.ctaSubtitleBelowGap) {

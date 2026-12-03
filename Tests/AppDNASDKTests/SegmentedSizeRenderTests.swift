@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2736 — the segmented capsule control's size (`segmented_height`, `segmented_font_size`), RENDERED through the real
+ the segmented capsule control's size (`segmented_height`, `segmented_font_size`), RENDERED through the real
  `PaywallRenderer` in a key window and read back as pixels: the selected pill is a colour nothing else on the page uses,
  so the rows that carry it are its height. Each check runs its CONTROL (the same paywall without the key) in the same
  test. Android `SegmentedSizeRenderTest` is the same; the rule is pinned by the shared fixture `paywall_purchase_elements`

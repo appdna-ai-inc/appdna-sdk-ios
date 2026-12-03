@@ -122,7 +122,7 @@ final class ChartRenderTests: XCTestCase {
         XCTAssertFalse(redNear(plain, 100, 10), "control: without compare_points there is no red line")
     }
 
-    // #2836 — a comparison fill, and the series badge. Main line blue, comparison red, on one scale.
+    // a comparison fill, and the series badge. Main line blue, comparison red, on one scale.
     private func twoLines(_ main: Int, _ cmp: Int, _ extra: [String: Any] = [:]) -> [String: Any] {
         var fc: [String: Any] = [
             "chart_type": "line", "color": "#0000FF", "compare_color": "#FF0000", "show_fill": false, "show_labels": false, "animate": false,
@@ -150,7 +150,7 @@ final class ChartRenderTests: XCTestCase {
         XCTAssertGreaterThan((8...60).filter { isBlue(rgb(f, CGFloat($0), 82)) }.count, 10, "the blue pill sits at the bottom-left")
     }
 
-    // #2868 — `compare_fill: above_baseline`. The comparison line starts mid-plot (5 of 0-10), dips to 0, ends at 10;
+    // `compare_fill: above_baseline`. The comparison line starts mid-plot (5 of 0-10), dips to 0, ends at 10;
     // the main line is flat at 0. Plot y 10…94, x 8 / 100 / 192, straight segments: the baseline is y 52, and at x 170
     // the rising line is at y ≈ 30.
     private func dipAndRise(_ fill: String) -> [String: Any] {

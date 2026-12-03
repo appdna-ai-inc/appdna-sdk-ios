@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2785 — a rating's stars sit where its `horizontal_align` says, RENDERED through the real `ContentBlockRendererView` and
+ a rating's stars sit where its `horizontal_align` says, RENDERED through the real `ContentBlockRendererView` and
  read back as pixels: the stars are drawn pure yellow (`filled_color`) on white under a label wider than them. RED before:
  the rating's VStack centred the stars under the label whatever was authored, so with `horizontal_align: "left"` the block
  moved to the leading edge but its stars sat in the middle of the label. THE CONTROL (same file): unset keeps the stars

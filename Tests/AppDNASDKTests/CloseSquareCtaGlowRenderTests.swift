@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2833 — three paywall looks, RENDERED through the real views (`paywallDismissBacking`, `CTAButton`, `HeaderSection`) in a
+ three paywall looks, RENDERED through the real views (`paywallDismissBacking`, `CTAButton`, `HeaderSection`) in a
  key window and read back as PIXELS. Android has the same checks (`CloseSquareCtaGlowRenderTest`); the decodes are pinned
  by the shared fixture `paywall_purchase_elements` (`dismiss_look`, `dismiss_square`, `cta_shadow`, `header_top`).
 

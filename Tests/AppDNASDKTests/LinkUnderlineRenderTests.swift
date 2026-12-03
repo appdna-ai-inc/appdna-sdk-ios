@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import AppDNASDK
 
-/// #2720 — `link_underline: false` draws a markdown link with no underline: onboarding text blocks read
+/// `link_underline: false` draws a markdown link with no underline: onboarding text blocks read
 /// `field_config.link_underline` (through the REAL block decode and `LinkUnderline.resolve(block:)`), a paywall legal
 /// section `config.link_underline` (through the REAL `PaywallSectionData` decode). The string each renderer hands to
 /// `Text` is drawn by the same functions these call, and read back run by run.

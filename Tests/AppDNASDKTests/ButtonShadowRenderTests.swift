@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2808 — `field_config.button_shadow_*` draws a drop shadow on a button's own shape, through the REAL
+ `field_config.button_shadow_*` draws a drop shadow on a button's own shape, through the REAL
  `ContentBlockRendererView`: a red shadow on a white page under a blue pill shows as red pixels below the pill. THE
  CONTROL, in the same test: the same pill unset draws no red at all, so a harness that cannot see a shadow fails rather
  than passes. A `text` button never draws one. Mirrors Android `ButtonShadowRenderTest`. Synthetic data only.

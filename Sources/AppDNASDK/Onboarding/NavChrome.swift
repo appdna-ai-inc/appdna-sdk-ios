@@ -39,7 +39,7 @@ struct NavChrome: Equatable {
     let logoHeight: CGFloat
     /// a title centred in the nav row (it takes the logo's place when both are set).
     var title: Title? = nil
-    /// #2781 — the step's own fill of the continuous bar (0–1, `progress_override`), over (index + 1) / total.
+    /// the step's own fill of the continuous bar (0–1, `progress_override`), over (index + 1) / total.
     var progressFraction: CGFloat? = nil
 
     struct Title: Equatable {
@@ -143,7 +143,7 @@ struct NavChrome: Equatable {
         )
     }
 
-    /// #2781 — a step's `progress_override`: a finite number clamped to 0–1; nil (absent or not a number) = no override.
+    /// a step's `progress_override`: a finite number clamped to 0–1; nil (absent or not a number) = no override.
     static func resolveProgressOverride(_ raw: Double?) -> CGFloat? {
         guard let raw, raw.isFinite else { return nil }
         return CGFloat(min(1, max(0, raw)))
@@ -351,7 +351,7 @@ struct StepPresentation: Equatable {
     let swipeAdvances: Bool
     let pageSheet: Sheet?
     let headerBand: Band?
-    /// #2796 — `content_on_nav_row`: the step's content starts at the top of the chrome rows, which are drawn over it.
+    /// `content_on_nav_row`: the step's content starts at the top of the chrome rows, which are drawn over it.
     var contentOnNavRow: Bool = false
     /// a hairline at the foot of the chrome column (a step's own `nav_divider`, else the flow's).
     var navDivider: NavLine? = nil
@@ -532,7 +532,7 @@ struct HeaderBandFill: View {
     }
 }
 
-/// #2796 — the height of the onboarding host's chrome rows, so a `content_on_nav_row` step can start its content under them.
+/// the height of the onboarding host's chrome rows, so a `content_on_nav_row` step can start its content under them.
 struct NavChromeHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }

@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2828 — a segmented `progress_bar`'s proportional fill and capsule track, RENDERED through the real
+ a segmented `progress_bar`'s proportional fill and capsule track, RENDERED through the real
  `ContentBlockRendererView` and read back as pixels: a magenta fill on a pale track. Each test keeps its CONTROL in the
  same test — the same bar with the key unset draws whole segments with square (radius 0) ends — so a harness that could
  not see the bar, or a decode that dropped the key, fails rather than passes. Synthetic data only. Mirrors Android

@@ -5,7 +5,7 @@ import SwiftUI
 /// `value_font_size` (24–72, default 36), `value_color`, `stop_icons` (emoji / symbol strings or IconRefs, ≤ 3),
 /// `stop_icon_active_color` (default: the fill colour; the others draw at 35% opacity). Android `SliderHeadline` and
 /// console `src/lib/slider-headline.ts` are the same rules, pinned by `dto_parsing/slider_headline`.
-/// #2835: a stop may be an image, `{ "image_url": "…" }` (non-blank, trimmed; an `IconReference` of library `image`
+/// a stop may be an image, `{ "image_url": "…" }` (non-blank, trimmed; an `IconReference` of library `image`
 /// whose name is the URL), drawn at the stop size as authored, never tinted; `stop_icon_inactive_opacity` (0–1, unset
 /// 0.35) is the other stops' opacity.
 enum SliderHeadline {
@@ -42,7 +42,7 @@ enum SliderHeadline {
         return out
     }
 
-    /// #2835 — the inactive stops' opacity: `stop_icon_inactive_opacity` (a number) clamped 0–1; unset 0.35.
+    /// the inactive stops' opacity: `stop_icon_inactive_opacity` (a number) clamped 0–1; unset 0.35.
     static func inactiveStopOpacity(_ fc: [String: Any]?) -> Double {
         let v = fc?["stop_icon_inactive_opacity"]
         if v is Bool { return inactiveOpacity }
@@ -51,13 +51,13 @@ enum SliderHeadline {
         return inactiveOpacity
     }
 
-    /// #2872 — the stop glyph box: `stop_icon_size` (points, a number or numeric string) clamped 16–72; else 32.
+    /// the stop glyph box: `stop_icon_size` (points, a number or numeric string) clamped 16–72; else 32.
     static func stopSize(_ fc: [String: Any]?) -> CGFloat {
         guard let n = geoNum(fc?["stop_icon_size"]), n > 0 else { return stopIconSize }
         return CGFloat(min(72, max(16, n)))
     }
 
-    /// #2872 — `slider_track_inset`: the track (and its thumb) inset from each side, points, clamped 0–80; else 0.
+    /// `slider_track_inset`: the track (and its thumb) inset from each side, points, clamped 0–80; else 0.
     static func trackInset(_ fc: [String: Any]?) -> CGFloat {
         guard let n = geoNum(fc?["slider_track_inset"]), n > 0 else { return 0 }
         return CGFloat(min(80, n))

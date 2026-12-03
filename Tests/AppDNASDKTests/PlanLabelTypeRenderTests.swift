@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2811 — a plan's own name type (`label_color`, `label_font_size`, `label_font_weight`) on its `vertical_stack` card,
+ a plan's own name type (`label_color`, `label_font_size`, `label_font_weight`) on its `vertical_stack` card,
  RENDERED through the real `PaywallRenderer` in a key window and read back as pixels: the name's colour is one nothing
  else on the page uses, so the rows that carry it are its glyph height. Each check runs its CONTROL (the same paywall
  without the keys) in the same test. Android `PlanLabelTypeRenderTest` is the same; the rule is pinned by the shared

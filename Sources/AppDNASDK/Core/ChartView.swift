@@ -52,29 +52,29 @@ public struct ChartModel: Equatable {
     public var barTrackColor: String = ""
     public var barWidth: Double = defaultBarWidth
     public var labelPosition: String = "bottom"   // "bottom" | "top" (bars)
-    /// #2836 — "" (none), "below" or "above": a flat fill of `compareColor` between the second line and the plot's
-    /// bottom / top, at `compareFillOpacity` (0–1, default 0.15). #2868 — "above_baseline": only where the second line
+    /// "" (none), "below" or "above": a flat fill of `compareColor` between the second line and the plot's
+    /// bottom / top, at `compareFillOpacity` (0–1, default 0.15). "above_baseline": only where the second line
     /// rises above its own first value, the band between the line and that value's level.
     public var compareFill: String = ""
     public var compareFillOpacity: Double = 0.15
-    /// #2836 — points added to the second line's caption position (-120–120, default 0).
+    /// points added to the second line's caption position (-120–120, default 0).
     public var compareLabelOffsetX: Double = 0
     public var compareLabelOffsetY: Double = 0
-    /// #2836 — with either set, the series label is drawn as a badge at the plot's bottom-left (image, label, pill).
+    /// with either set, the series label is drawn as a badge at the plot's bottom-left (image, label, pill).
     public var seriesBadgeText: String = ""
     public var seriesBadgeImageUrl: String = ""
     public var hasSeriesBadge: Bool { !seriesBadgeText.isEmpty || !seriesBadgeImageUrl.isEmpty }
 
     public static let defaultBarWidth: Double = 0.56
-    /// #2836 — the series badge's row height.
+    /// the series badge's row height.
     public static let badgeHeight: CGFloat = 18
     static func barWidth(_ raw: Any?) -> Double {
         guard let n = number(raw) else { return defaultBarWidth }
         return min(0.9, max(0.2, n))
     }
 
-    /// #2836 — `compare_fill`: "below" | "above" (trimmed, any case), anything else "" (none).
-    /// #2868 — also "above_baseline" (the band above the second line's first value, under the line).
+    /// `compare_fill`: "below" | "above" (trimmed, any case), anything else "" (none).
+    /// also "above_baseline" (the band above the second line's first value, under the line).
     static func parseCompareFill(_ raw: Any?) -> String {
         let s = (raw as? String)?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
         return s == "below" || s == "above" || s == "above_baseline" ? s : ""
@@ -351,7 +351,7 @@ struct ChartView: View {
                         .opacity(Double(shown))
                 }
                 if !cmp.isEmpty, m.compareFill == "above_baseline", let cf = cmp.first, let cl = cmp.last {
-                    // #2868 — the band between the comparison line and its first value's level, only where the line
+                    // the band between the comparison line and its first value's level, only where the line
                     // rises above it: the area closed to that level, clipped to the plot above it.
                     Path { p in
                         p.addPath(ChartModel.linePath(cmp, smooth: m.smooth))
@@ -364,7 +364,7 @@ struct ChartView: View {
                     .opacity(Double(shown))
                     .accessibilityIdentifier("appdna.chart.compare_fill")
                 } else if !cmp.isEmpty, !m.compareFill.isEmpty, let cf = cmp.first, let cl = cmp.last {
-                    // #2836 — the comparison fill, between its line and the plot's bottom or top.
+                    // the comparison fill, between its line and the plot's bottom or top.
                     let edge = m.compareFill == "above" ? m.top : m.top + plotH
                     Path { p in
                         p.addPath(ChartModel.linePath(cmp, smooth: m.smooth))
@@ -498,7 +498,7 @@ struct ChartView: View {
 
     /// A line's caption: 12pt semibold, its trailing edge at `endX`, its baseline at `baseline` (the console's
     /// `textAnchor="end"` text).
-    /// #2836 — the series as a badge: its image (14pt), its label (12 semibold) and a pill in the series colour.
+    /// the series as a badge: its image (14pt), its label (12 semibold) and a pill in the series colour.
     private func seriesBadge(color: Color) -> some View {
         HStack(spacing: 4) {
             if let url = URL(string: model.seriesBadgeImageUrl), !model.seriesBadgeImageUrl.isEmpty {
@@ -564,7 +564,7 @@ struct ChartLabelAnchor: ViewModifier {
     }
 }
 
-/// #2868 — the part of a chart's frame above a level `y` (a comparison fill drawn only where its line rises above it).
+/// the part of a chart's frame above a level `y` (a comparison fill drawn only where its line rises above it).
 struct ChartBandAbove: Shape {
     let y: CGFloat
     func path(in rect: CGRect) -> Path {

@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2791 — a `hug` segmented capsule control's per-segment padding (`segmented_padding`), RENDERED through the real
+ a `hug` segmented capsule control's per-segment padding (`segmented_padding`), RENDERED through the real
  `PaywallRenderer` in a key window and read back as pixels: the selected pill is a colour nothing else on the page uses,
  so the columns that carry it are its width (the name plus the padding on each side). Each check runs its CONTROL (the
  same paywall without the key) in the same test. Android `SegmentedPaddingRenderTest` is the same; the rule is pinned by

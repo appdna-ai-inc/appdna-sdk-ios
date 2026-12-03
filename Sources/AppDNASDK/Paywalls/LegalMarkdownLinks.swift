@@ -12,9 +12,9 @@ import SwiftUI
 /// Both iOS renderers now call this one function. Android has the mirror of exactly the same split
 /// (`PaywallActivity` parsed links, `ModuleSectionWrappers` did not), fixed the same way.
 ///
-/// #2720 — `linkUnderline` false (a legal section's `link_underline: false`) draws the links with no underline: the
+/// `linkUnderline` false (a legal section's `link_underline: false`) draws the links with no underline: the
 /// rich-text path drops the underline it draws. The links-only path below sets no underline on a link run either way
-/// (whether SwiftUI underlines a `.link` run there unset is #2747).
+/// (whether SwiftUI underlines a `.link` run there when unset is an open question).
 func legalMarkdownLinks(_ text: String, linkColor: Color? = nil, linkUnderline: Bool = true) -> AttributedString {
     // Emphasis (`**bold**`, `*italic*`, `++underline++`, `~~strike~~`, a colour run) goes through the inline rich
     // text every other paywall string uses, links included; a line with links alone keeps the parser below, which

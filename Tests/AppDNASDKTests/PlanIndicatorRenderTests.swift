@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2728 — the plan selection indicator's drawn look (`radio_style`, `radio_unselected_style`, `radio_size`), RENDERED
+ the plan selection indicator's drawn look (`radio_style`, `radio_unselected_style`, `radio_size`), RENDERED
  through the real `PaywallRenderer` in a key window and read back as pixels. Each colour is one nothing else on the page
  uses, so how many pixels carry it says what was drawn. Every check is measured against its CONTROL, the same paywall
  without the new key (today's SF Symbol circle), in the same test. Android `PlanIndicatorRenderTest` is the same; the

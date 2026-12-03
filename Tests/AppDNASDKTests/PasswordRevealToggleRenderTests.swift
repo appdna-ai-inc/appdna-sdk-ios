@@ -24,7 +24,7 @@ final class PasswordRevealToggleRenderTests: XCTestCase {
         XCTAssertTrue(PasswordRevealToggle.resolve(nil))
     }
 
-    /// #2822 — `reveal_icon_size` draws the eye in a box of that many points; CONTROL in the same test: unset keeps the
+    /// `reveal_icon_size` draws the eye in a box of that many points; CONTROL in the same test: unset keeps the
     /// body-size symbol (narrower than the authored 36pt box). Mirrors Android `aPasswordEyeTakesItsAuthoredColourAndSize`.
     func testTheEyeTakesAnAuthoredSize() throws {
         func eyeWidth(_ fc: [String: Any]) throws -> CGFloat {

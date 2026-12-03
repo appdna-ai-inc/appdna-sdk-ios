@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- flows10 v12 card looks (#2739–#2742), RENDERED through the real `ContentBlockRendererView` and read back as pixels.
+ flows10 v12 card looks, RENDERED through the real `ContentBlockRendererView` and read back as pixels.
  Every test keeps a control in the same test: the same block with nothing authored draws what it always drew, so a
  harness that cannot see the look fails rather than passes. Synthetic data only. Mirrors Android
  `Flows10V12CardsRenderTest`.
@@ -71,7 +71,7 @@ final class Flows10V12CardsRenderTests: XCTestCase {
     private let magenta: (UInt8, UInt8, UInt8) -> Bool = { r, g, b in r > 220 && g < 50 && b > 220 }
     private let cyan: (UInt8, UInt8, UInt8) -> Bool = { r, g, b in r < 50 && g > 200 && b > 200 }
 
-    // MARK: #2739 carousel peek
+    // MARK: carousel peek
 
     private func page(_ id: String, _ hex: String) -> [String: Any] {
         ["id": id, "type": "stack", "height": 100, "element_width": "100%", "block_style": ["background_color": hex], "children": [[String: Any]]()]
@@ -95,7 +95,7 @@ final class Flows10V12CardsRenderTests: XCTestCase {
         XCTAssertEqual(next.width, 40, accuracy: 2, "…and 40pt of it shows")
     }
 
-    // MARK: #2740 timeline cards
+    // MARK: timeline cards
 
     private func timeline(_ fc: [String: Any]) -> [String: Any] {
         ["id": "tl", "type": "timeline", "completed_color": "#00FFFF", "line_color": "#000000", "field_config": fc,
@@ -120,7 +120,7 @@ final class Flows10V12CardsRenderTests: XCTestCase {
         XCTAssertEqual(below.height, 62, accuracy: 4, "the connector runs from the completed disc through the gap")
     }
 
-    // MARK: #2741 stack_align
+    // MARK: stack_align
 
     private func card(_ place: String?) -> [String: Any] {
         ["id": "card", "type": "stack", "height": 150, "alignment": "top_left",
@@ -139,7 +139,7 @@ final class Flows10V12CardsRenderTests: XCTestCase {
         XCTAssertEqual(c.minY - top.minY, (150 - top.height) / 2, accuracy: 3, "center: half way down")
     }
 
-    // MARK: #2742 rotation + stack offsets
+    // MARK: rotation + stack offsets
 
     private let spacer: [String: Any] = ["id": "sp", "type": "spacer", "spacer_height": 120]
 

@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2834 — RENDERED through the real `PaywallRenderer` in a key window and read back as pixels, each check with its
+ RENDERED through the real `PaywallRenderer` in a key window and read back as pixels, each check with its
  CONTROL (the same paywall without the key) in the same test:
    - `segmented_font_weight: bold` draws every plan name bold: the unselected name (medium by default) lays down more ink;
    - `item_subtitle_font_size` sets an icon-disc timeline step's body size: 18 lays down more ink than the 14 default.

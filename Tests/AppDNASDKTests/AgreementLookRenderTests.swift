@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2783 — an agreement's `checkbox_corner_radius` and `agreement_font_size`, RENDERED through the real
+ an agreement's `checkbox_corner_radius` and `agreement_font_size`, RENDERED through the real
  `ContentBlockRendererView` and read back as pixels. The box is outlined magenta (`checkbox_border_color`) and the copy
  drawn blue (`text_color`) on white: a square corner puts magenta in the box's very corner, a rounded one leaves it white,
  and the copy's ink is as tall as its font. RED before: every box had a 6pt corner and every consent the footnote style

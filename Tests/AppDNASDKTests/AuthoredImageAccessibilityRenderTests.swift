@@ -109,7 +109,7 @@ final class AuthoredImageAccessibilityRenderTests: XCTestCase {
         assertDecorative(try paywall(alt: nil))
     }
 
-    // MARK: paywall header image (#2814 — the same `alt` key and rule as an image section)
+    // MARK: paywall header image (the same `alt` key and rule as an image section)
 
     private func paywallHeader(alt: String?) throws -> Seen {
         let altJSON = alt.map { #", "alt": "\#($0)""# } ?? ""

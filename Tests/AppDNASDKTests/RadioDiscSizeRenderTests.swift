@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2797 — a stacked select's unselected disc (`radio_unselected_fill_color`) takes the authored `radio_size`, RENDERED
+ a stacked select's unselected disc (`radio_unselected_fill_color`) takes the authored `radio_size`, RENDERED
  through the real `ContentBlockRendererView` and read back as pixels: the disc is pure magenta and its width is measured.
  RED before: the disc branch ran before the ring look and drew a fixed 22pt. THE CONTROL: unset radio_size keeps 22.
  Mirrors Android `RadioDiscSizeRenderTest`.

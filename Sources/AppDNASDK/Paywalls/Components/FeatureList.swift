@@ -68,7 +68,7 @@ struct FeatureList: View {
     var iconBgColor: String? = nil
     var iconBgOpacity: CGFloat = 0.15
     var iconBgSize: CGFloat = 32
-    /// #2730 — `layout_type: centered`: every row centred in the list, its text centre-aligned
+    /// `layout_type: centered`: every row centred in the list, its text centre-aligned
     /// (`PaywallPurchaseElements.featuresListLayout`). False keeps the leading list.
     var centered: Bool = false
 
@@ -281,7 +281,7 @@ struct FeatureList: View {
     }
 }
 
-/// #2702 — a features list's layout: `feature_columns` (the rich items in a grid; below 2 is one column) and
+/// a features list's layout: `feature_columns` (the rich items in a grid; below 2 is one column) and
 /// `feature_gap` (between rows and columns, default 12). The console's `columns` / `gap` reach a device under these
 /// names (the publish maps them). Android `PaywallPurchaseElements.featureLayout` reads the same; pinned by the shared
 /// fixture `dto_parsing/paywall_features_layout`.

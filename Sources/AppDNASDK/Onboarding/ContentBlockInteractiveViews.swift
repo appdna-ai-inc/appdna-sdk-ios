@@ -431,7 +431,7 @@ struct CalendarMonthModel {
 }
 
 /**
- #2788 — a month calendar's type: the weekday header's letters (`weekday_format`: `letter` S M T, the default; `short`
+ a month calendar's type: the weekday header's letters (`weekday_format`: `letter` S M T, the default; `short`
  Sun Mon; `short_upper` SUN MON) and size (`weekday_font_size`, 8–24, unset 12), the day numerals' size (`day_font_size`,
  10–32, unset 15), the month heading's size (`month_label_font_size`, 12–36, unset 20) and weight
  (`month_label_font_weight`, 100–900, unset 700), and a › after the heading (`month_label_chevron`). Unset = the calendar
@@ -538,7 +538,7 @@ struct CalendarMonthBlockView: View {
         let dayInk = model.dayColor.map { Color(hex: $0) } ?? Color.white.opacity(0.9)
         let weekdayInk = model.weekdayColor.map { Color(hex: $0) } ?? Color.white.opacity(0.5)
         let labelInk = model.monthLabelColor.map { Color(hex: $0) } ?? Color.white
-        // #2788 — weekday letters / size, day numeral size, month heading size / weight and its › (`CalendarMonthLook`).
+        // weekday letters / size, day numeral size, month heading size / weight and its › (`CalendarMonthLook`).
         let look = CalendarMonthLook(fieldConfig: cfg?.mapValues { $0.value })
         let weekdays = look.weekdays
         let cells = (0..<(m.offset + m.days)).map { $0 - m.offset + 1 }

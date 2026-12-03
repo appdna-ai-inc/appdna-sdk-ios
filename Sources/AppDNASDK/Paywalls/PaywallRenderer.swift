@@ -26,7 +26,7 @@ struct PaywallRenderer: View {
     /// The pinned group's measured height, the viewport's, and the latched verdict.
     @State private var pinnedZoneHeight: CGFloat = 0
     @State private var paywallViewportHeight: CGFloat = 0
-    /// #2735 — the top safe-area inset (the status bar), which a `bleed_top` hero reaches up through.
+    /// the top safe-area inset (the status bar), which a `bleed_top` hero reaches up through.
     @State private var paywallSafeTop: CGFloat = 0
     /// How far the pinned group has degraded (`PaywallBottomZone.nextLevel`): 0 as authored, 1 the sections
     /// above the CTA back in the body, 2 only the CTA pinned. Latched upwards.
@@ -398,7 +398,7 @@ struct PaywallRenderer: View {
                 Color.clear.onAppear { paywallViewportHeight = geo.size.height; recordPinnedHeight(pinnedZoneHeight) }
                     .onChange(of: geo.size.height) { paywallViewportHeight = $0; recordPinnedHeight(pinnedZoneHeight) }
             })
-            // #2735 — the status bar's height, read by a reader that extends into it (a reader inside the safe area
+            // the status bar's height, read by a reader that extends into it (a reader inside the safe area
             // reports no inset), for a `bleed_top` hero to reach up through.
             .background(GeometryReader { geo in
                 Color.clear.onAppear { paywallSafeTop = geo.safeAreaInsets.top }
@@ -586,10 +586,10 @@ struct PaywallRenderer: View {
                                 bottomEdgeWidth: ctaSec.data?.borderBottomWidth,
                                 bottomEdgeColor: ctaSec.data?.borderBottomColor,
                                 faceHeight: PaywallPurchaseElements.ctaHeight(ctaSec.data),
-                                // #2775 — unfaded only when the unticked consent is the one thing gating it.
+                                // unfaded only when the unticked consent is the one thing gating it.
                                 dimsWhenDisabled: !(consentLine != nil && !consentGiven && selectedPlanId != nil
                                                     && !PaywallPurchaseElements.consentDimsCta(ctaSec.data)),
-                                // #2810 — the authored gated colours, while the unticked consent is what gates it.
+                                // the authored gated colours, while the unticked consent is what gates it.
                                 disabledLook: consentLine != nil && !consentGiven && selectedPlanId != nil
                                     ? PaywallPurchaseElements.ctaDisabledLook(ctaSec.data) : nil,
                                 shape: PaywallPurchaseElements.ctaShape(ctaSec.data),
@@ -670,13 +670,13 @@ struct PaywallRenderer: View {
 
                     // The `text_link` dismiss ("No thanks"), the LAST row of the pinned group: it floated over the CTA
                     // zone, and a CTA section that already offers a dismiss button gets no second one (Android same).
-                    // #2858 — a force-choice paywall (allowed false, no delayed reveal) draws no text link either, as Android
+                    // a force-choice paywall (allowed false, no delayed reveal) draws no text link either, as Android
                     // and the console: `showDismiss` is true at once whenever there is no delay, whatever `allowed` says.
                     if showDismiss && !(!(config.dismiss?.isAllowed ?? true) && (config.dismiss?.delaySeconds ?? 0) <= 0)
                         && PaywallPurchaseElements.drawsTextLinkDismiss(style: config.dismiss?.style, config: config) {
                         Button { triggerDismiss() } label: {
                             Text(loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)))
-                                // #2734 — the authored weight (a bold "NO THANKS"); unset regular, as before.
+                                // the authored weight (a bold "NO THANKS"); unset regular, as before.
                                 .font(.subheadline.weight(resolvePaywallFontWeight(config.dismiss?.fontWeight, default: .regular)))
                                 .foregroundColor(textLinkDismissInk)
                                 .padding(.vertical, 8)
@@ -728,7 +728,7 @@ struct PaywallRenderer: View {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: showsScrollCue)
-                // #2776 — an authored fade above the group, over the body's last rows (clear → the fade colour).
+                // an authored fade above the group, over the body's last rows (clear → the fade colour).
                 .overlay(alignment: .top) {
                     if let fade = pinnedFadeLook {
                         LinearGradient(colors: [Color(hex: fade.hex).opacity(0), Color(hex: fade.hex)], startPoint: .top, endPoint: .bottom)
@@ -1187,7 +1187,7 @@ struct PaywallRenderer: View {
         }
     }
 
-    /// #2774 — `dismiss.glyph: ellipsis` draws three dots instead of the X.
+    /// `dismiss.glyph: ellipsis` draws three dots instead of the X.
     private var dismissButton: some View {
         dismissGlyph(PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis" ? "ellipsis" : "xmark")
     }
@@ -1241,7 +1241,7 @@ struct PaywallRenderer: View {
                 .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundColor(glyphColor)
                 .frame(width: glyphSize * 2, height: glyphSize * 2)
-                // #2774 — the shape behind the glyph: the disc (unset, today's), a ring in the glyph's colour, or none.
+                // the shape behind the glyph: the disc (unset, today's), a ring in the glyph's colour, or none.
                 .paywallDismissBacking(PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyphBackground), ink: glyphColor,
                                        cornerRadius: PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyphCornerRadius),
                                        fill: PaywallPurchaseElements.dismissFill(config.dismiss?.glyphBgColor))
@@ -1336,7 +1336,7 @@ struct PaywallRenderer: View {
     /// The authored panel behind the pinned group, if any (`pinned_panel_color` / `pinned_panel_radius`).
     private var pinnedPanel: (hex: String, radius: CGFloat)? { PaywallPurchaseElements.pinnedPanel(ctaSection?.data) }
     private var pinnedPanelTopInset: CGFloat { PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data) }
-    /// #2776 — the authored fade into the pinned group, if any.
+    /// the authored fade into the pinned group, if any.
     private var pinnedFadeLook: (hex: String, height: CGFloat)? { PaywallPurchaseElements.pinnedFade(ctaSection?.data) }
 
     @ViewBuilder
@@ -1392,7 +1392,7 @@ struct PaywallRenderer: View {
                                                    pageBackgroundHex: pageBackgroundHex)
                     .applyContainerStyle(section.style?.container))
             }
-            // #2730 — `layout_type: centered`: every row centred in the section, its text centre-aligned.
+            // `layout_type: centered`: every row centred in the section, its text centre-aligned.
             let featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
             return AnyView(VStack(alignment: featuresCentered ? .center : .leading, spacing: 12) {
               if let featureTitle {
@@ -1506,7 +1506,7 @@ struct PaywallRenderer: View {
         case "guarantee":
             return AnyView(guaranteeSectionView(data: section.data, style: section.style))
         case "image":
-            // #2735 — `bleed_top` on the first body section: up through the page's top padding and the status bar.
+            // `bleed_top` on the first body section: up through the page's top padding and the status bar.
             return AnyView(imageSectionView(data: section.data, style: section.style,
                                             topOutdent: PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: isFirstBodySection(section),
                                                                                      layoutPadding: Double(pagePadding), statusInset: Double(paywallSafeTop))))
@@ -2186,7 +2186,7 @@ struct PaywallRenderer: View {
                             title: Text(ctaDisplayText(data?.ctaText, locKey: "sticky_footer.cta", fallback: ctaText))
                                 .font(.system(size: data?.ctaFontSize ?? 17, weight: resolveCTAFontWeight(data?.ctaFontWeight)))
                                 .foregroundColor(Color(hex: data?.ctaTextColor ?? "#FFFFFF")),
-                            // #2729 — a `below` second line is drawn under the button instead (after it).
+                            // a `below` second line is drawn under the button instead (after it).
                             subtitle: PaywallPurchaseElements.ctaSubtitlePosition(data) == "below"
                                 ? nil : ctaSubtitleText(data, locKey: "sticky_footer.cta_subtitle"),
                             subtitleColor: data?.ctaSubtitleColor.map { Color(hex: $0) }
@@ -2203,7 +2203,7 @@ struct PaywallRenderer: View {
                 .disabled(isPurchasing || selectedPlanId == nil || consentPending)
                 .opacity(selectedPlanId == nil || consentPending ? 0.5 : 1)
 
-                // #2729 — the second line under the button, outside it, inked off the footer's fill.
+                // the second line under the button, outside it, inked off the footer's fill.
                 if PaywallPurchaseElements.ctaSubtitlePosition(data) == "below", !isPurchasing,
                    let line = ctaSubtitleText(data, locKey: "sticky_footer.cta_subtitle") {
                     Text(line)
@@ -3800,7 +3800,7 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
 enum PaywallHeaderInset {
     /// The space above a header's title: 40 as the FIRST body section (it clears the close control and the top of the
     /// page), 0 below another section, where the section spacing alone separates them. Android / console same.
-    /// #2833 — a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: a small inset puts a
+    /// a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: a small inset puts a
     /// nav title on the close control's row.
     static func topInset(isFirstSection: Bool, authored: CGFloat? = nil) -> CGFloat {
         if let a = authored, a.isFinite { return min(max(a, 0), 120) }
@@ -3875,7 +3875,7 @@ struct PaywallImageSectionView: View {
     var layoutPadding: CGFloat = 20
     /// The page colour a bleeding image fades into.
     var pageBackgroundHex: String? = nil
-    /// #2735 — how far the image reaches up past its slot (`PaywallImageTopBleed`): it grows by this and is drawn this
+    /// how far the image reaches up past its slot (`PaywallImageTopBleed`): it grows by this and is drawn this
     /// much higher, so its foot stays put. 0 = the image as it shipped.
     var topOutdent: CGFloat = 0
 
@@ -3886,7 +3886,7 @@ struct PaywallImageSectionView: View {
     @ViewBuilder
     var body: some View {
         if data?.imageFrame != nil, PaywallPhoneFrame.isPhone(data?.imageFrame), let urlString = data?.imageUrl, let url = URL(string: urlString) {
-            // #2731 — the image as a phone's screen in a device frame, cut at the section's foot.
+            // the image as a phone's screen in a device frame, cut at the section's foot.
             PaywallPhoneFramedImage(url: url, data: data)
                 .authoredImageAccessibility(PaywallImageAccessibility.label(data))
                 .applyContainerStyle(style?.container)
@@ -3925,7 +3925,7 @@ struct PaywallImageSectionView: View {
 }
 
 /**
- #2735 — how far an image section reaches up past its slot: the page's top padding plus the status bar's height
+ how far an image section reaches up past its slot: the page's top padding plus the status bar's height
  (`layoutPadding + statusInset`) when `bleed_top` is true and the image is the first body section, so a hero runs to
  the top edge with no band above it; else 0 (the image as it shipped). Negative insets count as 0. Console
  `imageTopBleed`, Android `PaywallImageTopBleed`; fixture `dto_parsing/paywall_image_top_bleed`.
@@ -3938,7 +3938,7 @@ enum PaywallImageTopBleed {
 }
 
 /**
- #2731 — the device an `image_frame: "phone"` image section is drawn in, for a column `columnWidth` wide: nil for no frame
+ the device an `image_frame: "phone"` image section is drawn in, for a column `columnWidth` wide: nil for no frame
  (absent, or any other value: the image as it shipped). `image_frame_width` is the device's width as % of the column
  (40–100, default 80); the bezel, corner radii and top pill are whole points from that width; `image_frame_color` is the
  bezel (default #111111). Console `resolvePhoneFrame`, Android `PaywallPhoneFrame`; fixture `dto_parsing/paywall_image_phone_frame`.
@@ -3972,7 +3972,7 @@ enum PaywallPhoneFrame {
     }
 }
 
-/// #2731 — the framed image: a bezel-coloured device `frame.width` wide, the photo filling its screen from the top, a
+/// the framed image: a bezel-coloured device `frame.width` wide, the photo filling its screen from the top, a
 /// pill at the screen's top, the device running past the section's foot and cut there (`height`, default 240).
 struct PaywallPhoneFramedImage: View {
     let url: URL

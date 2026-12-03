@@ -69,7 +69,7 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         return CGRect(x: CGFloat(minX) / s, y: CGFloat(minY) / s, width: CGFloat(maxX - minX + 1) / s, height: CGFloat(maxY - minY + 1) / s)
     }
 
-    // MARK: #2730 — features layout_type: centered
+    // MARK: features layout_type: centered
 
     private func featuresConfig(layoutType: String?) -> PaywallConfig {
         let lt = layoutType.map { "\"layout_type\": \"\($0)\"," } ?? ""
@@ -101,7 +101,7 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         XCTAssertGreaterThan(centred.minX, list.minX + 80, "centered moved the row right of the leading edge")
     }
 
-    // MARK: #2731 — image_frame: phone
+    // MARK: image_frame: phone
 
     private func imageConfig(frame: Bool) -> PaywallConfig {
         let f = frame ? "\"image_frame\": \"phone\", \"image_frame_color\": \"\(ink)\"," : ""
@@ -131,7 +131,7 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         XCTAssertEqual(device.height, 300, accuracy: 4, "the device is cut at the section's 300 pt foot (\(device))")
     }
 
-    // MARK: #2732 — header badge_text
+    // MARK: header badge_text
 
     private func headerConfig(badge: Bool) -> PaywallConfig {
         let b = badge ? "\"badge_text\": \"PRO\", \"badge_position\": \"top_right\", \"badge_bg_color\": \"\(ink)\"," : ""
@@ -161,7 +161,7 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         XCTAssertGreaterThan(pill.width, 30, "a pill around the words (\(pill))")
     }
 
-    // MARK: #2735 — image bleed_top
+    // MARK: image bleed_top
 
     /// The image URL does not load in a test, so the section's container fill (#FF00AA) marks the image's box.
     private func heroConfig(bleedTop: Bool) -> PaywallConfig {

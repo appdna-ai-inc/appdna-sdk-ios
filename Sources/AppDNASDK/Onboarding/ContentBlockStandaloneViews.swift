@@ -47,7 +47,7 @@ struct RatingBlockView: View {
         let emptyCol = Color(hex: block.empty_color ?? "#D1D5DB")
         let halfEnabled = block.allow_half ?? false
 
-        // #2785 — the label and the stars line up on the side `horizontal_align` names (`RatingAlignLook`); the block
+        // the label and the stars line up on the side `horizontal_align` names (`RatingAlignLook`); the block
         // itself is placed there by `BlockPositionModifier`. Unset keeps them centred.
         VStack(alignment: RatingAlignLook.horizontal(block.horizontal_align), spacing: 8) {
             if let label = block.rating_label {
@@ -852,7 +852,7 @@ struct OrbitingIconsLoaderView: View {
         let showPercentage = block.show_percentage ?? false
         let pctLocation = (cfg?["percentage_location"]?.value as? String) ?? "below"
         let orbitLook = OrbitLook.resolve(cfg?.mapValues { $0.value })
-        // #2830 — `progress_line_gap` (line to orbit) and `ring_opacity` (`OrbitSpacing`); the caption stays 20 below.
+        // `progress_line_gap` (line to orbit) and `ring_opacity` (`OrbitSpacing`); the caption stays 20 below.
         let orbitSpacing = OrbitSpacing.resolve(cfg?.mapValues { $0.value })
 
         VStack(spacing: CGFloat(OrbitSpacing.stackSpacing)) {
@@ -1973,7 +1973,7 @@ struct DateWheelPickerBlockView: View {
         let picker: AnyView = {
             // The themed wheel, so the band takes `highlight_color`. Calendars it cannot number keep the native wheel.
             if useWheel || isTime, DateWheelModel.supports(environmentCalendar) {
-                // #2737 — `wheel_column_order` fixes the date columns' order; unset keeps the locale's.
+                // `wheel_column_order` fixes the date columns' order; unset keeps the locale's.
                 let wheelLook = DateWheelColumnsLook.resolve(block.field_config?.mapValues { $0.value })
                 let columns: [DateWheelModel.Column] = isTime ? [.hour, .minute, .meridiem]
                     : isYearMode ? [.year] : (wheelLook.order ?? DateWheelModel.dateColumns(locale: environmentLocale))
@@ -1986,14 +1986,14 @@ struct DateWheelPickerBlockView: View {
                         fontSize: CGFloat(block.font_size ?? 18), authoredHeight: block.wheel_height.map { CGFloat($0) },
                         lineColor: line, lineWidth: pickerBorderWidth, use24Hour: is24, hapticOnScroll: block.haptic_on_scroll == true,
                         fullMonthNames: wheelLook.fullMonthNames,
-                        // #2784 — `wheel_selected_font_weight`: the band's row weight; unset keeps it bold.
+                        // `wheel_selected_font_weight`: the band's row weight; unset keeps it bold.
                         selectedWeight: DateWheelWeightLook.resolve(block.field_config?.mapValues { $0.value }),
-                        // #2798 — the row pitch and the drum's curve (`WheelCurveLook`); unset keeps the flat 38 rows.
+                        // the row pitch and the drum's curve (`WheelCurveLook`); unset keeps the flat 38 rows.
                         authoredRowHeight: WheelCurveLook.rowHeight(block.field_config?.mapValues { $0.value }).map { CGFloat($0) },
                         rowAngle: WheelCurveLook.angle(block.field_config?.mapValues { $0.value }),
-                        // #2807 — a capsule band and packed, centred columns (`WheelLayoutLook`); unset keeps today's.
+                        // a capsule band and packed, centred columns (`WheelLayoutLook`); unset keeps today's.
                         layout: WheelLayoutLook.resolve(block.field_config?.mapValues { $0.value }),
-                        // #2826 — a larger band row and a vertical-only squash (`WheelRowLook`); unset keeps today's.
+                        // a larger band row and a vertical-only squash (`WheelRowLook`); unset keeps today's.
                         rows: WheelRowLook.resolve(block.field_config?.mapValues { $0.value }),
                         bandColor: WheelBandColorLook.resolve(block.field_config?.mapValues { $0.value })
                     )
@@ -2803,7 +2803,7 @@ struct CarouselBlockView: View {
         let height = pages.isEmpty ? 0 : CGFloat(block.height ?? 240)
         let activeColor = (block.field_config?["indicator_active_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: AppDNA.brandAccentHex ?? "#6366F1")
         let inactiveColor = (block.field_config?["indicator_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: "#4B5563")
-        // #2739 — `peek` narrows every page so the next one shows at the trailing edge, `spacing` apart; unset = one
+        // `peek` narrows every page so the next one shows at the trailing edge, `spacing` apart; unset = one
         // full-width page, as before (`CarouselLook`).
         let look = CarouselLook.resolve(block.field_config?.mapValues { $0.value })
         let gap = CGFloat(look.spacing)

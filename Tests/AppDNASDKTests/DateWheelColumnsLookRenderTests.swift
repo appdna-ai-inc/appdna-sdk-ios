@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 @testable import AppDNASDK
 
-/// #2737 — `field_config.wheel_column_order` fixes the order of the themed date wheel's columns and
+/// `field_config.wheel_column_order` fixes the order of the themed date wheel's columns and
 /// `wheel_month_format: "full"` names the months in full, read back from the real wheel in a key window (each column's
 /// VoiceOver label and value). RED before: the columns always took the locale's order (en_US: Month, Day, Year) and the
 /// month drum always drew the short name. THE CONTROL: unset still draws Month, Day, Year with "Jan".

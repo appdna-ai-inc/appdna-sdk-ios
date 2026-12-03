@@ -72,7 +72,7 @@ struct OnboardingFlowHost: View {
     @State private var progressFlashing = false
     /// Where the chrome rows end, in global space: the header band is filled from the screen's top edge to here.
     @State private var headerBandBottom: CGFloat = 0
-    /// #2796 — the chrome rows' height: a `content_on_nav_row` step's content is pulled up by it, under the chrome.
+    /// the chrome rows' height: a `content_on_nav_row` step's content is pulled up by it, under the chrome.
     @State private var navChromeHeight: CGFloat = 0
     /**
      The flow's celebration, armed by the renderer because the renderer is the only thing
@@ -183,7 +183,7 @@ struct OnboardingFlowHost: View {
                 }
             )
             .onPreferenceChange(NavChromeHeightKey.self) { navChromeHeight = $0 }
-            // #2796 — drawn over the content on a `content_on_nav_row` step (the content is pulled up beneath it).
+            // drawn over the content on a `content_on_nav_row` step (the content is pulled up beneath it).
             .zIndex(1)
 
             // Step content — fills remaining space
@@ -323,7 +323,7 @@ struct OnboardingFlowHost: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
-                // #2796 — `content_on_nav_row`: the content starts at the top of the chrome rows, which sit over it.
+                // `content_on_nav_row`: the content starts at the top of the chrome rows, which sit over it.
                 .padding(.top, currentPresentation.contentOnNavRow ? -navChromeHeight : 0)
                 .onAppear {
                     if initialStepIndex > 0, currentIndex == 0, initialStepIndex < flow.steps.count {
@@ -528,7 +528,7 @@ struct OnboardingFlowHost: View {
 
     private var progress: CGFloat {
         guard flow.steps.count > 0 else { return 0 }
-        // #2781 — a step's own `progress_override` (0–1) over the step count (`NavChrome.progressFraction`).
+        // a step's own `progress_override` (0–1) over the step count (`NavChrome.progressFraction`).
         if let own = currentNavChrome.progressFraction { return own }
         return CGFloat(currentIndex + 1) / CGFloat(flow.steps.count)
     }

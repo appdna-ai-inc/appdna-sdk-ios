@@ -1317,9 +1317,9 @@ public struct SocialProviderConfig: Codable {
     /// the colours were there and the size was not, so a provider could be styled to match a brand
     /// everywhere except its type.
     public let font_size: Double?
-    /// #2825 — the label's weight, 100–900 (a number or numeric string, `SocialLabelWeightLook`); nil draws semibold.
+    /// the label's weight, 100–900 (a number or numeric string, `SocialLabelWeightLook`); nil draws semibold.
     public let font_weight: AnyCodable?
-    /// #2870 — the glyph's size in points, 10–48 (a number or numeric string, `SocialIconSizeLook`); nil keeps today's.
+    /// the glyph's size in points, 10–48 (a number or numeric string, `SocialIconSizeLook`); nil keeps today's.
     public let icon_size: AnyCodable?
     /// The provider's glyph on or off (`SocialProviderGlyph`): `false` draws none, `true` gives the email
     /// provider an envelope, nil keeps the default.

@@ -8,10 +8,10 @@ import UIKit
  `PaywallRenderer` draw) in a key window, and read back as PIXELS. Android has the same checks
  (`PaywallCtaLooksRenderTest`); the decodes are pinned by the shared fixture `paywall_purchase_elements`.
 
-   - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
-   - #2733 `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
-   - #2734 `dismiss.font_weight` on a `text_link`: a bold "NO THANKS" (two renders compared, one variable changed).
-   - #2597 `cta_shape: pointed`: a hexagon button, its ends points 14pt deep.
+   - `cta_subtitle_position: below`: the second line under the button, outside it.
+   - `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
+   - `dismiss.font_weight` on a `text_link`: a bold "NO THANKS" (two renders compared, one variable changed).
+   - `cta_shape: pointed`: a hexagon button, its ends points 14pt deep.
 
  Every check carries its control, rendered by the same harness, so a harness that cannot see the colour fails the
  control instead of passing the check. Synthetic content only.
@@ -67,7 +67,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
     let black = (0, 0, 0)
     let magenta = (0xFF, 0x00, 0xFF)
 
-    // MARK: - #2729 second line below the button
+    // MARK: - second line below the button
 
     private func subtitleButton(position: String) throws -> some View {
         CTAButton(cta: try cta(##"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 28 } }"##),
@@ -92,7 +92,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertTrue(line.0 > button.0 && line.1 < button.1, "the line sits within the button (button \(button), line \(line))")
     }
 
-    // MARK: - #2733 chunky bottom edge
+    // MARK: - chunky bottom edge
 
     private func edgeButton(width: Double?, canPurchase: Bool = true) throws -> some View {
         CTAButton(cta: try cta(##"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 14 } }"##),
@@ -124,7 +124,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertLessThan(px.count((0xFF, 0x80, 0xFF)) + px.count(magenta), 20, "a disabled edge is not drawn in the edge colour")
     }
 
-    // MARK: - #2734 text link weight
+    // MARK: - text link weight
 
     /// The real `PaywallRenderer` with a magenta `text_link` dismiss, `weight` authored or not.
     private func paywallWithTextLink(weight: String?) throws -> some View {
@@ -155,7 +155,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertEqual(Double(normal), Double(regular), accuracy: Double(regular) * 0.03, "normal = unset")
     }
 
-    // MARK: - #2597 pointed CTA
+    // MARK: - pointed CTA
 
     private func shapedButton(_ shape: String, edge: Double? = nil) throws -> some View {
         CTAButton(cta: try cta(##"{ "text": "Go", "style": { "bg_color": "#000000", "text_color": "#000000", "corner_radius": 0 } }"##),
@@ -195,7 +195,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertGreaterThan(edgeLow - faceMid, Int(8 * Double(px.h) / 852), "the edge's bottom row is inset like a point's")
     }
 
-    // MARK: - #2773 cta_height
+    // MARK: - cta_height
 
     private func heightButton(_ h: CGFloat?) throws -> some View {
         CTAButton(cta: try cta(##"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 8 } }"##),
@@ -225,7 +225,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertLessThan(got, 56)
     }
 
-    // MARK: - #2774 the close glyph's backing
+    // MARK: - the close glyph's backing
 
     /// The X as `dismissGlyph` draws it (a 16pt glyph in a 32pt box), on the authored backing, in magenta.
     private func closeGlyph(_ backing: String) -> some View {
@@ -255,7 +255,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertGreaterThan(ring.count(magenta), bare + 100, "the ring adds magenta around the X")
     }
 
-    // MARK: - #2775 consent look
+    // MARK: - consent look
 
     private func gatedButton(dims: Bool) throws -> some View {
         CTAButton(cta: try cta(##"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 8 } }"##),
@@ -274,7 +274,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertNil(pixels(try gatedButton(dims: true)).rows(black, minRun: 200), "no solid black face: faded to 50%")
     }
 
-    // MARK: - #2854 consent ring
+    // MARK: - consent ring
 
     private func consentRow(_ json: String) throws -> some View {
         PaywallConsentRow(text: "I agree", checked: .constant(false), data: try XCTUnwrap(PaywallSectionData.decodeForTest(json)),
@@ -298,7 +298,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertNil(PaywallPurchaseElements.consentRingColor(try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "consent_checkbox_border_color": "  " }"#))))
     }
 
-    // MARK: - #2810 gated disabled colours
+    // MARK: - gated disabled colours
 
     private func greyGated(_ look: PaywallPurchaseElements.CtaDisabledLook?) throws -> some View {
         CTAButton(cta: try cta(##"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 8 } }"##),
@@ -319,7 +319,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertNil(pixels(try greyGated(nil)).rows((0x9E, 0x9E, 0xA0), minRun: 200), "no authored grey face")
     }
 
-    // MARK: - #2776 pinned fade (resolver; the renderer draws it over the scroll body, walked on device by the lane)
+    // MARK: - pinned fade (resolver; the renderer draws it over the scroll body, walked on device by the lane)
 
     func testPinnedFadeResolvesColourAndClampedHeightAndAPanelWins() throws {
         let d = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "pinned_fade_color": " #1E1B22 ", "pinned_fade_height": 500 }"#))

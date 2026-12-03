@@ -570,13 +570,13 @@ public struct OnboardingStep: Codable, Identifiable {
     /// `hide_nav_logo` (a splash that drops the flow's logo). Read root → `layout` → `config`.
     public internal(set) var back_button_style: BackButtonStyle? = nil
     public internal(set) var hide_nav_logo: Bool? = nil
-    /// #2796 — the step's content starts on the nav row, the chrome drawn over it (`StepPresentation.contentOnNavRow`).
+    /// the step's content starts on the nav row, the chrome drawn over it (`StepPresentation.contentOnNavRow`).
     /// Read root → `layout` → `config`.
     public internal(set) var content_on_nav_row: Bool? = nil
     /// the bottom zone floats over the scrolling content, and the fade behind it. Root → `layout` → `config`.
     public internal(set) var bottom_zone_floats: Bool? = nil
     public internal(set) var bottom_zone_fade: BottomZoneFade? = nil
-    /// #2781 — how full the continuous progress bar is drawn on this step (0–1), over the step count. Root → `layout` → `config`.
+    /// how full the continuous progress bar is drawn on this step (0–1), over the step count. Root → `layout` → `config`.
     public internal(set) var progress_override: Double? = nil
 
     private enum CodingKeys: String, CodingKey {

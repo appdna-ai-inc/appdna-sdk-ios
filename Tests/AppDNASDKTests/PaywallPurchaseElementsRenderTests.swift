@@ -378,7 +378,7 @@ final class PaywallPurchaseElementsRenderTests: XCTestCase {
         XCTAssertLessThan(pixels(in: h, r: 0xE8, g: 0xD9, b: 0xB5), 50, "no panel colour without the key")
     }
 
-    /// #2866 — `pinned_panel_top_inset`: the space between the panel's top edge and the first pinned row. At 0 the
+    /// `pinned_panel_top_inset`: the space between the panel's top edge and the first pinned row. At 0 the
     /// pinned group is the same height and bottom-anchored, so the panel is 20pt shorter: about 20 × the screen's
     /// width fewer panel-coloured points than unset (20, the CONTROL), and the CONTROL's own panel is drawn.
     func testPinnedPanelTopInsetZeroDrawsThePanel20ptShorter() throws {

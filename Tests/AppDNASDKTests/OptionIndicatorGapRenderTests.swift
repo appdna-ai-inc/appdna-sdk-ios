@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2772 — `field_config.option_indicator_gap` sets the space between a stacked select option's radio and its label,
+ `field_config.option_indicator_gap` sets the space between a stacked select option's radio and its label,
  RENDERED through the real `ContentBlockRendererView` and read back as pixels: the ring is drawn magenta
  (`radio_border_color`) and the label blue (`text_color`), and the gap is the distance between the two. RED before: the
  row's HStack spacing (12) applied whatever was authored, so the 30pt case measured ~12. THE CONTROL (same file): unset

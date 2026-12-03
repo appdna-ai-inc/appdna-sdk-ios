@@ -53,7 +53,7 @@ struct PlanCard: View {
     private var planNameTextStyle: TextStyleConfig? {
         sectionStyle?.elements?["plan_name"]?.textStyle ?? sectionStyle?.elements?["label"]?.textStyle
     }
-    /// #2811 — the section's name style with this plan's own name type (`label_color` / `label_font_size` /
+    /// the section's name style with this plan's own name type (`label_color` / `label_font_size` /
     /// `label_font_weight`) merged over it, field by field. Unset: the section style exactly.
     private var planNameStyleWithPlanLook: TextStyleConfig? {
         guard let lk = PaywallPurchaseElements.planLabelLook(plan) else { return planNameTextStyle }
@@ -273,7 +273,7 @@ struct PlanCard: View {
                             Group {
                                 if let ts = planNameStyleWithPlanLook {
                                     Text(loc?("plan.\(planIndex).name", plan.displayName) ?? plan.displayName)
-                                        // Merged over the unstyled `.headline` name. #2811 — a plan's own name colour
+                                        // Merged over the unstyled `.headline` name. A plan's own name colour
                                         // beats the selected colour, as its `price_color` does.
                                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                                             font: .headline, size: 17, weight: 600, color: effectiveTextColor),
@@ -714,7 +714,7 @@ struct PlanCard: View {
         let sel = cardStyle.radioColor.map { Color(hex: $0) } ?? selectedTextColor ?? selectedBorder
         let unsel = cardStyle.radioUnselectedColor.map { Color(hex: $0) } ?? unselectedBorder
         if let look = cardStyle.indicator {
-            // #2728 — an authored `radio_style` / `radio_unselected_style` / `radio_size`: the drawn indicator, its check
+            // an authored `radio_style` / `radio_unselected_style` / `radio_size`: the drawn indicator, its check
             // inked readable on the selected colour (Android / console same).
             let selHex = cardStyle.radioColor ?? cardStyle.selectedTextColor ?? cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")
             PaywallPlanIndicatorView(look: look, selected: isSelected, sel: sel, unsel: unsel,
@@ -845,7 +845,7 @@ struct PlanCardStyle {
     var radioPosition: String? = nil
     var radioColor: String? = nil
     var radioUnselectedColor: String? = nil
-    /// #2728 — the drawn indicator (`radio_style` / `radio_unselected_style` / `radio_size`); nil = the SF Symbol circle.
+    /// the drawn indicator (`radio_style` / `radio_unselected_style` / `radio_size`); nil = the SF Symbol circle.
     var indicator: PaywallPlanIndicator? = nil
     // `carousel_card_layout`: `stacked` (default) or `name_row`.
     var carouselCardLayout: String? = nil
