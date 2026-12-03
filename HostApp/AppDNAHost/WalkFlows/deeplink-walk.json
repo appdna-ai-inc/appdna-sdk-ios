@@ -42,6 +42,14 @@
         "variant": "outline"
        },
        {
+        "id": "cta_other",
+        "type": "button",
+        "text": "Open another app's link",
+        "action": "link",
+        "action_value": "otherapp://promo",
+        "variant": "outline"
+       },
+       {
         "id": "cta_next",
         "type": "button",
         "text": "Continue",

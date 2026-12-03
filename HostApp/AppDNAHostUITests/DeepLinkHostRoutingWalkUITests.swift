@@ -81,6 +81,30 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         shot(app, self, "4-onboarding-web-page")
     }
 
+    /// A scheme the host does not declare (`otherapp://`): the host's delegate still receives it (it may route it
+    /// itself), with its source; nothing crashes.
+    func testAnUndeclaredSchemeStillReachesTheDelegate() {
+        let app = launch(delegate: "now")
+        openFlow(app)
+        app.buttons["Open another app's link"].tap()
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(linkScreenSays(app, "via=delegate source=onboarding"), "the delegate must receive an undeclared scheme")
+        XCTAssertTrue(app.staticTexts["otherapp://promo"].exists)
+        shot(app, self, "4b-undeclared-scheme-delegate")
+    }
+
+    /// The same link with NO delegate: no app declares `otherapp`, so the OS fallback refuses it (scheme-checked):
+    /// the app stays up on the flow, and no host screen appears.
+    func testAnUndeclaredSchemeWithNoDelegateOpensNothingAndDoesNotCrash() {
+        let app = launch(delegate: "none")
+        openFlow(app)
+        app.buttons["Open another app's link"].tap()
+        XCTAssertFalse(linkScreenSays(app, "via=", timeout: 4), "nothing may claim to have opened an undeclared scheme")
+        XCTAssertEqual(app.state, .runningForeground, "the app must still be running")
+        XCTAssertTrue(app.buttons["Open another app's link"].exists, "the flow stays where it was")
+        shot(app, self, "4c-undeclared-scheme-no-delegate")
+    }
+
     func testAnAfterOnboardingLinkOpensWhenTheFlowFinishes() {
         let app = launch(delegate: "now")
         openFlow(app)
