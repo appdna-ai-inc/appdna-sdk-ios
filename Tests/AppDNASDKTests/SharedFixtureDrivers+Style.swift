@@ -70,6 +70,7 @@ extension SharedFixtureTests {
         case "resolve_overlay_gradient": runOverlayGradient(f, h)
         case "resolve_loading_progress_rows": runLoadingProgressRows(f, h)
         case "resolve_measurement_ruler_labels": runMeasurementRulerLabels(f, h)
+        case "resolve_measurement_ruler_ticks": runMeasurementRulerTicks(f, h)
         case "resolve_chart": runChart(f, h)
         case "resolve_chart_extras": runChartExtras(f, h)
         case "resolve_chart_stacked_pair": runChartStackedPair(f, h)
@@ -2388,6 +2389,34 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
             }
             return "\(mc.rulerLabels)|\(mc.unitTogglePill)|\(mc.rulerFill ?? "none")"
+        }
+    }
+
+    // MARK: resolve_measurement_ruler_ticks
+
+    /// #2853 — the ruler's tick geometry and unit weight through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    private func runMeasurementRulerTicks(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_measurement_ruler_ticks needs action.cases")
+            return
+        }
+        func n(_ d: Double) -> String { String(format: "%g", d) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no extra"); return ""
+            }
+            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler", "units": [
+                ["id": "kg", "label": "kg", "min": 30, "max": 200, "step": 0.1, "decimals": 1, "factor": 1, "offset": 0],
+            ]]
+            for (k, v) in extra { fc[k] = v }
+            let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let mc = parseMeasurementConfig(block) else {
+                XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
+            }
+            let t = mc.rulerTicks
+            return "\(n(t.width))|\(n(t.height))|\(n(t.majorHeight))|\(t.interval)|\(t.spacing.map(n) ?? "none")|\(t.unitWeight)"
         }
     }
 

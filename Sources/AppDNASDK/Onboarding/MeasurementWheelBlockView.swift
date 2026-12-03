@@ -157,6 +157,55 @@ struct MeasurementConfig {
     /// #2829 — `field_config.ruler_fill_color`: the ruler band shaded from its leading edge to the needle; nil = no shade
     /// (today's look). `measurementRulerFill`, fixture `dto_parsing/measurement_ruler_labels`.
     var rulerFill: String? = nil
+    /// #2853 — tick width / lengths / pitch, the major interval and the unit label's weight; unset = today's look.
+    /// `measurementRulerTicks`, fixture `dto_parsing/measurement_ruler_ticks`.
+    var rulerTicks: MeasurementRulerTicks = measurementRulerTicks(nil)
+}
+
+/// #2853 — a measurement ruler's tick geometry and its unit label's weight. Console / Android `measurementRulerTicks`.
+struct MeasurementRulerTicks: Equatable {
+    let width: Double
+    let height: Double
+    let majorHeight: Double
+    let interval: Int
+    /// Centre-to-centre pitch; nil = this platform's own (12 spacing + the 2pt tick, today's look).
+    let spacing: Double?
+    let unitWeight: Int
+
+    /// The SwiftUI weight for `unitWeight` (100-900).
+    var unitFontWeight: Font.Weight {
+        switch unitWeight {
+        case ...100: return .ultraLight
+        case 200: return .thin
+        case 300: return .light
+        case 400: return .regular
+        case 500: return .medium
+        case 600: return .semibold
+        case 700: return .bold
+        case 800: return .heavy
+        default: return .black
+        }
+    }
+}
+
+/// #2853 — `tick_width`, `tick_height`, `major_tick_height`, `tick_spacing`, `major_tick_interval`: a positive number (or a
+/// numeric string) wins, else 2 / 18 / 32 / none / 5; the interval is floored and must be >= 1. `unit_font_weight`:
+/// 100-900, rounded to a hundred, else 500. Console / Android `measurementRulerTicks`, fixture `measurement_ruler_ticks`.
+func measurementRulerTicks(_ cfg: [String: Any]?) -> MeasurementRulerTicks {
+    func pos(_ k: String) -> Double? {
+        guard let n = measurementNum(cfg?[k]), n.isFinite, n > 0 else { return nil }
+        return n
+    }
+    let iv = pos("major_tick_interval").map { Int($0.rounded(.down)) } ?? 0
+    let w = pos("unit_font_weight")
+    return MeasurementRulerTicks(
+        width: pos("tick_width") ?? 2,
+        height: pos("tick_height") ?? 18,
+        majorHeight: pos("major_tick_height") ?? 32,
+        interval: iv >= 1 ? iv : 5,
+        spacing: pos("tick_spacing"),
+        unitWeight: w.flatMap { $0 >= 100 && $0 <= 900 ? Int(($0 / 100).rounded()) * 100 : nil } ?? 500
+    )
 }
 
 /// Coerce a JSON-decoded value (Int/Double/String) to Double. `field_config`
@@ -243,8 +292,6 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
     let base = units[0]
     let defaultBase = measurementNum(cfg["measurement_default"]?.value) ?? ((base.min + base.max) / 2)
 
-    let majorRaw = Int(measurementNum(cfg["major_tick_interval"]?.value) ?? 5)
-    let major = majorRaw > 0 ? majorRaw : 5
     let vfsRaw = measurementNum(cfg["value_font_size"]?.value) ?? 34
     let vfs = vfsRaw > 0 ? vfsRaw : 34
     let ufsRaw = measurementNum(cfg["unit_font_size"]?.value) ?? 15
@@ -260,12 +307,13 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
         trackColorHex: cfg["track_color"]?.value as? String,
         needleColorHex: cfg["needle_color"]?.value as? String,
         toggleActiveColorHex: cfg["toggle_active_color"]?.value as? String,
-        majorTickInterval: major,
+        majorTickInterval: measurementRulerTicks(cfg.mapValues { $0.value }).interval,
         valueFontSize: vfs,
         unitFontSize: ufs,
         rulerLabels: measurementRulerLabels(cfg.mapValues { $0.value }),
         unitTogglePill: measurementUnitTogglePill(cfg.mapValues { $0.value }),
-        rulerFill: measurementRulerFill(cfg.mapValues { $0.value })
+        rulerFill: measurementRulerFill(cfg.mapValues { $0.value }),
+        rulerTicks: measurementRulerTicks(cfg.mapValues { $0.value })
     )
 }
 
@@ -394,7 +442,8 @@ struct MeasurementWheelBlockView: View {
     @State private var hasUserInteracted: Bool = false
     @State private var didInit = false
 
-    private let tickSpacing: CGFloat = 12
+    /// The gap between tick columns: 12 (today's look), or 0 when `tick_spacing` sets each column's width (#2853).
+    private var tickSpacing: CGFloat { config.rulerTicks.spacing == nil ? 12 : 0 }
 
     private var baseUnit: MeasurementUnit { config.units[0] }
     private var currentUnit: MeasurementUnit {
@@ -461,7 +510,7 @@ struct MeasurementWheelBlockView: View {
                 .foregroundColor(accentColor)          // value text = needle color
                 .monospacedDigit()
             Text(currentUnit.label)
-                .font(.system(size: CGFloat(config.unitFontSize), weight: .medium))
+                .font(.system(size: CGFloat(config.unitFontSize), weight: config.rulerTicks.unitFontWeight))
                 .foregroundColor(Color(hex: palette.unit))
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -599,7 +648,8 @@ struct MeasurementWheelBlockView: View {
         VStack(spacing: 4) {
             Rectangle()
                 .fill(i == sel ? accentColor : tickColor)
-                .frame(width: 2, height: isMajor ? 32 : 18)
+                .frame(width: CGFloat(config.rulerTicks.width),
+                       height: CGFloat(isMajor ? config.rulerTicks.majorHeight : config.rulerTicks.height))
             if isMajor && config.rulerLabels {
                 Text(formattedDisplay(vals[i]))
                     .font(.system(size: 10))
@@ -609,6 +659,9 @@ struct MeasurementWheelBlockView: View {
                 Spacer().frame(height: 12)
             }
         }
+        // #2853 — `tick_spacing`: every column exactly the pitch wide (a wider number overflows it, centred), so the ticks
+        // sit evenly; unset keeps today's columns 12 apart.
+        .frame(width: config.rulerTicks.spacing.map { CGFloat($0) })
     }
 
     @available(iOS 17.0, *)
