@@ -103,6 +103,39 @@ final class StackedPairRenderTests: XCTestCase {
         XCTAssertNil(ChartModel.from(section.chartConfig), "control: a pair is not a line or bar chart")
     }
 
+    private func isYellow(_ c: (Int, Int, Int)) -> Bool { c.0 > 200 && c.1 > 200 && c.2 < 80 }
+
+    /// #2793 — `panels_joined`: one card across the gap between the panels, and a divider down its middle (x 100).
+    func testJoinedPanelsDrawOneCardAcrossTheGapAndADivider() throws {
+        var fc = pair
+        fc["panel_color"] = "#FFFF00"
+        fc["panels_joined"] = true
+        fc["divider_color"] = "#0000FF"
+        let f = try render(try block(fc))
+        XCTAssertTrue(isYellow(rgb(f, 96, 70)), "the gap between the panels is card: \(rgb(f, 96, 70))")
+        XCTAssertTrue(isYellow(rgb(f, 104, 70)), "the gap's other side is card: \(rgb(f, 104, 70))")
+        let blue = (98...101).filter { x in let c = rgb(f, CGFloat(x), 50); return c.2 > c.0 + 60 }.count
+        XCTAssertGreaterThanOrEqual(blue, 1, "a blue divider at x 100")
+        let blueTop = (98...101).filter { x in let c = rgb(f, CGFloat(x), 2); return c.2 > c.0 + 60 }.count
+        XCTAssertGreaterThanOrEqual(blueTop, 1, "the divider runs the pair's full height")
+    }
+
+    func testControlUnjoinedPanelsLeaveTheGapAndDrawNoDivider() throws {
+        var fc = pair
+        fc["panel_color"] = "#FFFF00"
+        fc["divider_color"] = "#0000FF"
+        let f = try render(try block(fc))
+        XCTAssertTrue(isWhite(rgb(f, 100, 70)), "control: the gap is white: \(rgb(f, 100, 70))")
+        XCTAssertTrue(isYellow(rgb(f, 20, 70)), "control: each panel has its card: \(rgb(f, 20, 70))")
+    }
+
+    func testTitleWeightsAreReadPerLine() throws {
+        var fc = pair
+        fc["title_font_weights"] = [300, 700]
+        XCTAssertEqual(StackedPairModel.from(fc)?.titleWeights, [300, 700])
+        XCTAssertEqual(StackedPairModel.from(pair)?.titleWeights, [500, 500], "control: unset is medium on both lines")
+    }
+
     func testVoiceOverReadsTheTitlesAndFigures() throws {
         let fc: [String: Any] = [
             "chart_type": "stacked_pair",

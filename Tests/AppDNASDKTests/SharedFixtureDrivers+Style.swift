@@ -2690,6 +2690,7 @@ extension SharedFixtureTests {
             var row: [Any] = [2, titles, labels, values, dayLabels, fractions, colors, averages]
             row.append(contentsOf: [m.titleColor, m.valueColor, m.labelColor, m.panelColor, m.averageColor] as [Any])
             row.append(contentsOf: [m.barWidth, m.showGrid, m.showLabels, m.animate, m.height, m.accessibilityLabel] as [Any])
+            row.append(contentsOf: [m.panelsJoined, m.dividerColor, m.titleWeights] as [Any])
             return row
         }
     }

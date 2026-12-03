@@ -45,6 +45,12 @@ public struct StackedPairModel: Equatable {
     public let valueColor: String
     public let labelColor: String
     public let panelColor: String
+    /// `panels_joined`: one card behind both panels and a divider down the middle of the gap.
+    public let panelsJoined: Bool
+    /// `divider_color`; "" = the label colour at 35%.
+    public let dividerColor: String
+    /// `title_font_weights`: line 1 and line 2's weights, 100–900.
+    public let titleWeights: [Int]
     public let averageColor: String
     public let barWidth: Double
     public let showGrid: Bool
@@ -128,6 +134,9 @@ public struct StackedPairModel: Equatable {
             valueColor: valueColor,
             labelColor: ChartModel.text(c["label_color"]) ?? ChartModel.defaultLabelColor,
             panelColor: ChartModel.text(c["panel_color"]) ?? "",
+            panelsJoined: ChartModel.flag(c["panels_joined"], false),
+            dividerColor: ChartModel.text(c["divider_color"]) ?? "",
+            titleWeights: titleWeights(c["title_font_weights"]),
             averageColor: ChartModel.text(c["average_color"]) ?? defaultAverageColor,
             barWidth: ChartModel.barWidth(c["bar_width"]),
             showGrid: ChartModel.flag(c["show_grid"], false),
@@ -135,6 +144,33 @@ public struct StackedPairModel: Equatable {
             animate: ChartModel.flag(c["animate"], true),
             height: ChartModel.height(blockHeight ?? c["height"])
         )
+    }
+
+    public static let defaultTitleWeight = 500
+
+    /// `title_font_weights`: [line 1, line 2], each rounded to the nearest 100 and clamped 100–900; a missing or
+    /// unreadable entry is 500. Console `stackedPairTitleWeights`, Android `StackedPairModel.titleWeights`.
+    static func titleWeights(_ raw: Any?) -> [Int] {
+        let list = raw as? [Any] ?? []
+        return (0..<2).map { i in
+            guard i < list.count, let n = ChartModel.number(list[i]) else { return defaultTitleWeight }
+            return min(900, max(100, Int((n / 100).rounded()) * 100))
+        }
+    }
+
+    /// The SwiftUI weight a title line is drawn at.
+    static func fontWeight(_ w: Int) -> Font.Weight {
+        switch w {
+        case ...100: return .ultraLight
+        case ...200: return .thin
+        case ...300: return .light
+        case ...400: return .regular
+        case ...500: return .medium
+        case ...600: return .semibold
+        case ...700: return .bold
+        case ...800: return .heavy
+        default: return .black
+        }
     }
 
     /// What VoiceOver reads: "Chart: Before 6h 32m, After 1h 49m."
@@ -262,7 +298,24 @@ struct StackedPairView: View {
     @ViewBuilder
     private func canvas(width: CGFloat) -> some View {
         let total = CGFloat(model.height)
+        let r = model.rows
         ZStack(alignment: .topLeading) {
+            // `panels_joined`: one card behind both panels, and a divider down the middle of the gap, the full height.
+            if model.panelsJoined && !model.panelColor.isEmpty {
+                RoundedRectangle(cornerRadius: StackedPairModel.cardRadius)
+                    .fill(Color(hex: model.panelColor))
+                    .frame(width: width, height: total - r.titleH)
+                    .position(x: width / 2, y: r.titleH + (total - r.titleH) / 2)
+                    .accessibilityIdentifier("appdna.chart.pair.card")
+            }
+            if model.panelsJoined {
+                Path { path in
+                    path.move(to: CGPoint(x: width / 2, y: 0))
+                    path.addLine(to: CGPoint(x: width / 2, y: total))
+                }
+                .stroke(model.dividerColor.isEmpty ? Color(hex: model.labelColor).opacity(0.35) : Color(hex: model.dividerColor), lineWidth: 1)
+                .accessibilityIdentifier("appdna.chart.pair.divider")
+            }
             ForEach(0..<model.panels.count, id: \.self) { pi in
                 panel(pi, width: width, total: total)
             }
@@ -283,7 +336,7 @@ struct StackedPairView: View {
         let centres = m.dayCentres(width: width, index: pi)
         let cardH = total - r.titleH
         ZStack(alignment: .topLeading) {
-            if !m.panelColor.isEmpty {
+            if !m.panelColor.isEmpty && !m.panelsJoined {
                 RoundedRectangle(cornerRadius: StackedPairModel.cardRadius)
                     .fill(Color(hex: m.panelColor))
                     .frame(width: f.w, height: cardH)
@@ -292,7 +345,7 @@ struct StackedPairView: View {
             }
             ForEach(lines.indices, id: \.self) { j in
                 Text(lines[j])
-                    .font(.system(size: 18, weight: .medium))
+                    .font(.system(size: 18, weight: StackedPairModel.fontWeight(m.titleWeights[min(j, m.titleWeights.count - 1)])))
                     .foregroundColor(Color(hex: m.titleColor))
                     .lineLimit(1)
                     .fixedSize()
