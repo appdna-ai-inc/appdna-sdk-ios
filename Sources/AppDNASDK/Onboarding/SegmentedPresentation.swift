@@ -23,7 +23,7 @@ public enum SegmentedPresentation {
     /// The presentations `input_select` draws. `display_style` is its key, and a Segmented block
     /// carrying one of these was authored by someone who wanted that presentation.
     public static let selectStyles: Set<String> = [
-        "dropdown", "stacked", "grid", "image_tiles", "bubble", "bubble_scroll", "list",
+        "dropdown", "stacked", "grid", "image_tiles", "bubble", "bubble_scroll", "list", "wheel",
     ]
 
     /// `true` → draw the segmented control: the default, and what every Segmented block drew before.

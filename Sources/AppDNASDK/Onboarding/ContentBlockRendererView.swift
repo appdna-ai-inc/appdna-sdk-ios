@@ -166,6 +166,33 @@ private struct MultiButtonsWidthKey: PreferenceKey {
 }
 
 /// Carries the measured container width up from the renderer's own layout.
+/// A row's own inner width (its percentage children are fractions of it). A key of its own, so a
+/// row never feeds the step column's `ContainerWidthPrefKey` (that one keeps the widest value it sees).
+private struct RowInnerWidthPrefKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Publishes the width a row's percentage children resolve against (`rowPercentContainer`): the row
+/// takes the width it is offered, measures it, and hands its children that width, shrunk so the
+/// percentages, the fixed children and the gaps fit. Used only for a horizontal row holding a percentage.
+struct RowPercentScope: ViewModifier {
+    let budget: (reserved: CGFloat, fractionSum: CGFloat)?
+    let alignment: Alignment
+    @State private var inner: CGFloat = 0
+    @ViewBuilder func body(content: Content) -> some View {
+        if let budget {
+            content
+                .environment(\.appdnaContainerWidth, rowPercentContainer(inner: inner, reserved: budget.reserved, fractionSum: budget.fractionSum))
+                .frame(maxWidth: .infinity, alignment: alignment)
+                .background(GeometryReader { geo in Color.clear.preference(key: RowInnerWidthPrefKey.self, value: geo.size.width) })
+                .onPreferenceChange(RowInnerWidthPrefKey.self) { inner = $0 }
+        } else {
+            content
+        }
+    }
+}
+
 private struct ContainerWidthPrefKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
@@ -507,6 +534,22 @@ struct ContentBlockRendererView: View {
         .environment(\.appdnaContainerWidth, measuredContainerWidth)
     }
 
+    /// What a horizontal row holding a percentage child reserves for everything else (its fixed-width
+    /// children, its leading icon, its gaps) and the sum of its fractions; nil when no child is a percentage.
+    static func rowPercentBudget(_ children: [ContentBlock], gap: CGFloat, leadingIcon: CGFloat?) -> (reserved: CGFloat, fractionSum: CGFloat)? {
+        var fractions: CGFloat = 0, fixed: CGFloat = 0
+        for c in children {
+            switch SizeValue.parse(c.element_width) {
+            case .percent(let f)? where f < 1: fractions += f
+            case .px(let v)?: fixed += v
+            default: break
+            }
+        }
+        guard fractions > 0 else { return nil }
+        let items = children.count + (leadingIcon == nil ? 0 : 1)
+        return (fixed + (leadingIcon ?? 0) + gap * CGFloat(max(0, items - 1)), fractions)
+    }
+
     /// Whether any of these blocks is a fraction of its container (`element_width` under 100%).
     static func holdsAPercentageWidth(_ blocks: [ContentBlock]) -> Bool {
         blocks.contains { block in
@@ -530,6 +573,8 @@ struct ContentBlockRendererView: View {
             // Measured on the SLOT — after the negative padding has given the box its laid-out
             // size back — so the measurement cannot feed on its own result.
             .background(bleedEdgeReader(block))
+            // `field_config.rotation` turns the block about its centre; its layout space does not change.
+            .rotationEffect(.degrees(BlockTransform.resolve(block.field_config?.mapValues { $0.value }).rotation))
             .applyBlockPosition(
                 verticalAlign: block.vertical_align,
                 horizontalAlign: block.horizontal_align,
@@ -549,7 +594,8 @@ struct ContentBlockRendererView: View {
 
     /// How far this block's background reaches past it on each side (`BlockFullBleed.resolve`).
     private func bleedInsets(_ block: ContentBlock) -> BlockFullBleed.Insets {
-        let fc = block.field_config?.mapValues { $0.value }
+        // An image's `bleed_sides` is its own two-sided bleed (`ImageBleed`): the image fills the wider box.
+        let fc = ImageBleed.blockBleedConfig(type: block.type.rawValue, block.field_config?.mapValues { $0.value })
         let edges = bleedEdges[block.id] ?? BleedEdgeDistances(top: 0, bottom: 0)
         return BlockFullBleed.resolve(
             fieldConfig: fc,
@@ -600,6 +646,8 @@ struct ContentBlockRendererView: View {
         case .image: return AnyView(imageBlock(block))
         case .media_gallery: return AnyView(mediaGalleryBlock(block))
         case .animated_image: return AnyView(AnimatedImageBlockView(block: block))
+        case .social_proof: return AnyView(socialProofBlock(block))
+        case .chart: return AnyView(ChartBlockView(block: block))
         case .section_background: return AnyView(sectionBackgroundBlock(block))
         case .carousel: return AnyView(CarouselBlockView(block: block, onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
                                                          // Onboarding passes the step's layered list; Screens pass nil, so a page
@@ -607,6 +655,11 @@ struct ContentBlockRendererView: View {
                                                          gateBlocks: gateBlocks, rawResolvedIds: rawResolvedIds))
         case .otp_input: return AnyView(OTPInputBlockView(block: block, inputValues: $inputValues, onInteract: onInteract))
         case .warning_banner: return AnyView(warningBannerBlock(block))
+        case .comparison_table:
+            // the paywall's comparison table, from the same keys under `field_config` (`table_columns`, `rows`,
+            // `check_color`, …), drawn by the shared `ComparisonTableView` against the step's page colour.
+            return AnyView(ComparisonTableView(data: ComparisonTableBlock.data(block), pageBackgroundHex: ComparisonTableBlock.pageHex(inkBackdrop, dark: inkScheme == .dark))
+                .accessibilityIdentifier("block.comparison_table.\(block.id)"))
         case .password_strength: return AnyView(passwordStrengthBlock(block))
         case .speech_bubble: return AnyView(speechBubbleBlock(block))
         case .feedback_panel: return AnyView(feedbackPanelBlock(block))
@@ -647,7 +700,7 @@ struct ContentBlockRendererView: View {
         case .row: return AnyView(rowBlock(block))
         case .multi_buttons: return AnyView(multiButtonsBlock(block))
         case .pricing_card: return AnyView(PricingCardBlockView(block: block, onAction: onAction, inputValues: $inputValues))
-        case .input_text: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .default, loc: loc))
+        case .input_text: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .default, loc: loc, onAction: onAction))
         case .input_textarea: return AnyView(FormInputTextAreaBlock(block: block, inputValues: $inputValues))
         case .input_number: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .numberPad, loc: loc))
         case .input_email: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .emailAddress, loc: loc))
@@ -766,7 +819,7 @@ struct ContentBlockRendererView: View {
                                             weight: block.style?.font_weight ?? 700)
             JustifiedText(
                 text: colorRuns
-                    ? JustifiedText.nsAttributed(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false), base: uiFont)
+                    ? JustifiedText.nsAttributed(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false, linkUnderline: LinkUnderline.resolve(block: block)), base: uiFont)
                     : NSAttributedString(string: shown),
                 font: uiFont,
                 color: UIColor(authoredColor ?? ink),
@@ -776,13 +829,14 @@ struct ContentBlockRendererView: View {
         } else {
         Group {
             if colorRuns {
-                Text(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false))
+                Text(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false, linkUnderline: LinkUnderline.resolve(block: block)))
             } else {
                 Text(shown)
             }
         }
             .font(styleFont)
-            .foregroundColor(authoredColor ?? ink)
+            // flows10 — `style.text_gradient` fills the heading with a gradient over its own bounds; else the flat colour.
+            .modifier(TextGradientFill(gradient: TextGradient.resolve(block.style?.text_gradient?.value), fallback: authoredColor ?? ink))
             .applyTextStyleDecorations(block.style)
             .multilineTextAlignment(textAlignment)
             // SPEC — honor max_lines on heading/text (only rich_text did before);
@@ -847,7 +901,8 @@ struct ContentBlockRendererView: View {
         UnstyledInkReader { ink in
         let base = Text(loc?("block.\(block.id).text", text) ?? text)
             .font(styleFont)
-            .foregroundColor(authoredColor ?? ink)
+            // flows10 — `style.text_gradient` fills the text with a gradient over its own bounds; else the flat colour.
+            .modifier(TextGradientFill(gradient: TextGradient.resolve(block.style?.text_gradient?.value), fallback: authoredColor ?? ink))
             .applyTextStyleDecorations(block.style)
             .multilineTextAlignment(textAlignment)
             // SPEC — honor max_lines on heading/text (only rich_text did before);
@@ -864,6 +919,27 @@ struct ContentBlockRendererView: View {
             base
                 .frame(maxWidth: .infinity, alignment: frameAlignment)
         }
+        }
+    }
+
+    // MARK: - Social proof
+
+    /// Award laurels, big-number stats or a press-logo row. Unset colours follow the backdrop ink, as text does.
+    @ViewBuilder
+    private func socialProofBlock(_ block: ContentBlock) -> some View {
+        let fc = block.field_config?.mapValues { $0.value }
+        if let resolved = SocialProofVariants.resolve(subType: fc?["sub_type"], proofItems: fc?["proof_items"]) {
+            UnstyledInkReader { ink in
+                SocialProofVariantView(
+                    resolved: resolved,
+                    caption: block.text.map { loc?("block.\(block.id).text", $0) ?? $0 },
+                    ink: ink,
+                    accentHex: fc?["accent_color"] as? String,
+                    textHex: fc?["text_color"] as? String,
+                    avatarSizeValue: fc?["avatar_size"],
+                    ringHex: fc?["ring_color"] as? String
+                )
+            }
         }
     }
 
@@ -1062,8 +1138,10 @@ struct ContentBlockRendererView: View {
     }
 
     private func imageBlock(_ block: ContentBlock) -> some View {
-        let cr = CGFloat(block.corner_radius ?? 0)
-        let isCircle = (block.corner_radius ?? 0) >= 9999
+        // An image bled to both side edges (`ImageBleed`) has square corners: a radius there would cut the screen edge.
+        let bledSides = ImageBleed.sides(block.field_config?.mapValues { $0.value })
+        let cr = bledSides ? 0 : CGFloat(block.corner_radius ?? 0)
+        let isCircle = !bledSides && (block.corner_radius ?? 0) >= 9999
         let imgHeight = CGFloat(block.height ?? 200)
         // image_fit. Match preview objectFit values + Android ContentScale:
         // contain/fit → .fit; fill → .fill (stretch-fill); none → no resize (intrinsic); else cover → .fill.
@@ -1137,13 +1215,18 @@ struct ContentBlockRendererView: View {
                     switch phase {
                     case .success(let image):
                         // Honor overflow="visible" (no clip), matching Android + preview.
+                        // `field_config.overlay_gradient`: a scrim over the photo, clipped with it.
+                        let scrim = OverlayGradientScrim(raw: block.field_config?["overlay_gradient"]?.value)
                         if block.overflow == "visible" {
                             styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                                .overlay(scrim)
                         } else if isCircle {
                             styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                                .overlay(scrim)
                                 .clipShape(Circle())
                         } else {
                             styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                                .overlay(scrim)
                                 .clipShape(RoundedRectangle(cornerRadius: cr))
                         }
                     case .failure:
@@ -1278,10 +1361,31 @@ struct ContentBlockRendererView: View {
 
         let fadesInactive = hasDependencies && !dependenciesMet
             && (block.field_config?["cta_disabled_bg_color"]?.value as? String) == nil
+        // `cta_unmet_display: "hidden"`: not drawn at all (its space kept) until the dependencies hold.
+        let hidesUnmet = hasDependencies && !dependenciesMet
+            && CtaUnmetDisplay.resolve(block.field_config?.mapValues { $0.value }) == "hidden"
+        let buttonIcon = ButtonIconLook.resolve(block.field_config?.mapValues { $0.value })
+        // Drawn in its inactive look: dependencies unmet (faded or in the disabled colour), or a consent CTA showing its
+        // disabled colour. The chunky edge then goes flat with it.
+        let drawsDisabled: Bool = {
+            if hasDependencies && !dependenciesMet { return true }
+            guard let disabledHex = block.field_config?["cta_disabled_bg_color"]?.value as? String else { return false }
+            let enabledHex = (block.field_config?["cta_enabled_bg_color"]?.value as? String) ?? block.bg_color ?? (AppDNA.brandAccentHex ?? "#6366F1")
+            return fillHex == disabledHex && disabledHex != enabledHex
+        }()
+        let chunkyEdge = ChunkyEdge.button(block.field_config?.mapValues { $0.value }, fillHex: fillHex, disabled: drawsDisabled)
+        // Drawn inactive, the label and its icon take `cta_disabled_text_color` (`CtaDisabledInk`); unset keeps the label's colour.
+        let disabledInk: String? = drawsDisabled && !hidesUnmet ? CtaDisabledInk.resolve(block.field_config?.mapValues { $0.value }) : nil
+        let inkHex = disabledInk ?? labelHex
 
         return Button {
             // Inactive until its dependencies hold: the tap is not an action.
             guard dependenciesMet else { return }
+            // A Yes / No style button stores its answer first (`answer_field` + `answer_value`), so the advance it
+            // triggers carries it and next-step rules can route on it.
+            if let answer = ButtonAnswer.resolve(block.field_config?.mapValues { $0.value }) {
+                inputValues[answer.field] = answer.value
+            }
             if let onTapOverride {
                 onTapOverride()
             } else if isRefresh {
@@ -1324,6 +1428,11 @@ struct ContentBlockRendererView: View {
             // The icon and its spacing are authored. `sound_icon_gap` defaults to the 8 the
             // button has always used, so a button with no icon settings lays out identically.
             HStack(spacing: CGFloat(numFromConfig(block, "sound_icon_gap") ?? 8)) {
+                // A library icon (`button_icon`), before the label unless authored `trailing`. Tinted
+                // with the label colour when it sets none. Absent: nothing drawn, the old layout.
+                if let icon = buttonIcon, !icon.trailing {
+                    IconView(ref: CtaDisabledInk.icon(icon, labelHex: labelHex, disabledInk: disabledInk), size: CGFloat(icon.size))
+                }
                 // Gap 6: icon_emoji
                 if let emoji = block.icon_emoji, !emoji.isEmpty {
                     Text(emoji)
@@ -1365,12 +1474,21 @@ struct ContentBlockRendererView: View {
                 // in `.primary`, whatever `text_color` or variant said (see `TextStyleConfig.color`).
                 // Without a style the Text bakes nothing, and the concrete `labelColor` reaches it.
                 // Never `.foregroundColor(nil)`: it RESETS rather than inherits.
-                let labelStyle: TextStyleConfig? = block.style.map { var s = $0; s.color = labelHex; return s }
+                let labelStyle: TextStyleConfig? = block.style.map { var s = $0; s.color = inkHex; return s }
+                // 🔴 The label's font is set ON the Text. `applyTextStyle` and `applyButtonFontSize` set it as an
+                // environment font around it, which a font already on the Text beats — so an authored size 21 / weight
+                // 400 drew as the default semibold body. Same resolution as Android: the button's own `font_size`, else
+                // the style's, else 17; the style's weight, else semibold; the style's family. Nothing authored: the
+                // same `.body` semibold as always.
+                // `button_underline` underlines the LABEL (never the icon), on every variant (`ButtonUnderline`).
                 Text(labelText)
-                    .font(.body.weight(.semibold))
+                    .font(ButtonLabelFont.font(style: block.style, fontSize: block.font_size))
+                    .underline(ButtonUnderline.resolve(block.field_config?.mapValues { $0.value }))
                     .applyTextStyle(labelStyle)
-                    .applyButtonFontSize(block.font_size)
-                    .foregroundColor(labelColor)
+                    .foregroundColor(disabledInk.map { Color(hex: $0) } ?? labelColor)
+                if let icon = buttonIcon, icon.trailing {
+                    IconView(ref: CtaDisabledInk.icon(icon, labelHex: labelHex, disabledInk: disabledInk), size: CGFloat(icon.size))
+                }
             }
             .foregroundColor(fgColor)
             // The tapped refresh button, while its call is in flight: label and
@@ -1386,6 +1504,9 @@ struct ContentBlockRendererView: View {
             }
             // Apply authored button_height (resize the button) instead of only intrinsic padding.
             .padding(.vertical, block.button_height == nil ? 14 : 0)
+            // An auto-width pill pads its label 20pt each side, as the console does (`px-5`). With none, the pill was
+            // exactly as wide as the label and its rounded corners clipped the first and last glyphs.
+            .padding(.horizontal, buttonFillsWidth(block.element_width) ? 0 : 20)
             // `element_width: "auto"` means "as wide as the label"; this was an
             // unconditional `.infinity`, so an auto-width button still spanned the row. `nil` here
             // means unconstrained, which is exactly the content width SwiftUI would pick anyway.
@@ -1405,11 +1526,17 @@ struct ContentBlockRendererView: View {
                     ? RoundedRectangle(cornerRadius: radius).stroke(borderColor, lineWidth: borderWidth)
                     : nil
             )
+            // A chunky "3D" bottom edge (`border_bottom_width` / `border_bottom_color`). Absent: untouched.
+            .chunkyBottomEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? fillHex), cornerRadius: radius)
+            // a soft drop shadow on the button's own shape (`button_shadow_*`); never on a `text` button.
+            .buttonDropShadow(btnVariant == "text" ? nil : ButtonShadowLook.resolve(block.field_config?.mapValues { $0.value }))
         }
         .applyPressedStyle(block.pressed_style)
         // The loading button is not tappable: no pressed-style feedback, no tap.
         .allowsHitTesting(!isLoading)
         .opacity(fadesInactive ? CtaDependencies.inactiveOpacity : 1)
+        .opacity(hidesUnmet ? 0 : 1)
+        .accessibilityHidden(hidesUnmet)
         .accessibilityValue(isLoading ? Text("Loading") : Text(dependenciesMet ? "" : "Inactive"))
     }
 
@@ -1669,41 +1796,78 @@ struct ContentBlockRendererView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // Speech bubble (mascot dialogue): rounded card + downward tail triangle. Parity with Android.
+    // Speech bubble (mascot dialogue): rounded card + a tail under it, or on its leading side pointing at a mascot.
+    // `SpeechBubbleLook` decides the tail, border and type; nothing authored draws the bubble as it always was.
+    // Parity with Android `SpeechBubbleBlock` + the console preview.
     private func speechBubbleBlock(_ block: ContentBlock) -> some View {
-        let bubbleColor = Color(hex: block.bg_color ?? "#FFFFFF")
+        let bubbleHex = block.bg_color ?? "#FFFFFF"
+        let bubbleColor = Color(hex: bubbleHex)
         let textColor = Color(hex: block.text_color ?? "#111827")
-        let tailPos = (block.field_config?["bubble_tail"]?.value as? String) ?? "left"
+        let look = SpeechBubbleLook.resolve(block.field_config?.mapValues { $0.value })
+        let tailPos = look.tail
         // Device QA — bubble interior font family (bubble_font_family; nil → system) + tail geometry
-        // (tail_width/tail_length; default 18×9). Parity w/ Android SpeechBubbleBlock + console preview.
+        // (tail_width/tail_length; default 18×9).
         let bubbleFont = FontResolver.font(
             family: block.field_config?["bubble_font_family"]?.value as? String,
-            size: 15, weight: 500)
-        let tailWidth = CGFloat(cfgDouble(block.field_config?["tail_width"]) ?? 18)
-        let tailLength = CGFloat(cfgDouble(block.field_config?["tail_length"]) ?? 9)
+            size: look.fontSize, weight: look.fontWeight)
+        let tailWidth = CGFloat(look.tailWidth)
+        let tailLength = CGFloat(look.tailLength)
+        let border = CGFloat(look.borderWidth)
+        let borderColor = Color(hex: look.borderColor)
         let text = loc?("block.\(block.id).text", block.text ?? "") ?? block.text ?? ""
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(text)
-                .font(bubbleFont)
-                .foregroundColor(textColor)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(bubbleColor)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            HStack(spacing: 0) {
-                if tailPos == "left" { Spacer().frame(width: 24) }
-                if tailPos == "center" || tailPos == "right" { Spacer() }
-                Path { p in
-                    p.move(to: CGPoint(x: 0, y: 0))
-                    p.addLine(to: CGPoint(x: tailWidth, y: 0))
-                    p.addLine(to: CGPoint(x: tailWidth / 2, y: tailLength))
-                    p.closeSubpath()
+        // A `[word](color:HEX)` run colours that word and a `**bold**` run bolds it (`BubbleRuns`); any other text draws
+        // exactly as before.
+        let copy: Text = BubbleRuns.has(text)
+            ? Text(SpeechBubbleRuns.attributed(
+                text, linkColor: textColor,
+                boldFont: FontResolver.font(
+                    family: block.field_config?["bubble_font_family"]?.value as? String,
+                    size: look.fontSize, weight: max(look.fontWeight, 700))))
+            : Text(text)
+        // `element_width: "auto"` hugs the copy (the bubble is as wide as its text, up to the width offered); otherwise it
+        // spans the width, as it always has.
+        let hugs = (block.element_width ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "auto"
+        let bubble = copy
+            .font(bubbleFont)
+            .foregroundColor(textColor)
+            .fixedSize(horizontal: false, vertical: hugs)
+            .frame(maxWidth: hugs ? nil : .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(bubbleColor)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(border > 0 ? RoundedRectangle(cornerRadius: 16).strokeBorder(borderColor, lineWidth: border) : nil)
+        let tail = SpeechBubbleTail(
+            leading: tailPos == "leading", tailWidth: tailWidth, tailLength: tailLength,
+            border: border, fill: bubbleColor, stroke: borderColor)
+        return Group {
+            if tailPos == "leading" {
+                HStack(alignment: .center, spacing: 0) {
+                    tail.padding(.trailing, -border).zIndex(1)
+                    bubble
                 }
-                .fill(bubbleColor)
-                .frame(width: tailWidth, height: tailLength)
-                if tailPos == "right" { Spacer().frame(width: 24) }
-                if tailPos == "center" || tailPos == "left" { Spacer() }
+            } else if hugs {
+                // The tail hangs under the hugging bubble, at the same place as below (24 in from the side, or centred).
+                bubble
+                    .overlay(alignment: tailPos == "center" ? .bottom : tailPos == "right" ? .bottomTrailing : .bottomLeading) {
+                        tail
+                            .padding(.leading, tailPos == "left" ? 24 : 0)
+                            .padding(.trailing, tailPos == "right" ? 24 : 0)
+                            .offset(y: tailLength)
+                    }
+                    .padding(.bottom, tailLength)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    bubble
+                    HStack(spacing: 0) {
+                        if tailPos == "left" { Spacer().frame(width: 24) }
+                        if tailPos == "center" || tailPos == "right" { Spacer() }
+                        tail
+                        if tailPos == "right" { Spacer().frame(width: 24) }
+                        if tailPos == "center" || tailPos == "left" { Spacer() }
+                    }
+                    .padding(.top, -border)
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -1979,7 +2143,9 @@ struct ContentBlockRendererView: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array((block.items ?? []).enumerated()), id: \.offset) { index, item in
                 HStack(spacing: 10) {
-                    listMarker(style: block.list_style ?? "bullet", index: index, checkColor: block.check_color, ink: ink)
+                    listMarker(style: block.list_style ?? "bullet", index: index, checkColor: block.check_color,
+                               marker: ListMarkerInk.resolve(style: block.list_style, textColor: block.style?.color, checkColor: block.check_color),
+                               ink: ink)
                     // Localize each list item using block id + index key
                     let itemText = Text(loc?("block.\(block.id).item.\(index)", item) ?? item)
                     if let style = block.style {
@@ -1999,20 +2165,24 @@ struct ContentBlockRendererView: View {
         }
     }
 
-    private func listMarker(style: String, index: Int, checkColor: String? = nil, ink: Color = .primary) -> AnyView {
+    /// `marker` is `ListMarkerInk.resolve`: the item's own ink (the list's authored text colour, else `ink`, the
+    /// unstyled ink read off the background) and its strength. A number is drawn at full strength, so it meets the
+    /// contrast its item text does; at 0.6 a near-black brand ink fell below WCAG AA.
+    private func listMarker(style: String, index: Int, checkColor: String? = nil, marker: ListMarkerInk.Resolved, ink: Color = .primary) -> AnyView {
+        let markerColor = (marker.color.map { Color(hex: $0) } ?? ink).opacity(marker.alpha)
         switch style {
         case "numbered":
             return AnyView(Text("\(index + 1).")
                 .font(.subheadline.weight(.semibold))
-                .foregroundColor(ink.opacity(0.6)))
+                .foregroundColor(markerColor))
         case "check":
             // Honor authored check_color (editor default green #22C55E); was hardcoded brandAccent.
             return AnyView(Image(systemName: "checkmark.circle.fill")
                 .font(.subheadline)
-                .foregroundColor(Color(hex: checkColor ?? "#22C55E")))
+                .foregroundColor(markerColor))
         default:
             return AnyView(Circle()
-                .fill(ink.opacity(0.5))
+                .fill(markerColor)
                 .frame(width: 6, height: 6))
         }
     }
@@ -2218,7 +2388,8 @@ struct ContentBlockRendererView: View {
             ForEach(0..<dotCount, id: \.self) { index in
                 let isActive = index == activeIdx
                 let color = isActive ? activeColor : inactiveColor
-                let w = isActive ? (activeW ?? dotSize) : dotSize
+                let w = PageDotWidth.width(isActive: isActive, dotSize: dotSize, activeWidth: activeW,
+                                           inactiveWidth: block.inactive_dot_width.map { CGFloat($0) })
                 pageDot(shape: dotShape, color: color, width: w, height: dotSize, isActive: isActive)
             }
         }
@@ -2243,7 +2414,7 @@ struct ContentBlockRendererView: View {
                 .foregroundColor(color)
                 .frame(width: width, height: height)
         default: // "circle"
-            if isActive && width != height {
+            if width != height {
                 Capsule().fill(color).frame(width: width, height: height)
             } else {
                 Circle().fill(color).frame(width: width, height: height)
@@ -2327,7 +2498,26 @@ struct ContentBlockRendererView: View {
             return min(max(raw + 1, 0), topGroup.count)
         }()
 
+        // `provider_layout: "icon_row"`: round icon-only buttons in one centred row (`SocialLayoutLook`).
+        let layout = SocialLayoutLook.resolve(block.field_config?.mapValues { $0.value })
+
         return VStack(spacing: btnSpacing) {
+            if layout.iconRow {
+                if dividerPosition == "top" { divider }
+                HStack(spacing: btnSpacing) {
+                    ForEach(Array(providerList.enumerated()), id: \.offset) { index, provider in
+                        socialLoginButton(
+                            provider, index: index, blockId: block.id, btnStyle: btnStyle, btnHeight: btnHeight,
+                            blockRadius: btnRadius, textAlign: textAlign, blockAccentColor: block.accent_color,
+                            blockBgColor: block.bg_color, pressedStyle: block.pressed_style,
+                            iconOnlySize: CGFloat(layout.size)
+                        )
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("social_login_icon_row")
+                if dividerPosition != "top" { divider }
+            } else {
             if dividerSlot == 0 { divider }
             ForEach(Array(topGroup.enumerated()), id: \.offset) { index, provider in
                 socialLoginButton(provider, index: index, blockId: block.id, btnStyle: btnStyle, btnHeight: btnHeight, blockRadius: btnRadius, textAlign: textAlign, blockAccentColor: block.accent_color, blockBgColor: block.bg_color, pressedStyle: block.pressed_style)
@@ -2354,15 +2544,19 @@ struct ContentBlockRendererView: View {
             // `topGroup.count > 0` closes the other overlap: with NO providers, "bottom" also resolves
             // to slot 0, so the head slot above and this one both fired. Head owns the empty case.
             if dividerSlot >= topGroup.count && topGroup.count > 0 { divider }
+            }
         }
     }
 
     /// One social-login button with per-provider color/radius overrides applied.
     /// Any nil override falls back to the brand default
     /// (Apple=black, Google=#4285F4, email=#6366F1, etc.).
-    private func socialLoginButton(_ provider: SocialProviderConfig, index: Int, blockId: String, btnStyle: String, btnHeight: CGFloat, blockRadius: CGFloat, textAlign: String = "center", blockAccentColor: String? = nil, blockBgColor: String? = nil, pressedStyle: PressedStyle? = nil) -> some View {
+    private func socialLoginButton(_ provider: SocialProviderConfig, index: Int, blockId: String, btnStyle: String, btnHeight: CGFloat, blockRadius: CGFloat, textAlign: String = "center", blockAccentColor: String? = nil, blockBgColor: String? = nil, pressedStyle: PressedStyle? = nil, iconOnlySize: CGFloat? = nil) -> some View {
         let providerType = provider.type ?? ""
-        let radius = CGFloat(provider.corner_radius ?? Double(blockRadius))
+        // `provider_layout: "icon_row"`: a circle `iconOnlySize` across, glyph only, the label as its accessibility name.
+        let radius = iconOnlySize.map { $0 / 2 } ?? CGFloat(provider.corner_radius ?? Double(blockRadius))
+        let labelText = loc?("block.\(blockId).provider.\(index)", provider.label ?? socialLoginDefaultLabel(providerType))
+            ?? provider.label ?? socialLoginDefaultLabel(providerType)
         let bgColor: Color = {
             if let hex = provider.bg_color, !hex.isEmpty { return Color(hex: hex) }
             return socialLoginBgColor(providerType, style: btnStyle, blockAccent: blockAccentColor, blockBg: blockBgColor)
@@ -2393,32 +2587,46 @@ struct ContentBlockRendererView: View {
                 onAction(emit.action, emit.value)
             }
         } label: {
-            HStack(spacing: 10) {
+            // The provider's own glyph-to-label space (`icon_spacing`); nil keeps 10, the Facebook mark's clear space.
+            HStack(spacing: SocialIconSpacingLook.resolve(provider.icon_spacing?.value).map { CGFloat($0) } ?? 10) {
+                // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
+                let glyph = SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon)
+                // the provider's own glyph size; nil keeps each glyph's size.
+                let glyphSize = SocialIconSizeLook.resolve(provider.icon_size?.value).map { CGFloat($0) }
                 // Social-Login styling v2 — a custom icon_url overrides the built-in
                 // provider glyph (email still suppresses its glyph unless a URL is set).
-                if let iconURL = provider.icon_url, !iconURL.isEmpty, let url = URL(string: iconURL) {
+                if provider.show_icon == false {
+                    EmptyView()
+                } else if let iconURL = provider.icon_url, !iconURL.isEmpty, let url = URL(string: iconURL) {
                     BundledAsyncImage(url: url) { image in
-                        image.resizable().aspectRatio(contentMode: .fit).frame(width: 20, height: 20)
+                        image.resizable().aspectRatio(contentMode: .fit).frame(width: glyphSize ?? 20, height: glyphSize ?? 20)
                     } placeholder: {
                         EmptyView()
                     }
+                } else if glyph == "envelope" {
+                    socialLoginIcon("email", iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex, size: glyphSize)
+                        .accessibilityIdentifier("social_login_email_mark")
                 } else if providerType != "email" {
                     // No glyph for the email provider (parity with Android): the
                     // envelope rendered awkwardly on the brand-tinted "Continue with Email"
                     // button and its reserved spacing offset the label. Plain centered CTA.
-                    socialLoginIcon(providerType, iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex)
+                    socialLoginIcon(providerType, iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex, size: glyphSize)
                 }
                 // Localize the provider label like Android (loc "block.<id>.provider.<index>"),
                 // falling back to the authored label then the brand default.
-                Text(loc?("block.\(blockId).provider.\(index)", provider.label ?? socialLoginDefaultLabel(providerType)) ?? provider.label ?? socialLoginDefaultLabel(providerType))
-                    // Per-provider label size. `.body` is ~17pt, which is the size this
-                    // rendered at before the field existed, so an unset value is byte-identical to
-                    // the previous behaviour rather than a silent restyle of every existing flow.
-                    .font(.system(size: provider.font_size.map { CGFloat($0) } ?? 17, weight: .semibold))
+                if iconOnlySize == nil {
+                    Text(labelText)
+                        // Per-provider label size. `.body` is ~17pt, which is the size this
+                        // rendered at before the field existed, so an unset value is byte-identical to
+                        // the previous behaviour rather than a silent restyle of every existing flow.
+                        // the provider's own `font_weight`, else the semibold it always was.
+                        .font(.system(size: provider.font_size.map { CGFloat($0) } ?? 17,
+                                      weight: SocialLabelWeightLook.fontWeight(SocialLabelWeightLook.resolve(provider.font_weight?.value))))
+                }
             }
-            .padding(.horizontal, textAlign == "leading" ? 16 : 0)
-            .frame(maxWidth: .infinity, alignment: textAlign == "leading" ? .leading : .center)
-            .frame(height: btnHeight)
+            .padding(.horizontal, textAlign == "leading" && iconOnlySize == nil ? 16 : 0)
+            .frame(maxWidth: iconOnlySize ?? .infinity, alignment: textAlign == "leading" && iconOnlySize == nil ? .leading : .center)
+            .frame(height: iconOnlySize ?? btnHeight)
             .foregroundColor(textColor)
             .background(bgColor)
             .clipShape(RoundedRectangle(cornerRadius: radius))
@@ -2428,6 +2636,8 @@ struct ContentBlockRendererView: View {
             )
         }
         .applyPressedStyle(pressedStyle)
+        // An icon-only button is named by its label.
+        .accessibilityLabel(Text(labelText))
     }
 
     // Social login helpers
@@ -2435,7 +2645,8 @@ struct ContentBlockRendererView: View {
     /// Social login icon with configurable style.
     /// icon_style: "default", "monochrome_light" (white icons), "monochrome_dark" (black icons),
     ///             "filled" (colored bg), "outline" (border only).
-    private func socialLoginIcon(_ type: String, iconStyle: String? = nil, buttonTextColor: Color = .primary, btnStyle: String = "filled", backgroundHex: String? = nil) -> AnyView {
+    /// `size`: the provider's `icon_size` (points); nil keeps each glyph's own size.
+    private func socialLoginIcon(_ type: String, iconStyle: String? = nil, buttonTextColor: Color = .primary, btnStyle: String = "filled", backgroundHex: String? = nil, size: CGFloat? = nil) -> AnyView {
         let style = iconStyle ?? "default"
         // Monochrome styles force icon color; default uses provider-native colors
         let monoColor: Color? = style == "monochrome_light" ? .white
@@ -2445,7 +2656,7 @@ struct ContentBlockRendererView: View {
         switch type {
         case "apple":
             return AnyView(Image(systemName: "applelogo")
-                .font(.body.weight(.medium))
+                .font(size.map { Font.system(size: $0, weight: .medium) } ?? Font.body.weight(.medium))
                 .foregroundColor(monoColor))
         case "google":
             if let mono = monoColor {
@@ -2453,7 +2664,7 @@ struct ContentBlockRendererView: View {
                 // white or black mark on a coloured button — the letterform stands in for it at
                 // these sizes, as it always has.
                 return AnyView(Text("G")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.system(size: size ?? 18, weight: .bold, design: .rounded))
                     .foregroundColor(mono))
             }
             /*
@@ -2483,7 +2694,7 @@ struct ContentBlockRendererView: View {
                 let mark = Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: 18, height: 18)
+                    .frame(width: size ?? 18, height: size ?? 18)
                 if GoogleMarkChip.isNeeded(buttonStyle: btnStyle, backgroundHex: backgroundHex, iconStyle: iconStyle) {
                     return AnyView(
                         mark
@@ -2494,11 +2705,12 @@ struct ContentBlockRendererView: View {
                 return AnyView(mark)
             }
             return AnyView(Text("G")
-                .font(.system(size: 18, weight: .bold, design: .rounded)))
+                .font(.system(size: size ?? 18, weight: .bold, design: .rounded)))
         case "email":
-            return AnyView(Image(systemName: "envelope.fill")
-                .font(.body)
-                .foregroundColor(monoColor))
+            // Drawn only when the provider opts in (`show_icon: true`): an outline envelope in the label's colour.
+            return AnyView(Image(systemName: "envelope")
+                .font(size.map { Font.system(size: $0, weight: .medium) } ?? Font.body.weight(.medium))
+                .foregroundColor(monoColor ?? buttonTextColor))
         case "facebook":
             /*
              * META'S OFFICIAL MARK, not a letter.
@@ -2518,13 +2730,13 @@ struct ContentBlockRendererView: View {
                 return AnyView(Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: FacebookMark.size, height: FacebookMark.size)
+                    .frame(width: size ?? CGFloat(FacebookMark.size), height: size ?? CGFloat(FacebookMark.size))
                     .accessibilityIdentifier("social_login_facebook_mark_\(variant.rawValue)"))
             }
             let fbColor: Color = monoColor
                 ?? ((btnStyle == "outlined" || btnStyle == "minimal") ? Color(hex: "#1877F2") : buttonTextColor)
             return AnyView(Text("f")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .font(.system(size: size ?? 20, weight: .bold, design: .rounded))
                 .foregroundColor(fbColor))
         case "github":
             // No glyph (parity with Android, which renders no github icon, + console preview).
@@ -2596,7 +2808,86 @@ struct ContentBlockRendererView: View {
 
     // MARK: - Timeline
 
+    @ViewBuilder
     private func timelineBlock(_ block: ContentBlock) -> some View {
+        let look = TimelineLook.resolve(block.field_config?.mapValues { $0.value })
+        if look.cards {
+            timelineCardsBlock(block, look: look)
+        } else {
+            timelineDotsBlock(block, lineWidth: CGFloat(look.lineWidth))
+        }
+    }
+
+    /// every item on its own card (`TimelineLook`); the connector runs between the cards under the discs, in
+    /// the completed colour below a completed item; a not-completed item's `icon` sits in its disc.
+    private func timelineCardsBlock(_ block: ContentBlock, look: TimelineLook.Resolved) -> some View {
+        let itemList = block.timeline_items ?? []
+        let isCompact = block.compact ?? false
+        let showConnector = block.show_line ?? true
+        let completedCol = Color(hex: block.completed_color ?? "#22C55E")
+        let currentCol = Color(hex: block.current_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+        let upcomingCol = Color(hex: block.upcoming_color ?? "#D1D5DB")
+        let lineCol = Color(hex: block.line_color ?? "#E5E7EB")
+        let lw = CGFloat(look.lineWidth)
+        let radius = CGFloat(look.cardRadius)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(itemList.enumerated()), id: \.offset) { index, item in
+                let outline = item.status == "current" ? look.currentBorderColor : nil
+                HStack(alignment: .center, spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(timelineStatusColor(item.status ?? "upcoming", completed: completedCol, current: currentCol, upcoming: upcomingCol))
+                            .frame(width: 28, height: 28)
+                        if item.status == "completed" {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(.white)
+                        } else if let icon = item.icon, !icon.isEmpty {
+                            Text(icon).font(.system(size: 14))
+                        } else if item.status == "current" {
+                            Circle().fill(Color.white).frame(width: 10, height: 10)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.title ?? "")
+                            .font(.subheadline.weight(.semibold))
+                            .applyTextStyle(block.title_style)
+                            .foregroundColor(item.status == "upcoming" ? .secondary : .primary)
+                        if let subtitle = item.subtitle, !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(.caption)
+                                .applyTextStyle(block.subtitle_style)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: radius).fill(Color(hex: look.cardColor ?? "#FFFFFF")))
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius)
+                        .stroke(outline.map { Color(hex: $0) } ?? Color.clear, lineWidth: outline == nil ? 0 : 2)
+                )
+                .accessibilityIdentifier("onboarding.timeline.card.\(index)")
+
+                if index < itemList.count - 1 {
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
+                        if showConnector {
+                            Rectangle()
+                                .fill(item.status == "completed" ? completedCol : lineCol)
+                                .frame(width: lw)
+                                .offset(x: 28 - lw / 2)
+                        }
+                    }
+                    .frame(height: isCompact ? 12 : 20)
+                }
+            }
+        }
+    }
+
+    private func timelineDotsBlock(_ block: ContentBlock, lineWidth: CGFloat) -> some View {
         let itemList = block.timeline_items ?? []
         let isCompact = block.compact ?? false
         let showConnector = block.show_line ?? true
@@ -2628,7 +2919,7 @@ struct ContentBlockRendererView: View {
                         if showConnector && index < itemList.count - 1 {
                             Rectangle()
                                 .fill(Color(hex: block.line_color ?? "#E5E7EB"))
-                                .frame(width: 2)
+                                .frame(width: lineWidth)
                                 .frame(minHeight: isCompact ? 20 : 32)
                         }
                     }
@@ -2776,7 +3067,9 @@ struct ContentBlockRendererView: View {
             )
             if #available(iOS 15.0, *) {
                 let textCol: Color? = rtStyle?.color.map { Color(hex: $0) }
-                let attributed = MarkdownText.attributed(content, linkColor: linkCol, textColor: textCol, underlineMarkers: true)
+                // field_config.link_underline: false draws the links with no underline.
+                let attributed = MarkdownText.attributed(content, linkColor: linkCol, textColor: textCol, underlineMarkers: true,
+                                                         linkUnderline: LinkUnderline.resolve(block: block))
                 // Unstyled runs take their ink from what is behind the block (light on a dark step or
                 // fill), as text does; an authored colour is on the runs themselves and wins.
                 UnstyledInkReader { ink in
@@ -2841,7 +3134,9 @@ struct ContentBlockRendererView: View {
         let variant = block.progress_variant ?? "continuous"
         // Auto-bind to step index when no explicit values set
         // Clamp; ForEach(0..<totalSegs) crashes on a negative/huge count.
-        let totalSegs = min(max(block.total_segments ?? totalSteps, 0), 50)
+        // Unequal segments (`field_config.segment_weights`): one weight per segment, and the count follows the weights.
+        let segWeights = SegmentedBarLook.weights(block.field_config?.mapValues { $0.value })
+        let totalSegs = segWeights?.count ?? min(max(block.total_segments ?? totalSteps, 0), 50)
         let filledSegs: Int = {
             if let explicit = block.filled_segments { return explicit }
             // Auto-bind: current step index + 1 (1-based fill). Note: when only
@@ -2864,6 +3159,9 @@ struct ContentBlockRendererView: View {
             : AnyShapeStyle(fillColor)
         let trackCol = Color(hex: block.track_color ?? "#E5E7EB")
         let gap = CGFloat(block.segment_gap ?? 4)
+        // the segmented variant's fill and track (`field_config.segment_fill` / `segment_track_shape`).
+        let segLook = SegmentedBarLook.resolve(block.field_config?.mapValues { $0.value }, progressValue: block.progress_value,
+                                               filled: filledSegs, total: totalSegs)
         // Explicit continuous fill from `progress_value`
         // (0–1 fraction OR 0–100 percent), clamped. When unset the bar keeps
         // auto-binding to the step index (filledSegs/totalSegs). Matches the
@@ -2912,7 +3210,30 @@ struct ContentBlockRendererView: View {
         )
         let barView = AnyView(
             Group {
-                if variant == "segmented" {
+                if variant == "segmented" && (segLook.proportional || segLook.capsule || segWeights != nil) {
+                    // a proportional fill (a segment can be part-filled) and/or a capsule track (only the
+                    // two outer ends rounded; inner segment ends square). `SegmentedBarLook`. Weighted segments share
+                    // the track (after the gaps) by their weights; otherwise equally.
+                    GeometryReader { outer in
+                        let weightSum = segWeights?.reduce(0, +) ?? Double(max(totalSegs, 1))
+                        let room = max(0, outer.size.width - gap * CGFloat(max(totalSegs - 1, 0)))
+                        HStack(spacing: gap) {
+                            ForEach(0..<totalSegs, id: \.self) { index in
+                                let amount = CGFloat(SegmentedBarLook.fill(segLook, index: index, total: totalSegs, filled: filledSegs, weights: segWeights))
+                                let segW = room * CGFloat((segWeights?[index] ?? 1) / weightSum)
+                                ZStack(alignment: .leading) {
+                                    Rectangle().fill(trackCol)
+                                    Rectangle().fill(fillColor).frame(width: segW * amount)
+                                }
+                                .frame(width: segW, height: barH)
+                                .clipShape(RoundedRectangle(cornerRadius: segLook.capsule ? 0 : barRadius))
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: segLook.capsule ? barH / 2 : 0))
+                    }
+                    .frame(height: barH)
+                    .accessibilityIdentifier("progress_segmented_look")
+                } else if variant == "segmented" {
                     // Segmented: individual rounded bars
                     HStack(spacing: gap) {
                         ForEach(0..<totalSegs, id: \.self) { index in
@@ -2991,10 +3312,19 @@ struct ContentBlockRendererView: View {
         // as the console preview draws it (owner: "SDKs honour %"). Rules 1 (a flow published before the stamp) keeps the
         // child as it always drew: its authored width ignored.
         let sizesChildren = PlacementRules.centres(placementRules)
+        let hasHeight = block.height != nil
         ZStack(alignment: align) {
             ForEach(childBlocks) { child in
+                let place = StackPlace.resolve(child.field_config?.mapValues { $0.value })
                 renderBlock(child).applyBlockContainerStyle(child)
                     .if(sizesChildren && child.element_width != nil) { $0.applyRelativeSizing(width: child.element_width, height: nil) }
+                    // a child's own `stack_align` wins over the stack's alignment for that child (`StackPlace`).
+                    .if(place != nil) {
+                        $0.frame(maxWidth: .infinity, maxHeight: hasHeight ? .infinity : nil, alignment: StackPlace.alignment(place ?? "center"))
+                    }
+                    // a nudge from that place (`stack_offset_x` / `_y`), past the stack's edge if need be.
+                    .offset(x: CGFloat(BlockTransform.resolve(child.field_config?.mapValues { $0.value }).offsetX),
+                            y: CGFloat(BlockTransform.resolve(child.field_config?.mapValues { $0.value }).offsetY))
             }
         }
         // Apply authored `height` to the stack container
@@ -3096,16 +3426,12 @@ struct ContentBlockRendererView: View {
                 standardRowBlock(block)
             }
         }
+        // `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children.
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
-            view
-                .padding(rowBorderW > 0 ? 12 : 0)
-                .background {
-                    ZStack {
-                        if rowUseBlur { RoundedRectangle(cornerRadius: rowCornerR).fill(.ultraThinMaterial) }
-                        if let bg = rowBgCol { RoundedRectangle(cornerRadius: rowCornerR).fill(bg.opacity(rowBgOpacity)) }
-                        if rowBorderW > 0, let bc = rowBorderCol { RoundedRectangle(cornerRadius: rowCornerR).strokeBorder(bc, lineWidth: rowBorderW) }
-                    }
-                }
+            view.modifier(RowContainerChrome(
+                inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
+                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol
+            ))
         }
     }
 
@@ -3116,7 +3442,8 @@ struct ContentBlockRendererView: View {
         // imported key. Read spacing first so authored row gap isn't lost on-device.
         let rowGap = CGFloat(block.spacing ?? block.gap ?? 8)
         let direction = block.row_direction ?? "horizontal"
-        let childFill = block.row_child_fill ?? true
+        // unset, an icon / small mark + text row is content-sized (`RowChildFill`).
+        let childFill = RowChildFill.resolve(block)
 
         // Column ratios: "1:2", "1:1:2", "2:3" — proportional widths for horizontal layout.
         // Each number is a flex weight. Children map 1:1 to ratios; extra children get equal weight.
@@ -3242,9 +3569,20 @@ struct ContentBlockRendererView: View {
                         if useSpacers { Spacer(minLength: 0); if doubleBetweenSpacer { Spacer(minLength: 0) } }
                     }
                     ForEach(Array(childBlocks.enumerated()), id: \.element.id) { idx, child in
+                        // An `auto` or px child keeps its own width (`RowChildSizing`): it used to share the row
+                        // equally under `row_child_fill`, squeezing the text beside a small icon to half the width.
+                        let sizing = RowChildSizing.mode(child.element_width, childFill: childFill)
                         renderBlock(child).applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
-                            .frame(maxWidth: childFill ? .infinity : nil)
+                            // An `auto` child is as wide as its content. An icon block lays its glyph out in a
+                            // full-width frame (for `icon_alignment`), which made it as flexible as the fill column
+                            // and split the row in half; fixing it to its ideal width hugs the glyph. Text keeps
+                            // wrapping, so text-like children are left to the HStack.
+                            // A small mark (icon / small image) in a content-sized row (the default) hugs its glyph
+                            // too: unfixed, its full-width icon frame split the row in half and pushed the label right.
+                            .fixedSize(horizontal: (sizing == "hug" && !RowChildSizing.yieldsWidth(child.type.rawValue, mode: sizing))
+                                       || (sizing == "content" && RowChildFill.isSmallMark(child)), vertical: false)
+                            .frame(maxWidth: sizing == "fill" || (sizing == "percent" && childFill) ? .infinity : nil)
                             .zIndex(child.overflow == "visible" ? 1 : 0)
                         // space_around → between gaps are 2 Spacers (= 2× the single-Spacer edge gap).
                         if useSpacers && idx < childBlocks.count - 1 {
@@ -3257,25 +3595,20 @@ struct ContentBlockRendererView: View {
                 .if(applyDistribution) { view in
                     view.frame(maxWidth: .infinity, alignment: distAlignment)
                 }
+                // A percentage child is a fraction of THIS row (shrunk to fit), not of the step column:
+                // a result row of a 32pt icon + 36% + 52% in a padded card pushed the whole step off-screen.
+                .modifier(RowPercentScope(budget: Self.rowPercentBudget(childBlocks, gap: useSpacers ? 0 : rowGap,
+                                                                        leadingIcon: leadingIcon == nil ? nil : leadingIconBgSize),
+                                          alignment: applyDistribution ? distAlignment : .leading))
             }
         }
         // Row container styling: bg, border, blur, opacity
+        // `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children.
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
-            view
-                .padding(rowBorderW > 0 ? 12 : 0)
-                .background {
-                    ZStack {
-                        if rowUseBlur {
-                            RoundedRectangle(cornerRadius: rowCornerR).fill(.ultraThinMaterial)
-                        }
-                        if let bg = rowBgCol {
-                            RoundedRectangle(cornerRadius: rowCornerR).fill(bg.opacity(rowBgOpacity))
-                        }
-                        if rowBorderW > 0, let bc = rowBorderCol {
-                            RoundedRectangle(cornerRadius: rowCornerR).strokeBorder(bc, lineWidth: rowBorderW)
-                        }
-                    }
-                }
+            view.modifier(RowContainerChrome(
+                inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
+                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol
+            ))
         }
     }
 
@@ -4685,6 +5018,34 @@ struct BackdropReader<Content: View>: View {
     @SwiftUI.Environment(\.colorScheme) private var scheme
     @ViewBuilder let content: (GoogleMapsAttribution.Backdrop, Bool) -> Content
     var body: some View { content(behind, scheme == .dark) }
+}
+
+/**
+ The secondary ink an onboarding step draws when nothing is authored: an input's placeholder, a loading checklist's
+ pending row. A light step gets #636874 (5.58:1 on white, 4.51:1 on #E5E7EB); a dark, gradient or image step white at
+ 0.6 (4.89:1 on #374151). Both clear WCAG AA, where the #9CA3AF and the system placeholder (#3C3C43 at 0.3) they replace
+ did not. Same on Android and in the console preview (shared fixture `dto_parsing/unstyled_secondary_ink`).
+ */
+enum UnstyledSecondaryInk {
+    static let lightHex = "#636874"
+    static let darkHex = "#FFFFFF"
+    static let darkAlpha = 0.6
+
+    static func resolve(onDark: Bool) -> (hex: String, alpha: Double) { onDark ? (darkHex, darkAlpha) : (lightHex, 1) }
+    static func color(onDark: Bool) -> Color {
+        let r = resolve(onDark: onDark)
+        return Color(hex: r.hex).opacity(r.alpha)
+    }
+}
+
+/// `UnstyledSecondaryInk` for what is behind the reader, as `UnstyledInkReader` reads the primary ink.
+struct UnstyledSecondaryReader<Content: View>: View {
+    @SwiftUI.Environment(\.googleAttributionBackdrop) private var behind
+    @SwiftUI.Environment(\.colorScheme) private var scheme
+    @ViewBuilder let content: (Color) -> Content
+    var body: some View {
+        content(UnstyledSecondaryInk.color(onDark: GoogleMapsAttribution.needsLightInk(on: behind, darkAppearance: scheme == .dark)))
+    }
 }
 
 struct UnstyledInkReader<Content: View>: View {

@@ -103,4 +103,97 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertGreaterThan(track, 200, "the linear track is drawn in track_color")
         XCTAssertLessThanOrEqual(count(ruler, 255, 0, 0), 15, "control: a ruler draws no thumb")
     }
+    /// Ruler ticks (`tick_color` magenta) left and right of the frame's middle column.
+    private func ticksEachSide(_ px: [UInt8]) -> (left: Int, right: Int) {
+        let w = Int(size.width * UIScreen.main.scale)
+        var left = 0, right = 0
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let r = Int(px[i]), g = Int(px[i + 1]), b = Int(px[i + 2])
+            guard r > 200, g < 60, b > 200 else { continue }
+            if (i / 4) % w < w / 2 { left += 1 } else { right += 1 }
+        }
+        return (left, right)
+    }
+
+    /// The ruler opens centred on its default: ticks on BOTH sides of the needle. On iOS 17 the tape opened on its
+    /// first tick (every tick to the right) because nothing scrolled it to the selection on appear.
+    func testTheRulerOpensCentredOnItsDefault() throws {
+        let ruler = ##"{"measurement_type":"weight","measurement_style":"ruler","measurement_default":115,"unit_default":"kg","tick_color":"#FF00FF","units":\##(units)}"##
+        let sides = ticksEachSide(try frame(ruler))
+        NSLog("[ruler] left=\(sides.left) right=\(sides.right)")
+        XCTAssertGreaterThan(sides.right, 0, "harness: ticks are drawn")
+        XCTAssertGreaterThan(sides.left, sides.right / 3, "ticks on the left of the needle too")
+    }
+
+    // MARK: ruler_fill_color
+
+    private func ruler(_ extra: String) -> String {
+        ##"{"measurement_type":"weight","measurement_style":"ruler","measurement_default":77,"unit_default":"kg","ruler_labels":false,"units":\##(units)\##(extra)}"##
+    }
+
+    /// Pure-green pixels left and right of the frame's centre column.
+    private func greenSides(_ px: [UInt8]) -> (left: Int, right: Int) {
+        let w = Int(size.width * UIScreen.main.scale)
+        var l = 0, r = 0
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let red: Int = Int(px[i]), green: Int = Int(px[i + 1]), blue: Int = Int(px[i + 2])
+            guard red < 14, green > 241, blue < 14 else { continue }
+            if (i / 4) % w < w / 2 { l += 1 } else { r += 1 }
+        }
+        return (l, r)
+    }
+
+    /// The shade reaches the pixels on the LEADING half only (red before the fix: no key drew it). Control: unset = none.
+    func testRulerFillColorShadesTheLeadingHalfOfTheTape() throws {
+        let shaded = greenSides(try frame(ruler(##","ruler_fill_color":"#00FF00""##)))
+        let plain = greenSides(try frame(ruler("")))
+        XCTAssertEqual(plain.left + plain.right, 0, "control: no shade unset")
+        XCTAssertGreaterThan(shaded.left, 2000, "the leading half is shaded")
+        XCTAssertLessThan(shaded.right, shaded.left / 50, "the trailing half is not")
+    }
+
+    func testABlankRulerFillColorIsNoShade() throws {
+        let blank = greenSides(try frame(ruler(##","ruler_fill_color":"   ""##)))
+        XCTAssertEqual(blank.left + blank.right, 0)
+    }
+
+    /// authored tick geometry reaches the pixels: longer, wider ticks in a pure-red `tick_color` paint well over
+    /// twice the red of the default 2 x 18 / 32 ticks (red before the fix: the sizes were fixed). Control: the same colour
+    /// with no geometry keys draws the default amount, and `tick_width` alone widens it.
+    func testRulerTickGeometryReachesThePixels() throws {
+        let plain = count(try frame(ruler(##","tick_color":"#FF0000""##)), 255, 0, 0)
+        let tall = count(try frame(ruler(##","tick_color":"#FF0000","tick_width":4,"tick_height":40,"major_tick_height":60""##)), 255, 0, 0)
+        XCTAssertGreaterThan(plain, 300, "control: the harness sees the default red ticks")
+        XCTAssertGreaterThan(tall, plain * 3, "4 x 40 / 60 ticks paint far more red than 2 x 18 / 32")
+    }
+
+    /// `unit_font_weight` reaches the unit label: a bold unit in pure blue paints more blue than the default medium.
+    func testUnitFontWeightThickensTheUnitLabel() throws {
+        let medium = count(try frame(ruler(##","unit_color":"#0000FF","unit_font_size":40""##)), 0, 0, 255)
+        let heavy = count(try frame(ruler(##","unit_color":"#0000FF","unit_font_size":40,"unit_font_weight":900""##)), 0, 0, 255)
+        XCTAssertGreaterThan(medium, 50, "control: the harness sees the unit label")
+        XCTAssertGreaterThan(heavy, medium + medium / 5, "a black-weight unit paints over 20% more ink than medium")
+    }
+
+    /// `needle_width` / `needle_height` reach the pixels: a 6 x 80 magenta needle paints over three times the
+    /// magenta of today's 2 x 46 (red before the fix: the caret was fixed). Control: the default needle is visible.
+    func testRulerNeedleGeometryReachesThePixels() throws {
+        let plain = count(try frame(ruler(##","needle_color":"#FF00FF""##)), 255, 0, 255)
+        let long = count(try frame(ruler(##","needle_color":"#FF00FF","needle_width":6,"needle_height":80""##)), 255, 0, 255)
+        XCTAssertGreaterThan(plain, 100, "control: the harness sees the default needle")
+        XCTAssertGreaterThan(long, plain * 3, "a 6 x 80 needle paints far more than 2 x 46")
+    }
+
+    /// `major_tick_color` reaches the pixels: pure-red minor ticks with pure-magenta majors lay down magenta (red before:
+    /// every tick drew `tick_color`). Control: unset or blank draws no magenta while the red ticks are visible.
+    func testRulerMajorTickColorReachesThePixels() throws {
+        let authored = try frame(ruler(##","tick_color":"#FF0000","major_tick_color":"#FF00FF","major_tick_interval":10""##))
+        let plain = try frame(ruler(##","tick_color":"#FF0000","major_tick_interval":10""##))
+        let blank = try frame(ruler(##","tick_color":"#FF0000","major_tick_color":"  ","major_tick_interval":10""##))
+        XCTAssertGreaterThan(count(plain, 255, 0, 0), 300, "control: the harness sees the red ticks")
+        XCTAssertEqual(count(plain, 255, 0, 255), 0, "control: no magenta unset")
+        XCTAssertEqual(count(blank, 255, 0, 255), 0, "control: no magenta when blank")
+        XCTAssertGreaterThan(count(authored, 255, 0, 255), 40, "the major ticks are magenta")
+        XCTAssertGreaterThan(count(authored, 255, 0, 0), 300, "the minor ticks stay red")
+    }
 }

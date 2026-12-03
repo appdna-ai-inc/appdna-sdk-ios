@@ -59,6 +59,8 @@ extension SharedFixtureTests {
         case "load_served_screen": runLoadServedScreen(f, h)
         case "resolve_option_label_markdown": runOptionLabelMarkdown(f, h)
         case "resolve_date_wheel": runDateWheel(f, h)
+        // A vertical number wheel's authored drum and row pitch (SharedFixtureDrivers+NumberWheelRows.swift).
+        case "resolve_number_wheel_rows": runNumberWheelRows(f, h)
         case "resolve_container_children": runContainerChildren(f, h)
         case "resolve_rating_answer": runRatingAnswer(f, h)
         case "resolve_loading_variant": runLoadingVariant(f, h)
@@ -78,6 +80,8 @@ extension SharedFixtureTests {
         case "resolve_text_input_border": runTextInputBorder(f, h)
         // A block's size, a bare number included (SharedFixtureDrivers+ElementSize.swift).
         case "resolve_element_size": runElementSize(f, h)
+        // A row's percentage children (SharedFixtureDrivers+RowPercent.swift).
+        case "resolve_row_percent_widths": runRowPercentWidths(f, h)
         // Keys whose type depends on the element they sit on (SharedFixtureDrivers+SharedTypeKeys.swift).
         case "decode_shared_type_keys": runSharedTypeKeys(f, h)
         // Live validation through the host (SharedFixtureDrivers+RemoteValidation.swift).

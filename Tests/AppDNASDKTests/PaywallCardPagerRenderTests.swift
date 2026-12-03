@@ -27,6 +27,29 @@ final class PaywallCardPagerRenderTests: XCTestCase {
         return h
     }
 
+    /// A `carousel_cards` paywall (flows10 #2683 name_row test).
+    private func paywall(defaultIndex: Int, extra: String = "") throws -> HostedStep {
+        let plans = ["One", "Two", "Three"].enumerated().map { i, name in
+            "{ \"id\": \"p\(i)\", \"product_id\": \"app.synthetic.\(i)\", \"label\": \"Plan \(name)\", \"price_display\": \"$\(i + 1).99\", "
+                + "\"use_store_price\": false, \"is_default\": \(i == defaultIndex) }"
+        }.joined(separator: ",")
+        let json = """
+        { "id": "pw_pager", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "config": { "plan_display_style": "carousel_cards", \(extra) "plans": [ \(plans) ] } },
+            { "id": "c", "type": "cta", "config": {} } ] },
+          "cta": { "text": "Continue" } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        h.spin(0.8)
+        return h
+    }
+
+    private func element(_ h: HostedStep, id: String) -> NSObject? {
+        h.elements().first { ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == id }
+    }
+
     /// The page control (the dots), waited for: SwiftUI publishes the tree in parts, and a read returns as soon as it
     /// holds any label, so a single read can miss a control that is drawn. Found as VoiceOver finds it, by its label
     /// and its adjustable trait: the tree's element for it does not carry the view's accessibility identifier.
@@ -109,5 +132,19 @@ final class PaywallCardPagerRenderTests: XCTestCase {
         XCTAssertEqual(unmarked, 0, "CONTROL: nothing else on this paywall is red")
         let marked = try redPixels(selectedIndex: 2, markSelected: true)
         XCTAssertGreaterThan(marked, 5_000, "the selected (third) plan's red card is on screen: \(marked) red pixels")
+    }
+
+    /// `carousel_card_layout: name_row` pages through the same pager (it was a `TabView`, which did not page from a
+    /// drag on a device). RED on the TabView version: there is no page control to find.
+    func testANameRowCarouselPagesThroughTheCardPager() throws {
+        let h = try paywall(defaultIndex: 0, extra: #""carousel_card_layout": "name_row","#)
+        defer { h.close() }
+        let pager = try XCTUnwrap(element(h, id: "paywall.plans.card_pager"), "name_row uses the card pager: \(h.labels())")
+        XCTAssertEqual(pager.accessibilityValue, "1 of 3")
+        XCTAssertTrue(onScreen(h, "Plan One"))
+        pager.accessibilityIncrement()
+        h.spin(0.6)
+        XCTAssertEqual(try XCTUnwrap(element(h, id: "paywall.plans.card_pager")).accessibilityValue, "2 of 3")
+        XCTAssertTrue(onScreen(h, "Plan Two"), "\(h.labels())")
     }
 }

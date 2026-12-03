@@ -20,6 +20,20 @@ struct PlanCard: View {
     private var showIcon: Bool { cardStyle.showIcon }
     private var showImage: Bool { cardStyle.showImage }
     private var showSubtitle: Bool { cardStyle.showSubtitle }
+    /// the struck original price drawn at the start of the subtitle line instead of with the price: when the
+    /// section asks for it and the subtitle is drawn as text (shown, non-blank, not a pill). Android / console same.
+    private var struckInline: String? {
+        guard cardStyle.strikethroughBeforeSubtitle, showSubtitle,
+              let original = plan.original_price_display, !original.isEmpty,
+              let desc = plan.description, !desc.isEmpty,
+              plan.description_badge?.enabled != true else { return nil }
+        return original
+    }
+    /// The struck price the price block draws: none when it leads the subtitle line.
+    private var struckWithPrice: String? {
+        guard struckInline == nil, let original = plan.original_price_display, !original.isEmpty else { return nil }
+        return original
+    }
     private var showFeatures: Bool { cardStyle.showFeatures }
     private var showSavings: Bool { cardStyle.showSavings }
 
@@ -38,6 +52,19 @@ struct PlanCard: View {
 
     private var planNameTextStyle: TextStyleConfig? {
         sectionStyle?.elements?["plan_name"]?.textStyle ?? sectionStyle?.elements?["label"]?.textStyle
+    }
+    /// the section's name style with this plan's own name type (`label_color` / `label_font_size` /
+    /// `label_font_weight`) merged over it, field by field. Unset: the section style exactly.
+    private var planNameStyleWithPlanLook: TextStyleConfig? {
+        guard let lk = PaywallPurchaseElements.planLabelLook(plan) else { return planNameTextStyle }
+        let b = planNameTextStyle
+        var m = TextStyleConfig(
+            font_family: b?.font_family, font_size: lk.size.map { Double($0) } ?? b?.font_size, font_weight: lk.weight ?? b?.font_weight,
+            color: b?.color, alignment: b?.alignment, line_height: b?.line_height, letter_spacing: b?.letter_spacing,
+            opacity: b?.opacity, text_transform: b?.text_transform
+        )
+        if let c = lk.color { m.color = c }
+        return m
     }
     private var priceTextStyle: TextStyleConfig? {
         sectionStyle?.elements?["price"]?.textStyle
@@ -124,12 +151,22 @@ struct PlanCard: View {
      actually sees is the composite, and that is what the text is judged against.
      */
     private var unselectedTextColor: Color {
-        let tile = PaywallTextDefaults.composite(
-            cardStyle.unselectedBgColor ?? PaywallTextDefaults.light,
-            over: pageBackgroundHex,
-            alpha: cardStyle.unselectedBgColor == nil ? 0.1 : 1.0,
-        )
-        return PaywallTextDefaults.readable(on: tile)
+        Color(hex: Self.unselectedTextHex(unselectedBg: cardStyle.unselectedBgColor, pageBackground: pageBackgroundHex))
+    }
+
+    /**
+     The unselected tile's ink, as a hex.
+
+     🔴 An authored `unselected_bg_color` IS the tile — drawn opaque — so the ink is read off it directly. It used to be
+     composited over the page at alpha 1, and over a page with no flat colour (a gradient, an image) `composite`
+     returns the page, nil, and `readable(on: nil)` is white: white text on a light authored tile. Android
+     reads the authored tile directly (`PaywallTextDefaults.readable(unselectedTileHex)`), and so does the console.
+     With no authored tile the tile is white at 10% over the page, as before.
+     */
+    static func unselectedTextHex(unselectedBg: String?, pageBackground: String?) -> String {
+        if let unselectedBg { return PaywallTextDefaults.readableHex(on: unselectedBg) }
+        let tile = PaywallTextDefaults.composite(PaywallTextDefaults.light, over: pageBackground, alpha: 0.1)
+        return PaywallTextDefaults.readableHex(on: tile)
     }
     /// Resolved text color for the current selection state.
     private var effectiveTextColor: Color {
@@ -160,6 +197,35 @@ struct PlanCard: View {
         .buttonStyle(.plain)
     }
 
+    /// a pack's count, large, over its unit ("15" / "boosts"). The unit falls back to the plan's label.
+    @ViewBuilder
+    private func packHeader(_ qty: Int) -> some View {
+        let unit = plan.unit_label?.trimmingCharacters(in: .whitespaces)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(qty)")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .foregroundColor(effectiveTextColor)
+                .accessibilityIdentifier("paywall.plan.quantity")
+            Text(loc?("plan.\(planIndex).unit_label", (unit?.isEmpty == false ? unit! : plan.displayName)) ?? (unit?.isEmpty == false ? unit! : plan.displayName))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(effectiveTextColor.opacity(0.8))
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The trial / savings colours (`PlanOfferColours`): the authored ones, else the accent and green.
+    private var offerColours: (trial: String, savings: String) {
+        PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
+                                 accent: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+    }
+
+    /// The trial line: an authored `trial_text_color` on both rows, unless the selected card flips all its text to
+    /// `selected_text_color`; unauthored, the accent (the selected card keeps its text colour, as before).
+    private var trialLineColor: Color {
+        if isSelected && (selectedTextColor != nil || cardStyle.trialTextColor == nil) { return effectiveTextColor }
+        return Color(hex: offerColours.trial)
+    }
+
     var body: some View {
         if (plan.display_mode ?? "card") == "text_only" {
             textOnlyBody
@@ -175,6 +241,11 @@ struct PlanCard: View {
             onSelect()
         }) {
             VStack(spacing: 0) {
+                // `badge_position: top_banner`: the badge as a strip the card's full width across its top,
+                // in the card's top radius with square bottom corners.
+                if badgeIsBanner, !badgeIsBottomBanner, let badge = PaywallPlanBadge.text(plan.badge) {
+                    topBanner(badge)
+                }
                 // Plan image (if enabled)
                 if showImage, let imgUrl = plan.image_url, let url = URL(string: imgUrl) {
                     BundledAsyncImage(url: url) { img in
@@ -187,16 +258,26 @@ struct PlanCard: View {
                 }
 
                 HStack {
+                    // `radio_position: leading`: the selection circle before the plan's text (Android / console same).
+                    if radioPositionValue == "leading" && plan.packQuantity == nil {
+                        selectionCircle
+                            .padding(.trailing, 4)
+                            .accessibilityIdentifier("paywall.plan.selection_circle.leading")
+                    }
                     VStack(alignment: .leading, spacing: 4) {
-                        // Row 1: Name + inline badge
+                        // Row 1: Name + inline badge. a PACK leads with its count, large, and its unit.
                         HStack(spacing: 8) {
+                            if let qty = plan.packQuantity {
+                                packHeader(qty)
+                            } else {
                             Group {
-                                if let ts = planNameTextStyle {
+                                if let ts = planNameStyleWithPlanLook {
                                     Text(loc?("plan.\(planIndex).name", plan.displayName) ?? plan.displayName)
-                                        // Merged over the unstyled `.headline` name.
+                                        // Merged over the unstyled `.headline` name. A plan's own name colour
+                                        // beats the selected colour, as its `price_color` does.
                                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                                             font: .headline, size: 17, weight: 600, color: effectiveTextColor),
-                                            colorOverride: isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
+                                            colorOverride: PaywallPurchaseElements.planLabelLook(plan)?.color == nil && isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
                                 } else {
                                     Text(loc?("plan.\(planIndex).name", plan.displayName) ?? plan.displayName)
                                         .font(.headline)
@@ -205,9 +286,16 @@ struct PlanCard: View {
                             }
                             // `plan_name` falls back to `label`, exactly as its text style does.
                             .applyElementStyle(elementStyle("plan_name") ?? elementStyle("label"))
+                            }
 
                             if let badge = plan.badge, badgePositionValue == "inline" {
                                 badgeView(badge)
+                            }
+                            // `trailing`: at the name row's trailing edge, inside the card (Android / console same).
+                            if let badge = plan.badge, badgePositionValue == "trailing" {
+                                Spacer(minLength: 8)
+                                badgeView(badge)
+                                    .accessibilityIdentifier("paywall.plan.badge_trailing")
                             }
                         }
 
@@ -217,8 +305,18 @@ struct PlanCard: View {
                             planSubtitleView(desc)
                         }
 
-                        // Row 2: Price display, in whichever layout preset the author picked
-                        priceBlockView
+                        // Row 2: Price display, in whichever layout preset the author picked (or at the trailing edge)
+                        if !priceIsTrailingStacked {
+                            priceBlockView
+                        }
+
+                        // the per-unit price, in the drawn price's own currency ("$0.67 each").
+                        if let line = PlanPack.perUnitLine(plan.perUnitPrice, format: loc?("plan.\(planIndex).per_unit_format", plan.per_unit_format ?? PlanPack.defaultPerUnitFormat) ?? plan.per_unit_format) {
+                            Text(line)
+                                .font(.caption)
+                                .foregroundColor(effectiveTextColor.opacity(0.7))
+                                .accessibilityIdentifier("paywall.plan.per_unit")
+                        }
 
                         if let trial = plan.trialLabel {
                             // Render `trialLabel` verbatim; the " free trial"
@@ -229,12 +327,12 @@ struct PlanCard: View {
                                     Text(loc?("plan.\(planIndex).trial", trial) ?? trial)
                                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                                             font: .caption, size: 12, weight: 400,
-                                            color: isSelected ? effectiveTextColor : Color(hex: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"))),
+                                            color: trialLineColor),
                                             colorOverride: isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
                                 } else {
                                     Text(loc?("plan.\(planIndex).trial", trial) ?? trial)
                                         .font(.caption)
-                                        .foregroundColor(isSelected ? effectiveTextColor : Color(hex: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1")))
+                                        .foregroundColor(trialLineColor)
                                 }
                             }
                             // The trial label's authored container.
@@ -258,7 +356,7 @@ struct PlanCard: View {
                         if showSavings, let savings = plan.savings_text, !savings.isEmpty {
                             Text(loc?("plan.\(planIndex).savings", savings) ?? savings)
                                 .font(.caption2.bold())
-                                .foregroundColor(isSelected && selectedTextColor != nil ? effectiveTextColor : Color(hex: "#22C55E"))
+                                .foregroundColor(isSelected && selectedTextColor != nil ? effectiveTextColor : Color(hex: offerColours.savings))
                         }
 
                         // Per-plan features
@@ -298,6 +396,8 @@ struct PlanCard: View {
                             }
                         }
                     }
+                    // A trailing badge needs the name row to reach the card's trailing edge.
+                    .frame(maxWidth: badgePositionValue == "trailing" ? .infinity : nil, alignment: .leading)
 
                     Spacer()
 
@@ -312,12 +412,22 @@ struct PlanCard: View {
                             .padding(.trailing, 4)
                     }
 
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title2)
-                        .foregroundColor(isSelected ? (selectedTextColor ?? selectedBorder) : unselectedBorder)
+                    if priceIsTrailingStacked {
+                        trailingStackedPriceView
+                    }
+
+                    // a pack card shows its selection by its border and tint alone: the radio
+                    // circle would cost a narrow pack tile the room its count and price need.
+                    if radioPositionValue == "trailing" && plan.packQuantity == nil {
+                        selectionCircle
+                    }
                 }
                 .padding(cardPadding)
                 .contentShape(Rectangle()) // Make entire card area tappable including Spacer gaps
+
+                if badgeIsBottomBanner, let badge = PaywallPlanBadge.text(plan.badge) {
+                    bottomBanner(badge)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // console card_height → minimum card height (matches Android heightIn(min:)
@@ -361,7 +471,7 @@ struct PlanCard: View {
             // constrained). .allowsHitTesting(false) so tapping the badge still
             // registers as a card tap.
             .overlay(alignment: badgeAlignment) {
-                if let badge = plan.badge, badgePositionValue != "inline" {
+                if let badge = plan.badge, badgePositionValue != "inline", badgePositionValue != "trailing", !badgeIsBanner {
                     badgeView(badge)
                         .fixedSize()
                         // Keep the pill sitting ON the card's top edge — half
@@ -381,7 +491,7 @@ struct PlanCard: View {
         // Reserve vertical space for the badge's overhang so it doesn't get
         // clipped by the parent cell / section. Matches the offset above +
         // a small buffer for the border / shadow.
-        .padding(.top, plan.badge != nil && badgePositionValue != "inline"
+        .padding(.top, plan.badge != nil && badgePositionValue != "inline" && badgePositionValue != "trailing" && !badgeIsBanner
             ? max(12, ((cardStyle.badgeFontSize ?? 11) + 8) / 2 + 2)
             : 0)
         // scaleEffect removed — it created a compositing layer that allowed
@@ -481,9 +591,9 @@ struct PlanCard: View {
                 // The period rides WITH the price on both layouts, baseline-aligned so a
                 // small "/month" sits on the price's baseline rather than centred against it.
                 priceAndPeriodView
-                if plan.original_price_display?.isEmpty == false || plan.price_total_display?.isEmpty == false {
+                if struckWithPrice != nil || plan.price_total_display?.isEmpty == false {
                     HStack(spacing: strikeGap) {
-                        if let original = plan.original_price_display, !original.isEmpty {
+                        if let original = struckWithPrice {
                             struckPriceView(original)
                         }
                         if let total = plan.price_total_display, !total.isEmpty {
@@ -498,7 +608,7 @@ struct PlanCard: View {
             }
         } else {
             HStack(spacing: strikeGap) {
-                if let original = plan.original_price_display, !original.isEmpty {
+                if let original = struckWithPrice {
                     struckPriceView(original)
                 }
                 priceAndPeriodView
@@ -554,7 +664,8 @@ struct PlanCard: View {
             // the price colour does. `fixedSize(vertical:)` is what lets it WRAP to its two lines
             // rather than truncate: `lineLimit(2)` alone caps the count, it does not grant the
             // height, and in a tight card the second line was being clipped away.
-            Text(text)
+            // the struck original price leads the line, in the strikethrough colour (its own colour wins).
+            ((struckInline.map { Text($0).strikethrough().foregroundColor(strikeColor) + Text(" ") } ?? Text("")) + Text(text))
                 .font(plan.subtitle_font_size.map { Font.system(size: $0) } ?? .caption)
                 .foregroundColor(
                     plan.subtitle_color.flatMap { $0.isEmpty ? nil : Color(hex: $0) }
@@ -593,9 +704,34 @@ struct PlanCard: View {
     // hyphen→underscore. Also: the default was `.topLeading` while the nil-fallback is "top_right"
     // (`.topTrailing`) and Android's `else` is TopEnd (top-right) — so an authored "top-right" landed on
     // the OPPOSITE corner per platform. Default is now `.topTrailing` (top-right) on both; top_center added.
-    private var badgePositionValue: String {
-        (cardStyle.badgePosition ?? "top_right").replacingOccurrences(of: "-", with: "_").lowercased()
+    private var badgePositionValue: String { PaywallPlanBadge.cardPosition(cardStyle.badgePosition) }
+    /// `radio_position`: `leading`, `trailing` (default) or `none`.
+    private var radioPositionValue: String { PaywallPurchaseElements.radioPosition(raw: cardStyle.radioPosition) }
+    /// The selection circle: `radio_color` / `radio_unselected_color` when authored, else the selected text (or border)
+    /// colour and the unselected border, as before.
+    @ViewBuilder
+    private var selectionCircle: some View {
+        let sel = cardStyle.radioColor.map { Color(hex: $0) } ?? selectedTextColor ?? selectedBorder
+        let unsel = cardStyle.radioUnselectedColor.map { Color(hex: $0) } ?? unselectedBorder
+        if let look = cardStyle.indicator {
+            // an authored `radio_style` / `radio_unselected_style` / `radio_size`: the drawn indicator, its check
+            // inked readable on the selected colour (Android / console same).
+            let selHex = cardStyle.radioColor ?? cardStyle.selectedTextColor ?? cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")
+            PaywallPlanIndicatorView(look: look, selected: isSelected, sel: sel, unsel: unsel,
+                                     checkInk: PaywallTextDefaults.readable(on: selHex))
+                .accessibilityIdentifier("paywall.plan.indicator")
+        } else {
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.title2)
+                .foregroundColor(isSelected ? sel : unsel)
+        }
     }
+    /// the badge is the full-width strip across the card's top, not a straddling pill.
+    private var badgeIsBanner: Bool { badgePositionValue == "top_banner" || badgePositionValue == "bottom_banner" }
+    /// `badge_position: bottom_banner`: the badge as a strip across the card's bottom, under a hairline.
+    private var badgeIsBottomBanner: Bool { badgePositionValue == "bottom_banner" }
+    /// `price_layout: trailing_stacked`: the price at the row's trailing edge with its period on a line beneath it.
+    private var priceIsTrailingStacked: Bool { PaywallPurchaseElements.isTrailingStackedPrice(cardStyle.priceLayout) }
 
     private var badgeAlignment: Alignment {
         switch badgePositionValue {
@@ -604,6 +740,57 @@ struct PlanCard: View {
         case "top_right": return .topTrailing
         default: return .topTrailing
         }
+    }
+
+    /// the full-width badge strip. The badge's own fill and text colour, so it matches the pill it replaces.
+    private func topBanner(_ badge: String) -> some View {
+        Text(loc?("plan.\(planIndex).badge", badge) ?? badge)
+            .font(.system(size: cardStyle.badgeFontSize ?? 12, weight: .bold))
+            .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(PaywallBadgeFill.view(cardStyle))
+            .clipShape(TopRoundedRectangle(radius: cornerRadius))
+            .accessibilityIdentifier("paywall.plan.badge_banner")
+    }
+
+    /// The bottom strip: a hairline, then the section's `badge_icon` and the badge text, centred, across the card. The
+    /// badge's fill only when one is authored (else the card's own), its text colour else the card's ink.
+    private func bottomBanner(_ badge: String) -> some View {
+        let fg = cardStyle.badgeTextColor.map { Color(hex: $0) } ?? effectiveTextColor
+        let authoredFill = cardStyle.badgeBgColor != nil || (cardStyle.badgeGradient?.stops?.count ?? 0) >= 2
+        return VStack(spacing: 0) {
+            Rectangle().fill((isSelected ? selectedBorder : unselectedBorder).opacity(0.6)).frame(height: 1)
+            HStack(spacing: 8) {
+                if let ref = NamedIcon.reference(cardStyle.badgeIcon, size: Double(cardStyle.badgeFontSize ?? 13) + 4) {
+                    IconView(ref: ref, size: (cardStyle.badgeFontSize ?? 13) + 4).foregroundColor(fg)
+                }
+                Text(loc?("plan.\(planIndex).badge", badge) ?? badge)
+                    .font(.system(size: cardStyle.badgeFontSize ?? 13, weight: .bold))
+                    .foregroundColor(fg)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Group { if authoredFill { PaywallBadgeFill.view(cardStyle) } else { Color.clear } })
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paywall.plan.badge_bottom_banner")
+    }
+
+    /// The trailing price: the price, with the period on its own line beneath, right-aligned.
+    private var trailingStackedPriceView: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            if let original = struckWithPrice {
+                struckPriceView(original)
+            }
+            currentPriceView.lineLimit(1).fixedSize()
+            periodView
+        }
+        .multilineTextAlignment(.trailing)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paywall.plan.price_trailing")
     }
 
     /// The card's badge: the one shared `PlanBadgeView`, which the plan layouts that are not cards
@@ -628,6 +815,8 @@ struct PlanCardStyle {
     var selectedBorderColor: String? = nil
     var selectedBgColor: String? = nil
     var selectedTextColor: String? = nil      // Flips plan text colors when selected
+    var trialTextColor: String? = nil         // The trial line's colour (`PlanOfferColours`)
+    var savingsTextColor: String? = nil       // The savings line's colour (`PlanOfferColours`)
     var unselectedBorderColor: String? = nil  // Default subtle gray when nil
     var unselectedBgColor: String? = nil      // Default system background when nil; supports "transparent"
     var selectedScale: CGFloat? = nil
@@ -650,6 +839,16 @@ struct PlanCardStyle {
     var strikethroughGap: CGFloat? = nil
     // "inline" (default, unchanged) or "headline_stacked".
     var priceLayout: String? = nil
+    /// the struck original price leads the subtitle line (`strikethrough_position: before_subtitle`).
+    var strikethroughBeforeSubtitle: Bool = false
+    // `radio_position` and the circle's colours (`radio_color`, `radio_unselected_color`).
+    var radioPosition: String? = nil
+    var radioColor: String? = nil
+    var radioUnselectedColor: String? = nil
+    /// the drawn indicator (`radio_style` / `radio_unselected_style` / `radio_size`); nil = the SF Symbol circle.
+    var indicator: PaywallPlanIndicator? = nil
+    // `carousel_card_layout`: `stacked` (default) or `name_row`.
+    var carouselCardLayout: String? = nil
     // Show flags
     var showIcon: Bool = false
     var showImage: Bool = false
@@ -677,6 +876,8 @@ struct PlanCardStyle {
         self.selectedBorderColor = data?.selectedBorderColor
         self.selectedBgColor = data?.selectedBgColor
         self.selectedTextColor = data?.selectedTextColor
+        self.trialTextColor = data?.trialTextColor
+        self.savingsTextColor = data?.savingsTextColor
         self.unselectedBorderColor = data?.unselectedBorderColor
         self.unselectedBgColor = data?.unselectedBgColor
         self.selectedScale = data?.selectedScale
@@ -691,6 +892,12 @@ struct PlanCardStyle {
         self.strikethroughFontSize = data?.strikethroughFontSize
         self.strikethroughGap = data?.strikethroughGap
         self.priceLayout = data?.priceLayout
+        self.strikethroughBeforeSubtitle = PaywallPurchaseElements.strikethroughPosition(data) == "before_subtitle"
+        self.radioPosition = data?.radioPosition
+        self.radioColor = PaywallPurchaseElements.radioColors(data).selected
+        self.radioUnselectedColor = PaywallPurchaseElements.radioColors(data).unselected
+        self.indicator = PaywallPlanIndicator.resolve(data)
+        self.carouselCardLayout = data?.carouselCardLayout
         self.showIcon = data?.showPlanIcons ?? false
         self.showImage = data?.showPlanImages ?? false
         self.showSubtitle = data?.showPlanSubtitles ?? false

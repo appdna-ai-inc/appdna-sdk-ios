@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// Inline `[label](url)` links in paywall **legal** text.
 ///
@@ -10,7 +11,17 @@ import Foundation
 ///
 /// Both iOS renderers now call this one function. Android has the mirror of exactly the same split
 /// (`PaywallActivity` parsed links, `ModuleSectionWrappers` did not), fixed the same way.
-func legalMarkdownLinks(_ text: String) -> AttributedString {
+///
+/// `linkUnderline` false (a legal section's `link_underline: false`) draws the links with no underline: the
+/// rich-text path drops the underline it draws. The links-only path below sets no underline on a link run either way
+/// (whether SwiftUI underlines a `.link` run there when unset is an open question).
+func legalMarkdownLinks(_ text: String, linkColor: Color? = nil, linkUnderline: Bool = true) -> AttributedString {
+    // Emphasis (`**bold**`, `*italic*`, `++underline++`, `~~strike~~`, a colour run) goes through the inline rich
+    // text every other paywall string uses, links included; a line with links alone keeps the parser below, which
+    // also takes a link target that is not http(s). Mirrors Android `buildAnnotatedStringWithLinks` and the console.
+    if legalHasEmphasis(text) {
+        return InlineRichText.attributed(text, linkColor: linkColor ?? InlineRichText.defaultLinkColor, linkUnderline: linkUnderline)
+    }
     let fallback = AttributedString(text)
     // Simple markdown link parser: [label](url)
     let pattern = "\\[([^\\]]+)\\]\\(([^)]+)\\)"
@@ -35,4 +46,11 @@ func legalMarkdownLinks(_ text: String) -> AttributedString {
         attrStr.append(AttributedString(remaining))
     }
     return attrStr.characters.isEmpty ? fallback : attrStr
+}
+
+/// Whether legal text carries inline emphasis beyond plain links (which the legal parser has always drawn).
+func legalHasEmphasis(_ text: String) -> Bool {
+    let withoutLinks = text.replacingOccurrences(
+        of: #"\[([^\]\n]+)\]\((?:https?://|mailto:|tel:)[^)\s]+\)"#, with: "$1", options: [.regularExpression, .caseInsensitive])
+    return InlineRichText.has(withoutLinks)
 }

@@ -34,6 +34,10 @@ extension SharedFixtureTests {
         case "normalise_markdown": runUnfoldBlockquotes(f, h)
         case "resolve_shadow": runResolveShadow(f, h)
         case "resolve_header_inset": runHeaderCloseInset(f, h)
+        case "resolve_paywall_section_key_fallbacks": runPaywallSectionKeyFallbacks(f, h)
+        case "resolve_paywall_cta_button_element": runPaywallCtaButtonElement(f, h)
+        case "resolve_close_first_section": runCloseFirstSection(f, h)
+        case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
         case "resolve_surface_column": runSurfaceColumn(f, h)
         case "resolve_surface_layout": runSurfaceLayout(f, h)
@@ -41,7 +45,12 @@ extension SharedFixtureTests {
         case "bottom_zone_overflows": runBottomZoneOverflows(f, h)
         case "bottom_zone_degrade": runBottomZoneDegrade(f, h)
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
+        case "split_plan_price": runSplitPlanPrice(f, h)
+        case "resolve_plan_offer_colours": runPlanOfferColours(f, h)
+        case "resolve_unstyled_secondary_ink": runUnstyledSecondaryInk(f, h)
+        case "resolve_icon_grid_icon": runIconGridIcon(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
+        case "resolve_list_marker_ink": runListMarkerInk(f, h)
         case "resolve_element_container": runElementContainer(f, h)
         case "resolve_plan_period": runPlanPeriod(f, h)
         case "resolve_location_search": runLocationSearch(f, h)
@@ -51,14 +60,49 @@ extension SharedFixtureTests {
         case "resolve_select_advance_confirm": runSelectAdvanceConfirm(f, h)
         case "resolve_cta_dependencies": runCtaDependencies(f, h)
         case "resolve_block_bleed": runBlockBleed(f, h)
+        case "resolve_block_look": runBlockLook(f, h)
         case "resolve_auto_advance_indicator": runAutoAdvanceIndicator(f, h)
         case "resolve_animated_image": runAnimatedImage(f, h)
+        case "resolve_social_proof_variants": runSocialProofVariants(f, h)
+        case "resolve_animated_loading_percent": runAnimatedLoadingPercent(f, h)
+        case "resolve_slider_headline": runSliderHeadline(f, h)
+        case "resolve_slider_headline_geometry": runSliderHeadlineGeometry(f, h)
+        case "resolve_slider_headline_thumb": runSliderHeadlineThumb(f, h)
+        case "resolve_input_trailing_button": runInputTrailingButton(f, h)
+        case "resolve_text_gradient": runTextGradient(f, h)
+        case "resolve_overlay_gradient": runOverlayGradient(f, h)
+        case "resolve_loading_progress_rows": runLoadingProgressRows(f, h)
+        case "resolve_measurement_ruler_labels": runMeasurementRulerLabels(f, h)
+        case "resolve_measurement_ruler_ticks": runMeasurementRulerTicks(f, h)
+        case "resolve_measurement_ruler_needle": runMeasurementRulerNeedle(f, h)
+        case "resolve_measurement_ruler_major_tick_color": runMeasurementRulerMajorTickColor(f, h)
+        case "resolve_chart": runChart(f, h)
+        case "resolve_chart_extras": runChartExtras(f, h)
+        case "resolve_chart_grid_top": runChartGridTop(f, h)
+        case "resolve_chart_stacked_pair": runChartStackedPair(f, h)
+        case "resolve_features_layout": runFeaturesLayout(f, h)
+        case "resolve_features_list_layout": runFeaturesListLayout(f, h)
+        case "resolve_image_phone_frame": runImagePhoneFrame(f, h)
+        case "resolve_header_badge": runHeaderBadge(f, h)
+        case "resolve_image_top_bleed": runImageTopBleed(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
+        case "resolve_plan_pack": runPlanPack(f, h)
         case "parse_blocks_leniently": runLenientBlocks(f, h)
         case "resolve_survey_choice_options": runSurveyChoiceOptions(f, h)
         case "resolve_survey_emoji_labels": runSurveyEmojiLabels(f, h)
         case "resolve_survey_question_subtitle": runSurveyQuestionSubtitle(f, h)
+        case "resolve_survey_choice_display_style": runSurveyChoiceDisplayStyle(f, h)
+        case "resolve_survey_content_items": runSurveyContentItems(f, h)
+        case "resolve_survey_question_alignment": runSurveyQuestionAlignment(f, h)
+        case "resolve_survey_question_image_position": runSurveyQuestionImagePosition(f, h)
+        case "resolve_ruler_slider": runRulerSlider(f, h)
+        case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
+        case "resolve_paywall_plan_text": runPaywallPlanText(f, h)
+        case "resolve_paywall_purchase_elements": runPaywallPurchaseElements(f, h)
+        case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
+        case "resolve_message_close_button_position": runMessageCloseButtonPosition(f, h)
+        case "resolve_survey_pages": runSurveyPages(f, h)
         case "resolve_inline_rich_text": runInlineRichText(f, h)
         case "resolve_surface_presentation": runSurfacePresentation(f, h)
         case "resolve_message_content_blocks": runMessageContentBlocks(f, h)
@@ -76,7 +120,14 @@ extension SharedFixtureTests {
         case "resolve_survey_thank_you": runSurveyThankYou(f, h)
         case "resolve_likert_bounds": runLikertBounds(f, h)
         case "resolve_compact_picker_height": runCompactPickerHeight(f, h)
+        case "resolve_nav_back_glyph": runNavBackGlyph(f, h)
+        case "resolve_link_underline": runLinkUnderline(f, h)
         case "resolve_flow_background": runFlowBackground(f, h)
+        case "resolve_nav_chrome": runNavChrome(f, h)
+        case "resolve_calendar_month": runCalendarMonth(f, h)
+        case "resolve_toggle_label_style": runToggleLabelStyle(f, h)
+        case "resolve_step_presentation": runStepPresentation(f, h)
+        case "resolve_page_dot_widths": runPageDotWidths(f, h)
         case "resolve_guarantee_icon": runGuaranteeIcon(f, h)
         case "resolve_icon_name": runIconName(f, h)
         case "resolve_warning_banner_chrome": runWarningBannerChrome(f, h)
@@ -625,6 +676,367 @@ extension SharedFixtureTests {
     }
 
 
+    // MARK: resolve_message_close_button_position
+
+    /** A message's close-control corner through the REAL MessageConfig decode and `closeButtonAlignment`. */
+    private func runMessageCloseButtonPosition(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] needs action.cases"); return }
+        h.state["results"] = cases.map { c -> Any in
+            guard let content = c.objectValue?["content"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: ["name": "m", "message_type": "modal", "content": content, "trigger_rules": ["event": "e"]]),
+                  let config = try? JSONDecoder().decode(MessageConfig.self, from: data), let mc = config.content else {
+                XCTFail("[\(f.id)] did not decode"); return ""
+            }
+            return mc.closeButtonAlignment == .topLeading ? "leading" : "trailing"
+        }
+    }
+
+    // MARK: resolve_comparison_table_block
+
+    /** a `comparison_table` content block through the REAL ContentBlock decode, `ComparisonTableBlock.data` and the shared `PaywallComparisonTableStyle`. */
+    private func runComparisonTableBlock(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] needs action.cases"); return }
+        h.state["results"] = cases.map { c -> Any in
+            guard let fc = c.objectValue?["field_config"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: [["id": "c", "type": "comparison_table", "field_config": fc]]),
+                  let block = (try? JSONDecoder().decode([ContentBlock].self, from: data))?.first else { XCTFail("[\(f.id)] did not decode"); return "" }
+            let t = PaywallComparisonTableStyle.resolve(ComparisonTableBlock.data(block), pageBackground: "#FFFFFF")
+            let hl = t.columns.enumerated().filter { $0.element.highlighted }.map { String($0.offset) }
+            let rows = ComparisonTableBlock.data(block)?.tableRows?.count ?? 0
+            return "\(t.columns.map(\.label).joined(separator: ","))|\(hl.joined(separator: ","))|\(rows)|\(t.columns.first?.checkHex ?? "")"
+        }
+    }
+
+    // MARK: resolve_paywall_plan_text
+
+    /**
+     `{{plan.*}}` text filled from one plan, through the real plan decode (inside a `plans` section in
+     `layout.sections`), the presenter's real store substitutions and `PaywallPlanTokens.fill`, the call the renderer's
+     `loc` makes. `store_*` keys are what the store answered and are stripped from the published plan.
+     */
+    private func runPaywallPlanText(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_plan_text needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.objectValue?["value"]?.foundation as? [String: Any], let text = v["text"] as? String else {
+                XCTFail("[\(f.id)] a case had no value.text"); return NSNull()
+            }
+            guard let p = v["plan"] as? [String: Any] else { return PaywallPlanTokens.fill(text, plan: nil) }
+            let id = p["product_id"] as? String ?? ""
+            var prices: [String: String] = [:], periods: [String: String] = [:], trials: [String: String] = [:], amounts: [String: Double] = [:]
+            if let x = p["store_price"] as? String { prices[id] = x }
+            if let x = p["store_period"] as? String { periods[id] = x }
+            if let x = p["store_trial"] as? String { trials[id] = x }
+            if let x = p["store_amount"] as? NSNumber { amounts[id] = x.doubleValue }
+            let published = p.filter { !$0.key.hasPrefix("store_") }
+            let doc: [String: Any] = ["id": "fixture_paywall", "layout": ["type": "stack", "sections": [["type": "plans", "config": ["plans": [published]]]]]]
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else {
+                XCTFail("[\(f.id)] the paywall did not decode"); return NSNull()
+            }
+            let drawn = config.applyingStorePrices(prices).applyingStorePeriods(periods)
+                .applyingStoreTrials(trials).applyingStoreAmounts(amounts)
+            let plan = drawn.sections.first(where: { $0.type == "plans" })?.data?.plans?.first
+            return PaywallPlanTokens.fill(text, plan: plan)
+        }
+    }
+
+    // MARK: resolve_paywall_purchase_elements
+
+    /**
+     the consent gate, the CTA subline and the timeline's icon discs, through the REAL PaywallConfig decode and
+     `PaywallPurchaseElements`, the rule the renderer's arms draw from.
+     */
+    private func runPaywallPurchaseElements(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_purchase_elements needs action.cases"); return
+        }
+        func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(Double(v)) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue, let type = o["type"]?.foundation as? String, let cfg = o["config"]?.foundation,
+                  // a case's `dismiss` object rides on the document, decoded as the paywall's own.
+                  let data = try? JSONSerialization.data(withJSONObject: (["id": "p", "name": "p", "layout": ["type": "stack", "sections": [["id": "s", "type": type, "config": cfg]]]] as [String: Any])
+                      .merging(o["dismiss"].map { ["dismiss": $0.foundation as Any] } ?? [:]) { a, _ in a }),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                  let section = config.sections.first else {
+                XCTFail("[\(f.id)] a case did not decode"); return ""
+            }
+            let d = section.data
+            let E = PaywallPurchaseElements.self
+            if type == "segmented_look" {
+                let r = PaywallSegmentedLook.resolve(d, accent: "#6366F1")
+                let a = r.pillAlpha == r.pillAlpha.rounded() ? String(Int(r.pillAlpha)) : String(r.pillAlpha)
+                return "\(r.custom)|\(r.trackHex ?? "")|\(r.pillHex)@\(a)|\(r.selectedTextHex ?? "")|\(r.borderHex)"
+            }
+            if type == "features_look" { return "\(E.featuresTitle(d) ?? "")|\(E.isChipsLayout(d))" }
+            if type == "segmented" { return "\(d?.showSelectedPrice != false)" }
+            if type == "segmented_width" { return E.segmentedWidth(d) }
+            if type == "segmented_size" { let z = E.segmentedSize(d); return "\(z.height.map(n) ?? "")|\(z.fontSize.map(n) ?? "")" }
+            if type == "timeline_inline" { return "\(E.timelineTitleInline(d))" }
+            if type == "strike_position" { return E.strikethroughPosition(d) }
+            if type == "timeline_tail" { return "\(n(E.connectorTail(d)))|\(E.connectorTailHex(d) ?? "")" }
+            if type == "segmented_padding" { return E.segmentedPadding(d).map(n) ?? "" }
+            if type == "segmented_weight" { return E.segmentedFontWeight(d).map(String.init) ?? "" }
+            if type == "timeline_subtitle_size" { return n(E.timelineSubtitleSize(d)) }
+            if type == "guarantee_look" {
+                let g = E.guaranteeLook(d)
+                return "\(g.inline ? "inline" : "stacked")|\(g.symbol)|\(n(g.iconSize))|\(g.iconHex)|\(n(g.fontSize))|\(g.textHex ?? "")"
+            }
+            if type == "timeline_icon_style" { return E.timelineIconStyle(d) }
+            if type == "footer_note_icon_style" { return E.footerNoteIconStyle(d) }
+            if type == "footer_note_help" {
+                guard let h = E.footerNoteHelp(d) else { return "none" }
+                return "\(h.icon)|\(h.colorHex ?? "")|\(h.url ?? "")"
+            }
+            if type == "consent_gap" { return E.consentGap(d).map(n) ?? "" }
+            if type == "timeline_step_gap" { return n(E.timelineStepGap(d)) }
+            if type == "timeline_disc_ring" {
+                guard let item = d?.items?.first, let r = E.discRing(item, d) else { return "none" }
+                return "\(r.hex)|\(n(r.width))"
+            }
+            if type == "plan_label" {
+                guard let lk = E.planLabelLook(d?.plans?.first) else { return "none" }
+                return "\(lk.color ?? "")|\(lk.size.map(n) ?? "")|\(lk.weight.map(String.init) ?? "")"
+            }
+            if type == "plans_indicator" {
+                guard let look = PaywallPlanIndicator.resolve(d) else { return "none" }
+                func enc(_ p: (disc: String?, ring: String?, dot: String?, check: String?)) -> String {
+                    [("disc", p.disc), ("ring", p.ring), ("dot", p.dot), ("check", p.check)].compactMap { k, v in v.map { "\(k)=\($0)" } }.joined(separator: ",")
+                }
+                return "\(look.style)|\(look.unselected)|\(n(look.size))|\(n(look.ring))|\(n(look.dot))|\(enc(look.parts(selected: true, sel: "S", unsel: "U", checkInk: "K")))|\(enc(look.parts(selected: false, sel: "S", unsel: "U", checkInk: "K")))"
+            }
+            if type == "plans_radio" {
+                let t = E.radioColors(d)
+                return "\(E.radioPosition(d))|\(t.selected ?? "")|\(t.unselected ?? "")"
+            }
+            if type == "testimonial" { return E.testimonialAuthorPill(d) ?? "" }
+            if type == "plans_carousel" { return E.carouselCardLayout(raw: d?.carouselCardLayout) }
+            if type == "scroll_cue_enabled" { return "\(PaywallScrollCue.enabled(o["scroll_cue"]?.foundation as? Bool))" }
+            if type == "header_wrap" { return PaywallHeaderInset.textWrap(d?.textWrap) }
+            if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true, authored: d?.topInset)) }
+            if type == "dismiss_square" {
+                return "\(n(E.dismissCornerRadius(config.dismiss?.glyphCornerRadius)))|\(E.dismissFill(config.dismiss?.glyphBgColor) ?? "")"
+            }
+            if type == "cta_shadow" {
+                guard let sh = E.ctaShadow(d) else { return "" }
+                return "\(sh.color)|\(n(CGFloat(sh.blur)))|\(n(CGFloat(sh.x)))|\(n(CGFloat(sh.y)))"
+            }
+            if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
+            if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
+            if type == "pinned_fade" { return E.pinnedFade(d).map { "\($0.hex)|\(n($0.height))" } ?? "" }
+            if type == "pinned_overlays_body" { return "\(E.pinnedOverlaysBody(d))|\(E.pinnedOverlayBackdrop(d, pageHex: o["page"]?.foundation as? String) ?? "")" }
+            if type == "consent_ring" { return "\(E.consentRingColor(d) ?? "")|\(n(E.consentRingWidth(d)))" }
+            if type == "consent_look" { return "\(E.consentCheckboxShape(d))|\(n(E.consentCheckboxSize(d)))|\(E.consentDimsCta(d))" }
+            if type == "cta_disabled_look" { return E.ctaDisabledLook(d).map { "\($0.bg ?? "")|\($0.text ?? "")" } ?? "none" }
+            if type == "dismiss_look" {
+                return "\(E.dismissGlyphBackground(config.dismiss?.glyphBackground))|\(E.dismissGlyph(config.dismiss?.glyph))"
+            }
+            if type == "cta_height" { return E.ctaHeight(d).map(n) ?? "" }
+            if type == "cta_shape" {
+                let w = CGFloat((o["width"]?.foundation as? NSNumber)?.doubleValue ?? 0)
+                let hgt = CGFloat((o["height"]?.foundation as? NSNumber)?.doubleValue ?? 0)
+                return "\(E.ctaShape(d))|\(n(E.ctaPointDepth(width: w, height: hgt)))"
+            }
+            if type == "text_weight" {
+                let fallback = (o["fallback"]?.foundation as? NSNumber)?.intValue ?? 400
+                return String(paywallFontWeightValue(o["font_weight"]?.foundation as? String, default: fallback))
+            }
+            if type == "cta_chunky_edge" {
+                guard let e = E.ctaChunkyEdge(d, fillHex: (o["fill"]?.foundation as? String) ?? "", disabled: (o["disabled"]?.foundation as? Bool) ?? false) else { return "" }
+                return "\(n(CGFloat(e.width)))|\(e.color ?? "")"
+            }
+            if type == "text_link_ink" {
+                let k = E.textLinkDismissInk(dismissColor: o["dismiss_color"]?.foundation as? String, cta: d)
+                return "\(k.kind)|\(k.hex ?? "")"
+            }
+            if type == "grouped_check" {
+                let fill = d?.unselectedBgColor ?? "#FFFFFF"
+                return GroupedPlanListView.checkHex(border: d?.selectedBorderColor, selectedText: d?.selectedTextColor, fillHex: fill,
+                                                    inkHex: PaywallTextDefaults.readableHex(on: fill), accentHex: "#6366F1")
+            }
+            if type == "pinned_panel" {
+                guard let p = E.pinnedPanel(d) else { return "" }
+                return "\(p.hex)|\(Int(p.radius))"
+            }
+            if type == "pinned_panel_inset" { return "\(Int(E.pinnedPanelTopInset(d)))" }
+            if type == "cta_restore" {
+                return "\(E.restorePlacement(d))|\(E.hasFooterRow(d))|\(E.footerNoteText(d) ?? "")"
+            }
+            if type == "plans" {
+                return "\(PaywallPlanBadge.cardPosition(d?.badgePosition))|\(E.isTrailingStackedPrice(d?.priceLayout))"
+            }
+            if type == "features" {
+                let named = o["plan_features"]?.foundation as? [String]
+                let rows = E.planFeatureRows(features: d?.features ?? [], items: d?.items, filter: d?.planFilter, planFeatures: named)
+                return (rows.items ?? []).map { "\($0.displayText ?? ""):\($0.included == false ? "out" : "in")" }.joined(separator: ",")
+            }
+            if type == "cta" {
+                let consent = E.consentText(d)
+                let enabled = E.ctaEnabled(isPurchasing: false, hasPlan: true, consentRequired: consent != nil,
+                                           consentGiven: (o["consent_checked"]?.foundation as? Bool) ?? false)
+                return "\(consent ?? "")|\(enabled)|\(E.ctaSubtitle(d) ?? "")|\(n(E.ctaSubtitleFontSize(d)))"
+            }
+            let stops = E.connectorStops(d)?.map { "\($0.0)@\(n(CGFloat($0.1)))" }.joined(separator: ",") ?? ""
+            let items = (d?.items ?? []).map { "\(E.discFillHex($0, d)):\(E.discIconHex($0))" }.joined(separator: ",")
+            return "\(E.isIconDisc(d))|\(n(E.discSize(d)))|\(n(E.connectorWidth(d)))|\(stops)|\(E.connectorHex(d) ?? "")|\(items)"
+        }
+    }
+
+    // MARK: resolve_paywall_faq_section
+
+    /** the paywall `faq` section through the REAL PaywallConfig decode and `PaywallFaqSection.items`, the rows the renderer draws. */
+    private func runPaywallFaqSection(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_faq_section needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let cfg = c.objectValue?["config"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "p", "name": "p", "layout": ["type": "stack", "sections": [["id": "f", "type": "faq", "config": cfg]]]]),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                  let section = config.sections.first else {
+                XCTFail("[\(f.id)] a case did not decode"); return ""
+            }
+            let rows = PaywallFaqSection.items(section.data)
+            let ef = section.data?.expandFirst.map { String($0) } ?? ""
+            return "\(rows.map(\.0).joined(separator: " / "))|\(rows.map(\.1).joined(separator: " / "))|\(ef)|\(section.data?.questionColor ?? "")|\(section.data?.answerColor ?? "")"
+        }
+    }
+
+    // MARK: resolve_ruler_slider
+
+    /**
+     the ruler-style `input_slider`: `slider_style` read through the REAL ContentBlock decode, then the drag →
+     value mapping and the visible major ticks from `RulerSlider`, the functions the ruler view draws and drags with.
+     */
+    private func runRulerSlider(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_ruler_slider needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue?.mapValues({ $0.foundation }) else { return "" }
+            let num = { (k: String) -> Double in (o[k] as? NSNumber)?.doubleValue ?? 0 }
+            var fc: [String: Any] = [:]
+            if let st = o["slider_style"] as? String { fc["slider_style"] = st }
+            let blockJSON: [String: Any] = ["id": "r", "type": "input_slider", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: blockJSON),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] block did not decode"); return ""
+            }
+            let step = num("step"), s = step > 0 ? step : 1
+            let v = RulerSlider.value(start: num("start"), dragX: num("dx"), min: num("min"), max: num("max"), step: step)
+            let ticks = RulerSlider.majorTicks(value: v, min: num("min"), max: num("max"), step: step, halfWidth: num("half_width"))
+            return "\(RulerSlider.isRuler(block))|\(RulerSlider.label(v, step: s))|\(ticks.map { RulerSlider.label($0, step: s) }.joined(separator: ","))"
+        }
+    }
+
+    // MARK: resolve_survey_choice_display_style
+
+    /**
+     a choice question's `choice_config.display_style` through the REAL `SurveyQuestion` decode and the
+     `choiceDisplayStyle` the choice views branch on. Each case resolves to `style|option count`.
+     */
+    private func runSurveyChoiceDisplayStyle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_choice_display_style needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let obj = c.objectValue, let q = obj["question"]?.foundation,
+                  let qData = try? JSONSerialization.data(withJSONObject: q),
+                  let question = try? JSONDecoder().decode(SurveyQuestion.self, from: qData) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return ""
+            }
+            return "\(question.choiceDisplayStyle.rawValue)|\(question.options?.count ?? 0)"
+        }
+    }
+
+    // MARK: resolve_survey_content_items
+
+    /// info items, the selection limit (through the real `SurveySelectionLimit.toggle`) and the header bar,
+    /// through the REAL `SurveyQuestion` / `SurveyAppearance` decode.
+    private func runSurveyContentItems(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_content_items needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let obj = c.objectValue else { XCTFail("[\(f.id)] bad case"); return "" }
+            if let ap = obj["appearance"]?.foundation {
+                guard let d = try? JSONSerialization.data(withJSONObject: ap),
+                      let a = try? JSONDecoder().decode(SurveyAppearance.self, from: d) else { XCTFail("[\(f.id)] appearance did not decode"); return "" }
+                return "header:\(a.headerTitle ?? "-")|\(a.header_back ?? true)"
+            }
+            guard let q = obj["question"]?.foundation, let d = try? JSONSerialization.data(withJSONObject: q),
+                  let question = try? JSONDecoder().decode(SurveyQuestion.self, from: d) else { XCTFail("[\(f.id)] question did not decode"); return "" }
+            var picks: [String] = []
+            for t in (obj["taps"]?.foundation as? [String]) ?? [] { picks = SurveySelectionLimit.toggle(picks, t, limit: question.maxSelections) }
+            let cap = question.choice_config?.selection_caption?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return "\(question.isInfo)|\(question.maxSelections.map(String.init) ?? "-")|\(picks.isEmpty ? "-" : picks.joined(separator: ","))|\((cap?.isEmpty ?? true) ? "-" : cap!)"
+        }
+    }
+
+    // MARK: resolve_survey_question_alignment
+
+    /// where a fitting question sits, through the REAL `SurveyAppearance` decode and the `SurveyQuestionAlignment`
+    /// the renderer lays the question out with.
+    private func runSurveyQuestionAlignment(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_question_alignment needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let ap = c.objectValue?["appearance"]?.foundation, let d = try? JSONSerialization.data(withJSONObject: ap),
+                  let a = try? JSONDecoder().decode(SurveyAppearance.self, from: d) else { XCTFail("[\(f.id)] appearance did not decode"); return "" }
+            return SurveyQuestionAlignment.resolve(headerTitle: a.headerTitle, showProgress: a.show_progress).rawValue
+        }
+    }
+
+    // MARK: resolve_survey_question_image_position
+
+    /// where a question's image is drawn, through the REAL `SurveyQuestion` decode (`imagePosition`).
+    private func runSurveyQuestionImagePosition(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_question_image_position needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let q = c.objectValue?["question"]?.foundation, let d = try? JSONSerialization.data(withJSONObject: q),
+                  let question = try? JSONDecoder().decode(SurveyQuestion.self, from: d) else { XCTFail("[\(f.id)] question did not decode"); return "" }
+            return "\(question.imagePosition.rawValue)|\(question.image_url ?? "-")"
+        }
+    }
+
+    // MARK: resolve_survey_pages
+
+    /**
+     Several questions on one screen, through the REAL `SurveyQuestion` decode and the `SurveyPages` the renderer
+     lays its screens out with. Each case resolves to its screens (`first-last` or `index`, joined by `|`), then `;`
+     and each question's decoded page.
+     */
+    private func runSurveyPages(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_pages needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let raw = c.objectValue?["questions"]?.foundation,
+                  let data = try? JSONSerialization.data(withJSONObject: raw),
+                  let questions = try? JSONDecoder().decode([SurveyQuestion].self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return ""
+            }
+            let screens = SurveyPages.starts(questions).map { s -> String in
+                let e = SurveyPages.end(questions, from: s) - 1
+                return e == s ? "\(s)" : "\(s)-\(e)"
+            }
+            let pages = questions.map { $0.pageNumber.map(String.init) ?? "" }
+            return screens.joined(separator: "|") + ";" + pages.joined(separator: ",")
+        }
+    }
+
     // MARK: resolve_button_label_colour
 
     /**
@@ -1032,6 +1444,125 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: resolve_page_dot_widths
+
+    /// Each page_indicator block through the REAL `ContentBlock` decoder, then the REAL `PageDotWidth` per dot.
+    private func runPageDotWidths(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_page_dot_widths needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let dict = c.objectValue?["block"]?.foundation as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: dict),
+                  let b = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] a block did not decode")
+                return NSNull()
+            }
+            return (0..<(b.dot_count ?? 0)).map { d -> String in
+                let w = PageDotWidth.width(isActive: d == b.active_index, dotSize: CGFloat(b.dot_size ?? 8),
+                                           activeWidth: b.active_dot_width.map { CGFloat($0) },
+                                           inactiveWidth: b.inactive_dot_width.map { CGFloat($0) })
+                return Double(w).rounded() == Double(w) ? String(Int(w)) : String(Double(w))
+            }.joined(separator: ",")
+        }
+    }
+
+    // MARK: resolve_step_presentation
+
+    /// every step through the REAL `OnboardingFlowConfig` decoder and the REAL `StepPresentation`,
+    /// plus the REAL swipe decision for each finished drag.
+    private func runStepPresentation(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue, let swipes = f.action.raw["swipe_cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_step_presentation needs action.cases and action.swipe_cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let dict = c.objectValue?["flow"]?.foundation as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: dict),
+                  let flow = try? JSONDecoder().decode(OnboardingFlowConfig.self, from: data) else {
+                XCTFail("[\(f.id)] a flow did not decode")
+                return NSNull()
+            }
+            return flow.steps.map { StepPresentation.resolve(settings: flow.settings, step: $0).summary } as [Any]
+        }
+        h.state["swipe_results"] = swipes.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            return StepPresentation.swipeDecision(
+                dx: CGFloat(o["dx"]?.doubleValue ?? 0), dy: CGFloat(o["dy"]?.doubleValue ?? 0),
+                swipeAdvances: o["swipe"]?.boolValue ?? false, canGoBack: o["can_go_back"]?.boolValue ?? false
+            ) ?? "none"
+        }
+    }
+
+    // MARK: resolve_toggle_label_style
+
+    /// flows10 — each block through the REAL `ContentBlock` decoder, then the REAL `ToggleLabelStyle`.
+    private func runToggleLabelStyle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_toggle_label_style needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let dict = c.objectValue?["block"]?.foundation as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: dict),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] a block did not decode")
+                return NSNull()
+            }
+            return ToggleLabelStyle(block.field_style).summary
+        }
+    }
+
+    // MARK: resolve_calendar_month
+
+    /// flows10 — the REAL `CalendarMonthModel` the calendar block draws, at each arrow position.
+    private func runCalendarMonth(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_calendar_month needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            var fieldConfig: [String: AnyCodable]? = nil
+            if let dict = c.objectValue?["field_config"]?.foundation as? [String: Any],
+               let data = try? JSONSerialization.data(withJSONObject: dict) {
+                fieldConfig = try? JSONDecoder().decode([String: AnyCodable].self, from: data)
+            }
+            let navs = (c.objectValue?["nav"]?.arrayValue ?? []).compactMap { $0.doubleValue.map { Int($0) } }
+            return navs.map { CalendarMonthModel(fieldConfig: fieldConfig, nav: $0).summary } as [Any]
+        }
+    }
+
+    // MARK: resolve_nav_chrome
+
+    /**
+     flows10 — the onboarding host's top chrome on every step, through the REAL `OnboardingFlowConfig` decoder and
+     the REAL `NavChrome.resolve` the host draws from (never re-stated here, Rule 25).
+     */
+    private func runNavChrome(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_nav_chrome needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let dict = c.objectValue?["flow"]?.foundation as? [String: Any],
+                  JSONSerialization.isValidJSONObject(dict),
+                  let data = try? JSONSerialization.data(withJSONObject: dict) else {
+                XCTFail("[\(f.id)] a flow is not JSON")
+                return NSNull()
+            }
+            do {
+                let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: data)
+                return flow.steps.enumerated().map { idx, step -> String in
+                    NavChrome.resolve(settings: flow.settings, step: step, stepIndex: idx, totalSteps: flow.steps.count).summary
+                } as [Any]
+            } catch {
+                XCTFail("[\(f.id)] a flow did not decode: \(error)")
+                return NSNull()
+            }
+        }
+    }
+
     // MARK: resolve_compact_picker_height
 
     /**
@@ -1042,6 +1573,62 @@ extension SharedFixtureTests {
      and Android now agree, and a driver computing its own answer could only ever agree with
      itself (Rule 25).
      */
+    /// How the back control draws an authored glyph, through the REAL `NavBackGlyph` the nav row calls.
+    /// each case drawn through the REAL markdown function its renderer calls, with the flag the REAL resolver
+    /// returns, then the drawn links, the links drawn underlined, and whether any non-link text is underlined counted.
+    private func runLinkUnderline(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_link_underline needs action.cases")
+            return
+        }
+        guard #available(iOS 15.0, *) else { return }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any] else { XCTFail("[\(f.id)] a case is not an object"); return NSNull() }
+            let drawn: AttributedString
+            if (v["surface"] as? String) == "paywall_legal" {
+                guard let cfg = v["config"] as? [String: Any],
+                      let data = try? JSONSerialization.data(withJSONObject: cfg),
+                      let section = try? JSONDecoder().decode(PaywallSectionData.self, from: data) else {
+                    XCTFail("[\(f.id)] a legal case did not decode"); return NSNull()
+                }
+                drawn = legalMarkdownLinks(section.text ?? "", linkColor: .blue,
+                                           linkUnderline: LinkUnderline.resolveValue(section.linkUnderline?.value))
+            } else {
+                let type = (v["block_type"] as? String) ?? "rich_text"
+                guard let data = try? JSONSerialization.data(withJSONObject: [
+                          "id": "lu", "type": type, "field_config": (v["field_config"] as? [String: Any]) ?? [:],
+                      ] as [String: Any]),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                    XCTFail("[\(f.id)] a block case did not decode"); return NSNull()
+                }
+                drawn = MarkdownText.attributed((v["markdown"] as? String) ?? "", linkColor: .blue, textColor: nil,
+                                                underlineMarkers: type == "rich_text",
+                                                linkUnderline: LinkUnderline.resolve(block: block))
+            }
+            var links = 0, underlinedLinks = 0, underlinedPlain = false
+            var lastLink: URL? = nil
+            for run in drawn.runs {
+                let underlined = run.swiftUI.underlineStyle != nil || run.uiKit.underlineStyle != nil
+                if let link = run.link {
+                    if link != lastLink { links += 1; if underlined { underlinedLinks += 1 } }
+                    lastLink = link
+                } else {
+                    lastLink = nil
+                    if underlined && !String(drawn[run.range].characters).trimmingCharacters(in: .whitespaces).isEmpty { underlinedPlain = true }
+                }
+            }
+            return ["links": links, "underlined_links": underlinedLinks, "underlined_plain": underlinedPlain] as [String: Any]
+        }
+    }
+
+    private func runNavBackGlyph(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_nav_back_glyph needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in NavBackGlyph.resolve(c.objectValue?["icon"]?.stringValue) }
+    }
+
     private func runCompactPickerHeight(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_compact_picker_height needs action.cases")
@@ -1353,6 +1940,46 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: resolve_plan_pack
+
+    /**
+     a pack plan's per-unit line and a `{price}` CTA, through the real plan decode (inside a `plans` section in
+     `layout.sections`), the presenter's real store substitutions, and the `perUnitPrice` / `PlanPack` the card and the
+     CTA draw from. `store_*` keys are what the store answered and are stripped from the published plan.
+     */
+    private func runPlanPack(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_plan_pack needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.objectValue?["value"]?.foundation as? [String: Any],
+                  let p = v["plan"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case had no value.plan")
+                return NSNull()
+            }
+            let id = p["product_id"] as? String ?? ""
+            var prices: [String: String] = [:], amounts: [String: Double] = [:]
+            if let x = p["store_price"] as? String { prices[id] = x }
+            if let x = p["store_amount"] as? NSNumber { amounts[id] = x.doubleValue }
+            let published = p.filter { !$0.key.hasPrefix("store_") }
+            let doc: [String: Any] = ["id": "fixture_paywall", "layout": ["type": "stack", "sections": [["type": "plans", "config": ["plans": [published]]]]]]
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else {
+                XCTFail("[\(f.id)] the paywall did not decode")
+                return NSNull()
+            }
+            let drawn = config.applyingStorePrices(prices).applyingStoreAmounts(amounts)
+            guard let plan = drawn.sections.first(where: { $0.type == "plans" })?.data?.plans?.first else {
+                XCTFail("[\(f.id)] no plan drawn")
+                return NSNull()
+            }
+            let line = PlanPack.perUnitLine(plan.perUnitPrice, format: plan.per_unit_format)
+            let cta = (v["cta_text"] as? String).map { PlanPack.fillCtaPrice($0, price: plan.displayPrice) }
+            return [line.map { $0 as Any } ?? NSNull(), cta.map { $0 as Any } ?? NSNull()]
+        }
+    }
+
     // MARK: resolve_step_auto_advance
 
     /**
@@ -1537,6 +2164,821 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: resolve_block_look
+
+    /// flows10 block looks (`BlockLooks.swift`), each through the REAL `ContentBlock` decode of a block of the case's
+    /// `block_type` carrying the case's `field_config`, and the real resolver for the case's `look`.
+    private func runBlockLook(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_block_look needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let look = v["look"] as? String,
+                  let fc = v["field_config"] as? [String: Any],
+                  // a case's `row` carries the row's own keys (children, row_child_fill, …), merged in.
+                  let data = try? JSONSerialization.data(withJSONObject: ([
+                      "id": "look", "type": (v["block_type"] as? String) ?? "button", "field_config": fc,
+                      "text": (v["text"] as? String) ?? "",
+                      "field_options": (v["field_options"] as? [[String: Any]]) ?? [],
+                      "providers": (v["providers"] as? [[String: Any]]) ?? [],
+                  ] as [String: Any]).merging((v["row"] as? [String: Any]) ?? [:]) { _, new in new }),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let cfg = block.field_config?.mapValues { $0.value }
+            switch look {
+            case "button_icon":
+                guard let r = ButtonIconLook.resolve(cfg) else { return ["present": false] }
+                return [
+                    "present": true, "library": r.library, "name": r.name, "color": r.color ?? "label",
+                    "size": r.size, "position": r.trailing ? "trailing" : "leading",
+                ] as [String: Any]
+            case "chunky_edge_button", "chunky_edge_option":
+                let r = look == "chunky_edge_button"
+                    ? ChunkyEdge.button(cfg, fillHex: (v["fill"] as? String) ?? "", disabled: (v["disabled"] as? Bool) == true)
+                    : ChunkyEdge.option(cfg, selected: (v["selected"] as? Bool) == true)
+                guard let r else { return ["present": false] }
+                return ["present": true, "width": r.width, "color": r.color ?? "border"] as [String: Any]
+            case "speech_bubble":
+                let r = SpeechBubbleLook.resolve(cfg)
+                return [
+                    "tail": r.tail, "tail_width": r.tailWidth, "tail_length": r.tailLength,
+                    "border_width": r.borderWidth, "border_color": r.borderColor,
+                    "font_size": r.fontSize, "font_weight": r.fontWeight,
+                    "color_runs": HeadingColorRuns.has(block.text ?? ""),
+                    "rich": BubbleRuns.has(block.text ?? ""),
+                ] as [String: Any]
+            case "option_indicator":
+                let r = OptionIndicatorLook.resolve(cfg)
+                return ["indicator": r.indicator, "box": r.box, "box_radius": r.boxRadius, "box_border": r.boxBorder,
+                        "unselected_fill": r.unselectedFill ?? "none"] as [String: Any]
+            case "option_extras":
+                let option = block.field_options?.first
+                let cornerTab = OptionBadgeLook.isCornerTab(option?.badge?.position)
+                guard let r = OptionIconLook.resolve(option?.icon_ref, cfg) else { return ["icon": false, "corner_tab": cornerTab] as [String: Any] }
+                return ["icon": true, "library": r.library, "name": r.name, "color": r.color ?? "title", "size": r.size,
+                        "disc": r.disc ?? "none", "corner_tab": cornerTab] as [String: Any]
+            case "button_answer":
+                guard let r = ButtonAnswer.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "field": r.field, "value": r.value] as [String: Any]
+            case "row_child_fill":
+                return ["child_fill": RowChildFill.resolve(block)]
+            case "row_child_sizing":
+                let mode = RowChildSizing.mode(v["element_width"] as? String, childFill: (v["child_fill"] as? Bool) ?? true)
+                return ["mode": mode, "yields": RowChildSizing.yieldsWidth((v["child_type"] as? String) ?? "", mode: mode)] as [String: Any]
+            case "social_layout":
+                let r = SocialLayoutLook.resolve(cfg)
+                return ["icon_row": r.iconRow, "size": r.size] as [String: Any]
+            case "cta_unmet_display":
+                return ["display": CtaUnmetDisplay.resolve(cfg)]
+            case "cta_disabled_text":
+                return ["ink": CtaDisabledInk.resolve(cfg) ?? ""]
+            case "button_underline":
+                return ["underline": ButtonUnderline.resolve(cfg)]
+            case "button_shadow":
+                guard let r = ButtonShadowLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "color": r.color, "blur": r.blur, "x": r.x, "y": r.y] as [String: Any]
+            case "password_reveal_toggle":
+                return ["toggle": PasswordRevealToggle.resolve(cfg)]
+            case "password_reveal_icon":
+                let r = PasswordRevealIconLook.resolve(cfg)
+                return ["color": r.color ?? "", "size": r.size ?? 0] as [String: Any]
+            case "grid_cell_vertical_alignment":
+                return ["alignment": GridCellVerticalAlignment.resolve(cfg)]
+            case "calendar_month_look":
+                return ["summary": CalendarMonthLook(fieldConfig: cfg).summary]
+            case "select_wheel":
+                let look = SelectWheelLook(block: block, options: block.field_options ?? [])
+                return ["summary": look.summary(start: look.startRow(stored: nil, defaultValue: block.field_config?["default_value"]))]
+            case "carousel":
+                let r = CarouselLook.resolve(cfg)
+                return ["peek": r.peek, "spacing": r.spacing, "indicators": r.indicators] as [String: Any]
+            case "stack_place":
+                return ["place": StackPlace.resolve(cfg) ?? "inherit"]
+            case "transform":
+                let r = BlockTransform.resolve(cfg)
+                return ["rotation": r.rotation, "offset_x": r.offsetX, "offset_y": r.offsetY] as [String: Any]
+            case "timeline":
+                let r = TimelineLook.resolve(cfg)
+                return ["cards": r.cards, "card_color": r.cardColor ?? "", "card_radius": r.cardRadius,
+                        "current_border": r.currentBorderColor ?? "", "line_width": r.lineWidth] as [String: Any]
+            case "row_padding":
+                let r = RowPaddingLook.resolve(cfg)
+                return ["padding": r.padding, "clip": r.clip] as [String: Any]
+            case "option_indicator_gap":
+                guard let g = OptionIndicatorGapLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "gap": g] as [String: Any]
+            case "wheel_curve":
+                let h = WheelCurveLook.rowHeight(cfg)
+                let angle = WheelCurveLook.angle(cfg)
+                let t = WheelCurveLook.transform(d: (v["d"] as? NSNumber)?.doubleValue ?? 0, rowHeight: (v["row"] as? NSNumber)?.doubleValue ?? 38, angle: angle)
+                var out: [String: Any] = ["row_height_present": h != nil, "angle": angle, "offset": (t.offset * 100).rounded() / 100,
+                                          "scale": (t.scale * 1000).rounded() / 1000, "visible": t.visible]
+                if let h { out["row_height"] = h }
+                return out
+            case "wheel_rows":
+                let look = WheelRowLook.resolve(cfg)
+                var out: [String: Any] = ["selected_size_present": look.selectedFontSize != nil, "vertical_only": look.verticalOnly,
+                                          "scale_x": WheelRowLook.scaleX(look, scale: (v["scale"] as? NSNumber)?.doubleValue ?? 1)]
+                if let f = look.selectedFontSize { out["selected_size"] = f }
+                return out
+            case "wheel_band_color":
+                guard let c = WheelBandColorLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "color": c] as [String: Any]
+            case "wheel_layout":
+                let look = WheelLayoutLook.resolve(cfg)
+                let sizer = WheelLayoutLook.sizer((v["column"] as? String) ?? "")
+                var out: [String: Any] = ["band": look.capsule ? "capsule" : "rounded",
+                                          "band_radius": WheelLayoutLook.bandRadius(look, rowHeight: (v["row"] as? NSNumber)?.doubleValue ?? 38),
+                                          "packed": look.packed, "gap": look.gap, "sizer_present": sizer != nil]
+                if let sizer { out["sizer"] = sizer }
+                return out
+            case "radio_disc":
+                guard let s = RadioDiscLook.size(cfg) else { return ["present": false] }
+                return ["present": true, "size": s] as [String: Any]
+            case "rating_align":
+                return ["align": RatingAlignLook.resolve(block.horizontal_align)]
+            case "date_wheel_weight":
+                guard let w = DateWheelWeightLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "weight": w] as [String: Any]
+            case "agreement":
+                let r = AgreementLook.resolve(cfg)
+                guard let f = r.fontSize else { return ["radius": r.checkboxRadius, "font_present": false] as [String: Any] }
+                return ["radius": r.checkboxRadius, "font_present": true, "font_size": f] as [String: Any]
+            case "radio_ring":
+                guard let r = RadioRingLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "size": r.size, "stroke": r.stroke, "color": r.color] as [String: Any]
+            case "date_wheel_columns":
+                let r = DateWheelColumnsLook.resolve(cfg)
+                return ["columns": (r.order ?? []).map(\.rawValue), "full_month_names": r.fullMonthNames] as [String: Any]
+            case "segmented_bar":
+                let filled = block.filled_segments ?? 0
+                let total = block.total_segments ?? 0
+                let look = SegmentedBarLook.resolve(cfg, progressValue: block.progress_value, filled: filled, total: total)
+                let r4 = { (v: Double) -> Double in (v * 10000).rounded() / 10000 }
+                return ["proportional": look.proportional, "capsule": look.capsule, "fraction": r4(look.fraction),
+                        "fills": (0..<max(total, 0)).map { r4(SegmentedBarLook.fill(look, index: $0, total: total, filled: filled)) }] as [String: Any]
+            case "segment_weights":
+                let w = SegmentedBarLook.weights(cfg)
+                let filled = block.filled_segments ?? 0
+                let total = w?.count ?? (block.total_segments ?? 0)
+                let look = SegmentedBarLook.resolve(cfg, progressValue: block.progress_value, filled: filled, total: total)
+                let r4 = { (v: Double) -> Double in (v * 10000).rounded() / 10000 }
+                return ["weights": w.map { $0.map { String(format: "%g", $0) }.joined(separator: ",") } ?? "none",
+                        "fills": (0..<max(total, 0)).map { r4(SegmentedBarLook.fill(look, index: $0, total: total, filled: filled, weights: w)) }] as [String: Any]
+            case "social_icon_size":
+                let sizes = (block.providers ?? []).map { p -> String in
+                    SocialIconSizeLook.resolve(p.icon_size?.value).map { String(format: "%g", $0) } ?? "none"
+                }
+                return ["sizes": sizes] as [String: Any]
+            case "social_icon_spacing":
+                let spacings = (block.providers ?? []).map { p -> String in
+                    SocialIconSpacingLook.resolve(p.icon_spacing?.value).map { String(format: "%g", $0) } ?? "none"
+                }
+                return ["spacings": spacings] as [String: Any]
+            case "social_label_weight":
+                let weights = (block.providers ?? []).map { SocialLabelWeightLook.resolve($0.font_weight?.value) }
+                return ["weights": weights] as [String: Any]
+            case "social_provider_icon":
+                let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
+                return ["glyphs": glyphs] as [String: Any]
+            case "orbit_spacing":
+                let r = OrbitSpacing.resolve(cfg)
+                return ["line_gap": r.lineGap, "ring_opacity": r.ringOpacity] as [String: Any]
+            case "orbit":
+                let r = OrbitLook.resolve(cfg)
+                return ["still": r.still, "progress_line": r.progressLine] as [String: Any]
+            case "input_text_align":
+                return ["align": InputTextAlign.resolve(cfg) ?? "default"]
+            case "input_text_transform":
+                return ["value": InputTextTransform.apply((v["text"] as? String) ?? "", cfg?["text_transform"])]
+            case "image_bleed":
+                let r = BlockFullBleed.resolve(
+                    fieldConfig: ImageBleed.blockBleedConfig(type: block.type.rawValue, cfg),
+                    stepInset: (v["step_inset"] as? NSNumber)?.doubleValue ?? 0, edgeTop: 0, edgeBottom: 0
+                )
+                return ["sides": ImageBleed.sides(cfg), "left": r.left, "right": r.right] as [String: Any]
+            case "option_row":
+                let r = OptionRowLook.resolve(cfg)
+                return ["trailing_flush_image": r.trailingFlushImage, "flush_image_width": r.flushImageWidth, "chevron": r.chevron] as [String: Any]
+            default:
+                XCTFail("[\(f.id)] unknown look \(look)")
+                return NSNull()
+            }
+        }
+    }
+
+    // MARK: resolve_social_proof_variants
+
+    /// award / stats / logos items, through the REAL `ContentBlock` decode (block) or the REAL `PaywallConfig`
+    /// decode (paywall section), and the real `SocialProofVariants.resolve`.
+    private func runSocialProofVariants(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_social_proof_variants needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any], let config = v["config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no config")
+                return NSNull()
+            }
+            let resolved: SocialProofVariants.Resolved?
+            if (v["surface"] as? String) == "paywall" {
+                let paywall: [String: Any] = ["id": "pw_sp", "layout": ["type": "stack", "sections": [["id": "s1", "type": "social_proof", "config": config]]]]
+                guard let data = try? JSONSerialization.data(withJSONObject: paywall),
+                      let decoded = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                      let section = decoded.sections.first(where: { $0.type == "social_proof" }) else {
+                    XCTFail("[\(f.id)] the paywall did not decode")
+                    return NSNull()
+                }
+                resolved = SocialProofVariants.resolve(subType: section.data?.subType, proofItems: section.data?.proofItems?.value)
+            } else {
+                guard let data = try? JSONSerialization.data(withJSONObject: ["id": "sp", "type": "social_proof", "field_config": config]),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                    XCTFail("[\(f.id)] the block did not decode")
+                    return NSNull()
+                }
+                XCTAssertEqual(block.type, .social_proof, "[\(f.id)] the block type must decode as social_proof")
+                let fc = block.field_config?.mapValues { $0.value }
+                resolved = SocialProofVariants.resolve(subType: fc?["sub_type"], proofItems: fc?["proof_items"])
+            }
+            let items: [Any] = (resolved?.items ?? []).map { i in
+                [i.title as Any? ?? NSNull(), i.subtitle as Any? ?? NSNull(), i.imageUrl as Any? ?? NSNull()] as [Any]
+            }
+            return [resolved?.variant as Any? ?? NSNull(), items] as [Any]
+        }
+    }
+
+    // MARK: resolve_measurement_ruler_labels
+
+    /// flows10 — `ruler_labels`, `unit_toggle_style` and `ruler_fill_color` through the REAL `ContentBlock` decode
+    /// and `parseMeasurementConfig`.
+    private func runMeasurementRulerLabels(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_measurement_ruler_labels needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no extra"); return ""
+            }
+            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler", "units": [
+                ["id": "kg", "label": "kg", "min": 30, "max": 200, "step": 0.1, "decimals": 1, "factor": 1, "offset": 0],
+                ["id": "lb", "label": "lb", "min": 66, "max": 441, "step": 0.2, "decimals": 1, "factor": 2.20462, "offset": 0],
+            ]]
+            for (k, v) in extra { fc[k] = v }
+            let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let mc = parseMeasurementConfig(block) else {
+                XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
+            }
+            return "\(mc.rulerLabels)|\(mc.unitTogglePill)|\(mc.rulerFill ?? "none")"
+        }
+    }
+
+    // MARK: resolve_measurement_ruler_ticks
+
+    /// the ruler's tick geometry and unit weight through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    private func runMeasurementRulerTicks(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_measurement_ruler_ticks needs action.cases")
+            return
+        }
+        func n(_ d: Double) -> String { String(format: "%g", d) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no extra"); return ""
+            }
+            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler", "units": [
+                ["id": "kg", "label": "kg", "min": 30, "max": 200, "step": 0.1, "decimals": 1, "factor": 1, "offset": 0],
+            ]]
+            for (k, v) in extra { fc[k] = v }
+            let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let mc = parseMeasurementConfig(block) else {
+                XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
+            }
+            let t = mc.rulerTicks
+            return "\(n(t.width))|\(n(t.height))|\(n(t.majorHeight))|\(t.interval)|\(t.spacing.map(n) ?? "none")|\(t.unitWeight)"
+        }
+    }
+
+    // MARK: resolve_measurement_ruler_major_tick_color
+
+    /// The ruler's major tick colour through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    private func runMeasurementRulerMajorTickColor(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_measurement_ruler_major_tick_color needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no extra"); return ""
+            }
+            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler", "units": [
+                ["id": "kg", "label": "kg", "min": 30, "max": 200, "step": 0.1, "decimals": 1, "factor": 1, "offset": 0],
+            ]]
+            for (k, v) in extra { fc[k] = v }
+            let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let mc = parseMeasurementConfig(block) else {
+                XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
+            }
+            return mc.rulerMajorTickColor ?? "none"
+        }
+    }
+
+    // MARK: resolve_measurement_ruler_needle
+
+    /// the ruler's centre needle through the REAL `ContentBlock` decode and `parseMeasurementConfig`.
+    private func runMeasurementRulerNeedle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_measurement_ruler_needle needs action.cases")
+            return
+        }
+        func n(_ d: Double) -> String { String(format: "%g", d) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no extra"); return ""
+            }
+            var fc: [String: Any] = ["measurement_type": "weight", "measurement_style": "ruler", "units": [
+                ["id": "kg", "label": "kg", "min": 30, "max": 200, "step": 0.1, "decimals": 1, "factor": 1, "offset": 0],
+            ]]
+            for (k, v) in extra { fc[k] = v }
+            let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let mc = parseMeasurementConfig(block) else {
+                XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
+            }
+            let nd = mc.rulerNeedle
+            return "\(nd.width.map(n) ?? "none")|\(nd.height.map(n) ?? "none")"
+        }
+    }
+
+    // MARK: resolve_loading_progress_rows
+
+    /// progress_rows through the REAL `ContentBlock` decode and `LoadingRows`.
+    private func runLoadingProgressRows(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_loading_progress_rows needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let items = o["items"] as? [Any] else {
+                XCTFail("[\(f.id)] a case has no items"); return ""
+            }
+            let json: [String: Any] = ["id": "ld", "type": "animated_loading", "loading_variant": "progress_rows", "loading_items": items]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let fr = LoadingRows.fractions(progress: (o["progress"] as? NSNumber)?.doubleValue ?? 0, durations: LoadingRows.durations(block.loading_items ?? []))
+            return "\(AnimatedLoadingVariant.resolve(block))|" + fr.map { LoadingRows.percent($0) }.joined(separator: ",")
+        }
+    }
+
+    // MARK: resolve_overlay_gradient
+
+    /// `overlay_gradient` on an image block (REAL `ContentBlock` decode) and on a step's image background
+    /// (REAL `BackgroundStyleConfig` decode), resolved by `TextGradient.resolve(_, defaultAngle: 180)`.
+    private func runOverlayGradient(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_overlay_gradient needs action.cases")
+            return
+        }
+        func fmt(_ v: Double) -> String {
+            let r = (v * 1000).rounded() / 1000
+            return String(format: "%g", r == 0 ? 0 : r)
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any] else { XCTFail("[\(f.id)] a case is not an object"); return "" }
+            let og = o["overlay_gradient"] as? [String: Any]
+            var raw: Any? = nil
+            let surface = o["surface"] as? String
+            if surface == "loading_bar" {
+                var fc: [String: Any] = [:]
+                if let og { fc["loading_bar_gradient"] = og }
+                let json: [String: Any] = ["id": "ld", "type": "animated_loading", "loading_variant": "linear", "field_config": fc]
+                guard let data = try? JSONSerialization.data(withJSONObject: json),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                    XCTFail("[\(f.id)] the loading block did not decode"); return ""
+                }
+                raw = block.field_config?["loading_bar_gradient"]?.value
+            } else if surface == "background" {
+                var bg: [String: Any] = ["type": "image", "image_url": "https://cdn.example.com/bg.jpg"]
+                if let og { bg["overlay_gradient"] = og }
+                guard let data = try? JSONSerialization.data(withJSONObject: bg),
+                      let decoded = try? JSONDecoder().decode(BackgroundStyleConfig.self, from: data) else {
+                    XCTFail("[\(f.id)] the background did not decode"); return ""
+                }
+                raw = decoded.overlay_gradient?.value
+            } else {
+                var fc: [String: Any] = [:]
+                if let og { fc["overlay_gradient"] = og }
+                let json: [String: Any] = ["id": "im", "type": "image", "image_url": "https://cdn.example.com/a.jpg", "field_config": fc]
+                guard let data = try? JSONSerialization.data(withJSONObject: json),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                    XCTFail("[\(f.id)] the block did not decode"); return ""
+                }
+                raw = block.field_config?["overlay_gradient"]?.value
+            }
+            guard let g = TextGradient.resolve(raw, defaultAngle: surface == "loading_bar" ? 90 : 180) else { return "-" }
+            return "\(fmt(g.angle))|" + g.stops.map { "\($0.color)@\(fmt($0.position))@\(fmt($0.opacity))" }.joined(separator: ",")
+        }
+    }
+
+    // MARK: resolve_text_gradient
+
+    /// flows10 — a heading's `style.text_gradient` through the REAL `ContentBlock` decode and `TextGradient`.
+    private func runTextGradient(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_text_gradient needs action.cases")
+            return
+        }
+        func fmt(_ v: Double) -> String {
+            let r = (v * 1000).rounded() / 1000
+            return String(format: "%g", r == 0 ? 0 : r)
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any] else { XCTFail("[\(f.id)] a case is not an object"); return "" }
+            var style: [String: Any] = ["font_size": 40]
+            if let g = o["text_gradient"] as? [String: Any] { style["text_gradient"] = g }
+            let json: [String: Any] = ["id": "hd", "type": "heading", "text": "Sample", "style": style]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            guard let g = TextGradient.resolve(block.style?.text_gradient?.value) else { return "-" }
+            let p = TextGradient.points(g.angle)
+            let stops = g.stops.map { "\($0.color)@\(fmt($0.position))" }.joined(separator: ",")
+            return "\(fmt(g.angle))|\(stops)|\([p.start.x, p.start.y, p.end.x, p.end.y].map { fmt(Double($0)) }.joined(separator: ","))"
+        }
+    }
+
+    // MARK: resolve_input_trailing_button
+
+    /// flows10 — a button inside an input_text field, through the REAL `ContentBlock` decode and `InputTrailingButton`.
+    private func runInputTrailingButton(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_input_trailing_button needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            let json: [String: Any] = ["id": "tx", "type": "input_text", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let enabled = InputTrailingButton.enabled(o["value"] as? String ?? "")
+            guard let r = InputTrailingButton.resolve(block.field_config?.mapValues { $0.value }) else { return "-|\(enabled)" }
+            return "\(r.text)|\(r.action)|\(r.bgHex)|\(r.textHex)|\(enabled)"
+        }
+    }
+
+    // MARK: resolve_slider_headline
+
+    /// flows10 — the input_slider headline style through the REAL `ContentBlock` decode and `SliderHeadline`.
+    private func runSliderHeadline(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_slider_headline needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            let json: [String: Any] = ["id": "sl", "type": "input_slider", "unit": o["unit"] as? String ?? "", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let num = { (k: String) -> Double in (o[k] as? NSNumber)?.doubleValue ?? 0 }
+            let fc = block.field_config?.mapValues { $0.value }
+            let size = SliderHeadline.valueFontSize(fc)
+            let sizeText = size == size.rounded(.down) ? "\(Int(size))" : "\(size)"
+            let stops = SliderHeadline.stopIcons(fc)
+            let active = SliderHeadline.activeStop(value: num("value"), min: num("min"), max: num("max"), count: stops.count)
+            let op = SliderHeadline.inactiveStopOpacity(fc)
+            let opText = op == op.rounded(.down) ? "\(Int(op))" : "\(op)"
+            let names = stops.map { ($0.library == "image" ? "img:" : "") + ($0.name ?? "") }.joined(separator: ",")
+            return "\(SliderHeadline.isHeadline(fc))|\(sizeText)|\(stops.count)|\(names)|\(active)|\(SliderHeadline.valueText(num("value"), step: num("step"), unit: block.unit))|\(opText)"
+        }
+    }
+
+    // MARK: resolve_slider_headline_thumb
+
+    /// The headline slider's thumb size and drop shadow through the REAL `ContentBlock` decode.
+    private func runSliderHeadlineThumb(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_slider_headline_thumb needs action.cases")
+            return
+        }
+        func n(_ d: Double) -> String { String(format: "%g", d) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            let json: [String: Any] = ["id": "sl", "type": "input_slider", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let fc = block.field_config?.mapValues { $0.value }
+            let size = SliderHeadline.thumbSize(fc).map { n(Double($0)) } ?? "none"
+            let sh = SliderHeadline.thumbShadow(fc).map { "\($0.color),\(n($0.blur)),\(n($0.x)),\(n($0.y))" } ?? "none"
+            return "\(size)|\(sh)"
+        }
+    }
+
+    // MARK: resolve_slider_headline_geometry
+
+    /// the headline slider's stop glyph box and track inset through the REAL `ContentBlock` decode.
+    private func runSliderHeadlineGeometry(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_slider_headline_geometry needs action.cases")
+            return
+        }
+        func n(_ d: CGFloat) -> String { String(format: "%g", Double(d)) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            let json: [String: Any] = ["id": "sl", "type": "input_slider", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let fc = block.field_config?.mapValues { $0.value }
+            return "\(n(SliderHeadline.stopSize(fc)))|\(n(SliderHeadline.trackInset(fc)))"
+        }
+    }
+
+    // MARK: resolve_animated_loading_percent
+
+    /// flows10 — the animated_loading big percentage headline's order / size / colour, the message weight and the
+    /// headline text, through the REAL `ContentBlock` decode and `LoadingPercent`.
+    private func runAnimatedLoadingPercent(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_animated_loading_percent needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return ""
+            }
+            var json: [String: Any] = ["id": "ld", "type": "animated_loading", "loading_variant": "linear", "field_config": fcIn]
+            if let t = o["text_color"] as? String { json["text_color"] = t }
+            if let p = o["loading_text_position"] as? String { json["loading_text_position"] = p }
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            let fc = block.field_config?.mapValues { $0.value }
+            let size = LoadingPercent.fontSize(fc)
+            let sizeText = size == size.rounded(.down) ? "\(Int(size))" : "\(size)"
+            let progress = (o["progress"] as? NSNumber)?.doubleValue ?? 0
+            return "\(LoadingPercent.order(fc, messagePosition: block.loading_text_position).joined(separator: ","))|\(sizeText)|\(LoadingPercent.colorHex(fc, textColor: block.text_color) ?? "-")|\(LoadingPercent.messageWeight(fc))|\(LoadingPercent.text(progress))"
+        }
+    }
+
+    // MARK: resolve_chart
+
+    /// a chart block's type, readable points, highlight and vertical scale, through the REAL `ContentBlock`
+    /// decode and `ChartModel`.
+    private func runChart(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            XCTAssertEqual(block.type, .chart, "[\(f.id)] the block type decodes as chart")
+            guard let m = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) else {
+                return ["none", 0, -1, [Double]()] as [Any]
+            }
+            var row: [Any] = [m.type, m.points.count, m.highlightIndex, m.fractions]
+            if let cf = m.compareFractions { row.append(cf) }
+            return row
+        }
+    }
+
+    // MARK: resolve_chart_extras
+
+    /// the chart's optional styling keys (bar width, label position, rings, icon, captions, per-point extras), through
+    /// the REAL `ContentBlock` decode and `ChartModel`.
+    private func runChartExtras(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart_extras needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let m = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) else {
+                XCTFail("[\(f.id)] a case did not decode to a chart")
+                return NSNull()
+            }
+            func opt(_ s: String?) -> Any { s ?? NSNull() }
+            return [m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
+                    m.compareColor, m.seriesLabel, m.compareLabel,
+                    m.points.map { opt($0.color) }, m.points.map { opt($0.valueLabel) }, m.points.map { opt($0.valueLabelColor) },
+                    m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl,
+                    m.seriesBadgeTextColor] as [Any]
+        }
+    }
+
+    // MARK: resolve_chart_grid_top
+
+    /// A chart's `grid_top_value` through the REAL `ContentBlock` decode and `ChartModel`.
+    private func runChartGridTop(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart_grid_top needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let m = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) else {
+                XCTFail("[\(f.id)] a case did not decode to a chart")
+                return NSNull()
+            }
+            return String(format: "%g", m.gridTop)
+        }
+    }
+
+    // MARK: resolve_chart_stacked_pair
+
+    /// the before/after pair, through the REAL `PaywallSection` decode (a `chart` section) and `StackedPairModel`; the
+    /// same config as an onboarding chart block must resolve to the same pair.
+    private func runChartStackedPair(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart_stacked_pair needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let sectionData = try? JSONSerialization.data(withJSONObject: ["type": "chart", "id": "s", "config": fc]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: sectionData),
+                  let blockData = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: blockData) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let m = StackedPairModel.from(section.chartConfig)
+            let fromBlock = StackedPairModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height)
+            XCTAssertEqual(m, fromBlock, "[\(f.id)] a chart block resolves to the same pair as the section")
+            guard let m = m else { return [0] as [Any] }
+            let titles: [Any] = m.panels.map { $0.title }
+            let labels: [Any] = m.panels.map { $0.label }
+            let values: [Any] = m.panels.map { $0.valueText }
+            let dayLabels: [Any] = m.panels.map { p in p.days.map { $0.label } }
+            let fractions: [Any] = m.panels.map { p in p.days.map { d in d.segments.map { $0.fraction } } }
+            let colors: [Any] = m.panels.map { p in p.days.map { d in d.segments.map { $0.color } } }
+            let averages: [Any] = m.panels.map { $0.averageFraction }
+            var row: [Any] = [2, titles, labels, values, dayLabels, fractions, colors, averages]
+            row.append(contentsOf: [m.titleColor, m.valueColor, m.labelColor, m.panelColor, m.averageColor] as [Any])
+            row.append(contentsOf: [m.barWidth, m.showGrid, m.showLabels, m.animate, m.height, m.accessibilityLabel] as [Any])
+            row.append(contentsOf: [m.panelsJoined, m.dividerColor, m.titleWeights, m.valueWeight, m.averageStyle] as [Any])
+            return row
+        }
+    }
+
+    // MARK: resolve_features_layout
+
+    /// a features section's columns and gap, through the REAL `PaywallSection` decode and the renderer's
+    /// `PaywallFeatureLayout.resolve`.
+    private func runFeaturesLayout(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_features_layout needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "features", "id": "f", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let layout = PaywallFeatureLayout.resolve(section.data)
+            return [layout.columns, Double(layout.gap)] as [Any]
+        }
+    }
+
+    // MARK: resolve_features_list_layout
+
+    /// a features section's row layout, through the REAL `PaywallSection` decode and the renderer's
+    /// `PaywallPurchaseElements.featuresListLayout`.
+    private func runFeaturesListLayout(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_features_list_layout needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "features", "id": "f", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            return PaywallPurchaseElements.featuresListLayout(section.data)
+        }
+    }
+
+    // MARK: resolve_image_top_bleed
+
+    /// how far a hero reaches up under the status bar, through the REAL `PaywallSection` decode and the
+    /// renderer's `PaywallImageTopBleed.resolve`.
+    private func runImageTopBleed(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_image_top_bleed needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let first = v["first"] as? Bool,
+                  let padding = (v["layout_padding"] as? NSNumber)?.doubleValue,
+                  let inset = (v["status_inset"] as? NSNumber)?.doubleValue,
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "image", "id": "i", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            return PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: first,
+                                                layoutPadding: padding, statusInset: inset)
+        }
+    }
+
+    // MARK: resolve_header_badge
+
+    /// a header's tier badge, through the REAL `PaywallSection` decode and the renderer's `PaywallHeaderBadge.resolve`.
+    private func runHeaderBadge(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_header_badge needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "header", "id": "h", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            guard let b = PaywallHeaderBadge.resolve(section.data) else { return "none" }
+            return [b.text, b.position, b.fontSize, b.italic, b.textColor, b.fill.kind, b.fill.colors, b.gap, b.padV, b.padH] as [Any]
+        }
+    }
+
+    // MARK: resolve_image_phone_frame
+
+    /// an image section's phone frame, through the REAL `PaywallSection` decode and the renderer's
+    /// `PaywallPhoneFrame.resolve`.
+    private func runImagePhoneFrame(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_image_phone_frame needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let cfg = v["config"] as? [String: Any],
+                  let column = (v["column_width"] as? NSNumber)?.doubleValue,
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "image", "id": "i", "config": cfg]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let d = section.data
+            guard let r = PaywallPhoneFrame.resolve(frame: d?.imageFrame, widthPercent: d?.imageFrameWidth, color: d?.imageFrameColor, columnWidth: column) else {
+                return "none"
+            }
+            return [r.width, r.bezel, r.outerRadius, r.screenRadius, r.pillWidth, r.pillHeight, r.color] as [Any]
+        }
+    }
+
     // MARK: resolve_animated_image
 
     /// An animated_image strip's direction, speed, tile length and loop offset, through the REAL
@@ -1589,6 +3031,22 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: resolve_list_marker_ink
+
+    /// A list marker's colour and strength, through the REAL `ListMarkerInk.resolve`.
+    private func runListMarkerInk(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_list_marker_ink needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue
+            let m = ListMarkerInk.resolve(style: o?["style"]?.stringValue, textColor: o?["text_color"]?.stringValue,
+                                          checkColor: o?["check_color"]?.stringValue)
+            return ["color": m.color.map { $0 as Any } ?? NSNull(), "alpha": m.alpha] as [String: Any]
+        }
+    }
+
     // MARK: resolve_testimonial_card
 
     /// An unstyled testimonial card's fill and stroke, through the REAL `PaywallTextDefaults.testimonialCard`.
@@ -1600,6 +3058,62 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in
             let t = PaywallTextDefaults.testimonialCard(on: c.objectValue?["value"]?.stringValue)
             return ["fill": t.fill, "fill_alpha": t.fillAlpha, "border": t.border, "border_alpha": t.borderAlpha] as [String: Any]
+        }
+    }
+
+    // MARK: split_plan_price / resolve_plan_offer_colours
+
+    /// How a plan row splits its price, through the REAL `PlanPriceLines.split`.
+    private func runSplitPlanPrice(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] split_plan_price needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let l = PlanPriceLines.split(c.objectValue?["value"]?.stringValue)
+            return ["primary": l.primary, "secondary": l.secondary.map { $0 as Any } ?? NSNull()] as [String: Any]
+        }
+    }
+
+    /// The trial / savings line colours, through the REAL `PlanOfferColours.resolve`.
+    private func runPlanOfferColours(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_plan_offer_colours needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue
+            let r = PlanOfferColours.resolve(trialTextColor: o?["trial_text_color"]?.stringValue,
+                                             savingsTextColor: o?["savings_text_color"]?.stringValue,
+                                             accent: o?["accent"]?.stringValue ?? "")
+            return ["trial": r.trial, "savings": r.savings] as [String: Any]
+        }
+    }
+
+    // MARK: resolve_unstyled_secondary_ink
+
+    /// The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`.
+    private func runUnstyledSecondaryInk(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_unstyled_secondary_ink needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let r = UnstyledSecondaryInk.resolve(onDark: c.objectValue?["on_dark"]?.boolValue ?? false)
+            return ["color": r.hex, "alpha": r.alpha] as [String: Any]
+        }
+    }
+
+    // MARK: resolve_icon_grid_icon
+
+    /// What an icon-grid item's icon is, through the REAL `IconGridIcon.kind`.
+    private func runIconGridIcon(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_icon_grid_icon needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            IconGridIcon.kind(c.objectValue?["value"]?.stringValue).map { $0 as Any } ?? NSNull()
         }
     }
 
@@ -1762,6 +3276,109 @@ extension SharedFixtureTests {
             let angle = (c.objectValue?["angle"]?.foundation as? NSNumber)?.doubleValue ?? 180
             let p = PaywallRenderer.pageGradientPoints(angle: angle)
             return [p.start.x, p.start.y, p.end.x, p.end.y].map { (Double($0) * 1000).rounded() / 1000 + 0 }
+        }
+    }
+
+    /// the plan card badge placement and the image bleed, through the REAL section decode and resolvers.
+    private func runPaywallRebuildLooks(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_rebuild_looks needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let v = c.objectValue?["value"]?.foundation as? [String: Any] ?? [:]
+            if let img = v["image"] as? [String: Any] {
+                let doc: [String: Any] = ["id": "fx", "layout": ["type": "stack", "sections": [["type": "image", "config": img]]]]
+                guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                      let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                      let d = config.sections.first?.data else {
+                    XCTFail("[\(f.id)] the image section did not decode")
+                    return NSNull()
+                }
+                let pad = (v["layout_padding"] as? NSNumber)?.doubleValue ?? 20
+                let r = PaywallImageBleed.resolve(bleed: d.bleed, fadeBottom: d.fadeBottom, cornerRadius: d.cornerRadius.map(Double.init), layoutPadding: pad)
+                func n(_ x: Double) -> String { x == x.rounded() ? String(Int(x)) : String(x) }
+                return "image:\(n(r.outdent))|\(n(r.cornerRadius))|\(r.fade)"
+            }
+            return "badge:\(PaywallPlanBadge.cardPosition(v["badge_position"] as? String))"
+        }
+    }
+
+    /// whether the body reserves room for the close control, through the REAL dismiss decode and rule.
+    private func runCloseFirstSection(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_close_first_section needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let v = c.objectValue?["value"]?.foundation as? [String: Any] ?? [:]
+            var dismiss: PaywallDismiss? = nil
+            if let d = v["dismiss"] as? [String: Any] {
+                guard let data = try? JSONSerialization.data(withJSONObject: d),
+                      let decoded = try? JSONDecoder().decode(PaywallDismiss.self, from: data) else {
+                    XCTFail("[\(f.id)] a dismiss case did not decode")
+                    return NSNull()
+                }
+                dismiss = decoded
+            }
+            return PaywallHeaderInset.reservesTopForFirstSection(dismiss, firstSectionType: v["first"] as? String)
+        }
+    }
+
+    /// A spacer's `spacer_height ?? height ?? 24` and a testimonial's element text style ?? content-tab
+    /// style, through the REAL section decode and the REAL resolvers (`PaywallSpacerHeight`, `PaywallTestimonialStyle`).
+    private func runPaywallSectionKeyFallbacks(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_section_key_fallbacks needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue
+            let read = o?["read"]?.foundation as? String ?? ""
+            let dataDict = (o?["data"]?.foundation as? [String: Any]) ?? [:]
+            guard let dataJson = try? JSONSerialization.data(withJSONObject: dataDict),
+                  let data = try? JSONDecoder().decode(PaywallSectionData.self, from: dataJson) else {
+                XCTFail("[\(f.id)] a section data case did not decode")
+                return NSNull()
+            }
+            var element: TextStyleConfig? = nil
+            if let es = o?["element_text_style"]?.foundation as? [String: Any],
+               let esJson = try? JSONSerialization.data(withJSONObject: es) {
+                element = try? JSONDecoder().decode(TextStyleConfig.self, from: esJson)
+            }
+            switch read {
+            case "spacer_height": return Double(PaywallSpacerHeight.resolve(data))
+            case "quote_font_size":
+                return PaywallTestimonialStyle.quote(elementStyle: element, data: data)?.font_size.map { Double($0) } ?? NSNull()
+            case "author_font_size":
+                return PaywallTestimonialStyle.author(elementStyle: element, data: data)?.font_size.map { Double($0) } ?? NSNull()
+            default:
+                XCTFail("[\(f.id)] unknown read \(read)")
+                return NSNull()
+            }
+        }
+    }
+
+    /// The CTA button's element style (`elements.button`, else `elements.button_text`), through the REAL
+    /// `SectionStyleConfig` decode and the REAL accessor `CTAButton` reads (`SectionStyleConfig.ctaButton`).
+    private func runPaywallCtaButtonElement(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_cta_button_element needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let elements = (c.objectValue?["elements"]?.foundation as? [String: Any]) ?? [:]
+            guard let json = try? JSONSerialization.data(withJSONObject: ["elements": elements]),
+                  let style = try? JSONDecoder().decode(SectionStyleConfig.self, from: json) else {
+                XCTFail("[\(f.id)] a section style case did not decode")
+                return NSNull()
+            }
+            guard let el = style.ctaButton else { return NSNull() }
+            return [
+                SharedFixtureTests.orNull(el.textStyle?.color),
+                SharedFixtureTests.orNull(el.textStyle?.font_size),
+                SharedFixtureTests.orNull(el.container?.border?.width),
+            ] as [Any]
         }
     }
 
