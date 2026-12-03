@@ -81,6 +81,14 @@ enum A11yTree {
         return out
     }
 
+    /// An element's accessibility identifier. SwiftUI's nodes answer the getter without conforming to
+    /// `UIAccessibilityIdentification` in Swift, so an `as?` cast to the protocol is nil for every one of them.
+    static func identifier(_ o: NSObject) -> String? {
+        let sel = NSSelectorFromString("accessibilityIdentifier")
+        guard o.responds(to: sel) else { return nil }
+        return o.perform(sel)?.takeUnretainedValue() as? String
+    }
+
     /// A tree with at least one label — what every hosted step publishes when the runtime is on.
     static func hasALabel(_ elements: [NSObject]) -> Bool { elements.contains { $0.accessibilityLabel != nil } }
 

@@ -15,7 +15,7 @@ final class PasswordRevealToggleRenderTests: XCTestCase {
         let h = HostedStep(ContentBlockRendererView(blocks: blocks, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:])).padding(16))
         defer { h.close() }
         h.spin(0.5)
-        return h.elements().filter { ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == "onboarding.password.reveal" }.count
+        return h.elements().filter { A11yTree.identifier($0) == "onboarding.password.reveal" }.count
     }
 
     func testARevealToggleOffDrawsNoEye() throws {
@@ -34,7 +34,7 @@ final class PasswordRevealToggleRenderTests: XCTestCase {
             let h = HostedStep(ContentBlockRendererView(blocks: blocks, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:])).padding(16))
             defer { h.close() }
             h.spin(0.5)
-            let eye = try XCTUnwrap(h.elements().first { ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == "onboarding.password.reveal" })
+            let eye = try XCTUnwrap(h.elements().first { A11yTree.identifier($0) == "onboarding.password.reveal" })
             return eye.accessibilityFrame.width
         }
         let unset = try eyeWidth([:])
