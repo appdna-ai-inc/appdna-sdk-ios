@@ -170,6 +170,13 @@ enum PaywallPurchaseElements {
         return (h, f)
     }
 
+    /// #2791 — a `hug` capsule control's per-segment padding: `segmented_padding` (4-32) on each side of a plan name, so
+    /// the control is as wide as the names plus twice it. Nil when unset (18). A `fill` control shares the row and has
+    /// none. Android / console same; pinned by `paywall_purchase_elements` (`segmented_padding`).
+    static func segmentedPadding(_ d: PaywallSectionData?) -> CGFloat? {
+        d?.segmentedPadding.flatMap { $0.isFinite ? min(max($0, 4), 32) : nil }
+    }
+
     /// Whether the row under the CTA draws: a note chip, or Restore placed there.
     static func hasFooterRow(_ d: PaywallSectionData?) -> Bool {
         footerNoteText(d) != nil || (restorePlacement(d) == "footer_row" && (d?.showRestore ?? false))
@@ -590,6 +597,8 @@ struct PaywallSegmentedControl: View {
     /// #2736 — `segmented_height` / `segmented_font_size`; nil = the padding-driven height and `.subheadline`.
     var height: CGFloat? = nil
     var fontSize: CGFloat? = nil
+    /// #2791 — `segmented_padding`: the space on each side of a name in a `hug` control; nil = 18.
+    var segmentPadding: CGFloat? = nil
     @Namespace private var pill
 
     var body: some View {
@@ -606,7 +615,7 @@ struct PaywallSegmentedControl: View {
                         .font(fontSize.map { Font.system(size: $0, weight: selected ? .semibold : .medium) } ?? Font.subheadline.weight(selected ? .semibold : .medium))
                         .foregroundColor(selected ? selectedInk : ink.opacity(0.8))
                         .lineLimit(1)
-                        .padding(.horizontal, hug ? 18 : 0)
+                        .padding(.horizontal, hug ? (segmentPadding ?? 18) : 0)
                         .frame(maxWidth: hug ? nil : .infinity)
                         .padding(.vertical, height == nil ? 9 : 0)
                         .frame(height: height.map { max(0, $0 - 6) })

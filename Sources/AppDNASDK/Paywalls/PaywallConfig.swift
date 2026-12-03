@@ -656,6 +656,8 @@ struct PaywallSectionData: Codable {
     /// #2736 — the segmented capsule control's height (24-64) and plan-name size (10-24); unset = today's size.
     let segmentedHeight: CGFloat?
     let segmentedFontSize: CGFloat?
+    /// #2791 — the space on each side of a plan name in a `hug` capsule control (4-32); unset = 18.
+    let segmentedPadding: CGFloat?
     /// The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling).
     let cardBgColor: String?
     let cardTextColor: String?
@@ -967,6 +969,7 @@ struct PaywallSectionData: Codable {
         case segmentedWidth = "segmented_width"
         case segmentedHeight = "segmented_height"
         case segmentedFontSize = "segmented_font_size"
+        case segmentedPadding = "segmented_padding"
         case cardBgColor = "card_bg_color"
         case cardTextColor = "card_text_color"
         case cardBorderRadius = "card_border_radius"
