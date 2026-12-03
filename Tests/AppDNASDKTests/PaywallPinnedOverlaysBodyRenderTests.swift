@@ -92,10 +92,10 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
     }
 
     func testTheOverlayResolver() throws {
-        let on = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "pinned_overlays_body": true, "pinned_fade_color": " #17171FA6 " }"#))
+        let on = try XCTUnwrap(PaywallSectionData.decodeForTest(##"{ "pinned_overlays_body": true, "pinned_fade_color": " #17171FA6 " }"##))
         XCTAssertTrue(PaywallPurchaseElements.pinnedOverlaysBody(on))
         XCTAssertEqual(PaywallPurchaseElements.pinnedOverlayBackdrop(on, pageHex: "#0B0B12"), "#17171FA6")
-        let off = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "pinned_fade_color": "#17171FA6" }"#))
+        let off = try XCTUnwrap(PaywallSectionData.decodeForTest(##"{ "pinned_fade_color": "#17171FA6" }"##))
         XCTAssertFalse(PaywallPurchaseElements.pinnedOverlaysBody(off))
         XCTAssertNil(PaywallPurchaseElements.pinnedOverlayBackdrop(off, pageHex: "#0B0B12"))
         XCTAssertEqual(PaywallBodyClip.visibleHeight(contentTop: 100, pinnedTop: 700), 600)
