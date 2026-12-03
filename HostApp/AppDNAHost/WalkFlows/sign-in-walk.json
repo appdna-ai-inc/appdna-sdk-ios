@@ -252,6 +252,90 @@
      }
     }
    ]
+  },
+  "email_double_flow": {
+   "id": "email_double_flow",
+   "name": "Email double",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "choose",
+     "name": "Choose",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "c_h",
+        "type": "heading",
+        "text": "Choose how to sign up",
+        "level": 1
+       },
+       {
+        "id": "c_s",
+        "type": "social_login",
+        "button_style": "outlined",
+        "providers": [
+         {
+          "type": "google",
+          "label": "Continue with Google"
+         },
+         {
+          "type": "email",
+          "label": "Continue with Email"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "form",
+     "name": "Form",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "f_h",
+        "type": "heading",
+        "text": "Your account form",
+        "level": 1
+       },
+       {
+        "id": "f_b",
+        "type": "button",
+        "text": "Save",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "goals",
+     "name": "Goals",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "g_h",
+        "type": "heading",
+        "text": "Your goals",
+        "level": 1
+       },
+       {
+        "id": "g_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
   }
  }
 }

@@ -145,6 +145,8 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         case "reset_password":
             return .stay(message: "Check your email")
         case "social_login":
+            // The email provider opens the app's own form on the next step (#2927): both of its actions proceed.
+            if stepData?["provider"] as? String == "email" { return .proceed }
             return .completeWithDeepLink(url: "appdnasample://home?via=\(stepData?["provider"] as? String ?? "social")")
         default:
             return .proceed

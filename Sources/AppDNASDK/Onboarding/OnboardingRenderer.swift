@@ -2643,6 +2643,9 @@ struct OnboardingStepRouter: View {
             //   - .proceed to advance immediately
             // The data includes "action": "social_login" so the flow host knows not to
             // auto-advance if no delegate is set.
+            // The email provider is not a redirect: it sends the typed values, so its legacy `social_login` is held
+            // exactly as the `email_login` of the same press is (which shows the toast).
+            if actionValue == "email", !authGatePasses("email_login") { return }
             onNext(SocialLoginStepData.build(provider: actionValue, inputValues: inputValues))
         case permissionActionName:
             // Resolve the type (config → layout → the BUTTON'S OWN value, which

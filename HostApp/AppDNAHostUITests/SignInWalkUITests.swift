@@ -137,6 +137,22 @@ final class SignInWalkUITests: XCTestCase {
         shot(app, self, "11-social-with-empty-fields")
     }
 
+    /// #2927: the email provider emits two actions; one tap must leave one step.
+    func testTheEmailProviderLeavesExactlyOneStep() {
+        let app = launch(flow: "email_double_flow")
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = app.staticTexts["Choose how to sign up"].waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented)
+        app.buttons["Continue with Email"].tap()
+        sleep(3)
+        shot(app, self, "13-email-one-step")
+        XCTAssertTrue(app.staticTexts["Your account form"].exists, "the account form must be shown, not skipped")
+        XCTAssertFalse(app.staticTexts["Your goals"].exists)
+    }
+
     /// #2909: nobody signed the user in, so the step stays.
     func testAHostWithoutTheHookNeverAdvancesASocialPress() {
         let app = launch(flow: "social_gate_flow", handler: "silent")
