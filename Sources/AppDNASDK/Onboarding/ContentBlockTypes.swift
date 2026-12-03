@@ -1335,6 +1335,9 @@ public struct SocialProviderConfig: Codable {
     public let font_weight: AnyCodable?
     /// the glyph's size in points, 10–48 (a number or numeric string, `SocialIconSizeLook`); nil keeps today's.
     public let icon_size: AnyCodable?
+    /// The space between the glyph and the label in points, 0–40 (a number or numeric string, `SocialIconSpacingLook`);
+    /// nil keeps the button's 10.
+    public let icon_spacing: AnyCodable?
     /// The provider's glyph on or off (`SocialProviderGlyph`): `false` draws none, `true` gives the email
     /// provider an envelope, nil keeps the default.
     public let show_icon: Bool?

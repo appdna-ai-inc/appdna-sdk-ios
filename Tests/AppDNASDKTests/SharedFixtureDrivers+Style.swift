@@ -2311,6 +2311,11 @@ extension SharedFixtureTests {
                     SocialIconSizeLook.resolve(p.icon_size?.value).map { String(format: "%g", $0) } ?? "none"
                 }
                 return ["sizes": sizes] as [String: Any]
+            case "social_icon_spacing":
+                let spacings = (block.providers ?? []).map { p -> String in
+                    SocialIconSpacingLook.resolve(p.icon_spacing?.value).map { String(format: "%g", $0) } ?? "none"
+                }
+                return ["spacings": spacings] as [String: Any]
             case "social_label_weight":
                 let weights = (block.providers ?? []).map { SocialLabelWeightLook.resolve($0.font_weight?.value) }
                 return ["weights": weights] as [String: Any]

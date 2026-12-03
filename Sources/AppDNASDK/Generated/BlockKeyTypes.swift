@@ -453,6 +453,7 @@ enum BlockKeyTypes {
             "font_size": "number",
             "font_weight": "any",
             "icon_size": "any",
+            "icon_spacing": "any",
             "icon_style": "string",
             "icon_url": "string",
             "label": "string",

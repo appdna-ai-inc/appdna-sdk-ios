@@ -509,6 +509,17 @@ enum SocialIconSizeLook {
     }
 }
 
+/// A `social_login` provider's own `icon_spacing`: the space between its glyph and its label in points (a number or
+/// numeric string), clamped 0–40. Unset, negative or unreadable is nil: the button keeps the space it drew before the key
+/// existed. Android `SocialIconSpacingLook`, console `resolveSocialIconSpacing`; shared fixture
+/// `dto_parsing/block_look_social_icon_spacing`.
+enum SocialIconSpacingLook {
+    static func resolve(_ raw: Any?) -> Double? {
+        guard let n = BlockLooks.number(raw), n >= 0 else { return nil }
+        return BlockLooks.clamp(n, 0, 40)
+    }
+}
+
 enum SocialLabelWeightLook {
     static let defaultWeight = 600
 

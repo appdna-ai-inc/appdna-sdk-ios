@@ -2587,7 +2587,8 @@ struct ContentBlockRendererView: View {
                 onAction(emit.action, emit.value)
             }
         } label: {
-            HStack(spacing: 10) {
+            // The provider's own glyph-to-label space (`icon_spacing`); nil keeps 10, the Facebook mark's clear space.
+            HStack(spacing: SocialIconSpacingLook.resolve(provider.icon_spacing?.value).map { CGFloat($0) } ?? 10) {
                 // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
                 let glyph = SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon)
                 // the provider's own glyph size; nil keeps each glyph's size.
