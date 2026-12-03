@@ -27,7 +27,7 @@ final class PaywallCardPagerRenderTests: XCTestCase {
         return h
     }
 
-    /// A `carousel_cards` paywall (flows10 #2683 name_row test).
+    /// A `carousel_cards` paywall, for the name_row pager test.
     private func paywall(defaultIndex: Int, extra: String = "") throws -> HostedStep {
         let plans = ["One", "Two", "Three"].enumerated().map { i, name in
             "{ \"id\": \"p\(i)\", \"product_id\": \"app.synthetic.\(i)\", \"label\": \"Plan \(name)\", \"price_display\": \"$\(i + 1).99\", "
