@@ -221,10 +221,25 @@ struct PlanCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The trial / savings colours (`PlanOfferColours`): the authored ones, else the accent and green.
+    /// The trial / savings colours (`PlanOfferColours`): the authored ones, else the accent and the savings default that
+    /// reads at AA on THIS card (#2913).
     private var offerColours: (trial: String, savings: String) {
         PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
-                                 accent: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+                                 accent: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"),
+                                 tile: Self.offerTileHex(selected: isSelected, selectedBg: cardStyle.selectedBgColor,
+                                                         unselectedBg: cardStyle.unselectedBgColor, pageBackground: pageBackgroundHex))
+    }
+
+    /**
+     The card a savings line is judged against (#2913): the authored `selected_bg_color` / `unselected_bg_color`, else the
+     page's readable ink at 16% / 10% over the page. That is Android's tile (`selectedTileHex` / `unselectedTileHex`) and
+     the console's; on a light page it is darker than this card's own white-10% fill, so a colour that reads on it reads
+     here too, and all three renderers pick the same colour.
+     */
+    static func offerTileHex(selected: Bool, selectedBg: String?, unselectedBg: String?, pageBackground: String?) -> String? {
+        if let authored = selected ? selectedBg : unselectedBg { return authored }
+        return PaywallTextDefaults.composite(PaywallTextDefaults.readableHex(on: pageBackground), over: pageBackground,
+                                             alpha: selected ? 0.16 : 0.1)
     }
 
     /// The trial line: an authored `trial_text_color` on both rows, unless the selected card flips all its text to

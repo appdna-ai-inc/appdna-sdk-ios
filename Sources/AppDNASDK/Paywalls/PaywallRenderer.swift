@@ -2830,7 +2830,8 @@ struct PaywallRenderer: View {
             ? (cardStyle.selectedTextColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: tileHex))
             : PaywallTextDefaults.readable(on: tileHex)
         let offer = PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
-                                             accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1")
+                                             accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1",
+                                             tile: tileHex)
         let flipped = selected && cardStyle.selectedTextColor != nil
         let lines = PlanPriceLines.split(loc("plan.\(index).price", plan.displayPrice))
         let secondary = lines.secondary ?? plan.displayPeriod.map { "/ \($0)" }
@@ -3492,7 +3493,12 @@ struct PaywallRenderer: View {
                                         Text(desc).font(.caption).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
                                     }
                                     if let savings = plan.savings_text, !savings.isEmpty {
-                                        Text(savings).font(.caption.bold()).foregroundColor(Color(hex: "#22C55E"))
+                                        // #2913: `savings_text_color`, else the default that reads on this clear row
+                                        // (the selected one on `selected_bg_color`); it was #22C55E, 2.3:1 on white.
+                                        Text(savings).font(.caption.bold()).foregroundColor(Color(hex: PlanOfferColours.resolve(
+                                            trialTextColor: nil, savingsTextColor: cardStyle.savingsTextColor,
+                                            accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1",
+                                            tile: (selectedPlanId == plan.id ? cardStyle.selectedBgColor : nil) ?? pageBackgroundHex).savings))
                                     }
                                     if let features = plan.features, !features.isEmpty {
                                         ForEach(features, id: \.self) { f in
