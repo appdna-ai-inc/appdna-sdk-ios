@@ -2616,7 +2616,7 @@ struct FormInputSliderBlock: View {
                                             .foregroundColor(.primary)
                                     }
                                 }
-                                    .opacity(on ? 1 : SliderHeadline.inactiveOpacity(fc))
+                                    .opacity(on ? 1 : SliderHeadline.inactiveStopOpacity(fc))
                                     .frame(width: SliderHeadline.stopIconSize + 8, height: SliderHeadline.stopIconSize + 8)
                                     .accessibilityIdentifier(on ? "slider.stop_active" : "slider.stop")
                             }

@@ -60,9 +60,9 @@ final class Flows10ElementsRenderTests: XCTestCase {
         let stops = SliderHeadline.stopIcons(["stop_icons": [["image_url": " https://cdn.example.com/slow.png "], ["image_url": " "], "🐇"]])
         XCTAssertEqual(stops.map { $0.library ?? "" }, ["image", "emoji"])
         XCTAssertEqual(stops.first?.name, "https://cdn.example.com/slow.png")
-        XCTAssertEqual(SliderHeadline.inactiveOpacity(nil), 0.35)
-        XCTAssertEqual(SliderHeadline.inactiveOpacity(["stop_icon_inactive_opacity": 1]), 1)
-        XCTAssertEqual(SliderHeadline.inactiveOpacity(["stop_icon_inactive_opacity": -2.0]), 0)
+        XCTAssertEqual(SliderHeadline.inactiveStopOpacity(nil), 0.35)
+        XCTAssertEqual(SliderHeadline.inactiveStopOpacity(["stop_icon_inactive_opacity": 1]), 1)
+        XCTAssertEqual(SliderHeadline.inactiveStopOpacity(["stop_icon_inactive_opacity": -2.0]), 0)
         let h = try step(#"""
         { "id": "sl", "type": "input_slider", "field_id": "speed", "unit": " kg", "field_label": "Speed per week",
           "field_config": { "slider_style": "headline", "min_value": 0.1, "max_value": 1.5, "step": 0.1, "default_value": 1.0,

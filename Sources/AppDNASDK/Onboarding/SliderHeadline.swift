@@ -43,7 +43,7 @@ enum SliderHeadline {
     }
 
     /// #2835 — the inactive stops' opacity: `stop_icon_inactive_opacity` (a number) clamped 0–1; unset 0.35.
-    static func inactiveOpacity(_ fc: [String: Any]?) -> Double {
+    static func inactiveStopOpacity(_ fc: [String: Any]?) -> Double {
         let v = fc?["stop_icon_inactive_opacity"]
         if v is Bool { return inactiveOpacity }
         if let d = v as? Double, d.isFinite { return min(1, max(0, d)) }

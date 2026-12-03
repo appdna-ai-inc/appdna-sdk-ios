@@ -2537,7 +2537,7 @@ extension SharedFixtureTests {
             let sizeText = size == size.rounded(.down) ? "\(Int(size))" : "\(size)"
             let stops = SliderHeadline.stopIcons(fc)
             let active = SliderHeadline.activeStop(value: num("value"), min: num("min"), max: num("max"), count: stops.count)
-            let op = SliderHeadline.inactiveOpacity(fc)
+            let op = SliderHeadline.inactiveStopOpacity(fc)
             let opText = op == op.rounded(.down) ? "\(Int(op))" : "\(op)"
             let names = stops.map { ($0.library == "image" ? "img:" : "") + ($0.name ?? "") }.joined(separator: ",")
             return "\(SliderHeadline.isHeadline(fc))|\(sizeText)|\(stops.count)|\(names)|\(active)|\(SliderHeadline.valueText(num("value"), step: num("step"), unit: block.unit))|\(opText)"
