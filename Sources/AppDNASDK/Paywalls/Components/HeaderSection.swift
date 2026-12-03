@@ -240,7 +240,8 @@ enum PaywallHeaderBadge {
         let ink = d?.badgeTextColor?.trimmingCharacters(in: .whitespaces)
         return Resolved(
             text: text, position: position, fontSize: size, italic: d?.badgeItalic == true,
-            textColor: (ink?.isEmpty == false) ? ink! : "#FFFFFF",
+            // `badge_text_color`, else white: written as a coalesce so the default reads as that field's (#2846).
+            textColor: ink.flatMap { $0.isEmpty ? nil : $0 } ?? "#FFFFFF",
             fill: PaywallBadgeFill.resolve(bgColor: d?.badgeBgColor, gradient: d?.badgeGradient, accent: nil),
             gap: min(max(d?.badgeGap ?? 8, 0), 120),
             padV: (size * 0.35).rounded(), padH: (size * 0.75).rounded())
