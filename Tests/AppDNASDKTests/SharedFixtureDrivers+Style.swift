@@ -2239,6 +2239,14 @@ extension SharedFixtureTests {
                                           "scale": (t.scale * 1000).rounded() / 1000, "visible": t.visible]
                 if let h { out["row_height"] = h }
                 return out
+            case "wheel_layout":
+                let look = WheelLayoutLook.resolve(cfg)
+                let sizer = WheelLayoutLook.sizer((v["column"] as? String) ?? "")
+                var out: [String: Any] = ["band": look.capsule ? "capsule" : "rounded",
+                                          "band_radius": WheelLayoutLook.bandRadius(look, rowHeight: (v["row"] as? NSNumber)?.doubleValue ?? 38),
+                                          "packed": look.packed, "gap": look.gap, "sizer_present": sizer != nil]
+                if let sizer { out["sizer"] = sizer }
+                return out
             case "radio_disc":
                 guard let s = RadioDiscLook.size(cfg) else { return ["present": false] }
                 return ["present": true, "size": s] as [String: Any]

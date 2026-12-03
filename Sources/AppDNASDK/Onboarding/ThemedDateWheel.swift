@@ -193,6 +193,9 @@ struct ThemedDateWheel: View {
     var authoredRowHeight: CGFloat? = nil
     /// #2798 — `wheel_row_angle`: degrees a row turns per row on the drum; 0 keeps the flat wheel.
     var rowAngle: Double = 0
+    /// #2807 — `wheel_band_shape` / `wheel_column_layout` / `wheel_column_gap` (`WheelLayoutLook`); the default keeps the
+    /// radius-8 band and even columns.
+    var layout: WheelLayoutLook.Look = WheelLayoutLook.Look(capsule: false, packed: false, gap: WheelLayoutLook.defaultGap)
 
     @SwiftUI.Environment(\.calendar) private var calendar
     @SwiftUI.Environment(\.locale) private var locale
@@ -267,23 +270,42 @@ struct ThemedDateWheel: View {
         columns.filter { $0 != .meridiem || !is24Hour }
     }
 
+    /// #2807 — a packed column's width: its widest value (`WheelLayoutLook.sizer`, else its own labels) at the band row's
+    /// font, plus the 2pt each side a row label is inset by.
+    static func packedColumnWidth(labels: [String], sizer: String?, fontSize: CGFloat, weight: UIFont.Weight) -> CGFloat {
+        let font = WheelScrollView.font(size: fontSize, weight: weight)
+        let texts = sizer.map { [$0] } ?? labels
+        let widest = texts.map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
+        return widest + 4
+    }
+
     var body: some View {
         let rowHeight = authoredRowHeight ?? self.rowHeight
         let height = authoredHeight ?? rowHeight * 5
+        // The heavier of the band row's weight and the other rows' regular: no row of the column is wider than this.
+        let bandWeight: UIFont.Weight = selectedWeight.map { w -> UIFont.Weight in
+            let ui = DateWheelWeightLook.uiWeight(w)
+            return ui.rawValue < UIFont.Weight.regular.rawValue ? .regular : ui
+        } ?? .bold
         ZStack {
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: CGFloat(WheelLayoutLook.bandRadius(layout, rowHeight: Double(rowHeight))))
                 .fill(highlight.opacity(DateWheelBand.opacity))
                 .frame(height: rowHeight)
                 .overlay(alignment: .top) { if let lineColor, lineWidth > 0 { Rectangle().fill(lineColor).frame(height: lineWidth) } }
                 .overlay(alignment: .bottom) { if let lineColor, lineWidth > 0 { Rectangle().fill(lineColor).frame(height: lineWidth) } }
                 .accessibilityHidden(true)
-            HStack(spacing: 4) {
+            HStack(spacing: layout.packed ? CGFloat(layout.gap) : 4) {
                 ForEach(shownColumns, id: \.rawValue) { column in
                     let c = items(for: column)
                     WheelColumn(items: c.items, cyclic: CyclicWheel.isCyclic(column), selected: c.selected, name: c.name,
                                 rowHeight: rowHeight, fontSize: fontSize,
                                 highlight: UIColor(highlight), text: UIColor(text), haptic: hapticOnScroll, onSelect: c.pick,
                                 centreWeight: selectedWeight, rowAngle: rowAngle)
+                        // #2807 — packed: as wide as the column's widest value; the HStack then sits centred in the wheel.
+                        .frame(width: layout.packed
+                               ? Self.packedColumnWidth(labels: c.items.map(\.label), sizer: WheelLayoutLook.sizer(column.rawValue),
+                                                        fontSize: fontSize, weight: bandWeight)
+                               : nil)
                         .accessibilityIdentifier("date_wheel.\(column.rawValue)")
                 }
             }

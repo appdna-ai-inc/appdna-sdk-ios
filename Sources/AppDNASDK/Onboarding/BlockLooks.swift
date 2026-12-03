@@ -1052,3 +1052,40 @@ enum GridCellVerticalAlignment {
         }
     }
 }
+
+/// #2807 — a `date_wheel_picker`'s selection band and columns. `field_config.wheel_band_shape: "capsule"` rounds the band
+/// to half the row pitch; anything else keeps radius 8. `field_config.wheel_column_layout: "packed"` sizes each column to
+/// its widest value (`sizer`) at the wheel's font size and band weight, `field_config.wheel_column_gap` (0–80, default 24)
+/// apart, the group centred; anything else keeps today's even columns. Android `WheelLayoutLook`, console
+/// `resolveWheelLayout`; shared fixture `dto_parsing/block_look_wheel_layout`.
+enum WheelLayoutLook {
+    struct Look: Equatable {
+        let capsule: Bool
+        let packed: Bool
+        let gap: Double
+    }
+
+    static let roundedRadius: Double = 8
+    static let defaultGap: Double = 24
+
+    static func resolve(_ fc: [String: Any]?) -> Look {
+        let shape = BlockLooks.string(fc?["wheel_band_shape"])?.trimmingCharacters(in: .whitespaces).lowercased()
+        let layout = BlockLooks.string(fc?["wheel_column_layout"])?.trimmingCharacters(in: .whitespaces).lowercased()
+        let gap = BlockLooks.number(fc?["wheel_column_gap"]).map { BlockLooks.clamp($0, 0, 80) } ?? defaultGap
+        return Look(capsule: shape == "capsule", packed: layout == "packed", gap: gap)
+    }
+
+    static func bandRadius(_ look: Look, rowHeight: Double) -> Double {
+        look.capsule ? rowHeight / 2 : roundedRadius
+    }
+
+    /// The text a packed column is measured by: "0000" for the year, "00" for the day, hour and minute (system digits are
+    /// equal width); nil for the month and AM/PM columns, which measure their own widest label.
+    static func sizer(_ column: String) -> String? {
+        switch column {
+        case "year": return "0000"
+        case "day", "hour", "minute": return "00"
+        default: return nil
+        }
+    }
+}

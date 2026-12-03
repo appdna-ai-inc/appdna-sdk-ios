@@ -1987,7 +1987,9 @@ struct DateWheelPickerBlockView: View {
                         selectedWeight: DateWheelWeightLook.resolve(block.field_config?.mapValues { $0.value }),
                         // #2798 — the row pitch and the drum's curve (`WheelCurveLook`); unset keeps the flat 38 rows.
                         authoredRowHeight: WheelCurveLook.rowHeight(block.field_config?.mapValues { $0.value }).map { CGFloat($0) },
-                        rowAngle: WheelCurveLook.angle(block.field_config?.mapValues { $0.value })
+                        rowAngle: WheelCurveLook.angle(block.field_config?.mapValues { $0.value }),
+                        // #2807 — a capsule band and packed, centred columns (`WheelLayoutLook`); unset keeps today's.
+                        layout: WheelLayoutLook.resolve(block.field_config?.mapValues { $0.value })
                     )
                     .environment(\.colorScheme, resolvedScheme)
                     .environment(\.calendar, wheelCalendar)
