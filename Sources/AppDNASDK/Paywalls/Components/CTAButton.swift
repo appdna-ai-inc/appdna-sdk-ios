@@ -132,7 +132,7 @@ struct CTAButton: View {
     private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
 
     private var buttonElement: SectionElementConfig? {
-        sectionStyle?.elements?["button"]
+        sectionStyle?.ctaButton
     }
     private var buttonTextStyle: TextStyleConfig? {
         buttonElement?.textStyle

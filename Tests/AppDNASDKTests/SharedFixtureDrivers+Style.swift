@@ -35,6 +35,7 @@ extension SharedFixtureTests {
         case "resolve_shadow": runResolveShadow(f, h)
         case "resolve_header_inset": runHeaderCloseInset(f, h)
         case "resolve_paywall_section_key_fallbacks": runPaywallSectionKeyFallbacks(f, h)
+        case "resolve_paywall_cta_button_element": runPaywallCtaButtonElement(f, h)
         case "resolve_close_first_section": runCloseFirstSection(f, h)
         case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
@@ -3255,6 +3256,29 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] unknown read \(read)")
                 return NSNull()
             }
+        }
+    }
+
+    /// The CTA button's element style (`elements.button`, else `elements.button_text`), through the REAL
+    /// `SectionStyleConfig` decode and the REAL accessor `CTAButton` reads (`SectionStyleConfig.ctaButton`).
+    private func runPaywallCtaButtonElement(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_cta_button_element needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let elements = (c.objectValue?["elements"]?.foundation as? [String: Any]) ?? [:]
+            guard let json = try? JSONSerialization.data(withJSONObject: ["elements": elements]),
+                  let style = try? JSONDecoder().decode(SectionStyleConfig.self, from: json) else {
+                XCTFail("[\(f.id)] a section style case did not decode")
+                return NSNull()
+            }
+            guard let el = style.ctaButton else { return NSNull() }
+            return [
+                SharedFixtureTests.orNull(el.textStyle?.color),
+                SharedFixtureTests.orNull(el.textStyle?.font_size),
+                SharedFixtureTests.orNull(el.container?.border?.width),
+            ] as [Any]
         }
     }
 
