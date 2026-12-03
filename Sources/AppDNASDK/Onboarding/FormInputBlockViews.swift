@@ -2175,12 +2175,12 @@ struct FormInputSelectBlock: View {
         }
     }
 
-    @ViewBuilder
     /// An emoji `radio_fill` (short, all non-ASCII) draws its glyph, as `radioIndicator` does.
     static func isEmojiRadioFill(_ radioFill: String) -> Bool {
         radioFill.count <= 2 && !radioFill.isEmpty && radioFill.unicodeScalars.allSatisfy({ $0.value > 127 })
     }
 
+    @ViewBuilder
     private func radioIndicator(isSelected: Bool, fillCol: Color, radioFill: String) -> some View {
         switch radioFill {
         case "checkmark":
