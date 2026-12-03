@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A line chart's series badge pill (`series_badge_text`) draws its text in the readable ink for its fill: dark on a light series `color`, white on a dark one. It was always white, so a light series colour hid the text. No new key.
 - A force-choice paywall (`dismiss.allowed: false`, no `delay_seconds`) with `style: text_link` no longer draws the "No thanks" link; Android never did.
 - An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character at about half that width.
 
