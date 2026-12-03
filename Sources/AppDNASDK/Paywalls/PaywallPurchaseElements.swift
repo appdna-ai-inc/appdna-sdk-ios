@@ -170,6 +170,19 @@ enum PaywallPurchaseElements {
         return (h, f)
     }
 
+    /// #2811 — a plan's own name type on its card: `label_color` (trimmed, non-blank), `label_font_size` (8-48) and
+    /// `label_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600, `bold` 700, any case; anything else is
+    /// ignored). Each wins over the section's `elements.label` style and the selected / unselected text colour. Nil when
+    /// none resolves (today's name). Android / console same; pinned by `paywall_purchase_elements` (`plan_label`).
+    static func planLabelLook(_ p: PaywallPlan?) -> (color: String?, size: CGFloat?, weight: Int?)? {
+        let color = p?.label_color.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
+        let size = p?.label_font_size.flatMap { $0.isFinite ? CGFloat(min(max($0, 8), 48)) : nil }
+        let w = paywallFontWeightValue(p?.label_font_weight, default: 0)
+        let weight: Int? = w > 0 ? w : nil
+        if color == nil && size == nil && weight == nil { return nil }
+        return (color, size, weight)
+    }
+
     /// #2791 — a `hug` capsule control's per-segment padding: `segmented_padding` (4-32) on each side of a plan name, so
     /// the control is as wide as the names plus twice it. Nil when unset (18). A `fill` control shares the row and has
     /// none. Android / console same; pinned by `paywall_purchase_elements` (`segmented_padding`).

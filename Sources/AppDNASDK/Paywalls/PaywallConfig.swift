@@ -1127,6 +1127,10 @@ struct PaywallPlan: Codable, Identifiable {
     /// selected/unselected text colour, because the whole point is to make ONE tier's price stand
     /// out from the others; anything that could override it would defeat it.
     let price_color: String?
+    /// #2811 — this plan's NAME type on its card (`PaywallPurchaseElements.planLabelLook`): colour, size 8-48, weight.
+    let label_color: String?
+    let label_font_size: Double?
+    let label_font_weight: String?
     /// This plan's subtitle type. Section-level `elements.description` styles every plan
     /// identically, which is the opposite of what an author wants when one tier should read
     /// differently.
@@ -1241,6 +1245,7 @@ struct PaywallPlan: Codable, Identifiable {
         case price_total_display
         case description_badge
         case price_color, subtitle_color, subtitle_font_size, subtitle_align
+        case label_color, label_font_size, label_font_weight
         case display_mode, text_only_font_size, text_only_color
         case quantity, unit_label, per_unit_price_display, per_unit_format
         case productId = "product_id"
@@ -1295,6 +1300,9 @@ struct PaywallPlan: Codable, Identifiable {
         // Per-plan presentation. `try?` throughout for the same reason as the
         // badge above: a malformed override must cost the author that override, never the paywall.
         self.price_color = try? c.decodeIfPresent(String.self, forKey: .price_color)
+        self.label_color = try? c.decodeIfPresent(String.self, forKey: .label_color)
+        self.label_font_size = PaywallPlan.looseDouble(c, .label_font_size)
+        self.label_font_weight = try? c.decodeIfPresent(String.self, forKey: .label_font_weight)
         self.subtitle_color = try? c.decodeIfPresent(String.self, forKey: .subtitle_color)
         self.subtitle_font_size = PaywallPlan.looseDouble(c, .subtitle_font_size)
         self.subtitle_align = try? c.decodeIfPresent(String.self, forKey: .subtitle_align)

@@ -39,6 +39,19 @@ struct PlanCard: View {
     private var planNameTextStyle: TextStyleConfig? {
         sectionStyle?.elements?["plan_name"]?.textStyle ?? sectionStyle?.elements?["label"]?.textStyle
     }
+    /// #2811 — the section's name style with this plan's own name type (`label_color` / `label_font_size` /
+    /// `label_font_weight`) merged over it, field by field. Unset: the section style exactly.
+    private var planNameStyleWithPlanLook: TextStyleConfig? {
+        guard let lk = PaywallPurchaseElements.planLabelLook(plan) else { return planNameTextStyle }
+        let b = planNameTextStyle
+        var m = TextStyleConfig(
+            font_family: b?.font_family, font_size: lk.size.map { Double($0) } ?? b?.font_size, font_weight: lk.weight ?? b?.font_weight,
+            color: b?.color, alignment: b?.alignment, line_height: b?.line_height, letter_spacing: b?.letter_spacing,
+            opacity: b?.opacity, text_transform: b?.text_transform
+        )
+        if let c = lk.color { m.color = c }
+        return m
+    }
     private var priceTextStyle: TextStyleConfig? {
         sectionStyle?.elements?["price"]?.textStyle
     }
@@ -244,12 +257,13 @@ struct PlanCard: View {
                                 packHeader(qty)
                             } else {
                             Group {
-                                if let ts = planNameTextStyle {
+                                if let ts = planNameStyleWithPlanLook {
                                     Text(loc?("plan.\(planIndex).name", plan.displayName) ?? plan.displayName)
-                                        // Merged over the unstyled `.headline` name.
+                                        // Merged over the unstyled `.headline` name. #2811 — a plan's own name colour
+                                        // beats the selected colour, as its `price_color` does.
                                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                                             font: .headline, size: 17, weight: 600, color: effectiveTextColor),
-                                            colorOverride: isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
+                                            colorOverride: PaywallPurchaseElements.planLabelLook(plan)?.color == nil && isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
                                 } else {
                                     Text(loc?("plan.\(planIndex).name", plan.displayName) ?? plan.displayName)
                                         .font(.headline)
