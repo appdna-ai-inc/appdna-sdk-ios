@@ -673,6 +673,8 @@ struct PaywallSectionData: Codable {
     let itemFontSize: CGFloat?
     let footerNoteText: String?
     let footerNoteIcon: String?
+    /// #2848 — `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
+    let footerNoteIconStyle: String?
     let footerNoteBgColor: String?
     let footerNoteTextColor: String?
     /// An opaque panel behind the whole pinned group (`cta` section), with rounded top corners.
@@ -1007,6 +1009,7 @@ struct PaywallSectionData: Codable {
         case itemFontSize = "item_font_size"
         case footerNoteText = "footer_note_text"
         case footerNoteIcon = "footer_note_icon"
+        case footerNoteIconStyle = "footer_note_icon_style"
         case footerNoteBgColor = "footer_note_bg_color"
         case footerNoteTextColor = "footer_note_text_color"
         case pinnedPanelColor = "pinned_panel_color"

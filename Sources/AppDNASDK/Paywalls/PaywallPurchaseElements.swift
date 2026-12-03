@@ -403,8 +403,15 @@ enum PaywallPurchaseElements {
     /// #2848 — the icon-disc glyphs' style: `icon_style: outline` (trimmed, any case) draws each item's outline symbol;
     /// anything else or unset is `filled` (today's `.fill` symbols). Android / console same; pinned by
     /// `paywall_purchase_elements` (`timeline_icon_style`).
-    static func timelineIconStyle(_ d: PaywallSectionData?) -> String {
-        d?.iconStyle?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "outline" ? "outline" : "filled"
+    static func timelineIconStyle(_ d: PaywallSectionData?) -> String { iconStyle(d?.iconStyle) }
+
+    /// #2848 — the cta footer note chip icon, the same choice: `footer_note_icon_style: outline` draws its outline symbol.
+    /// Pinned by `paywall_purchase_elements` (`footer_note_icon_style`).
+    static func footerNoteIconStyle(_ d: PaywallSectionData?) -> String { iconStyle(d?.footerNoteIconStyle) }
+
+    /// `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use.
+    static func iconStyle(_ raw: String?) -> String {
+        raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "outline" ? "outline" : "filled"
     }
 
     /// #2813 — the tail's colour (it fades from this to transparent): the gradient's last stop, else the solid
@@ -621,7 +628,8 @@ struct PaywallFooterNoteChip: View {
         let textColor = data?.footerNoteTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink.opacity(0.85)
         HStack(spacing: 6) {
             if let ref = NamedIcon.reference(data?.footerNoteIcon, size: 16) {
-                IconView(ref: ref, size: 16).foregroundColor(textColor)
+                IconView(ref: ref, size: 16, outline: PaywallPurchaseElements.footerNoteIconStyle(data) == "outline")
+                    .foregroundColor(textColor)
             }
             // One line that hugs its text, as the chip is drawn in the original pattern; it never wraps or squeezes.
             Text(text).font(.system(size: 14)).foregroundColor(textColor).lineLimit(1).minimumScaleFactor(0.8)

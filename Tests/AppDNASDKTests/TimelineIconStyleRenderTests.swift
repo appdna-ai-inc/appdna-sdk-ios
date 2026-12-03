@@ -70,5 +70,8 @@ final class TimelineIconStyleRenderTests: XCTestCase {
         XCTAssertEqual(PaywallPurchaseElements.timelineIconStyle(none), "filled")
         let out = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{"icon_style":" Outline "}"#.utf8))
         XCTAssertEqual(PaywallPurchaseElements.timelineIconStyle(out), "outline")
+        let chip = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{"footer_note_icon_style":"OUTLINE"}"#.utf8))
+        XCTAssertEqual(PaywallPurchaseElements.footerNoteIconStyle(chip), "outline")
+        XCTAssertEqual(PaywallPurchaseElements.footerNoteIconStyle(none), "filled")
     }
 }
