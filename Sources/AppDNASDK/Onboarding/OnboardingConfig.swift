@@ -205,6 +205,13 @@ public struct OnboardingSettings: Codable {
     /// left out is the light value, so a flow without `dark` draws exactly as before. Read through `progressColors`.
     public var dark: OnboardingSettingsDark? = nil
 
+    /// #2753 — the gap between a zone's top-level blocks: the authored `block_spacing` (never negative), else 12.
+    public static func resolvedBlockSpacing(_ authored: Double?) -> Double {
+        guard let v = authored, v.isFinite else { return 12 }
+        return max(0, v)
+    }
+    public var resolvedBlockSpacing: Double { Self.resolvedBlockSpacing(block_spacing.map(Double.init)) }
+
     /// The progress bar's fill and track for the device appearance: the dark half where it sets one, else the light.
     public func progressColors(dark isDark: Bool) -> (fill: String?, track: String?) {
         let d = isDark ? dark : nil

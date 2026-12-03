@@ -72,8 +72,11 @@ public enum BlockFullBleed {
      The layout reads this function too, so the two cannot drift apart again. Android computes the
      same thing from its own `screenWidthDp`.
      */
-    public static func stepHorizontalInset(screenWidth: Double) -> Double {
-        max(24, screenWidth * 0.08)
+    public static func stepHorizontalInset(screenWidth: Double, contentPadding: Double? = nil) -> Double {
+        // #2753 — a flow's authored `settings.content_padding` IS the inset (the design system's screen padding). Unset:
+        // the responsive inset this always drew.
+        if let p = contentPadding, p.isFinite { return max(0, p) }
+        return max(24, screenWidth * 0.08)
     }
 
     /// `field_config.background_full_bleed`, read the same way on both platforms.

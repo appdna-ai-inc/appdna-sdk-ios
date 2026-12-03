@@ -347,6 +347,10 @@ struct ContentBlockRendererView: View {
     /// When true, vertical_align is handled by the parent ThreeZoneStepLayout (zone partitioning),
     /// so BlockPositionModifier should not map vertical_align to frame alignment.
     var isZoneManaged: Bool = false
+    /// #2753 — the flow's `settings.content_padding` (the inset a full bleed cancels) and `settings.block_spacing` (the
+    /// gap between a ZONE's top-level blocks; a nested container keeps 12).
+    @SwiftUI.Environment(\.appdnaContentPadding) private var contentPadding
+    @SwiftUI.Environment(\.appdnaBlockSpacing) private var blockSpacing
     /// Scroll offset from parent ScrollView — used for collapse_on_scroll blocks (Sprint 7).
     var scrollOffset: CGFloat = 0
     /// Fired by an interactive block; carries (blockId, action, value) to the step scope.
@@ -423,7 +427,7 @@ struct ContentBlockRendererView: View {
             return ids
         }()
 
-        VStack(spacing: 12) {
+        VStack(spacing: isZoneManaged ? CGFloat(OnboardingSettings.resolvedBlockSpacing(blockSpacing)) : 12) {
             ForEach(visibleBlocks) { block in
                 let shouldAnimate = animatedBlockIds.contains(block.id)
                 // Fold any host-pushed field_config overrides onto the resolved block
@@ -553,7 +557,7 @@ struct ContentBlockRendererView: View {
         let edges = bleedEdges[block.id] ?? BleedEdgeDistances(top: 0, bottom: 0)
         return BlockFullBleed.resolve(
             fieldConfig: fc,
-            stepInset: BlockFullBleed.stepHorizontalInset(screenWidth: Double(SurfaceMetrics.width(surfaceSize))),
+            stepInset: BlockFullBleed.stepHorizontalInset(screenWidth: Double(SurfaceMetrics.width(surfaceSize)), contentPadding: contentPadding),
             edgeTop: edges.top,
             edgeBottom: edges.bottom
         )

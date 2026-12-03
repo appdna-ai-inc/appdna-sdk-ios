@@ -26,6 +26,16 @@ struct SurfaceChromeTokens: Equatable {
     let ctaHeight: Double
     let closeTarget: Double
     let closeDisc: String
+    /// #2753 — the free-text field (a survey's `theme.input_*`, each derived when unset).
+    var inputFill: String = "#FFFFFF"
+    var inputStroke: String = "#DBDCDF"
+    var inputStrokeWidth: Double = 1
+    var inputFocusStroke: String = "#6366F1"
+    var inputFocusStrokeWidth: Double = 2
+    /// nil = the surface's own text colour (what the field drew before).
+    var inputInk: String? = nil
+    var inputPlaceholder: String = "#6B7280"
+    var inputRadius: Double = 12
 
     /// The fixture's shape: the same keys the TypeScript resolver returns.
     var dictionary: [String: Any] {
@@ -35,6 +45,9 @@ struct SurfaceChromeTokens: Equatable {
             "selectedFill": selectedFill, "ink2": ink2, "progressTrack": progressTrack,
             "progressFill": progressFill, "ctaHeight": ctaHeight, "closeTarget": closeTarget,
             "closeDisc": closeDisc,
+            "inputFill": inputFill, "inputStroke": inputStroke, "inputStrokeWidth": inputStrokeWidth,
+            "inputFocusStroke": inputFocusStroke, "inputFocusStrokeWidth": inputFocusStrokeWidth,
+            "inputInk": inputInk.map { $0 as Any } ?? NSNull(), "inputPlaceholder": inputPlaceholder, "inputRadius": inputRadius,
         ]
     }
 
@@ -46,6 +59,10 @@ struct SurfaceChromeTokens: Equatable {
     var progressTrackColor: Color { Color(hex: progressTrack) }
     var progressFillColor: Color { Color(hex: progressFill) }
     var closeDiscColor: Color { Color(hex: closeDisc) }
+    var inputFillColor: Color { Color(hex: inputFill) }
+    var inputStrokeColor: Color { Color(hex: inputStroke) }
+    var inputFocusStrokeColor: Color { Color(hex: inputFocusStroke) }
+    var inputPlaceholderColor: Color { Color(hex: inputPlaceholder) }
 }
 
 enum SurfaceChrome {
@@ -92,7 +109,14 @@ enum SurfaceChrome {
         optionSelectedColor: String? = nil,
         progressTrackColor: String? = nil,
         progressFillColor: String? = nil,
-        ctaHeight: Double? = nil
+        ctaHeight: Double? = nil,
+        inputBackgroundColor: String? = nil,
+        inputBorderColor: String? = nil,
+        inputBorderWidth: Double? = nil,
+        inputFocusColor: String? = nil,
+        inputTextColor: String? = nil,
+        inputPlaceholderColor: String? = nil,
+        inputCornerRadius: Double? = nil
     ) -> SurfaceChromeTokens {
         let B = parse(background) ?? (255, 255, 255)
         let T = parse(text) ?? (17, 24, 39)
@@ -103,6 +127,9 @@ enum SurfaceChrome {
         let selected = parse(optionSelectedColor) ?? A
         let rawCta = ctaHeight.flatMap { $0.isFinite ? $0 : nil } ?? Double(RenderDefaults.surfaceCtaHeight)
         let cta = min(Double(RenderDefaults.surfaceCtaMaxHeight), max(Double(RenderDefaults.surfaceCtaMinHeight), rawCta))
+        // #2753 — the free-text field: width clamps 0…4 (focused never under 2), radius 0…32; a bad ink is the surface's.
+        let inWidth = inputBorderWidth.flatMap { $0.isFinite ? min(4, max(0, $0)) : nil }
+        let inRadius = inputCornerRadius.flatMap { $0.isFinite ? min(32, max(0, $0)) : nil } ?? 12
         return SurfaceChromeTokens(
             surface: hex(mix(B, T, 0.06)),
             stroke: hex(stroke),
@@ -115,7 +142,15 @@ enum SurfaceChrome {
             progressFill: hex(parse(progressFillColor) ?? A),
             ctaHeight: cta,
             closeTarget: Double(RenderDefaults.surfaceCloseTarget),
-            closeDisc: hex(mix(B, T, 0.08))
+            closeDisc: hex(mix(B, T, 0.08)),
+            inputFill: hex(parse(inputBackgroundColor) ?? mix(B, T, 0.06)),
+            inputStroke: hex(parse(inputBorderColor) ?? stroke),
+            inputStrokeWidth: inWidth ?? 1,
+            inputFocusStroke: hex(parse(inputFocusColor) ?? selected),
+            inputFocusStrokeWidth: max(2, inWidth ?? strokeWidth),
+            inputInk: parse(inputTextColor).map(hex),
+            inputPlaceholder: hex(parse(inputPlaceholderColor) ?? mix(T, B, 0.4)),
+            inputRadius: inRadius
         )
     }
 }
