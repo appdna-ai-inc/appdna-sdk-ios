@@ -58,6 +58,9 @@ extension SharedFixtureTests {
         case "onboarding_google_credit":  runOnboardingGoogleCredit(f, h)
         case "bridge_step_advance_reply": runBridgeStepAdvanceReply(f, h)
         case "bridge_timeout_floor":      runBridgeTimeoutFloor(f, h)
+        // SPEC-564 (SharedFixtureDrivers+SignIn.swift).
+        case "auth_step_redaction":       runAuthStepRedaction(f, h)
+        case "forgot_password_target":    runForgotPasswordTarget(f, h)
         case "parse_window_date":         runParseWindowDate(f, h)
         case "countdown_initial_seconds": runCountdownInitialSeconds(f, h)
         case "form_date_bounds":          runFormDateBounds(f, h)
@@ -371,6 +374,14 @@ extension SharedFixtureTests {
                 "explicit": StepAdvanceResult.isExplicitBridgeDecision(reply),
                 "skip_target": SharedFixtureTests.orNull(StepAdvanceResult.bridgeSkipTarget(reply: reply)),
             ] as [String: Any]
+        }
+        // SPEC-564: what a `complete` / `completeWithDeepLink` reply decodes to (null when it is neither).
+        h.state["completions"] = cases.map { c -> Any in
+            switch StepAdvanceResult.bridgeCompletion(reply: c.objectValue?["reply"]?.foundation) {
+            case .complete?: return ["type": "complete", "url": NSNull()] as [String: Any]
+            case .completeWithDeepLink(let url)?: return ["type": "completeWithDeepLink", "url": url] as [String: Any]
+            default: return NSNull()
+            }
         }
     }
 

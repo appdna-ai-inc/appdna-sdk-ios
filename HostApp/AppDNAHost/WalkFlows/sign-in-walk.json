@@ -1,0 +1,176 @@
+{
+ "flows": {
+  "sign_in_walk_flow": {
+   "id": "sign_in_walk_flow",
+   "name": "Sign-in walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "welcome",
+     "name": "Welcome",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "w_head",
+        "type": "heading",
+        "text": "Welcome to the sample app",
+        "level": 1
+       },
+       {
+        "id": "get_started",
+        "type": "button",
+        "text": "Get started",
+        "action": "next"
+       },
+       {
+        "id": "have_account",
+        "type": "button",
+        "variant": "text",
+        "text": "I already have an account",
+        "action": "next"
+       }
+      ],
+      "next_step_rules": [
+       {
+        "logic": "and",
+        "condition": {
+         "type": "answer_equals",
+         "answer_key": "__button_pressed",
+         "value": "get_started"
+        },
+        "conditions": [
+         {
+          "type": "answer_equals",
+          "answer_key": "__button_pressed",
+          "value": "get_started"
+         }
+        ],
+        "target_step_id": "name"
+       }
+      ]
+     }
+    },
+    {
+     "id": "sign_in",
+     "name": "Sign in",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "si_head",
+        "type": "heading",
+        "text": "Welcome back",
+        "level": 1
+       },
+       {
+        "id": "si_email",
+        "type": "input_email",
+        "field_id": "email",
+        "field_label": "Email",
+        "field_placeholder": "you@example.com",
+        "field_required": true
+       },
+       {
+        "id": "si_password",
+        "type": "input_password",
+        "field_id": "password",
+        "field_label": "Password",
+        "field_placeholder": "Password",
+        "field_required": true
+       },
+       {
+        "id": "si_button",
+        "type": "button",
+        "text": "Sign in",
+        "action": "login",
+        "auth_success_link": "appdnasample://home"
+       },
+       {
+        "id": "si_forgot",
+        "type": "button",
+        "variant": "text",
+        "text": "Forgot password?",
+        "action": "reset_password",
+        "action_value": "forgot"
+       },
+       {
+        "id": "si_social",
+        "type": "social_login",
+        "button_style": "outlined",
+        "auth_success_link": "appdnasample://home?via=social-authored",
+        "providers": [
+         {
+          "type": "google",
+          "label": "Continue with Google"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "forgot",
+     "name": "Forgot password",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "fp_head",
+        "type": "heading",
+        "text": "Reset your password",
+        "level": 1
+       },
+       {
+        "id": "fp_email",
+        "type": "input_email",
+        "field_id": "reset_email",
+        "field_label": "Email",
+        "field_placeholder": "you@example.com",
+        "field_required": true
+       },
+       {
+        "id": "fp_send",
+        "type": "button",
+        "text": "Send reset link",
+        "action": "reset_password"
+       }
+      ]
+     }
+    },
+    {
+     "id": "name",
+     "name": "Name",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "n_head",
+        "type": "heading",
+        "text": "What should we call you?",
+        "level": 1
+       },
+       {
+        "id": "n_name",
+        "type": "input_text",
+        "field_id": "nickname",
+        "field_label": "Name"
+       },
+       {
+        "id": "n_next",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

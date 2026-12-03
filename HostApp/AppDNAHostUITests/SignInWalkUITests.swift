@@ -1,0 +1,113 @@
+// SignInWalkUITests.swift — SPEC-564: sign-in, sign-up and forgot password inside onboarding, OPERATED on a simulator.
+//
+// Synthetic and serverless: the flow (`WalkFlows/sign-in-walk.json`) is seeded into the SDK's cache before `configure`,
+// and `-appdnaSignInHandler 1` installs the host's synthetic `onBeforeStepAdvance` (TrackedEventLog.swift): the
+// password "correct-pass" signs in and answers `.complete`; anything else is refused with a message. The host
+// "navigates" by showing `host.deepLinkScreen` for the link the SDK opened after completion.
+//
+// Screen by screen (Rule 23/24), each control is typed into or tapped and where it lands is read back:
+//   1. welcome → "I already have an account" → the sign-in step;
+//   2. "Forgot password?" with nothing typed → the forgot-password step (no gate, no host call);
+//   3. an email typed, "Send reset link" → the host's "Check your email", still on the step;
+//   4. back to sign-in, a wrong password → the host's error, still on the step, no completion;
+//   5. the right password → onboarding completes and the app shows the authored `appdnasample://home`;
+//   6. the social button → the host's handler receives `social_login` and its own link opens.
+import XCTest
+
+private func shot(_ app: XCUIApplication, _ test: XCTestCase, _ name: String) {
+    let png = app.screenshot().pngRepresentation
+    let a = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+    a.name = name; a.lifetime = .keepAlways; test.add(a)
+    let dir = "/tmp/sign-in-walk"
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    try? png.write(to: URL(fileURLWithPath: "\(dir)/i-\(name).png"))
+}
+
+final class SignInWalkUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaSeedOnboarding", "sign-in-walk", "-appdnaFlow", "sign_in_walk_flow",
+                                "-appdnaSignInHandler", "1", "-appdnaLogLevel", "debug"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30), "the host did not launch")
+        return app
+    }
+
+    private func openFlow(_ app: XCUIApplication) {
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = app.staticTexts["Welcome to the sample app"].waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented, "the seeded flow never presented")
+    }
+
+    private func toSignIn(_ app: XCUIApplication) {
+        openFlow(app)
+        app.buttons["I already have an account"].tap()
+        XCTAssertTrue(app.staticTexts["Welcome back"].waitForExistence(timeout: 10), "the existing-account link must open sign-in")
+    }
+
+    private func type(_ field: XCUIElement, _ text: String) {
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        if let current = field.value as? String, !current.isEmpty, current != field.placeholderValue {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        }
+        field.typeText(text)
+    }
+
+    func testForgotPasswordOpensItsStepAndTheResetStays() {
+        let app = launch()
+        openFlow(app)
+        shot(app, self, "01-welcome")
+        app.buttons["I already have an account"].tap()
+        XCTAssertTrue(app.staticTexts["Welcome back"].waitForExistence(timeout: 10))
+        shot(app, self, "02-sign-in")
+        // Nothing typed: the gate must not stop a "Forgot password?" that opens its own step.
+        app.buttons["Forgot password?"].tap()
+        XCTAssertTrue(app.staticTexts["Reset your password"].waitForExistence(timeout: 10), "Forgot must open the forgot step")
+        shot(app, self, "03-forgot-step")
+        type(app.textFields.firstMatch, "user@example.com")
+        app.buttons["Send reset link"].tap()
+        XCTAssertTrue(app.staticTexts["Check your email"].waitForExistence(timeout: 10), "the host's stay message")
+        XCTAssertTrue(app.staticTexts["Reset your password"].exists, "a reset stays on its step")
+        shot(app, self, "04-reset-sent")
+    }
+
+    func testAWrongPasswordStaysAndTheRightOneOpensTheHomeScreen() {
+        let app = launch()
+        toSignIn(app)
+        type(app.textFields.firstMatch, "user@example.com")
+        type(app.secureTextFields.firstMatch, "wrong-pass")
+        shot(app, self, "05-typed-wrong")
+        app.buttons["Sign in"].tap()
+        XCTAssertTrue(app.staticTexts["That password is not right."].waitForExistence(timeout: 10), "the host's error")
+        XCTAssertTrue(app.staticTexts["Welcome back"].exists, "a refused sign-in stays on the step")
+        XCTAssertFalse(app.staticTexts["host.deepLinkScreen"].exists)
+        shot(app, self, "06-wrong-password")
+        type(app.secureTextFields.firstMatch, "correct-pass")
+        app.buttons["Sign in"].tap()
+        let home = app.staticTexts["host.deepLinkScreen"]
+        XCTAssertTrue(home.waitForExistence(timeout: 15), "a completed sign-in must open the authored screen")
+        XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://home")
+        let log = app.staticTexts["host.authLog"].label
+        XCTAssertTrue(log.contains("onboarding completed"), "the flow completed: \(log)")
+        XCTAssertTrue(log.contains("password_len=12"), "the host received the password: \(log)")
+        XCTAssertFalse(log.contains("correct-pass") || log.contains("user@example.com"), "no credential in what completion handed on: \(log)")
+        shot(app, self, "07-home-screen")
+    }
+
+    func testTheSocialButtonReachesTheHost() {
+        let app = launch()
+        toSignIn(app)
+        app.buttons["Continue with Google"].tap()
+        let home = app.staticTexts["host.deepLinkScreen"]
+        XCTAssertTrue(home.waitForExistence(timeout: 15), "the host's completeWithDeepLink must open its screen")
+        XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://home?via=google")
+        XCTAssertTrue(app.staticTexts["host.authLog"].label.contains("action=social_login"))
+        shot(app, self, "08-social-home")
+    }
+}

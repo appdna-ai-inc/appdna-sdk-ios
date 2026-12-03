@@ -1384,6 +1384,9 @@ public struct ContentBlock: Codable, Identifiable {
     public let variant: String?
     public let action: String?     // next, skip, link, permission
     public let action_value: String?  // URL for link, permission type for permission
+    /// SPEC-564 — on a sign-in / sign-up button (or a `social_login` block): the link the app opens when the
+    /// host's `onBeforeStepAdvance` answers `.complete`. The host's own `.completeWithDeepLink(url)` wins over it.
+    public let auth_success_link: String?
     /// `action: "share"`: the text and optional link the share sheet carries. Both are
     /// trimmed by `ShareAction.payload`; both blank means nothing is shared and the tap is a no-op.
     public let share_text: String?
@@ -1761,7 +1764,7 @@ public struct ContentBlock: Codable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, type, text, style, level
         case image_url, alt, corner_radius, height, image_fit, image_frame
-        case variant, action, action_value, bg_color, text_color, button_corner_radius
+        case variant, action, action_value, auth_success_link, bg_color, text_color, button_corner_radius
         case share_text, share_url
         case sheet_id
         case audio_url
@@ -1851,6 +1854,7 @@ public struct ContentBlock: Codable, Identifiable {
         self.variant = c.lenient(String.self, .variant)
         self.action = c.lenient(String.self, .action)
         self.action_value = c.lenient(String.self, .action_value)
+        self.auth_success_link = c.lenient(String.self, .auth_success_link)
         self.share_text = c.lenient(String.self, .share_text)
         self.share_url = c.lenient(String.self, .share_url)
         self.sheet_id = c.lenient(String.self, .sheet_id)
