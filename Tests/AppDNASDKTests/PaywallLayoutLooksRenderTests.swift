@@ -40,7 +40,6 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         window.makeKeyAndVisible()
         host.view.setNeedsLayout()
         host.view.layoutIfNeeded()
-        NSLog("[ifx paywall-host] fills=\(fillsWindow) safe=\(window.safeAreaInsets) host=\(host.view.safeAreaInsets)")
         return SettledRender.image(of: host.view, size: size, minimum: 0.6)
     }
 
@@ -192,7 +191,6 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
               let hero = box(renderPNG(heroConfig(bleedTop: true), fillsWindow: true), colour: ink) else {
             return XCTFail("the hero's box drew no ink")
         }
-        NSLog("[ifx bleed] control=\(control) hero=\(hero)")
         XCTAssertGreaterThanOrEqual(control.minY, 19, "control: below the top padding (\(control))")
         XCTAssertLessThan(hero.minY, 1, "bleed_top: the hero starts at the top edge (\(hero))")
         XCTAssertEqual(hero.maxY, control.maxY, accuracy: 2, "the hero's foot stays where it was")
