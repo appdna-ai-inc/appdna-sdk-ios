@@ -190,6 +190,19 @@ enum PaywallPurchaseElements {
         d?.segmentedPadding.flatMap { $0.isFinite ? min(max($0, 4), 32) : nil }
     }
 
+    /// #2834 — `segmented_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600, `bold` 700, any case) draws
+    /// EVERY plan name on the capsule control at that weight; nil when unset or unknown (selected semibold, others
+    /// medium, as before). Android / console same; pinned by `paywall_purchase_elements` (`segmented_weight`).
+    static func segmentedFontWeight(_ d: PaywallSectionData?) -> Int? {
+        let w = paywallFontWeightValue(d?.segmentedFontWeight, default: 0)
+        return w == 0 ? nil : w
+    }
+
+    /// #2834 — an icon-disc timeline step's body size: `item_subtitle_font_size` clamped 10-24; unset = 14, as before.
+    static func timelineSubtitleSize(_ d: PaywallSectionData?) -> CGFloat {
+        d?.itemSubtitleFontSize.flatMap { $0.isFinite ? min(max($0, 10), 24) : nil } ?? 14
+    }
+
     /// Whether the row under the CTA draws: a note chip, or Restore placed there.
     static func hasFooterRow(_ d: PaywallSectionData?) -> Bool {
         footerNoteText(d) != nil || (restorePlacement(d) == "footer_row" && (d?.showRestore ?? false))
@@ -473,7 +486,7 @@ struct PaywallIconDiscTimeline: View {
                         }
                         if let subtitle = item.subtitle, !subtitle.isEmpty {
                             Text(text("timeline.\(index).subtitle", subtitle))
-                                .font(.system(size: 14))
+                                .font(.system(size: PaywallPurchaseElements.timelineSubtitleSize(data)))
                                 .foregroundColor(subtitleColor)
                         }
                     }
@@ -632,7 +645,20 @@ struct PaywallSegmentedControl: View {
     var fontSize: CGFloat? = nil
     /// #2791 — `segmented_padding`: the space on each side of a name in a `hug` control; nil = 18.
     var segmentPadding: CGFloat? = nil
+    /// #2834 — `segmented_font_weight` (100-900); nil = selected semibold, others medium.
+    var nameWeight: Int? = nil
     @Namespace private var pill
+
+    /// #2834 — the authored weight for every name, else selected semibold / others medium.
+    private func nameFontWeight(_ selected: Bool) -> Font.Weight {
+        switch nameWeight {
+        case .some(let w) where w >= 700: return .bold
+        case .some(let w) where w >= 600: return .semibold
+        case .some(let w) where w >= 500: return .medium
+        case .some: return .regular
+        case .none: return selected ? .semibold : .medium
+        }
+    }
 
     var body: some View {
         let trackHex = look.trackHex.flatMap { $0.lowercased() == "transparent" ? nil : $0 }
@@ -645,7 +671,7 @@ struct PaywallSegmentedControl: View {
                 let selected = plan.id == selectedPlanId
                 Button { withAnimation(.easeInOut(duration: 0.2)) { select(plan.id) } } label: {
                     Text(label(index, plan))
-                        .font(fontSize.map { Font.system(size: $0, weight: selected ? .semibold : .medium) } ?? Font.subheadline.weight(selected ? .semibold : .medium))
+                        .font(fontSize.map { Font.system(size: $0, weight: nameFontWeight(selected)) } ?? Font.subheadline.weight(nameFontWeight(selected)))
                         .foregroundColor(selected ? selectedInk : ink.opacity(0.8))
                         .lineLimit(1)
                         .padding(.horizontal, hug ? (segmentPadding ?? 18) : 0)

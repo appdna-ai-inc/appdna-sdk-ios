@@ -2958,7 +2958,8 @@ struct PaywallRenderer: View {
                                             hug: segHug,
                                             height: PaywallPurchaseElements.segmentedSize(config.sections.first(where: { $0.type == "plans" })?.data).height,
                                             fontSize: PaywallPurchaseElements.segmentedSize(config.sections.first(where: { $0.type == "plans" })?.data).fontSize,
-                                            segmentPadding: PaywallPurchaseElements.segmentedPadding(config.sections.first(where: { $0.type == "plans" })?.data))
+                                            segmentPadding: PaywallPurchaseElements.segmentedPadding(config.sections.first(where: { $0.type == "plans" })?.data),
+                                            nameWeight: PaywallPurchaseElements.segmentedFontWeight(config.sections.first(where: { $0.type == "plans" })?.data))
                 } else {
                 Picker("Plan", selection: Binding(
                     get: { selectedPlanId ?? plans.first?.id ?? "" },
