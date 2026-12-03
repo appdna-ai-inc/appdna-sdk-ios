@@ -709,6 +709,8 @@ struct PaywallSectionData: Codable {
     let connectorWidth: CGFloat?
     /// #2813 — the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none.
     let connectorTail: CGFloat?
+    /// an icon-disc item's title and subtitle as one paragraph beside the disc; unset = the title on its own line.
+    let titleInline: Bool?
     /// The console's timeline title keys, honoured by the `icon_disc` look.
     let titleTextColor: String?
     let titleFontSize: CGFloat?
@@ -768,6 +770,8 @@ struct PaywallSectionData: Codable {
     /// `inline` (default, unchanged) or `headline_stacked`: a large
     /// current price with the struck was-price and the real charged total beneath it.
     let priceLayout: String?
+    /// `before_subtitle`: a stacked card's struck original price leads its subtitle line; unset = with the price.
+    let strikethroughPosition: String?
 
     enum CodingKeys: String, CodingKey {
         case title, subtitle, features, plans, cta, rating, testimonial, text, quote, height
@@ -957,6 +961,7 @@ struct PaywallSectionData: Codable {
         case strikethroughFontSize = "strikethrough_font_size"
         case strikethroughGap = "strikethrough_gap"
         case priceLayout = "price_layout"
+        case strikethroughPosition = "strikethrough_position"
         case layout, orientation
         case planDisplayStyle = "plan_display_style"
         case showPlanIcons = "show_plan_icons"
@@ -1021,6 +1026,7 @@ struct PaywallSectionData: Codable {
         case connectorGradient = "connector_gradient"
         case connectorWidth = "connector_width"
         case connectorTail = "connector_tail"
+        case titleInline = "title_inline"
         case titleTextColor = "title_text_color"
         case titleFontSize = "title_font_size"
         case titleFontWeight = "title_font_weight"

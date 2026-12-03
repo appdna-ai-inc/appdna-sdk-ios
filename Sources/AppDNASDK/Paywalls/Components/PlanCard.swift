@@ -20,6 +20,20 @@ struct PlanCard: View {
     private var showIcon: Bool { cardStyle.showIcon }
     private var showImage: Bool { cardStyle.showImage }
     private var showSubtitle: Bool { cardStyle.showSubtitle }
+    /// the struck original price drawn at the start of the subtitle line instead of with the price: when the
+    /// section asks for it and the subtitle is drawn as text (shown, non-blank, not a pill). Android / console same.
+    private var struckInline: String? {
+        guard cardStyle.strikethroughBeforeSubtitle, showSubtitle,
+              let original = plan.original_price_display, !original.isEmpty,
+              let desc = plan.description, !desc.isEmpty,
+              plan.description_badge?.enabled != true else { return nil }
+        return original
+    }
+    /// The struck price the price block draws: none when it leads the subtitle line.
+    private var struckWithPrice: String? {
+        guard struckInline == nil, let original = plan.original_price_display, !original.isEmpty else { return nil }
+        return original
+    }
     private var showFeatures: Bool { cardStyle.showFeatures }
     private var showSavings: Bool { cardStyle.showSavings }
 
@@ -577,9 +591,9 @@ struct PlanCard: View {
                 // The period rides WITH the price on both layouts, baseline-aligned so a
                 // small "/month" sits on the price's baseline rather than centred against it.
                 priceAndPeriodView
-                if plan.original_price_display?.isEmpty == false || plan.price_total_display?.isEmpty == false {
+                if struckWithPrice != nil || plan.price_total_display?.isEmpty == false {
                     HStack(spacing: strikeGap) {
-                        if let original = plan.original_price_display, !original.isEmpty {
+                        if let original = struckWithPrice {
                             struckPriceView(original)
                         }
                         if let total = plan.price_total_display, !total.isEmpty {
@@ -594,7 +608,7 @@ struct PlanCard: View {
             }
         } else {
             HStack(spacing: strikeGap) {
-                if let original = plan.original_price_display, !original.isEmpty {
+                if let original = struckWithPrice {
                     struckPriceView(original)
                 }
                 priceAndPeriodView
@@ -650,7 +664,8 @@ struct PlanCard: View {
             // the price colour does. `fixedSize(vertical:)` is what lets it WRAP to its two lines
             // rather than truncate: `lineLimit(2)` alone caps the count, it does not grant the
             // height, and in a tight card the second line was being clipped away.
-            Text(text)
+            // the struck original price leads the line, in the strikethrough colour (its own colour wins).
+            ((struckInline.map { Text($0).strikethrough().foregroundColor(strikeColor) + Text(" ") } ?? Text("")) + Text(text))
                 .font(plan.subtitle_font_size.map { Font.system(size: $0) } ?? .caption)
                 .foregroundColor(
                     plan.subtitle_color.flatMap { $0.isEmpty ? nil : Color(hex: $0) }
@@ -767,7 +782,7 @@ struct PlanCard: View {
     /// The trailing price: the price, with the period on its own line beneath, right-aligned.
     private var trailingStackedPriceView: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            if let original = plan.original_price_display, !original.isEmpty {
+            if let original = struckWithPrice {
                 struckPriceView(original)
             }
             currentPriceView.lineLimit(1).fixedSize()
@@ -824,6 +839,8 @@ struct PlanCardStyle {
     var strikethroughGap: CGFloat? = nil
     // "inline" (default, unchanged) or "headline_stacked".
     var priceLayout: String? = nil
+    /// the struck original price leads the subtitle line (`strikethrough_position: before_subtitle`).
+    var strikethroughBeforeSubtitle: Bool = false
     // `radio_position` and the circle's colours (`radio_color`, `radio_unselected_color`).
     var radioPosition: String? = nil
     var radioColor: String? = nil
@@ -875,6 +892,7 @@ struct PlanCardStyle {
         self.strikethroughFontSize = data?.strikethroughFontSize
         self.strikethroughGap = data?.strikethroughGap
         self.priceLayout = data?.priceLayout
+        self.strikethroughBeforeSubtitle = PaywallPurchaseElements.strikethroughPosition(data) == "before_subtitle"
         self.radioPosition = data?.radioPosition
         self.radioColor = PaywallPurchaseElements.radioColors(data).selected
         self.radioUnselectedColor = PaywallPurchaseElements.radioColors(data).unselected

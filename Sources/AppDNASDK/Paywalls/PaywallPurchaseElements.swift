@@ -400,6 +400,17 @@ enum PaywallPurchaseElements {
         connectorStops(d)?.last?.0 ?? connectorHex(d)
     }
 
+    /// `title_inline: true` draws an icon-disc item's title and subtitle as one paragraph (Android / console same).
+    static func timelineTitleInline(_ d: PaywallSectionData?) -> Bool { d?.titleInline == true }
+
+    /// where a stacked plan card draws its struck original price: `before_subtitle` (trimmed, any case, hyphens
+    /// normalised) when the section's `plan_display_style` is unset, `vertical_stack` or `stack`; else `with_price`.
+    static func strikethroughPosition(_ d: PaywallSectionData?) -> String {
+        let p = (d?.strikethroughPosition ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: "-", with: "_")
+        let style = (d?.planDisplayStyle ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return p == "before_subtitle" && (style.isEmpty || style == "vertical_stack" || style == "stack") ? "before_subtitle" : "with_price"
+    }
+
     /// The status colour both timeline looks use.
     static func statusHex(_ status: String?, _ d: PaywallSectionData?) -> String {
         switch status {
@@ -543,15 +554,21 @@ struct PaywallIconDiscTimeline: View {
                     }
                     .frame(width: disc)
                     VStack(alignment: .leading, spacing: 2) {
-                        if let title = item.title, !title.isEmpty {
-                            Text(text("timeline.\(index).title", title))
-                                .font(.system(size: titleSize, weight: resolvePaywallFontWeight(data?.titleFontWeight, default: .semibold)))
-                                .foregroundColor(titleColor)
-                        }
-                        if let subtitle = item.subtitle, !subtitle.isEmpty {
-                            Text(text("timeline.\(index).subtitle", subtitle))
-                                .font(.system(size: PaywallPurchaseElements.timelineSubtitleSize(data)))
-                                .foregroundColor(subtitleColor)
+                        let titleText = item.title.flatMap { $0.isEmpty ? nil : Text(text("timeline.\(index).title", $0))
+                            .font(.system(size: titleSize, weight: resolvePaywallFontWeight(data?.titleFontWeight, default: .semibold)))
+                            .foregroundColor(titleColor) }
+                        let subtitleText = item.subtitle.flatMap { $0.isEmpty ? nil : Text(text("timeline.\(index).subtitle", $0))
+                            .font(.system(size: PaywallPurchaseElements.timelineSubtitleSize(data)))
+                            .foregroundColor(subtitleColor) }
+                        if PaywallPurchaseElements.timelineTitleInline(data) {
+                            // one paragraph: the title, then the subtitle after it, wrapping together.
+                            if titleText != nil || subtitleText != nil {
+                                ((titleText.map { $0 + Text(subtitleText != nil ? " " : "") } ?? Text("")) + (subtitleText ?? Text("")))
+                                    .accessibilityIdentifier("paywall.timeline.inline")
+                            }
+                        } else {
+                            if let titleText { titleText }
+                            if let subtitleText { subtitleText }
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
