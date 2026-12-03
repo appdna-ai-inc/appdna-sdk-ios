@@ -430,7 +430,7 @@ final class PendingMessageListener {
             while let presented = topVC.presentedViewController { topVC = presented }
 
             let view = makeRenderer(tracker: tracker, messageId: messageId, config: config) { then in
-                topVC.dismiss(animated: true) { then?(); onClosed() }
+                SurfaceClosing.close({ done in topVC.dismiss(animated: true) { done(); onClosed() } }, then: { then?() })
             }
 
             let hostingVC = MessageHosting.makeHost(rootView: view, config: config)
@@ -447,10 +447,14 @@ final class PendingMessageListener {
         config: MessageConfig,
         close: @escaping (_ then: (() -> Void)?) -> Void
     ) -> MessageRenderer {
-        MessageRenderer(
+        // One tap is one action: a second tap while the message animates away does nothing.
+        var tapped = false
+        return MessageRenderer(
             messageId: messageId,
             config: config,
             onCTATap: {
+                guard !tapped else { return }
+                tapped = true
                 tracker?.track(event: "in_app_message_clicked", properties: [
                     "delivery_id": messageId,
                     "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",

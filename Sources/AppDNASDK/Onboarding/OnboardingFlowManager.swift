@@ -145,19 +145,19 @@ final class OnboardingFlowManager {
                     delegate: delegate,
                     contentStamp: contentStamp,
                     closing: { whenGone in
-                        // Already closing or closed (the host did it in `onOnboardingCompleted`): nothing of ours to
-                        // dismiss with a completion, so wait for the one in flight, if any.
-                        let shown = viewController.presentedViewController
-                        if shown == nil || shown?.isBeingDismissed == true {
-                            if let inFlight = shown?.transitionCoordinator {
-                                inFlight.animate(alongsideTransition: nil) { _ in whenGone() }
+                        SurfaceClosing.close({ done in
+                            // Already closing or closed (the host did it in `onOnboardingCompleted`): nothing of ours to
+                            // dismiss with a completion, so wait for the one in flight, if any.
+                            let shown = viewController.presentedViewController
+                            if let shown, !shown.isBeingDismissed {
+                                viewController.dismiss(animated: true, completion: done)
+                            } else if let inFlight = shown?.transitionCoordinator {
+                                inFlight.animate(alongsideTransition: nil) { _ in done() }
                             } else {
                                 viewController.dismiss(animated: true)
-                                whenGone()
+                                done()
                             }
-                            return
-                        }
-                        viewController.dismiss(animated: true, completion: whenGone)
+                        }, then: whenGone)
                     }
                 )
             },

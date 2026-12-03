@@ -66,7 +66,7 @@ enum PaywallDismissal {
     static func dismiss(paywall: UIViewController?, presenter: UIViewController, animated: Bool = true, completion: (() -> Void)? = nil) {
         if let paywall {
             if isStillPresented(paywall), let presenting = paywall.presentingViewController {
-                presenting.dismiss(animated: animated, completion: completion)
+                SurfaceClosing.close({ done in presenting.dismiss(animated: animated, completion: done) }, then: { completion?() })
             } else {
                 completion?()
             }

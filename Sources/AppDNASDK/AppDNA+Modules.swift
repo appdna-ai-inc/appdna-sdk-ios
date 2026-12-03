@@ -1490,6 +1490,10 @@ extension AppDNA {
                 Log.warning("[DeepLinks] refusing a \(source) link with scheme '\(scheme)'")
                 return
             }
+            SurfaceClosing.whenClear { [weak self] in self?.routeNow(url, source: source) }
+        }
+
+        private func routeNow(_ url: URL, source: String) {
             if hasReceiver {
                 deliver(url, source: source)
                 return

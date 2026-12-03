@@ -385,10 +385,14 @@ final class MessageManager {
             AppDNA.inAppMessages.delegate?.onMessageShown(messageId: messageId, trigger: triggerEvent)
         }
 
+        // One tap is one action: a second tap while the message animates away does nothing.
+        var tapped = false
         let messageView = MessageRenderer(
             messageId: messageId,
             config: config,
             onCTATap: { [weak self] in
+                guard !tapped else { return }
+                tapped = true
                 self?.eventTracker.track(event: "in_app_message_clicked", properties: ContentStamp.stamped([
                     "message_id": messageId,
                     "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",
@@ -424,10 +428,12 @@ final class MessageManager {
     private func closeOnScreen(_ host: UIViewController, messageId: String, action: CTAAction? = nil) {
         let share = MessageCTAShare.payload(action)
         dismissOnScreen = nil
+        var gone: () -> Void = {}
+        SurfaceClosing.close({ gone = $0 }, then: { [weak self] in self?.handleCTAAction(action) })
         surface.close(host) { [weak self] in
             self?.isPresenting = false
             if let share { ShareAction.present(share) }
-            self?.handleCTAAction(action)
+            gone()
             // Fire onMessageDismissed.
             DispatchQueue.main.async {
                 AppDNA.inAppMessages.delegate?.onMessageDismissed(messageId: messageId)

@@ -82,11 +82,14 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         openFlow(app)
         app.buttons["Read the terms"].tap()
         // SFSafariViewController's own Done button: the in-app browser is up.
-        // iOS 26 draws it as a "Close" cross; the flow's own cross has another label ("Close onboarding").
-        let done = app.buttons["Done"], close = app.buttons["Close"]
-        let up = done.waitForExistence(timeout: 6) || close.waitForExistence(timeout: 4)
+        // Dumped, not assumed: what the in-app browser's controls are called on this iOS version.
+        let done = app.buttons["Done"]
+        let up = done.waitForExistence(timeout: 8)
         shot(app, self, "4-onboarding-web-page")
-        XCTAssertTrue(up, "a web page must still open in the in-app browser; buttons: \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        let labels = app.buttons.allElementsBoundByIndex.map { "\($0.identifier)|\($0.label)" }
+        try? (labels.joined(separator: "\n") + "\n\n" + app.debugDescription).write(toFile: "/tmp/deeplink-walk/web-page.txt", atomically: true, encoding: .utf8)
+        print("WEB-PAGE-BUTTONS \(labels)")
+        XCTAssertTrue(up, "a web page must still open in the in-app browser; buttons: \(labels)")
         XCTAssertFalse(app.staticTexts["host.linkScreen.via"].exists, "a web page is not a screen in the app")
     }
 
@@ -114,33 +117,39 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         shot(app, self, "4c-undeclared-scheme-no-delegate")
     }
 
-    func testAnAfterOnboardingLinkOpensWhenTheFlowFinishes() {
-        let app = launch(delegate: "now")
+    func testAnAfterOnboardingLinkOpensWhenTheFlowFinishes() { afterOnboarding(delegate: "now", says: "via=delegate source=onboarding") }
+    func testAnAfterOnboardingLinkWithNoDelegateOpensThroughTheSystem() { afterOnboarding(delegate: "none", says: "via=system") }
+
+    private func afterOnboarding(delegate: String, says: String) {
+        let app = launch(delegate: delegate)
         openFlow(app)
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.buttons["Book after onboarding"].waitForExistence(timeout: 10))
         shot(app, self, "5-onboarding-finish-step")
         app.buttons["Book after onboarding"].tap()
-        XCTAssertTrue(linkScreenSays(app, "via=delegate source=onboarding", timeout: 15))
+        XCTAssertTrue(linkScreenSays(app, says, timeout: 15))
         Thread.sleep(forTimeInterval: 3) // it must STAY: our own surface closing must not take it down
         XCTAssertTrue(app.staticTexts["appdnasample://booking"].exists)
-        shot(app, self, "6-after-onboarding-host-screen")
+        shot(app, self, "6-after-onboarding-host-screen-\(delegate)")
     }
 
-    func testAMessageCtaOpensTheHostScreen() {
+    func testAMessageCtaOpensTheHostScreen() { messageCta(delegate: "now", says: "via=delegate source=in_app_message") }
+    func testAMessageCtaWithNoDelegateOpensThroughTheSystem() { messageCta(delegate: "none", says: "via=system") }
+
+    private func messageCta(delegate: String, says: String) {
         let app = XCUIApplication()
-        app.launchArguments += ["-appdnaSeedMessages", "deeplink-walk-messages", "-appdnaDeepLinkDelegate", "now",
+        app.launchArguments += ["-appdnaSeedMessages", "deeplink-walk-messages", "-appdnaDeepLinkDelegate", delegate,
                                 "-appdnaAutoPresent", "track:deeplink_walk_msg", "-appdnaAutoPresentDelay", "4",
                                 "-appdnaLogLevel", "debug"]
         app.launch()
         let cta = app.buttons["Open the offer"]
         XCTAssertTrue(cta.waitForExistence(timeout: 30), "the seeded message never showed")
-        shot(app, self, "7-message")
+        shot(app, self, "7-message-\(delegate)")
         cta.tap()
-        XCTAssertTrue(linkScreenSays(app, "via=delegate source=in_app_message", timeout: 15))
+        XCTAssertTrue(linkScreenSays(app, says, timeout: 15))
         Thread.sleep(forTimeInterval: 3) // it must STAY: our own surface closing must not take it down
         XCTAssertTrue(app.staticTexts["appdnasample://offer?from=message"].exists)
-        shot(app, self, "8-message-host-screen")
+        shot(app, self, "8-message-host-screen-\(delegate)")
     }
 }
 

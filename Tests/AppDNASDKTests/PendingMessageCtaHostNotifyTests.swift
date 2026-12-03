@@ -60,6 +60,7 @@ final class PendingMessageCtaHostNotifyTests: XCTestCase {
         XCTAssertTrue(hosted.has(label: "Open the offer"), "control, labels: \(hosted.labels())")
         XCTAssertTrue(host.calls.isEmpty, "nothing before the tap")
         hosted.tap("CTA") { $0 == "Open the offer" }
+        hosted.tap("CTA again, while it closes") { $0 == "Open the offer" }
         XCTAssertTrue(hosted.wait(3) { host.calls.count == 1 }, "actions \(host.calls.count)")
         hosted.spin(0.5)
         XCTAssertTrue(links.got.isEmpty, "the link waits until the message is gone: \(links.got)")
