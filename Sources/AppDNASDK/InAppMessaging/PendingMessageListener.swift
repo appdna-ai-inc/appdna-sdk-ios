@@ -438,12 +438,7 @@ final class PendingMessageListener {
                         "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",
                         "source": "pending_messages",
                     ])
-                    // #2767 — the host's onMessageAction, as for a message shown by its trigger (`MessageManager`).
-                    let ctaType = config.content?.cta_action?.type?.rawValue ?? "dismiss"
-                    let ctaData: [String: Any]? = config.content?.cta_action?.url.map { ["url": $0] }
-                    DispatchQueue.main.async {
-                        AppDNA.inAppMessages.delegate?.onMessageAction(messageId: messageId, action: ctaType, data: ctaData)
-                    }
+                    Self.notifyHostOfCTA(messageId: messageId, action: config.content?.cta_action)
                     handleCTAAction(config.content?.cta_action)
                     // A `share` CTA opens the share sheet once the message is gone.
                     let share = MessageCTAShare.payload(config.content?.cta_action)
@@ -463,6 +458,17 @@ final class PendingMessageListener {
 
             let hostingVC = MessageHosting.makeHost(rootView: view, config: config)
             topVC.present(hostingVC, animated: true) { onShown(true) }
+        }
+    }
+
+    /// #2767 — the host's `onMessageAction` for a CTA tap on a journey-delivered message, exactly as `MessageManager`
+    /// calls it for a message shown by its trigger: the action type (`dismiss` when none) and `{"url": ...}` when the
+    /// action carries a link. Delivered on the main queue.
+    static func notifyHostOfCTA(messageId: String, action: CTAAction?) {
+        let ctaType = action?.type?.rawValue ?? "dismiss"
+        let ctaData: [String: Any]? = action?.url.map { ["url": $0] }
+        DispatchQueue.main.async {
+            AppDNA.inAppMessages.delegate?.onMessageAction(messageId: messageId, action: ctaType, data: ctaData)
         }
     }
 
