@@ -639,6 +639,9 @@ struct PaywallSectionData: Codable {
     let consentCheckboxShape: String?
     let consentCheckboxSize: CGFloat?
     let consentDimsCta: Bool?
+    /// #2810 — the gated CTA's face and label colours while the unticked consent gates it (either alone).
+    let ctaDisabledBgColor: String?
+    let ctaDisabledTextColor: String?
     /// The row under the CTA: a note chip on the left ("Pay with qualifying FSA/HSA"), Restore on the right with
     /// `restore_position: footer_row`.
     /// A features section bound to the SELECTED plan's `features`: `included` shows the rows it names, `excluded` the
@@ -956,6 +959,8 @@ struct PaywallSectionData: Codable {
         case consentCheckboxShape = "consent_checkbox_shape"
         case consentCheckboxSize = "consent_checkbox_size"
         case consentDimsCta = "consent_dims_cta"
+        case ctaDisabledBgColor = "cta_disabled_bg_color"
+        case ctaDisabledTextColor = "cta_disabled_text_color"
         case planFilter = "plan_filter"
         case layoutType = "layout_type"
         case showSelectedPrice = "show_selected_price"

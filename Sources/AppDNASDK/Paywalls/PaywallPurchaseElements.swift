@@ -116,6 +116,18 @@ enum PaywallPurchaseElements {
     }
     /// #2775 — false only when authored false: the gated CTA is then drawn at full strength (still gated).
     static func consentDimsCta(_ d: PaywallSectionData?) -> Bool { d?.consentDimsCta != false }
+    /// #2810 — the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
+    /// `cta_disabled_text_color` (label), each non-blank (trimmed), either alone; with either set the button is drawn in
+    /// them unfaded. nil when neither is set (today's fade). Android / console `ctaDisabledLook`.
+    struct CtaDisabledLook: Equatable { let bg: String?; let text: String? }
+    static func ctaDisabledLook(_ d: PaywallSectionData?) -> CtaDisabledLook? {
+        func s(_ v: String?) -> String? {
+            guard let t = v?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return nil }
+            return t
+        }
+        let bg = s(d?.ctaDisabledBgColor), text = s(d?.ctaDisabledTextColor)
+        return bg == nil && text == nil ? nil : CtaDisabledLook(bg: bg, text: text)
+    }
 
     static func consentFontSize(_ d: PaywallSectionData?) -> CGFloat {
         min(max(d?.consentFontSize ?? defaultConsentFontSize, 9), 20)

@@ -589,6 +589,9 @@ struct PaywallRenderer: View {
                                 // #2775 — unfaded only when the unticked consent is the one thing gating it.
                                 dimsWhenDisabled: !(consentLine != nil && !consentGiven && selectedPlanId != nil
                                                     && !PaywallPurchaseElements.consentDimsCta(ctaSec.data)),
+                                // #2810 — the authored gated colours, while the unticked consent is what gates it.
+                                disabledLook: consentLine != nil && !consentGiven && selectedPlanId != nil
+                                    ? PaywallPurchaseElements.ctaDisabledLook(ctaSec.data) : nil,
                                 shape: PaywallPurchaseElements.ctaShape(ctaSec.data)
                             )
                             .ctaAnimation(config.animation?.cta_animation)

@@ -122,6 +122,9 @@ struct CTAButton: View {
     var faceHeight: CGFloat? = nil
     /// #2775 — false keeps a disabled button at full strength (`consent_dims_cta: false` while only the consent gates it).
     var dimsWhenDisabled: Bool = true
+    /// #2810 — the gated colours (`cta_disabled_bg_color` / `cta_disabled_text_color`), passed only while the unticked
+    /// consent gates the button; nil keeps today's look. Set: the face / label draw in them, unfaded.
+    var disabledLook: PaywallPurchaseElements.CtaDisabledLook? = nil
     /// #2597 — `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
     var shape: String = "rounded"
     private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
@@ -135,12 +138,14 @@ struct CTAButton: View {
     /// The button's container half, from either spelling (`element_style` or flattened).
     private var buttonContainer: ElementStyleConfig? { buttonElement?.container }
     private var buttonBgColor: Color {
+        if let hex = disabledLook?.bg { return Color(hex: hex) }
         if let hex = buttonContainer?.background?.color {
             return Color(hex: hex)
         }
         return Color(hex: cta?.resolvedBgColor ?? (AppDNA.brandAccentHex ?? "#6366F1"))
     }
     private var buttonTextColor: Color {
+        if let hex = disabledLook?.text { return Color(hex: hex) }
         if let ts = buttonTextStyle, let hex = ts.color {
             return Color(hex: hex)
         }
@@ -151,7 +156,7 @@ struct CTAButton: View {
     }
     /// The fill's hex, as `buttonBgColor` resolves it: what an unauthored edge colour is darkened from.
     private var buttonBgHex: String {
-        buttonContainer?.background?.color ?? cta?.resolvedBgColor ?? (AppDNA.brandAccentHex ?? "#6366F1")
+        disabledLook?.bg ?? buttonContainer?.background?.color ?? cta?.resolvedBgColor ?? (AppDNA.brandAccentHex ?? "#6366F1")
     }
     /// The resolved edge: flat, in the fill, while the button cannot be tapped.
     private var chunkyEdge: ChunkyEdge.Resolved? {
@@ -211,7 +216,8 @@ struct CTAButton: View {
                                 font: .system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)),
                                 size: Double(ctaFontSize ?? 17),
                                 weight: paywallFontWeightValue(ctaFontWeight, default: 600),
-                                color: buttonTextColor)),
+                                color: buttonTextColor),
+                                colorOverride: disabledLook?.text.map { Color(hex: $0) }),
                         subtitle: (isPurchasing || subtitleBelow) ? nil : subtitle,
                         subtitleColor: subtitleColor.map { Color(hex: $0) } ?? buttonTextColor.opacity(0.85),
                         subtitleSize: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize)
@@ -230,7 +236,7 @@ struct CTAButton: View {
                               padding: CGFloat(cta?.resolvedPaddingVertical ?? 16))
             .background(
                 Group {
-                    if let grad = ctaGradient, let stops = grad.stops, stops.count >= 2 {
+                    if disabledLook?.bg == nil, let grad = ctaGradient, let stops = grad.stops, stops.count >= 2 {
                         outline
                             .fill(LinearGradient(
                                 stops: stops.map { Gradient.Stop(color: Color(hex: $0.color ?? "#000"), location: ($0.position ?? 0) / 100.0) },
@@ -250,7 +256,7 @@ struct CTAButton: View {
         .disabled(isPurchasing || !canPurchase)
         // And it has to LOOK unavailable, not merely behave so. Android's 0.5, because a
         // control that refuses a tap while looking normal is the harder defect to report.
-        .opacity(canPurchase || !dimsWhenDisabled ? 1 : 0.5)
+        .opacity(canPurchase || !dimsWhenDisabled || disabledLook != nil ? 1 : 0.5)
         // The rest of the button's authored container. Its background is already resolved
         // into `buttonBgColor` and painted above, so only the other halves are applied here.
         .applyElementStyle(buttonContainer?.withoutBackground)

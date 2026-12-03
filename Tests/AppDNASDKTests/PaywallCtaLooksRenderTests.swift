@@ -274,6 +274,27 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertNil(pixels(try gatedButton(dims: true)).rows(black, minRun: 200), "no solid black face: faded to 50%")
     }
 
+    // MARK: - #2810 gated disabled colours
+
+    private func greyGated(_ look: PaywallPurchaseElements.CtaDisabledLook?) throws -> some View {
+        CTAButton(cta: try cta(#"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 8 } }"#),
+                  isPurchasing: false, canPurchase: false, onTap: {}, disabledLook: look)
+    }
+
+    func testAuthoredDisabledColoursDrawTheGatedButtonInThemUnfaded() throws {
+        let d = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "cta_disabled_bg_color": "#9E9EA0", "cta_disabled_text_color": " #FF00FF " }"#))
+        let look = try XCTUnwrap(PaywallPurchaseElements.ctaDisabledLook(d))
+        XCTAssertEqual(look, .init(bg: "#9E9EA0", text: "#FF00FF"))
+        let px = pixels(try greyGated(look))
+        XCTAssertNotNil(px.rows((0x9E, 0x9E, 0xA0), minRun: 200), "the authored grey face at full strength")
+        XCTAssertNotNil(px.rows((0xFF, 0x00, 0xFF), minRun: 2), "the authored label ink")
+        XCTAssertNil(PaywallPurchaseElements.ctaDisabledLook(try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "cta_disabled_bg_color": "  " }"#))))
+    }
+
+    func testControlNoDisabledColoursKeepsTheFade() throws {
+        XCTAssertNil(pixels(try greyGated(nil)).rows((0x9E, 0x9E, 0xA0), minRun: 200), "no authored grey face")
+    }
+
     // MARK: - #2776 pinned fade (resolver; the renderer draws it over the scroll body, walked on device by the lane)
 
     func testPinnedFadeResolvesColourAndClampedHeightAndAPanelWins() throws {
