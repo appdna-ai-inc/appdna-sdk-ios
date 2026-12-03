@@ -94,14 +94,12 @@ struct HeaderSection: View {
                     InlineRichText.text(loc?("section-header.subtitle", subtitle) ?? subtitle)
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                             font: .body, size: 17, weight: 400, alignment: "center",
-                            color: Color(hex: "#6B7280")))
+                            color: Color(hex: PaywallTextDefaults.mutedHex(on: backgroundHex))))
                 } else {
                     InlineRichText.text(loc?("section-header.subtitle", subtitle) ?? subtitle)
                         .font(.body)
-                        // Shared cross-platform default: muted grey that reads on both light and
-                        // dark backgrounds (Android uses the same #6B7280). Was white@0.6 which
-                        // vanished on light paywalls.
-                        .foregroundColor(Color(hex: "#6B7280"))
+                        // The shared muted default, lighter on a dark page (`mutedHex`, Android the same).
+                        .foregroundColor(Color(hex: PaywallTextDefaults.mutedHex(on: backgroundHex)))
                         .multilineTextAlignment(.center)
                 }
             } }

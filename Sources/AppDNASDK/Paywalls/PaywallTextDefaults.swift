@@ -32,6 +32,18 @@ enum PaywallTextDefaults {
         return lightRatio >= darkRatio ? light : dark
     }
 
+    static let muted = "#6B7280"
+    static let mutedOnDark = "#9CA3AF"
+
+    /// The colour of a SECONDARY line nobody authored (a header's subtitle). The shared muted grey, except on a dark page
+    /// where it does not pass AA (3.7:1 on a near-black page): there the lighter grey, or the readable ink where that
+    /// fails too. An unknown page keeps the muted grey. Shared fixture `dto_parsing/paywall_muted_text_colour`.
+    static func mutedHex(on background: String?) -> String {
+        guard let bg = background, let bgL = luminance(bg), readableHex(on: bg) == light else { return muted }
+        if contrast(luminance(muted)!, bgL) >= 4.5 { return muted }
+        return contrast(luminance(mutedOnDark)!, bgL) >= 4.5 ? mutedOnDark : light
+    }
+
     /// The same answer as a `Color`, for a renderer to apply directly.
     static func readable(on background: String?) -> Color {
         Color(hex: readableHex(on: background))
