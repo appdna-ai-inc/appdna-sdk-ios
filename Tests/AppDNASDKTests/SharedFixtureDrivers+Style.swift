@@ -2620,7 +2620,8 @@ extension SharedFixtureTests {
             func opt(_ s: String?) -> Any { s ?? NSNull() }
             return [m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
                     m.compareColor, m.seriesLabel, m.compareLabel,
-                    m.points.map { opt($0.color) }, m.points.map { opt($0.valueLabel) }, m.points.map { opt($0.valueLabelColor) }] as [Any]
+                    m.points.map { opt($0.color) }, m.points.map { opt($0.valueLabel) }, m.points.map { opt($0.valueLabelColor) },
+                    m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl] as [Any]
         }
     }
 

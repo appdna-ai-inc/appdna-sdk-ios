@@ -52,12 +52,33 @@ public struct ChartModel: Equatable {
     public var barTrackColor: String = ""
     public var barWidth: Double = defaultBarWidth
     public var labelPosition: String = "bottom"   // "bottom" | "top" (bars)
+    /// #2836 — "" (none), "below" or "above": a flat fill of `compareColor` between the second line and the plot's
+    /// bottom / top, at `compareFillOpacity` (0–1, default 0.15).
+    public var compareFill: String = ""
+    public var compareFillOpacity: Double = 0.15
+    /// #2836 — points added to the second line's caption position (-120–120, default 0).
+    public var compareLabelOffsetX: Double = 0
+    public var compareLabelOffsetY: Double = 0
+    /// #2836 — with either set, the series label is drawn as a badge at the plot's bottom-left (image, label, pill).
+    public var seriesBadgeText: String = ""
+    public var seriesBadgeImageUrl: String = ""
+    public var hasSeriesBadge: Bool { !seriesBadgeText.isEmpty || !seriesBadgeImageUrl.isEmpty }
 
     public static let defaultBarWidth: Double = 0.56
+    /// #2836 — the series badge's row height.
+    public static let badgeHeight: CGFloat = 18
     static func barWidth(_ raw: Any?) -> Double {
         guard let n = number(raw) else { return defaultBarWidth }
         return min(0.9, max(0.2, n))
     }
+
+    /// #2836 — `compare_fill`: "below" | "above" (trimmed, any case), anything else "" (none).
+    static func compareFill(_ raw: Any?) -> String {
+        let s = (raw as? String)?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+        return s == "below" || s == "above" ? s : ""
+    }
+
+    static func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { Swift.min(hi, Swift.max(lo, v)) }
 
     static func number(_ raw: Any?) -> Double? {
         guard let raw, !(raw is Bool), !(raw is NSNull) else { return nil }
@@ -159,6 +180,12 @@ public struct ChartModel: Equatable {
         m.barTrackColor = text(c["bar_track_color"]) ?? ""
         m.barWidth = barWidth(c["bar_width"])
         m.labelPosition = (c["label_position"] as? String) == "top" ? "top" : "bottom"
+        m.compareFill = compareFill(c["compare_fill"])
+        m.compareFillOpacity = clamp(number(c["compare_fill_opacity"]) ?? 0.15, 0, 1)
+        m.compareLabelOffsetX = clamp(number(c["compare_label_offset_x"]) ?? 0, -120, 120)
+        m.compareLabelOffsetY = clamp(number(c["compare_label_offset_y"]) ?? 0, -120, 120)
+        m.seriesBadgeText = text(c["series_badge_text"]) ?? ""
+        m.seriesBadgeImageUrl = text(c["series_badge_image_url"]) ?? ""
         return m
     }
 
@@ -321,6 +348,19 @@ struct ChartView: View {
                         .fill(LinearGradient(colors: [color.opacity(0.28), color.opacity(0)], startPoint: .init(x: 0.5, y: m.top / total), endPoint: .init(x: 0.5, y: (m.top + plotH) / total)))
                         .opacity(Double(shown))
                 }
+                if !cmp.isEmpty, !m.compareFill.isEmpty, let cf = cmp.first, let cl = cmp.last {
+                    // #2836 — the comparison fill, between its line and the plot's bottom or top.
+                    let edge = m.compareFill == "above" ? m.top : m.top + plotH
+                    Path { p in
+                        p.addPath(ChartModel.linePath(cmp, smooth: m.smooth))
+                        p.addLine(to: CGPoint(x: cl.x, y: edge))
+                        p.addLine(to: CGPoint(x: cf.x, y: edge))
+                        p.closeSubpath()
+                    }
+                    .fill(Color(hex: m.compareColor).opacity(m.compareFillOpacity))
+                    .opacity(Double(shown))
+                    .accessibilityIdentifier("appdna.chart.compare_fill")
+                }
                 if !cmp.isEmpty {
                     ChartModel.linePath(cmp, smooth: m.smooth)
                         .trim(from: 0, to: shown)
@@ -338,11 +378,16 @@ struct ChartView: View {
                         .frame(width: 10, height: 10)
                         .position(rings[i])
                 }
-                if !m.seriesLabel.isEmpty, let last = pts.last {
+                if !m.seriesLabel.isEmpty, !m.hasSeriesBadge, let last = pts.last {
                     caption(m.seriesLabel, color: color, endX: last.x, baseline: last.y - 10)
                 }
+                if m.hasSeriesBadge, let first = pts.first {
+                    seriesBadge(color: color)
+                        .offset(x: first.x, y: m.top + plotH - 10 - ChartModel.badgeHeight / 2)
+                }
                 if !m.compareLabel.isEmpty, let cl = cmp.last, let last = pts.last {
-                    caption(m.compareLabel, color: Color(hex: m.compareColor), endX: cl.x, baseline: cl.y + (cl.y < last.y ? 20 : -10))
+                    caption(m.compareLabel, color: Color(hex: m.compareColor), endX: cl.x + CGFloat(m.compareLabelOffsetX),
+                            baseline: cl.y + (cl.y < last.y ? 20 : -10) + CGFloat(m.compareLabelOffsetY))
                 }
                 if m.highlightIndex >= 0 {
                     let p = pts[m.highlightIndex]
@@ -438,6 +483,28 @@ struct ChartView: View {
 
     /// A line's caption: 12pt semibold, its trailing edge at `endX`, its baseline at `baseline` (the console's
     /// `textAnchor="end"` text).
+    /// #2836 — the series as a badge: its image (14pt), its label (12 semibold) and a pill in the series colour.
+    private func seriesBadge(color: Color) -> some View {
+        HStack(spacing: 4) {
+            if let url = URL(string: model.seriesBadgeImageUrl), !model.seriesBadgeImageUrl.isEmpty {
+                BundledAsyncImage(url: url) { img in img.resizable().scaledToFit() } placeholder: { Color.clear }
+                    .frame(width: 14, height: 14)
+            }
+            if !model.seriesLabel.isEmpty {
+                Text(model.seriesLabel).font(.system(size: 12, weight: .semibold)).foregroundColor(color).lineLimit(1)
+            }
+            if !model.seriesBadgeText.isEmpty {
+                Text(model.seriesBadgeText).font(.system(size: 10, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Capsule().fill(color))
+            }
+        }
+        .frame(height: ChartModel.badgeHeight)
+        .fixedSize()
+        .opacity(shown >= 1 ? 1 : 0)
+        .accessibilityIdentifier("appdna.chart.series_badge")
+    }
+
     private func caption(_ s: String, color: Color, endX: CGFloat, baseline: CGFloat) -> some View {
         Text(s)
             .font(.system(size: 12, weight: .semibold))

@@ -122,6 +122,34 @@ final class ChartRenderTests: XCTestCase {
         XCTAssertFalse(redNear(plain, 100, 10), "control: without compare_points there is no red line")
     }
 
+    // #2836 — a comparison fill, and the series badge. Main line blue, comparison red, on one scale.
+    private func twoLines(_ main: Int, _ cmp: Int, _ extra: [String: Any] = [:]) -> [String: Any] {
+        var fc: [String: Any] = [
+            "chart_type": "line", "color": "#0000FF", "compare_color": "#FF0000", "show_fill": false, "show_labels": false, "animate": false,
+            "points": [["label": "a", "value": main], ["label": "b", "value": main]],
+            "compare_points": [["value": cmp], ["value": cmp]],
+        ]
+        for (k, v) in extra { fc[k] = v }
+        return fc
+    }
+
+    func testAComparisonFillShadesItsSideOfTheLine() throws {
+        XCTAssertTrue(isWhite(rgb(try render(try block(twoLines(0, 10))), 100, 50)), "control: no fill, the middle is white")
+        let below = try render(try block(twoLines(0, 10, ["compare_fill": "below", "compare_fill_opacity": 1])))
+        XCTAssertTrue(isRed(rgb(below, 100, 50)), "below the top comparison line is red")
+        let above = try render(try block(twoLines(10, 0, ["compare_fill": "above", "compare_fill_opacity": 1])))
+        XCTAssertTrue(isRed(rgb(above, 100, 50)), "above the bottom comparison line is red")
+    }
+
+    private func isBlue(_ c: (Int, Int, Int)) -> Bool { c.2 > 200 && c.0 < 80 && c.1 < 80 }
+
+    func testASeriesBadgeIsDrawnAtTheBottomLeft() throws {
+        let plain = try render(try block(twoLines(0, 10)))
+        XCTAssertEqual((8...60).filter { isBlue(rgb(plain, CGFloat($0), 82)) }.count, 0, "control: no blue above the bottom line")
+        let f = try render(try block(twoLines(0, 10, ["series_badge_text": "WWW"])))
+        XCTAssertGreaterThan((8...60).filter { isBlue(rgb(f, CGFloat($0), 82)) }.count, 10, "the blue pill sits at the bottom-left")
+    }
+
     func testATrackedBarSitsAtTheBottomOfItsColumn() throws {
         // 2 slots of 100pt, bars 56pt wide (x 22…78, 122…178), plot y 10…94; the first bar is half height (y 52…94).
         var fc: [String: Any] = [
