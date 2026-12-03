@@ -713,6 +713,9 @@ struct PaywallSectionData: Codable {
     let connectorTail: CGFloat?
     /// an icon-disc item's title and subtitle as one paragraph beside the disc; unset = the title on its own line.
     let titleInline: Bool?
+    /// #2848 — the icon-disc glyphs' style: `outline` draws each item's outline symbol (the SF name without `.fill`);
+    /// unset / anything else keeps today's filled symbols. Read through `PaywallPurchaseElements.timelineIconStyle`.
+    let iconStyle: String?
     /// The console's timeline title keys, honoured by the `icon_disc` look.
     let titleTextColor: String?
     let titleFontSize: CGFloat?
@@ -1030,6 +1033,7 @@ struct PaywallSectionData: Codable {
         case connectorWidth = "connector_width"
         case connectorTail = "connector_tail"
         case titleInline = "title_inline"
+        case iconStyle = "icon_style"
         case titleTextColor = "title_text_color"
         case titleFontSize = "title_font_size"
         case titleFontWeight = "title_font_weight"

@@ -400,6 +400,13 @@ enum PaywallPurchaseElements {
         d?.connectorTail.flatMap { $0.isFinite ? min(max($0, 0), 120) : nil } ?? 0
     }
 
+    /// #2848 — the icon-disc glyphs' style: `icon_style: outline` (trimmed, any case) draws each item's outline symbol;
+    /// anything else or unset is `filled` (today's `.fill` symbols). Android / console same; pinned by
+    /// `paywall_purchase_elements` (`timeline_icon_style`).
+    static func timelineIconStyle(_ d: PaywallSectionData?) -> String {
+        d?.iconStyle?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "outline" ? "outline" : "filled"
+    }
+
     /// #2813 — the tail's colour (it fades from this to transparent): the gradient's last stop, else the solid
     /// connector, else nil (the faint ink, as the rail). Android / console same; pinned by `timeline_tail`.
     static func connectorTailHex(_ d: PaywallSectionData?) -> String? {
@@ -538,7 +545,8 @@ struct PaywallIconDiscTimeline: View {
                             Circle().fill(Color(hex: PaywallPurchaseElements.discFillHex(item, data)))
                             if let ref = NamedIcon.reference(item.icon, color: PaywallPurchaseElements.discIconHex(item),
                                                              size: Double(disc * 0.5)) {
-                                IconView(ref: ref, size: disc * 0.5)
+                                IconView(ref: ref, size: disc * 0.5,
+                                         outline: PaywallPurchaseElements.timelineIconStyle(data) == "outline")
                                     .foregroundColor(Color(hex: PaywallPurchaseElements.discIconHex(item)))
                             }
                         }

@@ -779,6 +779,7 @@ extension SharedFixtureTests {
                 let g = E.guaranteeLook(d)
                 return "\(g.inline ? "inline" : "stacked")|\(g.symbol)|\(n(g.iconSize))|\(g.iconHex)|\(n(g.fontSize))|\(g.textHex ?? "")"
             }
+            if type == "timeline_icon_style" { return E.timelineIconStyle(d) }
             if type == "plan_label" {
                 guard let lk = E.planLabelLook(d?.plans?.first) else { return "none" }
                 return "\(lk.color ?? "")|\(lk.size.map(n) ?? "")|\(lk.weight.map(String.init) ?? "")"
