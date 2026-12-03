@@ -353,6 +353,15 @@ struct StepPresentation: Equatable {
     let headerBand: Band?
     /// #2796 — `content_on_nav_row`: the step's content starts at the top of the chrome rows, which are drawn over it.
     var contentOnNavRow: Bool = false
+    /// a hairline at the foot of the chrome column (a step's own `nav_divider`, else the flow's).
+    var navDivider: NavLine? = nil
+
+    struct NavLine: Equatable {
+        let color: String
+        let thickness: CGFloat
+    }
+    static let defaultDividerThickness: CGFloat = 1
+    static let dividerThicknessRange: ClosedRange<CGFloat> = 0.25...8
 
     static let defaultBackdrop = "#F2F2F7"
     static let defaultTopInset: CGFloat = 12
@@ -375,6 +384,12 @@ struct StepPresentation: Equatable {
         let sheet = step?.page_sheet
         let band = step?.header_band ?? settings.header_band
         let bandColor = band?.hidden == true ? nil : nonBlank(band?.color)
+        let divider = step?.nav_divider ?? settings.nav_divider
+        let dividerColor = divider?.hidden == true ? nil : nonBlank(divider?.color)
+        let dividerThickness: CGFloat = {
+            guard let t = divider?.thickness, t.isFinite, dividerThicknessRange.contains(t) else { return defaultDividerThickness }
+            return t
+        }()
         return StepPresentation(
             swipeAdvances: step?.swipe_advances == true,
             pageSheet: sheet.map {
@@ -387,7 +402,8 @@ struct StepPresentation: Equatable {
                 )
             },
             headerBand: bandColor.map { Band(color: $0, bottomPadding: nonNegative(band?.bottom_padding, defaultBandPadding)) },
-            contentOnNavRow: step?.content_on_nav_row == true
+            contentOnNavRow: step?.content_on_nav_row == true,
+            navDivider: dividerColor.map { NavLine(color: $0, thickness: dividerThickness) }
         )
     }
 
@@ -404,7 +420,8 @@ struct StepPresentation: Equatable {
         func fmt(_ n: CGFloat) -> String { Double(n).rounded() == Double(n) ? String(Int(n)) : String(Double(n)) }
         let s = pageSheet.map { "\($0.backdropColor)@\(fmt($0.topInset))/r\(fmt($0.cornerRadius))/peek:\($0.peek ? ($0.peekColor ?? "default") : "off")" } ?? "-"
         let b = headerBand.map { "\($0.color)@\(fmt($0.bottomPadding))" } ?? "-"
-        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")"
+        let d = navDivider.map { "|navdiv:\($0.color)@\(fmt($0.thickness))" } ?? ""
+        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)"
     }
 }
 

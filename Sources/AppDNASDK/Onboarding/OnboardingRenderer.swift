@@ -164,6 +164,18 @@ struct OnboardingFlowHost: View {
             // (`HeaderBandFill`), because a background of the chrome rows did not reach behind the status bar: on a
             // phone-shaped host the band started at the status bar's foot and left a white strip above it.
             .padding(.bottom, currentPresentation.headerBand?.bottomPadding ?? 0)
+            // a hairline across the full width at the chrome column's foot, in no height of its own (the content
+            // does not move). Only where the column has height: a step with no chrome rows and no band draws none.
+            .overlay(alignment: .bottom) {
+                if let line = currentPresentation.navDivider, navChromeHeight > 0 {
+                    Rectangle()
+                        .fill(Color(hex: line.color))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: line.thickness)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("onboarding.nav_divider")
+                }
+            }
             .background(
                 GeometryReader { g in
                     Color.clear.preference(key: HeaderBandBottomKey.self, value: g.frame(in: .global).maxY)
