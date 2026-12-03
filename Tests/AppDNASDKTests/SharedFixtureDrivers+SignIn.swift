@@ -35,6 +35,22 @@ extension SharedFixtureTests {
         h.state["redacted"] = redacted
     }
 
+    /// #2909 — REAL `StepAutoAdvance.delaySeconds(for:)` / `tapAnywhereAdvances`, the flow host's two questions.
+    func runStepSelfAdvance(_ f: Fixture, _ h: Harness) {
+        guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue else {
+            return XCTFail("[\(f.id)] step_self_advance needs setup.config steps and action.cases")
+        }
+        var delays: [Any] = [], taps: [Any] = []
+        for c in cases {
+            let id = c.objectValue?["step_id"]?.stringValue ?? ""
+            guard let step = flow.steps.first(where: { $0.id == id }) else { return XCTFail("[\(f.id)] no step '\(id)'") }
+            if let d = StepAutoAdvance.delaySeconds(for: step) { delays.append(d) } else { delays.append(NSNull()) }
+            taps.append(StepAutoAdvance.tapAnywhereAdvances(step))
+        }
+        h.state["delays"] = delays
+        h.state["taps"] = taps
+    }
+
     /// #2909 — REAL `AuthAdvanceGuard`: the delegate protocol's own default answer is the `unhandled` case.
     func runAuthUnhandledDecision(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {

@@ -1251,7 +1251,7 @@ struct OnboardingFlowHost: View {
      */
     private func tapAnywhereAdvance() {
         guard currentIndex < flow.steps.count,
-              flow.steps[currentIndex].tap_anywhere_advances == true else { return }
+              StepAutoAdvance.tapAnywhereAdvances(flow.steps[currentIndex]) else { return }
         guard !isProcessing else { return }
         /*
          🔴 DEFERRED, AND DROPPED IF THE TAP WAS A CONTROL'S. The simultaneous tap gesture also
