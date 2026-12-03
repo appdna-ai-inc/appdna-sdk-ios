@@ -197,6 +197,15 @@ public struct SectionStyleConfig: Codable {
     public let elements: [String: SectionElementConfig]?
     public let margin: SpacingMargin?
     public let position: SectionPositionConfig?
+
+    /// The CTA button's element style (`cta` and `sticky_footer` sections): `elements.button`, else
+    /// `elements.button_text`. `button` is the key both SDKs, the paywall generator and the publisher use;
+    /// the console's Style tab used to write `button_text`, so a paywall published before the console
+    /// moved to `button` still carries its authored CTA style under that name. Android
+    /// `SectionStyleConfig.ctaButton`; shared fixture `paywall_cta_button_element_key`.
+    public var ctaButton: SectionElementConfig? {
+        elements?["button"] ?? elements?["button_text"]
+    }
 }
 
 /// Animation configuration.
