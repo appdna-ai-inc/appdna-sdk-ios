@@ -77,6 +77,7 @@ extension SharedFixtureTests {
         case "resolve_measurement_ruler_major_tick_color": runMeasurementRulerMajorTickColor(f, h)
         case "resolve_chart": runChart(f, h)
         case "resolve_chart_extras": runChartExtras(f, h)
+        case "resolve_chart_grid_top": runChartGridTop(f, h)
         case "resolve_chart_stacked_pair": runChartStackedPair(f, h)
         case "resolve_features_layout": runFeaturesLayout(f, h)
         case "resolve_features_list_layout": runFeaturesListLayout(f, h)
@@ -2780,6 +2781,27 @@ extension SharedFixtureTests {
                     m.compareColor, m.seriesLabel, m.compareLabel,
                     m.points.map { opt($0.color) }, m.points.map { opt($0.valueLabel) }, m.points.map { opt($0.valueLabelColor) },
                     m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl] as [Any]
+        }
+    }
+
+    // MARK: resolve_chart_grid_top
+
+    /// A chart's `grid_top_value` through the REAL `ContentBlock` decode and `ChartModel`.
+    private func runChartGridTop(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart_grid_top needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any],
+                  let fc = v["field_config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "chart", "type": "chart", "field_config": fc]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data),
+                  let m = ChartModel.from(block.field_config?.mapValues { $0.value }, blockHeight: block.height) else {
+                XCTFail("[\(f.id)] a case did not decode to a chart")
+                return NSNull()
+            }
+            return String(format: "%g", m.gridTop)
         }
     }
 
