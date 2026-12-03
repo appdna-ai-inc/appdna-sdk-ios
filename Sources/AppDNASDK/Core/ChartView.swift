@@ -53,7 +53,8 @@ public struct ChartModel: Equatable {
     public var barWidth: Double = defaultBarWidth
     public var labelPosition: String = "bottom"   // "bottom" | "top" (bars)
     /// #2836 — "" (none), "below" or "above": a flat fill of `compareColor` between the second line and the plot's
-    /// bottom / top, at `compareFillOpacity` (0–1, default 0.15).
+    /// bottom / top, at `compareFillOpacity` (0–1, default 0.15). #2868 — "above_baseline": only where the second line
+    /// rises above its own first value, the band between the line and that value's level.
     public var compareFill: String = ""
     public var compareFillOpacity: Double = 0.15
     /// #2836 — points added to the second line's caption position (-120–120, default 0).
@@ -73,9 +74,10 @@ public struct ChartModel: Equatable {
     }
 
     /// #2836 — `compare_fill`: "below" | "above" (trimmed, any case), anything else "" (none).
+    /// #2868 — also "above_baseline" (the band above the second line's first value, under the line).
     static func parseCompareFill(_ raw: Any?) -> String {
         let s = (raw as? String)?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
-        return s == "below" || s == "above" ? s : ""
+        return s == "below" || s == "above" || s == "above_baseline" ? s : ""
     }
 
     static func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { Swift.min(hi, Swift.max(lo, v)) }
@@ -348,7 +350,20 @@ struct ChartView: View {
                         .fill(LinearGradient(colors: [color.opacity(0.28), color.opacity(0)], startPoint: .init(x: 0.5, y: m.top / total), endPoint: .init(x: 0.5, y: (m.top + plotH) / total)))
                         .opacity(Double(shown))
                 }
-                if !cmp.isEmpty, !m.compareFill.isEmpty, let cf = cmp.first, let cl = cmp.last {
+                if !cmp.isEmpty, m.compareFill == "above_baseline", let cf = cmp.first, let cl = cmp.last {
+                    // #2868 — the band between the comparison line and its first value's level, only where the line
+                    // rises above it: the area closed to that level, clipped to the plot above it.
+                    Path { p in
+                        p.addPath(ChartModel.linePath(cmp, smooth: m.smooth))
+                        p.addLine(to: CGPoint(x: cl.x, y: cf.y))
+                        p.addLine(to: CGPoint(x: cf.x, y: cf.y))
+                        p.closeSubpath()
+                    }
+                    .fill(Color(hex: m.compareColor).opacity(m.compareFillOpacity))
+                    .clipShape(ChartBandAbove(y: cf.y))
+                    .opacity(Double(shown))
+                    .accessibilityIdentifier("appdna.chart.compare_fill")
+                } else if !cmp.isEmpty, !m.compareFill.isEmpty, let cf = cmp.first, let cl = cmp.last {
                     // #2836 — the comparison fill, between its line and the plot's bottom or top.
                     let edge = m.compareFill == "above" ? m.top : m.top + plotH
                     Path { p in
@@ -546,5 +561,13 @@ struct ChartLabelAnchor: ViewModifier {
                 return ax - x
             }
             .alignmentGuide(.top) { d in d[.firstTextBaseline] - baseline }
+    }
+}
+
+/// #2868 — the part of a chart's frame above a level `y` (a comparison fill drawn only where its line rises above it).
+struct ChartBandAbove: Shape {
+    let y: CGFloat
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: Swift.max(0, y - rect.minY)))
     }
 }

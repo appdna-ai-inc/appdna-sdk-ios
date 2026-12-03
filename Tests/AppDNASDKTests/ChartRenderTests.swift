@@ -150,6 +150,27 @@ final class ChartRenderTests: XCTestCase {
         XCTAssertGreaterThan((8...60).filter { isBlue(rgb(f, CGFloat($0), 82)) }.count, 10, "the blue pill sits at the bottom-left")
     }
 
+    // #2868 — `compare_fill: above_baseline`. The comparison line starts mid-plot (5 of 0-10), dips to 0, ends at 10;
+    // the main line is flat at 0. Plot y 10…94, x 8 / 100 / 192, straight segments: the baseline is y 52, and at x 170
+    // the rising line is at y ≈ 30.
+    private func dipAndRise(_ fill: String) -> [String: Any] {
+        [
+            "chart_type": "line", "color": "#0000FF", "compare_color": "#FF0000", "show_fill": false, "show_labels": false,
+            "animate": false, "smooth": false, "compare_fill": fill, "compare_fill_opacity": 1,
+            "points": [["label": "a", "value": 0], ["label": "b", "value": 0], ["label": "c", "value": 0]],
+            "compare_points": [["value": 5], ["value": 0], ["value": 10]],
+        ]
+    }
+
+    func testABaselineFillShadesOnlyWhereTheLineRisesAboveItsStart() throws {
+        let f = try render(try block(dipAndRise("above_baseline")))
+        XCTAssertTrue(isRed(rgb(f, 170, 42)), "between the risen line and the baseline is red")
+        XCTAssertTrue(isWhite(rgb(f, 170, 20)), "above the line stays white")
+        XCTAssertTrue(isWhite(rgb(f, 50, 62)), "where the line dips under its start, nothing is filled")
+        XCTAssertTrue(isRed(rgb(try render(try block(dipAndRise("above"))), 170, 20)), "control: `above` fills over the line to the top")
+        XCTAssertTrue(isWhite(rgb(try render(try block(dipAndRise("above-baseline"))), 170, 42)), "control: a hyphenated spelling draws no fill")
+    }
+
     func testATrackedBarSitsAtTheBottomOfItsColumn() throws {
         // 2 slots of 100pt, bars 56pt wide (x 22…78, 122…178), plot y 10…94; the first bar is half height (y 52…94).
         var fc: [String: Any] = [
