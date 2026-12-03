@@ -5,6 +5,9 @@ import SwiftUI
 /// `value_font_size` (24–72, default 36), `value_color`, `stop_icons` (emoji / symbol strings or IconRefs, ≤ 3),
 /// `stop_icon_active_color` (default: the fill colour; the others draw at 35% opacity). Android `SliderHeadline` and
 /// console `src/lib/slider-headline.ts` are the same rules, pinned by `dto_parsing/slider_headline`.
+/// #2835: a stop may be an image, `{ "image_url": "…" }` (non-blank, trimmed; an `IconReference` of library `image`
+/// whose name is the URL), drawn at the stop size as authored, never tinted; `stop_icon_inactive_opacity` (0–1, unset
+/// 0.35) is the other stops' opacity.
 enum SliderHeadline {
     static let defaultSize: Double = 36
     static let stopIconSize: CGFloat = 32
@@ -28,6 +31,8 @@ enum SliderHeadline {
                 let first = s.unicodeScalars.first
                 let isEmoji = first?.properties.isEmojiPresentation == true || first?.properties.generalCategory == .otherSymbol
                 out.append(IconReference(library: isEmoji ? "emoji" : "sf-symbols", name: s))
+            } else if let o = e as? [String: Any], let url = (o["image_url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty {
+                out.append(IconReference(library: "image", name: url))
             } else if let o = e as? [String: Any], let lib = o["library"] as? String,
                       let name = (o["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
                 out.append(IconReference(library: lib, name: name))
@@ -35,6 +40,15 @@ enum SliderHeadline {
             if out.count >= 3 { break }
         }
         return out
+    }
+
+    /// #2835 — the inactive stops' opacity: `stop_icon_inactive_opacity` (a number) clamped 0–1; unset 0.35.
+    static func inactiveOpacity(_ fc: [String: Any]?) -> Double {
+        let v = fc?["stop_icon_inactive_opacity"]
+        if v is Bool { return inactiveOpacity }
+        if let d = v as? Double, d.isFinite { return min(1, max(0, d)) }
+        if let i = v as? Int { return min(1, max(0, Double(i))) }
+        return inactiveOpacity
     }
 
     /// Which of `count` stops is nearest `value`: floor(frac × (count − 1) + 0.5), frac clamped 0…1.

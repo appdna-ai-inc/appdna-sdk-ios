@@ -2605,10 +2605,18 @@ struct FormInputSliderBlock: View {
                             ForEach(Array(stops.enumerated()), id: \.offset) { i, ref in
                                 if i > 0 { Spacer(minLength: 0) }
                                 let on = i == active
-                                IconView(ref: IconReference(library: ref.library, name: ref.name, color: on ? activeHex : nil),
-                                         size: SliderHeadline.stopIconSize)
-                                    .foregroundColor(.primary)
-                                    .opacity(on ? 1 : SliderHeadline.inactiveOpacity)
+                                Group {
+                                    if ref.library == "image" {
+                                        // #2835 — an image stop, at the stop size, as authored (never tinted).
+                                        BundledAsyncImage(url: URL(string: ref.name ?? "")) { img in img.resizable().scaledToFit() } placeholder: { Color.clear }
+                                            .frame(width: SliderHeadline.stopIconSize, height: SliderHeadline.stopIconSize)
+                                    } else {
+                                        IconView(ref: IconReference(library: ref.library, name: ref.name, color: on ? activeHex : nil),
+                                                 size: SliderHeadline.stopIconSize)
+                                            .foregroundColor(.primary)
+                                    }
+                                }
+                                    .opacity(on ? 1 : SliderHeadline.inactiveOpacity(fc))
                                     .frame(width: SliderHeadline.stopIconSize + 8, height: SliderHeadline.stopIconSize + 8)
                                     .accessibilityIdentifier(on ? "slider.stop_active" : "slider.stop")
                             }

@@ -55,6 +55,25 @@ final class Flows10ElementsRenderTests: XCTestCase {
         XCTAssertEqual(SliderHeadline.stopIcons(["stop_icons": ["🐢", ["library": "lucide", "name": "rabbit"], 5]]).count, 2)
     }
 
+    // #2835 — an image stop decodes as library `image` (a blank URL is dropped), and the inactive opacity is authorable.
+    func testImageStopsAndInactiveOpacity() throws {
+        let stops = SliderHeadline.stopIcons(["stop_icons": [["image_url": " https://cdn.example.com/slow.png "], ["image_url": " "], "🐇"]])
+        XCTAssertEqual(stops.map { $0.library ?? "" }, ["image", "emoji"])
+        XCTAssertEqual(stops.first?.name, "https://cdn.example.com/slow.png")
+        XCTAssertEqual(SliderHeadline.inactiveOpacity(nil), 0.35)
+        XCTAssertEqual(SliderHeadline.inactiveOpacity(["stop_icon_inactive_opacity": 1]), 1)
+        XCTAssertEqual(SliderHeadline.inactiveOpacity(["stop_icon_inactive_opacity": -2.0]), 0)
+        let h = try step(#"""
+        { "id": "sl", "type": "input_slider", "field_id": "speed", "unit": " kg", "field_label": "Speed per week",
+          "field_config": { "slider_style": "headline", "min_value": 0.1, "max_value": 1.5, "step": 0.1, "default_value": 1.0,
+                            "stop_icon_inactive_opacity": 1,
+                            "stop_icons": [{ "image_url": "https://cdn.example.com/slow.png" }, "🐇", { "image_url": "https://cdn.example.com/fast.png" }] } }
+        """#)
+        defer { h.close() }
+        // The step still draws (an image stop does not break the row): the value and the emoji stop are there.
+        XCTAssertTrue(h.wait(4) { h.labels().contains { $0.contains("1.0 kg") } }, "headline value not drawn: \(h.labels())")
+    }
+
     func testATrailingButtonIsDrawnInsideTheTextField() throws {
         let h = try step(#"""
         { "id": "tx", "type": "input_text", "field_id": "code", "field_placeholder": "Code",

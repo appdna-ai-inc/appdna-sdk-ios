@@ -11,6 +11,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 - A paywall's close / back control can sit on a rounded square (`dismiss.glyph_background: rounded_square`, `glyph_corner_radius` 0-24, default 10) in an authored fill (`glyph_bg_color`, also for the disc); a `cta` section's button takes a shadow or glow (`button_shadow_color`, `button_shadow_blur`, `button_shadow_x`, `button_shadow_y`, the onboarding button's keys); a `header` section's `top_inset` (0-120) replaces its space above the title (#2833). Unset keeps today's disc, no shadow and 40 / 0.
+- An onboarding `input_slider` headline's stop can be an image (`stop_icons` entry `{ image_url }`, drawn at the stop size as authored) and the other stops' opacity is authorable (`stop_icon_inactive_opacity`, 0-1) (#2835). Unset keeps today's icons at 35%.
 - An onboarding `input_password`'s show / hide eye takes `field_config.reveal_icon_color` (hex) and `reveal_icon_size` (12-40 pt, the icon's box) (#2822). Unset keeps today's eye. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A paywall `segmented_toggle` capsule control takes `segmented_font_weight` (`regular`, `medium`, `semibold`, `bold`): every plan name at that weight (#2834). Unset keeps the selected name semibold and the others medium.
 - A paywall `timeline` with `marker_style: icon_disc` takes `item_subtitle_font_size` (10-24): each step's body size (#2834). Unset keeps 14.
