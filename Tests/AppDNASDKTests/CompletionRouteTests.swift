@@ -61,6 +61,21 @@ final class CompletionRouteTests: XCTestCase {
         XCTAssertEqual(opened.map(\.absoluteString), ["hostapp://booking/workshop"])
     }
 
+    /// The flow is taken off screen first: a host that presents a screen for the link would otherwise lose it when
+    /// the flow closes a moment later.
+    func testTheDestinationWaitsUntilTheFlowIsGone() {
+        PendingCompletionRoute.shared.record("hostapp://booking/workshop")
+        var gone: (() -> Void)?
+        OnboardingCompletion.complete(
+            flowId: "flow_1", totalSteps: 2, durationMs: 10, responses: [:], track: { _, _ in }, delegate: nil,
+            closing: { gone = $0 }
+        )
+        XCTAssertNotNil(gone, "control: the flow is asked to close")
+        XCTAssertTrue(opened.isEmpty, "opened while the flow is still on screen")
+        gone?()
+        XCTAssertEqual(opened.map(\.absoluteString), ["hostapp://booking/workshop"])
+    }
+
     func testCompletionOpensNothingWhenNoCtaAskedForOne() {
         complete()
         XCTAssertTrue(opened.isEmpty)

@@ -429,36 +429,51 @@ final class PendingMessageListener {
             var topVC = rootVC
             while let presented = topVC.presentedViewController { topVC = presented }
 
-            let view = MessageRenderer(
-                messageId: messageId,
-                config: config,
-                onCTATap: {
-                    tracker?.track(event: "in_app_message_clicked", properties: [
-                        "delivery_id": messageId,
-                        "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",
-                        "source": "pending_messages",
-                    ])
-                    Self.notifyHostOfCTA(messageId: messageId, action: config.content?.cta_action)
-                    handleCTAAction(config.content?.cta_action)
-                    // A `share` CTA opens the share sheet once the message is gone.
-                    let share = MessageCTAShare.payload(config.content?.cta_action)
-                    topVC.dismiss(animated: true) {
-                        if let share { ShareAction.present(share) }
-                        onClosed()
-                    }
-                },
-                onDismiss: {
-                    tracker?.track(event: "in_app_message_dismissed", properties: [
-                        "delivery_id": messageId,
-                        "source": "pending_messages",
-                    ])
-                    topVC.dismiss(animated: true) { onClosed() }
-                }
-            )
+            let view = makeRenderer(tracker: tracker, messageId: messageId, config: config) { then in
+                topVC.dismiss(animated: true) { then?(); onClosed() }
+            }
 
             let hostingVC = MessageHosting.makeHost(rootView: view, config: config)
             topVC.present(hostingVC, animated: true) { onShown(true) }
         }
+    }
+
+    /// The view a delivery is drawn with, wired: a CTA tap is tracked, told to the host (`onMessageAction`), acted on and
+    /// closes the message; a dismiss is tracked and closes it. `close` takes the message off screen and runs its
+    /// argument once it is gone. Separate from the presentation so a test can tap the real view with no foreground scene.
+    static func makeRenderer(
+        tracker: EventTracker?,
+        messageId: String,
+        config: MessageConfig,
+        close: @escaping (_ then: (() -> Void)?) -> Void
+    ) -> MessageRenderer {
+        MessageRenderer(
+            messageId: messageId,
+            config: config,
+            onCTATap: {
+                tracker?.track(event: "in_app_message_clicked", properties: [
+                    "delivery_id": messageId,
+                    "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",
+                    "source": "pending_messages",
+                ])
+                notifyHostOfCTA(messageId: messageId, action: config.content?.cta_action)
+                // A link opens, and a `share` CTA opens the share sheet, once the message is GONE: a host that answers
+                // the link by presenting a screen would otherwise lose it when the message is dismissed.
+                let action = config.content?.cta_action
+                let share = MessageCTAShare.payload(action)
+                close {
+                    if let share { ShareAction.present(share) }
+                    handleCTAAction(action)
+                }
+            },
+            onDismiss: {
+                tracker?.track(event: "in_app_message_dismissed", properties: [
+                    "delivery_id": messageId,
+                    "source": "pending_messages",
+                ])
+                close(nil)
+            }
+        )
     }
 
     /// The host's `onMessageAction` for a CTA tap on a journey-delivered message, exactly as `MessageManager`

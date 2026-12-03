@@ -402,10 +402,9 @@ final class MessageManager {
                 DispatchQueue.main.async {
                     AppDNA.inAppMessages.delegate?.onMessageAction(messageId: messageId, action: ctaActionType, data: ctaData)
                 }
-                self?.handleCTAAction(config.content?.cta_action)
                 // A `share` CTA opens the share sheet once the message is gone, from the
                 // screen underneath; a blank share is a plain dismiss.
-                self?.closeOnScreen(topVC, messageId: messageId, share: MessageCTAShare.payload(config.content?.cta_action))
+                self?.closeOnScreen(topVC, messageId: messageId, action: config.content?.cta_action)
             },
             onDismiss: { [weak self] in
                 self?.eventTracker.track(event: "in_app_message_dismissed", properties: ContentStamp.stamped([
@@ -420,11 +419,15 @@ final class MessageManager {
         surface.show(messageId, topVC, hostingVC)
     }
 
-    private func closeOnScreen(_ host: UIViewController, messageId: String, share: SharePayload? = nil) {
+    /// A link CTA opens once the message is GONE: a host that answers the link by presenting a screen would otherwise
+    /// present it on the message, and lose it when the message is dismissed.
+    private func closeOnScreen(_ host: UIViewController, messageId: String, action: CTAAction? = nil) {
+        let share = MessageCTAShare.payload(action)
         dismissOnScreen = nil
         surface.close(host) { [weak self] in
             self?.isPresenting = false
             if let share { ShareAction.present(share) }
+            self?.handleCTAAction(action)
             // Fire onMessageDismissed.
             DispatchQueue.main.async {
                 AppDNA.inAppMessages.delegate?.onMessageDismissed(messageId: messageId)

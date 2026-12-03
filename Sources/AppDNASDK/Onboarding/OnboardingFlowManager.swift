@@ -143,9 +143,23 @@ final class OnboardingFlowManager {
                     responses: responses,
                     track: { name, props in self?.eventTracker.track(event: name, properties: props) },
                     delegate: delegate,
-                    contentStamp: contentStamp
+                    contentStamp: contentStamp,
+                    closing: { whenGone in
+                        // Already closing or closed (the host did it in `onOnboardingCompleted`): nothing of ours to
+                        // dismiss with a completion, so wait for the one in flight, if any.
+                        let shown = viewController.presentedViewController
+                        if shown == nil || shown?.isBeingDismissed == true {
+                            if let inFlight = shown?.transitionCoordinator {
+                                inFlight.animate(alongsideTransition: nil) { _ in whenGone() }
+                            } else {
+                                viewController.dismiss(animated: true)
+                                whenGone()
+                            }
+                            return
+                        }
+                        viewController.dismiss(animated: true, completion: whenGone)
+                    }
                 )
-                viewController.dismiss(animated: true)
             },
             onFlowDismissed: { [weak self] lastStepId, lastStepIndex in
                 self?.eventTracker.track(event: "onboarding_flow_dismissed", properties: ContentStamp.stamped([

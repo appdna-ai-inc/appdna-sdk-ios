@@ -82,9 +82,12 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         openFlow(app)
         app.buttons["Read the terms"].tap()
         // SFSafariViewController's own Done button: the in-app browser is up.
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "a web page must still open in the in-app browser")
-        XCTAssertFalse(app.staticTexts["host.linkScreen.via"].exists, "a web page is not a screen in the app")
+        // iOS 26 draws it as a "Close" cross; the flow's own cross has another label ("Close onboarding").
+        let done = app.buttons["Done"], close = app.buttons["Close"]
+        let up = done.waitForExistence(timeout: 6) || close.waitForExistence(timeout: 4)
         shot(app, self, "4-onboarding-web-page")
+        XCTAssertTrue(up, "a web page must still open in the in-app browser; buttons: \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        XCTAssertFalse(app.staticTexts["host.linkScreen.via"].exists, "a web page is not a screen in the app")
     }
 
     /// A scheme the host does not declare (`otherapp://`): the host's delegate still receives it (it may route it
@@ -119,6 +122,7 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         shot(app, self, "5-onboarding-finish-step")
         app.buttons["Book after onboarding"].tap()
         XCTAssertTrue(linkScreenSays(app, "via=delegate source=onboarding", timeout: 15))
+        Thread.sleep(forTimeInterval: 3) // it must STAY: our own surface closing must not take it down
         XCTAssertTrue(app.staticTexts["appdnasample://booking"].exists)
         shot(app, self, "6-after-onboarding-host-screen")
     }
@@ -134,6 +138,7 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         shot(app, self, "7-message")
         cta.tap()
         XCTAssertTrue(linkScreenSays(app, "via=delegate source=in_app_message", timeout: 15))
+        Thread.sleep(forTimeInterval: 3) // it must STAY: our own surface closing must not take it down
         XCTAssertTrue(app.staticTexts["appdnasample://offer?from=message"].exists)
         shot(app, self, "8-message-host-screen")
     }
@@ -190,9 +195,10 @@ extension DeepLinkHostRoutingWalkUITests {
         XCTAssertTrue(linkScreenSays(app, "via=paywall-delegate", timeout: 30), "onPostPurchaseDeepLink was not called")
         XCTAssertTrue(app.staticTexts["appdnasample://welcome?from=purchase"].exists)
         // The deep-link delegate must NOT also get it: its screen would replace this one with via=delegate.
-        Thread.sleep(forTimeInterval: 3)
-        XCTAssertFalse(linkScreenSays(app, "via=delegate", timeout: 1), "the post-purchase link navigated twice")
+        Thread.sleep(forTimeInterval: 6)
         shot(app, self, "12-post-purchase-paywall-delegate")
+        XCTAssertTrue(linkScreenSays(app, "via=paywall-delegate", timeout: 1), "the host's screen did not stay up")
+        XCTAssertFalse(linkScreenSays(app, "via=delegate", timeout: 1), "the post-purchase link navigated twice")
     }
 
     func testAPostPurchaseLinkWithNoPaywallDelegateGoesThroughTheRouter() throws {

@@ -59,7 +59,8 @@ enum OnboardingCompletion {
         responses: [String: Any],
         track: (String, [String: Any]) -> Void,
         delegate: AppDNAOnboardingDelegate?,
-        contentStamp: [String: Any] = [:]
+        contentStamp: [String: Any] = [:],
+        closing: (_ whenGone: @escaping () -> Void) -> Void = { $0() }
     ) {
         let event = completionEvent(
             flowId: flowId,
@@ -78,8 +79,11 @@ enum OnboardingCompletion {
         //
         // Through `URLSafety`, like every other config-driven open: the string comes from remote
         // config, and a tested guard nothing calls is not a guard.
-        if let route = PendingCompletionRoute.shared.take() {
-            ConfigLink.open(route, source: "onboarding")
+        // And only once `closing` has taken the flow off screen: a host that answers the link by presenting a screen
+        // on top would otherwise present it on the flow, and lose it when the flow is dismissed a moment later.
+        let route = PendingCompletionRoute.shared.take()
+        closing {
+            if let route { ConfigLink.open(route, source: "onboarding") }
         }
     }
 }

@@ -332,9 +332,13 @@ enum Launch {
 
     #endif
 
+    private static var autoPresented = false
+
     /// Present a surface without a tap, after giving the SDK time to fetch its config.
     static func autoPresentIfAsked() {
-        guard let what = arg("appdnaAutoPresent") else { return }
+        // Once per launch: the host's main view "appears" again whenever a full-screen page over it closes.
+        guard !autoPresented, let what = arg("appdnaAutoPresent") else { return }
+        autoPresented = true
         let delay = Double(arg("appdnaAutoPresentDelay") ?? "") ?? 8
         NSLog("AppDNA-E2E auto-presenting \(what) in \(delay)s")
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { present(what) }
