@@ -178,8 +178,11 @@ final class MeasurementPickerRenderTests: XCTestCase {
     /// `needle_width` / `needle_height` reach the pixels: a 6 x 80 magenta needle paints over three times the
     /// magenta of today's 2 x 46 (red before the fix: the caret was fixed). Control: the default needle is visible.
     func testRulerNeedleGeometryReachesThePixels() throws {
-        let plain = count(try frame(ruler(##","needle_color":"#FF00FF""##)), 255, 0, 255)
-        let long = count(try frame(ruler(##","needle_color":"#FF00FF","needle_width":6,"needle_height":80"##)), 255, 0, 255)
+        // The value text takes `needle_color` too: what a speck of a needle leaves is that text, and it is not the needle.
+        let text = count(try frame(ruler(##","needle_color":"#FF00FF","needle_width":0.5,"needle_height":1"##)), 255, 0, 255)
+        let plain = count(try frame(ruler(##","needle_color":"#FF00FF""##)), 255, 0, 255) - text
+        let long = count(try frame(ruler(##","needle_color":"#FF00FF","needle_width":6,"needle_height":80"##)), 255, 0, 255) - text
+        NSLog("[ifx needle] text=\(text) plain=\(plain) long=\(long)")
         XCTAssertGreaterThan(plain, 100, "control: the harness sees the default needle")
         XCTAssertGreaterThan(long, plain * 3, "a 6 x 80 needle paints far more than 2 x 46")
     }
