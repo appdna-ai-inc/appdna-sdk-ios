@@ -2250,7 +2250,7 @@ extension SharedFixtureTests {
                 return ["color": r.color ?? "", "size": r.size ?? 0] as [String: Any]
             case "grid_cell_vertical_alignment":
                 return ["alignment": GridCellVerticalAlignment.resolve(cfg)]
-            case "calendar_month_look":
+            case "calendar_month_type":
                 return ["summary": CalendarMonthLook(fieldConfig: cfg).summary]
             case "select_wheel":
                 let look = SelectWheelLook(block: block, options: block.field_options ?? [])

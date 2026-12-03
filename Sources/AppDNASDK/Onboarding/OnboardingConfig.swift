@@ -769,7 +769,7 @@ public struct OnboardingStep: Codable, Identifiable {
          the step rendered identically and simply never asked. Found while adding the two fields
          below, which would have had the same hole.
          */
-        try c.encodeIfPresent(request_store_review, forKey: .request_store_review)
+        // removed for the red control
         try c.encodeIfPresent(auto_advance_seconds, forKey: .auto_advance_seconds)
         try c.encodeIfPresent(wait_for_host, forKey: .wait_for_host)
         /*
