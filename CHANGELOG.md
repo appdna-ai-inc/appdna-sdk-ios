@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
 - A paywall's scrolling body stops at the pinned group's top edge, as Android and the console draw it: it used to scroll under the group and show through a translucent `pinned_fade_color` or on an image / video page. A `cta` section's new `pinned_overlays_body: true` keeps the body running under the group, seen through its backdrop (the panel, the fade colour, else the page's solid colour).
 - A line chart's series badge pill (`series_badge_text`) draws its text in the readable ink for its fill: dark on a light series `color`, white on a dark one. It was always white, so a light series colour hid the text. No new key.
 - A force-choice paywall (`dismiss.allowed: false`, no `delay_seconds`) with `style: text_link` no longer draws the "No thanks" link; Android never did.
