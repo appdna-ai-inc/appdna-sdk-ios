@@ -95,6 +95,10 @@ struct HeaderSection: View {
                 } placeholder: {
                     Color.clear.frame(height: imageMaxHeight)
                 }
+                // #2814 — the header image's Alt Text (`alt`), read by the same rule as an image section's
+                // (`PaywallImageAccessibility`): one element read as its description, or decorative and hidden when
+                // blank. On the image itself, so it holds while the image loads as well as once it has drawn.
+                .authoredImageAccessibility(PaywallImageAccessibility.label(data))
                 .frame(maxWidth: .infinity, alignment: imageAlignment)
             }
 

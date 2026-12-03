@@ -1,6 +1,7 @@
 // SharedFixtureDrivers+PaywallImageAlt.swift
 //
-//   resolve_paywall_image_alt  REAL: `PaywallConfig` decoding of a paywall with one image section →
+//   resolve_paywall_image_alt  REAL: `PaywallConfig` decoding of a paywall with one image section (or, #2814, one
+//                              header section, `section_type: "header"`, whose image is the header image) →
 //                              `PaywallImageAccessibility.label(_:)`, the value `imageSectionView` hands
 //                              VoiceOver as the image's `.accessibilityLabel`.
 //   resolve_onboarding_image_alt REAL: the lenient `[ContentBlock]` decode a step runs →
@@ -28,9 +29,11 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] case \(name): needs config")
                 return NSNull()
             }
+            // #2814 — `section_type: "header"` puts the config on a HEADER section (its image_url is the header image).
+            let type = obj["section_type"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? "image"
             let paywall: [String: Any] = [
                 "id": "pw_alt_\(name)",
-                "layout": ["type": "stack", "sections": [["id": "s1", "type": "image", "config": config]]],
+                "layout": ["type": "stack", "sections": [["id": "s1", "type": type, "config": config]]],
             ]
             guard let data = try? JSONSerialization.data(withJSONObject: paywall) else {
                 XCTFail("[\(f.id)] case \(name): not serialisable")
@@ -43,8 +46,8 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] case \(name): the paywall did not decode: \(error)")
                 return NSNull()
             }
-            guard let section = decoded.sections.first(where: { $0.type == "image" }) else {
-                XCTFail("[\(f.id)] case \(name): the image section was dropped")
+            guard let section = decoded.sections.first(where: { $0.type == type }) else {
+                XCTFail("[\(f.id)] case \(name): the \(type) section was dropped")
                 return NSNull()
             }
             return PaywallImageAccessibility.label(section.data).map { $0 as Any } ?? NSNull()
