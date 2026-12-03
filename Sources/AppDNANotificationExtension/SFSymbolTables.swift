@@ -40,6 +40,8 @@ import Foundation
         "plus": "plus",
         "minus": "minus",
         "edit": "pencil",
+        "pencil": "pencil",
+        "arrow-up-right": "arrow.up.right",
         "trash": "trash.fill",
         "copy": "doc.on.doc",
         "share": "square.and.arrow.up",
