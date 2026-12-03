@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A block's `horizontal_align` reads `leading` / `start` as `left` and `trailing` / `end` as `right` wherever it places the block, as a rating's stars already did. They used to centre the block. `left`, `center`, `right` and unset are unchanged.
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
 - A paywall's scrolling body stops at the pinned group's top edge, as Android and the console draw it: it used to scroll under the group and show through a translucent `pinned_fade_color` or on an image / video page. A `cta` section's new `pinned_overlays_body: true` keeps the body running under the group, seen through its backdrop (the panel, the fade colour, else the page's solid colour).
 - A line chart's series badge pill (`series_badge_text`) draws its text in the readable ink for its fill: dark on a light series `color`, white on a dark one. It was always white, so a light series colour hid the text. No new key.

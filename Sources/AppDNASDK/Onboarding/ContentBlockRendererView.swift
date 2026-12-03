@@ -216,11 +216,7 @@ struct OuterAlignmentBoxModifier: ViewModifier {
     }
 
     private func outerAlignment(_ align: String?) -> Alignment {
-        switch align {
-        case "left", "leading": return .leading
-        case "right", "trailing": return .trailing
-        default: return .center
-        }
+        Alignment(horizontal: RatingAlignLook.horizontal(align), vertical: .center)
     }
 }
 

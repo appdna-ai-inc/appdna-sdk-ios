@@ -831,7 +831,7 @@ struct BlockPositionModifier: ViewModifier {
             content
                 .frame(
                     maxWidth: .infinity,
-                    alignment: mapAlignment(
+                    alignment: Self.mapAlignment(
                         horizontal: horizontalAlign,
                         vertical: isZoneManaged ? nil : verticalAlign
                     )
@@ -846,14 +846,9 @@ struct BlockPositionModifier: ViewModifier {
         }
     }
 
-    private func mapAlignment(horizontal: String?, vertical: String?) -> Alignment {
-        let h: HorizontalAlignment = {
-            switch horizontal {
-            case "left": return .leading
-            case "right": return .trailing
-            default: return .center
-            }
-        }()
+    /// One vocabulary with the rating's own stars: `left` / `leading` / `start`, `right` / `trailing` / `end`, else centred.
+    static func mapAlignment(horizontal: String?, vertical: String?) -> Alignment {
+        let h = RatingAlignLook.horizontal(horizontal)
         let v: VerticalAlignment = {
             switch vertical {
             case "top": return .top

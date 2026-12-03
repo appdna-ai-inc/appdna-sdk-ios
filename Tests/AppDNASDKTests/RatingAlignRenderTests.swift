@@ -58,6 +58,24 @@ final class RatingAlignRenderTests: XCTestCase {
         XCTAssertEqual(try stars(["horizontal_align": "right"]).right, size.width - 24, accuracy: 3)
     }
 
+    /// `leading` / `start` are `left`, `trailing` / `end` are `right`: the block itself moves, not only its stars inside it.
+    func testLeadingAndStartPutTheBlockAtTheLeadingEdge() throws {
+        XCTAssertEqual(try stars(["horizontal_align": "leading"]).left, 24, accuracy: 3)
+        XCTAssertEqual(try stars(["horizontal_align": "start"]).left, 24, accuracy: 3)
+    }
+
+    func testTrailingAndEndPutTheBlockAtTheTrailingEdge() throws {
+        XCTAssertEqual(try stars(["horizontal_align": "trailing"]).right, size.width - 24, accuracy: 3)
+        XCTAssertEqual(try stars(["horizontal_align": "end"]).right, size.width - 24, accuracy: 3)
+    }
+
+    func testTheControlCenterAndAnUnknownWordStayCentred() throws {
+        for word in ["center", "middle"] {
+            let s = try stars(["horizontal_align": word])
+            XCTAssertEqual((s.left + s.right) / 2, size.width / 2, accuracy: 3)
+        }
+    }
+
     func testTheControlUnsetKeepsThemCentred() throws {
         let s = try stars([:])
         XCTAssertEqual((s.left + s.right) / 2, size.width / 2, accuracy: 3)
