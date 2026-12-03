@@ -462,6 +462,21 @@ enum PaywallPurchaseElements {
 
     /// The glyph's colour on the disc (default white).
     static func discIconHex(_ item: PaywallGenericItem) -> String { nonBlank(item.icon_color) ?? "#FFFFFF" }
+
+    /// An icon-disc timeline's step gap: `step_gap` clamped 0-48; unset = 18, or 10 with `compact: true`.
+    /// Android / console same; pinned by `paywall_purchase_elements` (`timeline_step_gap`).
+    static func timelineStepGap(_ d: PaywallSectionData?) -> CGFloat {
+        if let g = d?.stepGap, g.isFinite { return min(max(g, 0), 48) }
+        return (d?.compact ?? false) ? 10 : 18
+    }
+
+    /// A disc's ring: the item's `icon_border_color` (trimmed, non-blank) drawn inside the disc's edge, the section's
+    /// `disc_border_width` wide (clamped 0.5-4, unset 1); nil = no ring. Android / console same; pinned by `timeline_disc_ring`.
+    static func discRing(_ item: PaywallGenericItem, _ d: PaywallSectionData?) -> (hex: String, width: CGFloat)? {
+        guard let hex = nonBlank(item.icon_border_color) else { return nil }
+        let w = d?.discBorderWidth.flatMap { $0.isFinite ? $0 : nil } ?? 1
+        return (hex, min(max(w, 0.5), 4))
+    }
 }
 
 /// The checkbox row above the CTA. The box toggles; with no link in the text the whole row toggles, with a link the
@@ -553,7 +568,7 @@ struct PaywallIconDiscTimeline: View {
         let disc = PaywallPurchaseElements.discSize(data)
         let width = PaywallPurchaseElements.connectorWidth(data)
         let showLine = data?.showLine ?? true
-        let gap: CGFloat = (data?.compact ?? false) ? 10 : 18
+        let gap: CGFloat = PaywallPurchaseElements.timelineStepGap(data)
         let ink = PaywallTextDefaults.readable(on: pageBackgroundHex)
         let titleColor = data?.titleTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink
         let subtitleColor = data?.subtitleTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink.opacity(0.7)
@@ -565,6 +580,11 @@ struct PaywallIconDiscTimeline: View {
                     VStack(spacing: 0) {
                         ZStack {
                             Circle().fill(Color(hex: PaywallPurchaseElements.discFillHex(item, data)))
+                            // The item's ring, inside the disc's edge (Android / console same).
+                            if let ring = PaywallPurchaseElements.discRing(item, data) {
+                                Circle().strokeBorder(Color(hex: ring.hex), lineWidth: ring.width)
+                                    .accessibilityIdentifier("paywall.timeline.disc_ring")
+                            }
                             if let ref = NamedIcon.reference(item.icon, color: PaywallPurchaseElements.discIconHex(item),
                                                              size: Double(disc * 0.5)) {
                                 IconView(ref: ref, size: disc * 0.5,
@@ -662,7 +682,8 @@ extension PaywallGenericItem {
     /// A plain feature string as an excluded rich row.
     init(excludedText text: String) {
         self.init(id: nil, title: nil, subtitle: nil, icon: nil, status: nil, label: nil, description: nil, text: text,
-                  image_url: nil, included: false, emoji: nil, color: nil, icon_color: nil, icon_bg_color: nil)
+                  image_url: nil, included: false, emoji: nil, color: nil, icon_color: nil, icon_bg_color: nil,
+                  icon_border_color: nil)
     }
 }
 

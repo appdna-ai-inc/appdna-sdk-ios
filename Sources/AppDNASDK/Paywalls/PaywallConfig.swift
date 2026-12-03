@@ -720,6 +720,10 @@ struct PaywallSectionData: Codable {
     /// the icon-disc glyphs' style: `outline` draws each item's outline symbol (the SF name without `.fill`);
     /// unset / anything else keeps today's filled symbols. Read through `PaywallPurchaseElements.timelineIconStyle`.
     let iconStyle: String?
+    /// The space under each icon-disc step (0-48); unset = 18, or 10 with `compact`. `PaywallPurchaseElements.timelineStepGap`.
+    let stepGap: CGFloat?
+    /// The width of an item's disc ring (`icon_border_color`), clamped 0.5-4; unset = 1. `PaywallPurchaseElements.discRing`.
+    let discBorderWidth: CGFloat?
     /// The console's timeline title keys, honoured by the `icon_disc` look.
     let titleTextColor: String?
     let titleFontSize: CGFloat?
@@ -1040,6 +1044,8 @@ struct PaywallSectionData: Codable {
         case connectorTail = "connector_tail"
         case titleInline = "title_inline"
         case iconStyle = "icon_style"
+        case stepGap = "step_gap"
+        case discBorderWidth = "disc_border_width"
         case titleTextColor = "title_text_color"
         case titleFontSize = "title_font_size"
         case titleFontWeight = "title_font_weight"
@@ -1622,6 +1628,7 @@ struct PaywallGenericItem: Codable {
     let color: String?         // timeline item color
     let icon_color: String?    // timeline `icon_disc`: the glyph's colour (default white)
     let icon_bg_color: String? // timeline `icon_disc`: the disc's fill (default `color`, then the status colour)
+    let icon_border_color: String? // timeline `icon_disc`: a ring inside the disc's edge (unset = none)
 
     /// Display text — try text, title, label
     var displayText: String? { text ?? title ?? label }
