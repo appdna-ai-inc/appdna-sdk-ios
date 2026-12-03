@@ -29,16 +29,18 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         try! JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
     }
 
-    private func renderPNG(_ config: PaywallConfig) -> UIImage {
-        let view = PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
-            .frame(width: size.width, height: size.height)
-        let host = UIHostingController(rootView: view)
+    /// `fillsWindow`: the paywall fills the window and sees its safe area, as a presented one does. A fixed-size frame the
+    /// height of the window is centred in the safe area instead, so its top edge is not the window's top edge.
+    private func renderPNG(_ config: PaywallConfig, fillsWindow: Bool = false) -> UIImage {
+        let paywall = PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+        let host = UIHostingController(rootView: fillsWindow ? AnyView(paywall) : AnyView(paywall.frame(width: size.width, height: size.height)))
         host.view.bounds = CGRect(origin: .zero, size: size)
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         window.rootViewController = host
         window.makeKeyAndVisible()
         host.view.setNeedsLayout()
         host.view.layoutIfNeeded()
+        NSLog("[ifx paywall-host] fills=\(fillsWindow) safe=\(window.safeAreaInsets) host=\(host.view.safeAreaInsets)")
         return SettledRender.image(of: host.view, size: size, minimum: 0.6)
     }
 
@@ -186,10 +188,11 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
     /// `bleed_top` first: the hero's box starts at the top edge and its foot stays where it was; unset it starts below
     /// the page's 20 pt top padding (and the status bar, when the window has one).
     func testBleedTopRunsTheHeroToTheTopEdge() {
-        guard let control = box(renderPNG(heroConfig(bleedTop: false)), colour: ink),
-              let hero = box(renderPNG(heroConfig(bleedTop: true)), colour: ink) else {
+        guard let control = box(renderPNG(heroConfig(bleedTop: false), fillsWindow: true), colour: ink),
+              let hero = box(renderPNG(heroConfig(bleedTop: true), fillsWindow: true), colour: ink) else {
             return XCTFail("the hero's box drew no ink")
         }
+        NSLog("[ifx bleed] control=\(control) hero=\(hero)")
         XCTAssertGreaterThanOrEqual(control.minY, 19, "control: below the top padding (\(control))")
         XCTAssertLessThan(hero.minY, 1, "bleed_top: the hero starts at the top edge (\(hero))")
         XCTAssertEqual(hero.maxY, control.maxY, accuracy: 2, "the hero's foot stays where it was")
