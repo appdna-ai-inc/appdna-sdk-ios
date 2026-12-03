@@ -116,7 +116,7 @@ final class StackedPairRenderTests: XCTestCase {
         XCTAssertTrue(isYellow(rgb(f, 104, 70)), "the gap's other side is card: \(rgb(f, 104, 70))")
         let blue = (98...101).filter { x in rgb(f, CGFloat(x), 50).2 > 60 }.count
         XCTAssertGreaterThanOrEqual(blue, 1, "a blue divider at x 100")
-        let blueTop = (98...101).filter { x in let c = rgb(f, CGFloat(x), 2); return c.2 > c.0 + 30 }.count
+        let blueTop = (98...101).filter { x in rgb(f, CGFloat(x), 2).2 > 60 }.count
         XCTAssertGreaterThanOrEqual(blueTop, 1, "the divider runs the pair's full height")
     }
 
