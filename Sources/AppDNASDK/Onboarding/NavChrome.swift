@@ -19,6 +19,8 @@ struct NavChrome: Equatable {
         let fontSize: CGFloat
         let backgroundColor: String?  // a pill's fill, or an icon button's disc
         var borderColor: String? = nil // an icon button's ring
+        var buttonSize: CGFloat? = nil  // an icon button's authored circle diameter (16–64); nil = defaultIconButtonSize
+        var borderWidth: CGFloat? = nil // an icon button's authored ring weight (0.5–6); nil = defaultIconRingWidth
         let action: String        // next | skip | link | go_to_step | dismiss | none
         let actionValue: String?
     }
@@ -58,6 +60,9 @@ struct NavChrome: Equatable {
     static let defaultPillBackground = "#F2F2F7"
     static let defaultIconGlyph = "⋯"
     static let defaultIconSize: CGFloat = 18
+    /// an `icon` button's circle and ring when none is authored (what the host always drew).
+    static let defaultIconButtonSize: CGFloat = 32
+    static let defaultIconRingWidth: CGFloat = 1.5
     static let defaultTitleSize: CGFloat = 17
     static let defaultTitleWeight = "semibold"
 
@@ -97,6 +102,9 @@ struct NavChrome: Equatable {
         let value = nonBlank(raw.action_value)
         // An action that needs a target and has none does nothing, rather than guessing one.
         if (action == "link" || action == "go_to_step") && value == nil { action = "none" }
+        // A JSON number only (a string decodes to nil), clamped; icon buttons only.
+        let box = type == "icon" ? raw.button_size.map { min(64, max(16, $0)) } : nil
+        let ring = type == "icon" ? raw.border_width.map { min(6, max(0.5, $0)) } : nil
         return Accessory(
             type: type, text: text, emphasis: emphasis,
             textColor: nonBlank(raw.text_color), emphasisColor: nonBlank(raw.emphasis_color),
@@ -104,6 +112,7 @@ struct NavChrome: Equatable {
             backgroundColor: type == "pill" ? (nonBlank(raw.background_color) ?? defaultPillBackground)
                 : type == "icon" ? nonBlank(raw.background_color) : nil,
             borderColor: type == "icon" ? nonBlank(raw.border_color) : nil,
+            buttonSize: box, borderWidth: ring,
             action: action, actionValue: action == "none" ? nil : value
         )
     }
@@ -183,7 +192,7 @@ struct NavChrome: Equatable {
         let back = "\(backLabel.map { "\($0)@\(fmt(backLabelSize))" } ?? "-")/\(backDiscColor.map { "\($0)@\(fmt(backDiscSize))" } ?? "-")"
         let acc: String
         if let a = accessory {
-            acc = "\(a.type):\(a.text)\(a.emphasis.map { "+\($0)" } ?? "")@\(fmt(a.fontSize))\(a.backgroundColor.map { "#bg=\($0)" } ?? "")\(a.borderColor.map { "#ring=\($0)" } ?? "")>\(a.action)\(a.actionValue.map { "=\($0)" } ?? "")"
+            acc = "\(a.type):\(a.text)\(a.emphasis.map { "+\($0)" } ?? "")@\(fmt(a.fontSize))\(a.backgroundColor.map { "#bg=\($0)" } ?? "")\(a.borderColor.map { "#ring=\($0)" } ?? "")\(a.buttonSize.map { "#box=\(fmt($0))" } ?? "")\(a.borderWidth.map { "#rw=\(fmt($0))" } ?? "")>\(a.action)\(a.actionValue.map { "=\($0)" } ?? "")"
         } else {
             acc = "-"
         }
@@ -257,9 +266,11 @@ struct NavAccessoryView: View {
                 Text(accessory.text)
                     .font(.system(size: accessory.fontSize, weight: .semibold))
                     .foregroundColor(accessory.textColor.map { Color(hex: $0) } ?? plainInk)
-                    .frame(width: 32, height: 32)
+                    .frame(width: accessory.buttonSize ?? NavChrome.defaultIconButtonSize,
+                           height: accessory.buttonSize ?? NavChrome.defaultIconButtonSize)
                     .background(Circle().fill(accessory.backgroundColor.map { Color(hex: $0) } ?? Color.clear))
-                    .overlay(Circle().stroke(accessory.borderColor.map { Color(hex: $0) } ?? Color.clear, lineWidth: 1.5))
+                    .overlay(Circle().stroke(accessory.borderColor.map { Color(hex: $0) } ?? Color.clear,
+                                             lineWidth: accessory.borderWidth ?? NavChrome.defaultIconRingWidth))
             case "skip":
                 Text(accessory.text)
                     .font(.system(size: accessory.fontSize, weight: .medium))
