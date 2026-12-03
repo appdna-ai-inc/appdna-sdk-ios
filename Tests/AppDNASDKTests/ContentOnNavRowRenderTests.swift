@@ -2,7 +2,6 @@ import XCTest
 import SwiftUI
 import UIKit
 @testable import AppDNASDK
-import SnapshotTesting
 
 /*
  a step's `content_on_nav_row` starts its content at the top of the chrome rows, RENDERED through the real
@@ -21,13 +20,21 @@ final class ContentOnNavRowRenderTests: XCTestCase {
         let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
         let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
                                       onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
-            .frame(width: size.width, height: size.height).background(Color.white)
-        var image: UIImage?
-        let done = expectation(description: "snapshot")
-        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(userInterfaceStyle: .light))
-            .snapshot(AnyView(view)).run { image = $0; done.fulfill() }
-        wait(for: [done], timeout: 10)
-        let cg = try XCTUnwrap(image?.cgImage)
+        // In a live window: the host keeps its step content transparent until its `.task` has prefetched the images, so a
+        // one-shot snapshot of the first frame never holds the heading.
+        let h = HostedStep(view.environment(\.colorScheme, .light).background(Color.white))
+        defer { h.close() }
+        let end = Date().addingTimeInterval(10)
+        repeat {
+            if let top = try blueTop(SettledRender.image(of: h.host.view, size: size)) { return top }
+        } while Date() < end
+        XCTFail("the heading is drawn: \(h.labels())")
+        return 0
+    }
+
+    /// The first blue row of `image`, in points.
+    private func blueTop(_ image: UIImage) throws -> CGFloat? {
+        let cg = try XCTUnwrap(image.cgImage)
         var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
         _ = px.withUnsafeMutableBytes { buf in
             CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
@@ -38,13 +45,13 @@ final class ContentOnNavRowRenderTests: XCTestCase {
             let i = (y * cg.width + x) * 4
             if px[i] < 80 && px[i + 1] < 80 && px[i + 2] > 200 { return CGFloat(y) / (CGFloat(cg.width) / size.width) }
         } }
-        XCTFail("the heading is drawn")
-        return 0
+        return nil
     }
 
     func testTheHeadingStartsOnTheNavRowAndUnsetKeepsItBelow() throws {
         let on = try headingTop(onNav: true)
         let off = try headingTop(onNav: false)
+        NSLog("[ifx navrow] on=\(on) off=\(off)")
         XCTAssertGreaterThan(off - on, 30, "on the nav row the heading starts a chrome's height higher (on \(on), off \(off))")
     }
 }
