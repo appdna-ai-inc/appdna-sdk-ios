@@ -163,6 +163,9 @@ struct MeasurementConfig {
     /// the centre needle's width / length; nil = today's 2 x 46. `measurementRulerNeedle`, fixture
     /// `dto_parsing/measurement_ruler_needle`.
     var rulerNeedle: MeasurementRulerNeedle = measurementRulerNeedle(nil)
+    /// `field_config.major_tick_color`: the major ticks' own colour; nil = `tick_color` (today's look).
+    /// `measurementRulerMajorTickColor`, fixture `dto_parsing/measurement_ruler_major_tick_color`.
+    var rulerMajorTickColor: String? = nil
 }
 
 /// a measurement ruler's centre needle. Console / Android `measurementRulerNeedle`.
@@ -338,7 +341,8 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
         unitTogglePill: measurementUnitTogglePill(cfg.mapValues { $0.value }),
         rulerFill: measurementRulerFill(cfg.mapValues { $0.value }),
         rulerTicks: measurementRulerTicks(cfg.mapValues { $0.value }),
-        rulerNeedle: measurementRulerNeedle(cfg.mapValues { $0.value })
+        rulerNeedle: measurementRulerNeedle(cfg.mapValues { $0.value }),
+        rulerMajorTickColor: measurementRulerMajorTickColor(cfg.mapValues { $0.value })
     )
 }
 
@@ -346,6 +350,14 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
 /// string = no shade. Console `measurementRulerFill`, Android `measurementRulerFill`.
 func measurementRulerFill(_ cfg: [String: Any]?) -> String? {
     guard let s = cfg?["ruler_fill_color"] as? String else { return nil }
+    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    return t.isEmpty ? nil : t
+}
+
+/// `field_config.major_tick_color`: a non-blank string (trimmed) colours the major ticks (every `major_tick_interval`);
+/// absent, blank or not a string = nil, and they keep `tick_color`. Console / Android `measurementRulerMajorTickColor`.
+func measurementRulerMajorTickColor(_ cfg: [String: Any]?) -> String? {
+    guard let s = cfg?["major_tick_color"] as? String else { return nil }
     let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
     return t.isEmpty ? nil : t
 }
@@ -490,6 +502,7 @@ struct MeasurementWheelBlockView: View {
         )
     }
     private var tickColor: Color { Color(hex: palette.tick) }
+    private var majorTickColor: Color { config.rulerMajorTickColor.map { Color(hex: $0) } ?? tickColor }
     private var trackColor: Color { Color(hex: palette.track) }
     private var accentColor: Color { Color(hex: palette.value) }
     private var toggleColor: Color { Color(hex: palette.toggleActive) }
@@ -674,7 +687,7 @@ struct MeasurementWheelBlockView: View {
         let isMajor = i % max(1, config.majorTickInterval) == 0
         VStack(spacing: 4) {
             Rectangle()
-                .fill(i == sel ? accentColor : tickColor)
+                .fill(i == sel ? accentColor : (isMajor ? majorTickColor : tickColor))
                 .frame(width: CGFloat(config.rulerTicks.width),
                        height: CGFloat(isMajor ? config.rulerTicks.majorHeight : config.rulerTicks.height))
             if isMajor && config.rulerLabels {

@@ -183,4 +183,17 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertGreaterThan(plain, 100, "control: the harness sees the default needle")
         XCTAssertGreaterThan(long, plain * 3, "a 6 x 80 needle paints far more than 2 x 46")
     }
+
+    /// `major_tick_color` reaches the pixels: pure-red minor ticks with pure-magenta majors lay down magenta (red before:
+    /// every tick drew `tick_color`). Control: unset or blank draws no magenta while the red ticks are visible.
+    func testRulerMajorTickColorReachesThePixels() throws {
+        let authored = try frame(ruler(##","tick_color":"#FF0000","major_tick_color":"#FF00FF","major_tick_interval":10""##))
+        let plain = try frame(ruler(##","tick_color":"#FF0000","major_tick_interval":10""##))
+        let blank = try frame(ruler(##","tick_color":"#FF0000","major_tick_color":"  ","major_tick_interval":10""##))
+        XCTAssertGreaterThan(count(plain, 255, 0, 0), 300, "control: the harness sees the red ticks")
+        XCTAssertEqual(count(plain, 255, 0, 255), 0, "control: no magenta unset")
+        XCTAssertEqual(count(blank, 255, 0, 255), 0, "control: no magenta when blank")
+        XCTAssertGreaterThan(count(authored, 255, 0, 255), 40, "the major ticks are magenta")
+        XCTAssertGreaterThan(count(authored, 255, 0, 0), 300, "the minor ticks stay red")
+    }
 }

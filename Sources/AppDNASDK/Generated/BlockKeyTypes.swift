@@ -631,6 +631,7 @@ enum BlockKeyTypes {
             "loading_item_size": "number",
             "loading_order": "any",
             "loading_text_align": "string",
+            "major_tick_color": "string",
             "major_tick_height": "number",
             "map_alt": "string",
             "map_aspect": "string",
