@@ -314,6 +314,17 @@ enum PaywallPurchaseElements {
         return stops.count >= 2 ? stops : nil
     }
 
+    /// #2813 — the rail's tail below the last disc: `connector_tail` clamped 0-120 (unset 0 = none).
+    static func connectorTail(_ d: PaywallSectionData?) -> CGFloat {
+        d?.connectorTail.flatMap { $0.isFinite ? min(max($0, 0), 120) : nil } ?? 0
+    }
+
+    /// #2813 — the tail's colour (it fades from this to transparent): the gradient's last stop, else the solid
+    /// connector, else nil (the faint ink, as the rail). Android / console same; pinned by `timeline_tail`.
+    static func connectorTailHex(_ d: PaywallSectionData?) -> String? {
+        connectorStops(d)?.last?.0 ?? connectorHex(d)
+    }
+
     /// The status colour both timeline looks use.
     static func statusHex(_ status: String?, _ d: PaywallSectionData?) -> String {
         switch status {
@@ -442,6 +453,15 @@ struct PaywallIconDiscTimeline: View {
                             connector(index: index, segments: segments)
                                 .frame(width: width)
                                 .frame(maxHeight: .infinity)
+                        }
+                        // #2813 — the rail continues below the last disc, fading out (Android / console same).
+                        if showLine && index == items.count - 1 && PaywallPurchaseElements.connectorTail(data) > 0 {
+                            let tailColor = PaywallPurchaseElements.connectorTailHex(data).map { Color(hex: $0) }
+                                ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.25)
+                            Rectangle()
+                                .fill(LinearGradient(colors: [tailColor, tailColor.opacity(0)], startPoint: .top, endPoint: .bottom))
+                                .frame(width: width, height: PaywallPurchaseElements.connectorTail(data))
+                                .accessibilityIdentifier("paywall.timeline.tail")
                         }
                     }
                     .frame(width: disc)

@@ -693,6 +693,8 @@ struct PaywallSectionData: Codable {
     let connectorColor: String?
     let connectorGradient: PaywallGradient?
     let connectorWidth: CGFloat?
+    /// #2813 — the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none.
+    let connectorTail: CGFloat?
     /// The console's timeline title keys, honoured by the `icon_disc` look.
     let titleTextColor: String?
     let titleFontSize: CGFloat?
@@ -995,6 +997,7 @@ struct PaywallSectionData: Codable {
         case connectorColor = "connector_color"
         case connectorGradient = "connector_gradient"
         case connectorWidth = "connector_width"
+        case connectorTail = "connector_tail"
         case titleTextColor = "title_text_color"
         case titleFontSize = "title_font_size"
         case titleFontWeight = "title_font_weight"
