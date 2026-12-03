@@ -51,6 +51,26 @@ enum SliderHeadline {
         return inactiveOpacity
     }
 
+    /// #2872 — the stop glyph box: `stop_icon_size` (points, a number or numeric string) clamped 16–72; else 32.
+    static func stopSize(_ fc: [String: Any]?) -> CGFloat {
+        guard let n = geoNum(fc?["stop_icon_size"]), n > 0 else { return stopIconSize }
+        return CGFloat(min(72, max(16, n)))
+    }
+
+    /// #2872 — `slider_track_inset`: the track (and its thumb) inset from each side, points, clamped 0–80; else 0.
+    static func trackInset(_ fc: [String: Any]?) -> CGFloat {
+        guard let n = geoNum(fc?["slider_track_inset"]), n > 0 else { return 0 }
+        return CGFloat(min(80, n))
+    }
+
+    private static func geoNum(_ v: Any?) -> Double? {
+        if v is Bool { return nil }
+        if let d = v as? Double, d.isFinite { return d }
+        if let i = v as? Int { return Double(i) }
+        if let s = (v as? String)?.trimmingCharacters(in: .whitespaces), let d = Double(s), d.isFinite { return d }
+        return nil
+    }
+
     /// Which of `count` stops is nearest `value`: floor(frac × (count − 1) + 0.5), frac clamped 0…1.
     static func activeStop(value: Double, min lo: Double, max hi: Double, count: Int) -> Int {
         guard count > 1 else { return 0 }

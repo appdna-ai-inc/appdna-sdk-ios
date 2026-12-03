@@ -2609,15 +2609,15 @@ struct FormInputSliderBlock: View {
                                     if ref.library == "image" {
                                         // #2835 — an image stop, at the stop size, as authored (never tinted).
                                         BundledAsyncImage(url: URL(string: ref.name ?? "")) { img in img.resizable().scaledToFit() } placeholder: { Color.clear }
-                                            .frame(width: SliderHeadline.stopIconSize, height: SliderHeadline.stopIconSize)
+                                            .frame(width: SliderHeadline.stopSize(fc), height: SliderHeadline.stopSize(fc))
                                     } else {
                                         IconView(ref: IconReference(library: ref.library, name: ref.name, color: on ? activeHex : nil),
-                                                 size: SliderHeadline.stopIconSize)
+                                                 size: SliderHeadline.stopSize(fc))
                                             .foregroundColor(.primary)
                                     }
                                 }
                                     .opacity(on ? 1 : SliderHeadline.inactiveStopOpacity(fc))
-                                    .frame(width: SliderHeadline.stopIconSize + 8, height: SliderHeadline.stopIconSize + 8)
+                                    .frame(width: SliderHeadline.stopSize(fc) + 8, height: SliderHeadline.stopSize(fc) + 8)
                                     .accessibilityIdentifier(on ? "slider.stop_active" : "slider.stop")
                             }
                         }
@@ -2681,6 +2681,10 @@ struct FormInputSliderBlock: View {
                 )
             }
             .frame(height: 24)
+            // #2872 — a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
+            .padding(.horizontal, SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value })
+                     ? SliderHeadline.trackInset(block.field_config?.mapValues { $0.value }) : 0)
+            .accessibilityIdentifier("slider.track")
             .accessibilityRepresentation {
                 Slider(value: $value, in: minVal...maxVal, step: stepVal)
             }
