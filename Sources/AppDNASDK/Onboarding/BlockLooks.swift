@@ -1183,6 +1183,16 @@ enum WheelRowLook {
     static func scaleX(_ look: Look, scale: Double) -> Double { look.verticalOnly ? 1 : scale }
 }
 
+/// an `orbiting_icons` loader item's `icon`: an all-ASCII value is an SF Symbol NAME (`sparkles`, `heart.fill`), drawn as
+/// its glyph (nothing when there is no such symbol); any other value is text, an emoji. Android `OrbitIcon`; shared
+/// fixture `dto_parsing/block_look_orbit_icon`.
+enum OrbitIcon {
+    static func kind(_ icon: String?) -> String {
+        guard let icon, !icon.isEmpty else { return "none" }
+        return icon.allSatisfy({ $0.isASCII }) ? "symbol" : "text"
+    }
+}
+
 /// an `orbiting_icons` loader's spacing and ring. `field_config.progress_line_gap` (points, a number or numeric
 /// string, clamped 20–120, default 20) is the space between the progress line and the orbit; the caption stays
 /// `stackSpacing` below the orbit, so the two can differ. `field_config.ring_opacity` (0–1, default 0.5) is the orbit

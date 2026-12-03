@@ -1017,7 +1017,7 @@ private struct OrbitingIconView: View {
             } else if let icon = item.icon, !icon.isEmpty {
                 // Emoji vs SF Symbol: SF Symbol names are always ASCII
                 // ("heart.fill", "mars", "venus"). Emoji are non-ASCII.
-                if icon.allSatisfy({ $0.isASCII }) {
+                if OrbitIcon.kind(icon) == "symbol" {
                     Image(systemName: icon)
                         .font(.system(size: size * 0.45, weight: .semibold))
                         .foregroundColor(.white)
