@@ -492,6 +492,23 @@ struct PaywallRenderer: View {
                     Color.clear.onAppear { scrollContentBottom = bottom }
                         .onChange(of: bottom) { scrollContentBottom = $0 }
                 })
+                // The body stops at the pinned group's top edge, as Android and the console draw it: the group floats
+                // over the scroll view (`safeAreaInset`), so without this the rows scrolled UNDER it and showed through a
+                // translucent group backdrop or an image page. Masked here, on the content, so the ScrollView itself
+                // stays the direct child of `.safeAreaInset`. `pinned_overlays_body: true` keeps the rows under the group.
+                .mask(alignment: .topLeading) {
+                    if bodyStopsAtPinnedGroup {
+                        GeometryReader { geo in
+                            let o = PaywallBodyClip.overscan
+                            Rectangle()
+                                .frame(width: geo.size.width + 2 * o,
+                                       height: PaywallBodyClip.visibleHeight(contentTop: geo.frame(in: .global).minY, pinnedTop: scrollVisibleBottom) + o)
+                                .offset(x: -o, y: -o)
+                        }
+                    } else {
+                        Rectangle().padding(-PaywallBodyClip.overscan)
+                    }
+                }
             }
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
@@ -1339,9 +1356,24 @@ struct PaywallRenderer: View {
     /// the authored fade into the pinned group, if any.
     private var pinnedFadeLook: (hex: String, height: CGFloat)? { PaywallPurchaseElements.pinnedFade(ctaSection?.data) }
 
+    /// Whether the body runs on under the pinned group (`pinned_overlays_body: true` on the cta section).
+    private var pinnedOverlaysBody: Bool { PaywallPurchaseElements.pinnedOverlaysBody(ctaSection?.data) }
+    /// The body is clipped at the pinned group's top edge: the default, whenever something is pinned.
+    private var bodyStopsAtPinnedGroup: Bool { !pinnedOverlaysBody }
+
     @ViewBuilder
     private var pinnedZoneBackground: some View {
-        if let panel = pinnedPanel {
+        if pinnedOverlaysBody {
+            // the body runs on under the group: the group is drawn on its own backdrop over it (panel, fade colour,
+            // else the page's solid colour, else nothing), the same rule as Android and the console.
+            if let panel = pinnedPanel {
+                TopRoundedRectangle(radius: panel.radius).fill(Color(hex: panel.hex)).ignoresSafeArea(edges: .bottom)
+            } else if let hex = PaywallPurchaseElements.pinnedOverlayBackdrop(ctaSection?.data, pageHex: pageBackgroundHex) {
+                Color(hex: hex).ignoresSafeArea(edges: .bottom)
+            } else {
+                Color.clear
+            }
+        } else if let panel = pinnedPanel {
             TopRoundedRectangle(radius: panel.radius).fill(Color(hex: panel.hex)).ignoresSafeArea(edges: .bottom)
         } else if let fade = pinnedFadeLook {
             Color(hex: fade.hex).ignoresSafeArea(edges: .bottom)

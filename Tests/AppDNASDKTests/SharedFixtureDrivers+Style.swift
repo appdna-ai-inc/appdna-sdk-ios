@@ -814,6 +814,7 @@ extension SharedFixtureTests {
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
             if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
             if type == "pinned_fade" { return E.pinnedFade(d).map { "\($0.hex)|\(n($0.height))" } ?? "" }
+            if type == "pinned_overlays_body" { return "\(E.pinnedOverlaysBody(d))|\(E.pinnedOverlayBackdrop(d, pageHex: o["page"]?.foundation as? String) ?? "")" }
             if type == "consent_ring" { return "\(E.consentRingColor(d) ?? "")|\(n(E.consentRingWidth(d)))" }
             if type == "consent_look" { return "\(E.consentCheckboxShape(d))|\(n(E.consentCheckboxSize(d)))|\(E.consentDimsCta(d))" }
             if type == "cta_disabled_look" { return E.ctaDisabledLook(d).map { "\($0.bg ?? "")|\($0.text ?? "")" } ?? "none" }

@@ -21,6 +21,21 @@ enum PaywallPurchaseElements {
               pinnedPanel(data) == nil else { return nil }
         return (hex, min(max(data?.pinnedFadeHeight ?? 64, 16), 200))
     }
+    /// Whether the scrolling body continues UNDER the pinned group (`pinned_overlays_body: true` on the `cta` section),
+    /// seen through the group's backdrop (`pinnedOverlayBackdrop`): a translucent `pinned_fade_color` shows the body's
+    /// last rows faded. Anything else: the body stops at the group's top edge (the default on every surface).
+    /// Android `PaywallPurchaseElements.pinnedOverlaysBody`, console `pinnedOverlaysBody`.
+    static func pinnedOverlaysBody(_ data: PaywallSectionData?) -> Bool { data?.pinnedOverlaysBody == true }
+    /// What the pinned group is drawn on when the body runs under it: an authored panel, else the fade colour, else the
+    /// page's solid colour, else nothing (nil: an image, video or gradient page shows the body through). Nil too when the
+    /// body does not run under the group.
+    static func pinnedOverlayBackdrop(_ data: PaywallSectionData?, pageHex: String?) -> String? {
+        guard pinnedOverlaysBody(data) else { return nil }
+        if let p = pinnedPanel(data) { return p.hex }
+        if let f = pinnedFade(data) { return f.hex }
+        guard let page = pageHex?.trimmingCharacters(in: .whitespaces), !page.isEmpty else { return nil }
+        return page
+    }
     /// The space between the panel's top edge and the first pinned row, when `pinned_panel_top_inset` is unset.
     static let defaultPinnedPanelTopInset: CGFloat = 20
     /// the space between an authored panel's top edge and the first pinned row: `pinned_panel_top_inset`
@@ -1006,5 +1021,18 @@ extension View {
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         default: background(fill.map { Color(hex: $0) } ?? Color.black.opacity(0.3)).clipShape(Circle())
         }
+    }
+}
+
+/// Where the paywall body stops being drawn when it does not run on under the pinned group: the group's top edge.
+enum PaywallBodyClip {
+    /// How far the mask reaches past the content's own frame (up, left and right), so a `bleed_top` hero and a section
+    /// that bleeds sideways are not cut by it.
+    static let overscan: CGFloat = 4000
+    /// The height (from the content's top) that stays visible: down to the pinned group's top. Unmeasured (0) keeps
+    /// everything visible until the group has been laid out.
+    static func visibleHeight(contentTop: CGFloat, pinnedTop: CGFloat) -> CGFloat {
+        guard pinnedTop > 0 else { return 100_000 }
+        return max(0, pinnedTop - contentTop)
     }
 }

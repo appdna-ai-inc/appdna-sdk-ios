@@ -685,6 +685,8 @@ struct PaywallSectionData: Codable {
     /// a fade into the pinned group (`PaywallPurchaseElements.pinnedFade`).
     let pinnedFadeColor: String?
     let pinnedFadeHeight: CGFloat?
+    /// The scrolling body continues under the pinned group (`PaywallPurchaseElements.pinnedOverlaysBody`).
+    let pinnedOverlaysBody: Bool?
     /// A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections).
     let ctaSubtitle: String?
     let ctaSubtitleColor: String?
@@ -1017,6 +1019,7 @@ struct PaywallSectionData: Codable {
         case pinnedPanelTopInset = "pinned_panel_top_inset"
         case pinnedFadeColor = "pinned_fade_color"
         case pinnedFadeHeight = "pinned_fade_height"
+        case pinnedOverlaysBody = "pinned_overlays_body"
         case ctaSubtitle = "cta_subtitle"
         case ctaSubtitleColor = "cta_subtitle_color"
         case ctaSubtitleFontSize = "cta_subtitle_font_size"
