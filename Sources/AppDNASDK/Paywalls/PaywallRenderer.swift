@@ -1019,7 +1019,8 @@ struct PaywallRenderer: View {
         triggerDismiss(.back)
     }
 
-    /// The accessibility label of the Back button: VoiceOver says "Back", never "Close".
+    /// The accessibility label of the Back glyph (chevron / arrow): VoiceOver says "Back", never "Close". The text-link
+    /// style is announced by its own visible text.
     static let backAccessibilityLabel = "Back"
 
     private var dismissButton: some View { dismissGlyph("xmark") }
@@ -1037,7 +1038,8 @@ struct PaywallRenderer: View {
                         .font(.system(size: glyphSize))
                         .foregroundColor(glyphColor)
                 }
-                .accessibilityLabel(Self.backAccessibilityLabel)
+                // No label override: the text link is announced by its visible text ("Back" by default), so a
+                // custom "Not now" is read as "Not now".
                 .padding(16)
                 Spacer()
             }

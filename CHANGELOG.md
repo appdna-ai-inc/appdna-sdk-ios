@@ -9,7 +9,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Changed (source-breaking)
 - **The paywall's Back button (`dismiss.back`) is its own action, not the close.** A Back tap emits `paywall_back`
   (no `paywall_close`), calls the new `AppDNAPaywallDelegate.onPaywallBack(paywallId:)` before `onPaywallDismissed`, and
-  VoiceOver announces it as "Back". Shown on its own the paywall still closes; shown from an onboarding flow it returns
+  VoiceOver announces the chevron and arrow as "Back"; a text link is announced by its visible text. Shown on its own the paywall still closes; shown from an onboarding flow it returns
   the user to the step that opened it instead of taking the flow's `on_dismiss_target`. `DismissReason` gains a
   `.back` case (wire value `"back"`): **a `switch` over `DismissReason` with no `default` no longer compiles** until it
   handles `.back`. `onPaywallBack` has a default empty implementation, so existing delegates compile unchanged. The
