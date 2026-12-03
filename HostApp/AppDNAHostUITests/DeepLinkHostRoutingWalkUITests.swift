@@ -12,9 +12,15 @@
 //   2. the same tap with NO delegate → the OS opens it → `onOpenURL` (via=system);
 //   3. control: "Read the terms" (https) still opens the in-app browser, not the host screen;
 //   4. "Book after onboarding" (`link_on_complete`) on the last step → the flow finishes → delegate, source onboarding;
-//   5. a message's "Open the offer" CTA (`deep_link`) → delegate, source in_app_message.
+//   5. a message's "Open the offer" CTA (`deep_link`) → delegate, source in_app_message;
+//   6. a paywall CTA authored "Open a link" → `appdnasample://settings?from=paywall-cta` → delegate, source paywall;
+//   7. a post-purchase "open a deep link" (`WalkFlows/deeplink-walk-paywalls.json`), bought through a REAL StoreKit test
+//      session (`SKTestSession` over `Products.storekit`): with a paywall delegate the link goes to
+//      `onPostPurchaseDeepLink` ONLY (`via=paywall-delegate`, the deep-link delegate is not called); with NO paywall
+//      delegate it goes through the router (delegate, source paywall), once.
 // Push (warm and cold) is `DeepLinkPushWalkUITests` below: it needs an operator to `simctl push`.
 import XCTest
+import StoreKitTest
 
 private func shot(_ app: XCUIApplication, _ test: XCTestCase, _ name: String) {
     let png = app.screenshot().pngRepresentation
@@ -130,6 +136,75 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         XCTAssertTrue(linkScreenSays(app, "via=delegate source=in_app_message", timeout: 15))
         XCTAssertTrue(app.staticTexts["appdnasample://offer?from=message"].exists)
         shot(app, self, "8-message-host-screen")
+    }
+}
+
+extension DeepLinkHostRoutingWalkUITests {
+    private func launchPaywall(_ id: String, paywallDelegate: String = "now") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaSeedPaywalls", "deeplink-walk-paywalls", "-appdnaPaywall", id,
+                                "-appdnaDeepLinkDelegate", "now", "-appdnaPaywallDelegate", paywallDelegate,
+                                "-appdnaAutoPresent", "paywall", "-appdnaAutoPresentDelay", "4", "-appdnaLogLevel", "debug"]
+        app.launch()
+        return app
+    }
+
+    /// The paywall's CTA, by whichever label the renderer drew (the section's `cta_text`, else the paywall's `cta.text`).
+    private func cta(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let authored = app.buttons[label]
+        if authored.waitForExistence(timeout: 30) { return authored }
+        return app.buttons["Continue"]
+    }
+
+    func testAPaywallCtaLinkOpensTheHostScreen() {
+        let app = launchPaywall("dl_walk_cta")
+        let button = cta(app, "Open settings from the paywall")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "the seeded paywall never showed")
+        shot(app, self, "9-paywall-cta-link")
+        button.tap()
+        XCTAssertTrue(linkScreenSays(app, "via=delegate source=paywall", timeout: 15))
+        XCTAssertTrue(app.staticTexts["appdnasample://settings?from=paywall-cta"].exists)
+        shot(app, self, "10-paywall-cta-host-screen")
+    }
+
+    @available(iOS 17.0, *)
+    private func storeSession() throws -> SKTestSession {
+        guard let url = Bundle(for: Self.self).url(forResource: "Products", withExtension: "storekit") else {
+            throw XCTSkip("Products.storekit is not in the UI-test bundle")
+        }
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState()
+        session.disableDialogs = true   // no Apple purchase sheet: the walk is about what happens AFTER the purchase
+        session.clearTransactions()
+        return session
+    }
+
+    func testAPostPurchaseLinkGoesToThePaywallDelegateOnly() throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("SKTestSession needs iOS 17") }
+        let session = try storeSession(); defer { session.clearTransactions() }
+        let app = launchPaywall("dl_walk_buy", paywallDelegate: "now")
+        let button = cta(app, "Buy and open welcome")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "the seeded paywall never showed")
+        shot(app, self, "11-purchase-paywall")
+        button.tap()
+        XCTAssertTrue(linkScreenSays(app, "via=paywall-delegate", timeout: 30), "onPostPurchaseDeepLink was not called")
+        XCTAssertTrue(app.staticTexts["appdnasample://welcome?from=purchase"].exists)
+        // The deep-link delegate must NOT also get it: its screen would replace this one with via=delegate.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(linkScreenSays(app, "via=delegate", timeout: 1), "the post-purchase link navigated twice")
+        shot(app, self, "12-post-purchase-paywall-delegate")
+    }
+
+    func testAPostPurchaseLinkWithNoPaywallDelegateGoesThroughTheRouter() throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("SKTestSession needs iOS 17") }
+        let session = try storeSession(); defer { session.clearTransactions() }
+        let app = launchPaywall("dl_walk_buy", paywallDelegate: "none")
+        let button = cta(app, "Buy and open welcome")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "the seeded paywall never showed")
+        button.tap()
+        XCTAssertTrue(linkScreenSays(app, "via=delegate source=paywall", timeout: 30), "the router did not deliver it")
+        XCTAssertTrue(app.staticTexts["appdnasample://welcome?from=purchase"].exists)
+        shot(app, self, "13-post-purchase-router")
     }
 }
 

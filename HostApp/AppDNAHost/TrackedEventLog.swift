@@ -113,6 +113,18 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         }
     }
 
+    /// SPEC-561: with a paywall delegate set, a post-purchase link comes HERE only (the deep-link delegate is not
+    /// called). Shown as `via=paywall-delegate`, so a walk can tell it apart from the router's `via=delegate`.
+    func onPostPurchaseDeepLink(paywallId: String, url: String) {
+        record("post_purchase_deep_link:" + url)
+        note("post-purchase deep link (paywall delegate): \(url)")
+        guard let link = URL(string: url) else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.deepLink = WalkDeepLink(url: link, via: "paywall-delegate", source: "-")
+            if !WalkMenu.isActive { HostLinkScreen.show(url: link, via: "paywall-delegate", source: "-") }
+        }
+    }
+
     /// SPEC-561: a link the OS gave the host (`onOpenURL`) — the router's fallback when no delegate is set.
     func onOpenURLFromSystem(_ url: URL) {
         record("openurl:" + url.absoluteString)
