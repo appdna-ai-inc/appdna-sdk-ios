@@ -1547,7 +1547,7 @@ final class SharedFixtureTests: XCTestCase {
         var opened: [URL] = []
         let manager = ScreenManager()
         manager.urlOpener = { opened.append($0) }
-        // SPEC-561: a `deepLink` goes through the deep-link router; with no delegate and no configure it reaches
+        // A `deepLink` goes through the deep-link router; with no delegate and no configure it reaches
         // the system opener, so spy that too.
         let realSystemOpen = AppDNA.deepLinks.systemOpen
         let realConfiguredAt = AppDNA.deepLinks.configuredAt
@@ -1565,7 +1565,7 @@ final class SharedFixtureTests: XCTestCase {
 
     // MARK: - Driver: open_config_link
     //
-    // REAL: `InAppBrowser.destination(for:)`, the decision `InAppBrowser.present` switches on (#2758). The host's
+    // REAL: `InAppBrowser.destination(for:)`, the decision `InAppBrowser.present` switches on. The host's
     // own schemes are stood in through `URLSafety.hostSchemes`, which XCTest's Bundle.main cannot declare.
 
     private func runOpenConfigLink(_ f: Fixture, _ h: Harness) {
@@ -1588,7 +1588,7 @@ final class SharedFixtureTests: XCTestCase {
     // MARK: - Driver: open_deep_link
     //
     // REAL: a fresh `AppDNA.DeepLinksModule` (the type behind `AppDNA.deepLinks`): `handleURL`, then `setDelegate`
-    // when the fixture says the host sets it after the link arrived (#2759).
+    // when the fixture says the host sets it after the link arrived.
 
     private func runOpenDeepLink(_ f: Fixture, _ h: Harness) {
         let action = f.action.raw
@@ -1646,7 +1646,7 @@ final class SharedFixtureTests: XCTestCase {
 
     // MARK: - Driver: resolve_cta_footer
     //
-    // REAL: `CTAFooterModel.resolve`, the one call `CTAFooterSectionRenderer` makes (#2768).
+    // REAL: `CTAFooterModel.resolve`, the one call `CTAFooterSectionRenderer` makes.
 
     private func runResolveCtaFooter(_ f: Fixture, _ h: Harness) {
         let data = (f.action.raw["data"]?.foundation as? [String: Any]) ?? [:]

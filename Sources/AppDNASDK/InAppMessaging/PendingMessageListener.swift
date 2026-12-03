@@ -461,7 +461,7 @@ final class PendingMessageListener {
         }
     }
 
-    /// #2767 — the host's `onMessageAction` for a CTA tap on a journey-delivered message, exactly as `MessageManager`
+    /// The host's `onMessageAction` for a CTA tap on a journey-delivered message, exactly as `MessageManager`
     /// calls it for a message shown by its trigger: the action type (`dismiss` when none) and `{"url": ...}` when the
     /// action carries a link. Delivered on the main queue.
     static func notifyHostOfCTA(messageId: String, action: CTAAction?) {
@@ -474,7 +474,7 @@ final class PendingMessageListener {
 
     private static func handleCTAAction(_ action: CTAAction?) {
         // dismiss / unknown / a link type with no link: nothing extra (the caller dismisses).
-        // SPEC-561: a `deep_link` (or any non-web link) goes to the host's deep-link delegate first, else the OS; a
+        // A `deep_link` (or any non-web link) goes to the host's deep-link delegate first, else the OS; a
         // web page opens with the system as before. Either way, scheme-checked before the OS sees it.
         guard let urlString = action?.linkToOpen else { return }
         DispatchQueue.main.async {

@@ -3326,7 +3326,7 @@ private class OnboardingPaywallBridge: AppDNAPaywallDelegate {
     }
 
     func onPostPurchaseDeepLink(paywallId: String, url: String) {
-        // SPEC-561: the HOST's paywall delegate decides, not this bridge — with none, the link goes to the router.
+        // The HOST's paywall delegate decides, not this bridge — with none, the link goes to the router.
         let deliver = { PostPurchaseLink.deliver(paywallId: paywallId, url: url, to: AppDNA.paywall.delegate) }
         if Thread.isMainThread { deliver() } else { DispatchQueue.main.async(execute: deliver) }
     }

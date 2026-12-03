@@ -4,12 +4,12 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2768: OPERATES a server-driven screen's CTA footer (`cta_footer` and `sticky_footer`) through the REAL
+ OPERATES a server-driven screen's CTA footer (`cta_footer` and `sticky_footer`) through the REAL
  `SectionRegistry.shared.render`, the call `ScreenRenderer` makes. Each authored button is found by its label in
  the accessibility tree and activated, and the action the section hands to the screen is read back.
  `dto_parsing/screen_cta_footer_*` pins what the model resolves; this is whether a tap on the drawn button does it.
  A primary "open a screen in your app" button must hand `.deepLink(url:)` to the screen, which routes it through
- the SPEC-561 router (`AppDNA.deepLinks.route(_, source: "screen")`). Synthetic data only.
+ the router (`AppDNA.deepLinks.route(_, source: "screen")`). Synthetic data only.
 */
 /// What a footer tap handed to the screen, as text (free function: the context's closure is not main-actor isolated).
 private func describeFooterAction(_ a: SectionAction) -> String {

@@ -339,7 +339,7 @@ struct PaywallSectionData: Codable {
     /// behaviour exactly: the CTA purchases, the restore link restores.
     let ctaAction: String?
     let restoreAction: String?
-    /// The link the CTA / the restore link opens when its action is `link` (SPEC-561). The console offered
+    /// The link the CTA / the restore link opens when its action is `link`. The console offered
     /// "Open a link" for both with nowhere to type the link, so the action did nothing.
     let ctaUrl: String?
     let restoreUrl: String?

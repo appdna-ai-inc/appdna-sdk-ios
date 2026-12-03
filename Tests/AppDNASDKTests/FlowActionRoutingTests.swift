@@ -128,7 +128,7 @@ final class FlowActionRoutingTests: XCTestCase {
         let router = ScreenManager()
         let opened = expectation(description: "deep link opened")
         var openedURLs: [URL] = []
-        // SPEC-561: a deep link goes through the deep-link router; with no host delegate and outside the cold-start
+        // A deep link goes through the deep-link router; with no host delegate and outside the cold-start
         // window it reaches the system opener.
         let realSystemOpen = AppDNA.deepLinks.systemOpen
         let realConfiguredAt = AppDNA.deepLinks.configuredAt

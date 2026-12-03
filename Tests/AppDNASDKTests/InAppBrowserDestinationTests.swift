@@ -1,7 +1,7 @@
 import XCTest
 @testable import AppDNASDK
 
-/// #2758 + SPEC-561: the in-app browser is for web pages only.
+/// + the in-app browser is for web pages only.
 ///
 /// `SFSafariViewController` raises `NSInvalidArgumentException` for any scheme other than http(s), and
 /// `URLSafety` allows the host app's own scheme plus `mailto` / `tel` / `sms`. So an onboarding button

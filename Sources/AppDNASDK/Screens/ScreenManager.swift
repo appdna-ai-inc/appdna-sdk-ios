@@ -485,7 +485,7 @@ internal class ScreenManager {
             }
 
         case .deepLink(let url):
-            // SPEC-561: the host's deep-link delegate first, else the OS (scheme-checked there, as .openURL is).
+            // The host's deep-link delegate first, else the OS (scheme-checked there, as .openURL is).
             DispatchQueue.main.async { AppDNA.deepLinks.route(url, source: "screen") }
 
         case .showPaywall(let id):

@@ -1,6 +1,6 @@
 import Foundation
 
-/// SPEC-561: how a link an author configured leaves an SDK surface.
+/// How a link an author configured leaves an SDK surface.
 ///
 /// - a web page (http/https) opens with the system, scheme-checked, as it always has — unless the author marked it a
 ///   deep link (`forceRouter`), when it is a universal link to a screen in the app;

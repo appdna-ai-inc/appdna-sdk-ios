@@ -103,7 +103,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
 
     /// A deep link the SDK delivered (`AppDNA.deepLinks.handleURL`), mirrored so a walk can read it.
     func onDeepLinkReceived(url: URL, params: [String: String]) {
-        // SPEC-561: which AppDNA surface routed it (`appdna_source`), or `-` for a link the host passed itself.
+        // Which AppDNA surface routed it (`appdna_source`), or `-` for a link the host passed itself.
         let source = params["appdna_source"] ?? "-"
         record("deeplink:" + url.absoluteString + "|source=" + source)
         note("deep link received: \(url.absoluteString) source=\(source)")
@@ -113,7 +113,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         }
     }
 
-    /// SPEC-561: with a paywall delegate set, a post-purchase link comes HERE only (the deep-link delegate is not
+    /// With a paywall delegate set, a post-purchase link comes HERE only (the deep-link delegate is not
     /// called). Shown as `via=paywall-delegate`, so a walk can tell it apart from the router's `via=delegate`.
     func onPostPurchaseDeepLink(paywallId: String, url: String) {
         record("post_purchase_deep_link:" + url)
@@ -125,7 +125,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         }
     }
 
-    /// SPEC-561: a link the OS gave the host (`onOpenURL`) — the router's fallback when no delegate is set.
+    /// A link the OS gave the host (`onOpenURL`) — the router's fallback when no delegate is set.
     func onOpenURLFromSystem(_ url: URL) {
         record("openurl:" + url.absoluteString)
         note("opened by the system: \(url.absoluteString)")
@@ -222,7 +222,7 @@ struct WalkDeepLink: Identifiable {
     var source: String = "-"
 }
 
-/// SPEC-561 walks: the host app "navigating" to the linked screen — a full-screen page over whatever is on top
+/// Deep-link walks: the host app "navigating" to the linked screen — a full-screen page over whatever is on top
 /// (an onboarding flow, a message), naming the link, how it arrived (`delegate` or `system`) and its `appdna_source`.
 enum HostLinkScreen {
     static func show(url: URL, via: String, source: String) {

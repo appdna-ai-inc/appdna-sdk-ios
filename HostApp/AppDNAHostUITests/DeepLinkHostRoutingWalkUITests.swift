@@ -1,4 +1,4 @@
-// DeepLinkHostRoutingWalkUITests.swift — SPEC-561: a link an author configured opens a screen in the HOST app.
+// DeepLinkHostRoutingWalkUITests.swift — a link an author configured opens a screen in the HOST app.
 //
 // Synthetic and serverless: the onboarding flow (`WalkFlows/deeplink-walk.json`) and the message
 // (`WalkFlows/deeplink-walk-messages.json`) are seeded into the SDK's caches before `configure`, and the host declares
@@ -8,7 +8,7 @@
 //
 // Operated, screen by screen (Rule 24): each button is TAPPED and where it lands is read back.
 //   1. onboarding: "Open settings in the app" (`link` → `appdnasample://settings`) with a delegate → delegate, source
-//      onboarding. 🔴 Before #2758 this tap handed the host scheme to SFSafariViewController and the app CRASHED;
+//      onboarding. 🔴 Before this tap handed the host scheme to SFSafariViewController and the app CRASHED;
 //   2. the same tap with NO delegate → the OS opens it → `onOpenURL` (via=system);
 //   3. control: "Read the terms" (https) still opens the in-app browser, not the host screen;
 //   4. "Book after onboarding" (`link_on_complete`) on the last step → the flow finishes → delegate, source onboarding;
@@ -63,7 +63,7 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         openFlow(app)
         shot(app, self, "1-onboarding-links")
         app.buttons["Open settings in the app"].tap()
-        XCTAssertEqual(app.state, .runningForeground, "the app must still be running (it crashed before #2758)")
+        XCTAssertEqual(app.state, .runningForeground, "the app must still be running (it crashed before the fix)")
         XCTAssertTrue(linkScreenSays(app, "via=delegate source=onboarding"), "the host's delegate must receive the link")
         XCTAssertTrue(app.staticTexts["appdnasample://settings?tab=account"].exists)
         shot(app, self, "2-onboarding-host-screen-delegate")
@@ -213,7 +213,7 @@ extension DeepLinkHostRoutingWalkUITests {
 //   PUSH-WALK-READY cold  → send `dlwalk-cold.apns`  (the app has been terminated)
 // Both carry `action: {type: deep_link, value: appdnasample://inbox?...}`. The cold run sets the host's delegate
 // 1.5 s AFTER its first screen appears (`late:1.5`, persisted, because a notification tap launches the app with no
-// arguments), so the link reaches the SDK before any delegate exists and must be HELD for it (#2759).
+// arguments), so the link reaches the SDK before any delegate exists and must be HELD for it.
 final class DeepLinkPushWalkUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")

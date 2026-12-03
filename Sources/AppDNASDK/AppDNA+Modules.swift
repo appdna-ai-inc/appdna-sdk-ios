@@ -1418,7 +1418,7 @@ extension AppDNA {
             AppDNA.track(event: name, properties: props)
         }
 
-        /// A link that arrived while no host handler was set (#2759), oldest first.
+        /// A link that arrived while no host handler was set, oldest first.
         ///
         /// 🔴 The cold-start case: a push tapped while the app is not running launches it, the SDK holds the tap
         /// until `configure`, then routes it 0.5 s later — and a host that sets its deep-link delegate from its
@@ -1440,13 +1440,13 @@ extension AppDNA {
         /// delivered: navigating to it minutes later, from some unrelated screen, is not what the tap asked for.
         static let pendingCapacity = 4
         static let pendingMaxAge: TimeInterval = 60
-        /// SPEC-561 D1: an SDK-routed link with no receiver, inside the cold-start window, waits this long for the
+        /// An SDK-routed link with no receiver, inside the cold-start window, waits this long for the
         /// host to set its delegate before it is opened with the OS.
         static let coldStartGrace: TimeInterval = 2
         /// How long after `configure` a link counts as a cold-start link (a push that launched the app is routed
         /// within about a second of `configure`).
         static let coldStartWindow: TimeInterval = 10
-        /// The reserved param that tells the host which surface a routed link came from (SPEC-561 D3).
+        /// The reserved param that tells the host which surface a routed link came from.
         public static let sourceParam = "appdna_source"
 
         /// Clock seam for the max-age and grace tests.
@@ -1479,7 +1479,7 @@ extension AppDNA {
             deliver(url, source: nil)
         }
 
-        /// SPEC-561: the one way an author-configured link from an SDK surface reaches the host.
+        /// The one way an author-configured link from an SDK surface reaches the host.
         ///
         /// 1. a receiver exists → `onDeepLinkReceived(url, params + appdna_source)`, through the veto;
         /// 2. none, inside the cold-start window → held; delivered when a delegate is set, else opened with the OS
@@ -1554,7 +1554,7 @@ extension AppDNA {
             deliverToDelegate(url, params: params, source: source)
         }
 
-        /// The host's own sync veto (#2766), then the delegate and the event. A vetoed link emits nothing.
+        /// The host's own sync veto, then the delegate and the event. A vetoed link emits nothing.
         private func deliverToDelegate(_ url: URL, params: [String: String], source: String?) {
             if let delegate, !delegate.shouldOpen(url: url, params: params) {
                 Log.debug("[DeepLinks] the host's shouldOpen vetoed a link")
@@ -1699,7 +1699,7 @@ enum DeepLinkAnalytics {
         ["url": url.absoluteString]
     }
 
-    /// SPEC-561: a link an SDK surface routed also says which surface (`source`), the same value the host gets as
+    /// A link an SDK surface routed also says which surface (`source`), the same value the host gets as
     /// `appdna_source`. A link the host passed to `handleURL` keeps the single `url` prop.
     static func props(url: URL, source: String?) -> [String: Any] {
         var p = props(url: url)

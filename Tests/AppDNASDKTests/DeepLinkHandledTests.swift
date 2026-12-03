@@ -77,10 +77,10 @@ final class DeepLinkHandledTests: XCTestCase {
         XCTAssertNil(delegate.url)
     }
 
-    // MARK: - Cold start: a link that arrives before the host's delegate (#2759)
+    // MARK: - Cold start: a link that arrives before the host's delegate
 
     /// A push tapped while the app was not running is routed right after `configure`, often before the host has
-    /// set its deep-link delegate. RED before #2759: `delegate?.onDeepLinkReceived` went to nil and the link was
+    /// set its deep-link delegate. RED before the fix: `delegate?.onDeepLinkReceived` went to nil and the link was
     /// lost, so the host opened on its home screen.
     func testALinkThatArrivesBeforeTheDelegateIsDeliveredWhenTheDelegateIsSet() throws {
         let module = AppDNA.DeepLinksModule()
@@ -128,7 +128,7 @@ final class DeepLinkHandledTests: XCTestCase {
         XCTAssertEqual(module.pendingCount, 0)
     }
 
-    // MARK: - SPEC-561: the router (SDK-originated links)
+    // MARK: - the router (SDK-originated links)
 
     private func routerModule(configured: Bool) -> (AppDNA.DeepLinksModule, () -> [URL], () -> Void) {
         let module = AppDNA.DeepLinksModule()
@@ -155,7 +155,7 @@ final class DeepLinkHandledTests: XCTestCase {
         XCTAssertEqual(opened(), [])
     }
 
-    /// Warm, no delegate: the OS opens it at once (a host scheme comes back into the host app). RED before SPEC-561
+    /// Warm, no delegate: the OS opens it at once (a host scheme comes back into the host app). RED before the fix
     /// for push: the link went to a nil delegate and nothing happened.
     func testWithNoDelegateOutsideTheColdStartWindowTheOSOpensItAtOnce() throws {
         let (module, opened, fire) = routerModule(configured: false)
@@ -210,7 +210,7 @@ final class DeepLinkHandledTests: XCTestCase {
         XCTAssertEqual(module.pendingCount, 1)
     }
 
-    // MARK: - #2766: the host's own shouldOpen
+    // MARK: - the host's own shouldOpen
 
     private final class VetoDelegate: AppDNADeepLinkDelegate {
         var allow: Bool; var urls: [String] = []
@@ -219,7 +219,7 @@ final class DeepLinkHandledTests: XCTestCase {
         func onDeepLinkReceived(url: URL, params: [String: String]) { urls.append(url.absoluteString) }
     }
 
-    /// RED before #2766: the native module never asked `shouldOpen`, so a host could not veto a link.
+    /// RED before the fix: the native module never asked `shouldOpen`, so a host could not veto a link.
     func testTheHostsShouldOpenVetoSuppressesALinkAndItsEvent() throws {
         let module = AppDNA.DeepLinksModule()
         var events: [String] = []

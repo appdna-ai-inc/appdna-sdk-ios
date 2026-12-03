@@ -471,7 +471,7 @@ final class MessageManager {
 
     private func handleCTAAction(_ action: CTAAction?) {
         // dismiss / unknown / a link type with no link: nothing extra (the caller dismisses).
-        // SPEC-561: a `deep_link` (or any non-web link) goes to the host's deep-link delegate first, else the OS; a
+        // A `deep_link` (or any non-web link) goes to the host's deep-link delegate first, else the OS; a
         // web page opens with the system as before. Either way, scheme-checked before the OS sees it.
         guard let urlString = action?.linkToOpen else { return }
         DispatchQueue.main.async {

@@ -44,7 +44,7 @@ struct AppDNAHostApp: App {
                 // `appdnasample://…` (declared in Info.plist) — a custom-scheme CTA or push deep link
                 // opened by the OS comes back here, and the SDK hands it to the deep-link delegate.
                 .onOpenURL { url in
-                    // SPEC-561 walks: mirrored, so a walk sees the SDK's system fallback reach the app.
+                    // Deep-link walks: mirrored, so a walk sees the SDK's system fallback reach the app.
                     TrackedEventLog.shared.onOpenURLFromSystem(url)
                     AppDNA.deepLinks.handleURL(url)
                 }
@@ -341,7 +341,7 @@ enum Launch {
     }
 
     /*
-     SPEC-561 walks: WHEN the host sets its deep-link delegate. `-appdnaDeepLinkDelegate now` (the default) sets it as the
+     Deep-link walks: WHEN the host sets its deep-link delegate. `-appdnaDeepLinkDelegate now` (the default) sets it as the
      main screen appears; `none` never sets it (the SDK's system fallback is what reaches the app); `late:<seconds>` sets
      it that long after the screen appears (a cold-start link must be held for it). PERSISTED, because a push tapped
      while the app is not running launches it with no arguments at all.
@@ -363,7 +363,7 @@ enum Launch {
     }
 
     static func present(_ what: String) {
-        // SPEC-561 walks: `track:<event>` fires a seeded message's trigger; `push` asks for notification permission.
+        // Deep-link walks: `track:<event>` fires a seeded message's trigger; `push` asks for notification permission.
         if what.hasPrefix("track:") { AppDNA.track(event: String(what.dropFirst(6))); return }
         if what == "push" { Task { let ok = await AppDNA.registerForPush(); TrackedEventLog.shared.note("notification permission → \(ok ? "granted" : "denied")") }; return }
         switch what {

@@ -13,14 +13,14 @@ enum InAppBrowser {
         /// A system scheme (`mailto`, `tel`, `sms`, the store): handed to the system.
         case system
         /// Any other scheme: a link to a screen in an app (the host's own `exampleapp://`). It goes through the
-        /// deep-link router (SPEC-561): the host's deep-link delegate first, else the system.
+        /// deep-link router: the host's deep-link delegate first, else the system.
         case app
     }
 
     /// 🔴 `SFSafariViewController` accepts ONLY http(s) and raises `NSInvalidArgumentException` for any other
     /// scheme, which kills the app. `URLSafety` deliberately allows the host's own schemes and `mailto` / `tel`,
     /// so before this an onboarding button linked to a screen in the host app (`exampleapp://settings`), or a
-    /// `mailto:` in step text, crashed on tap (#2758).
+    /// `mailto:` in step text, crashed on tap.
     /// Schemes that are never a link to an app: script, inline data, local files.
     static let neverSchemes: Set<String> = ["javascript", "data", "file", "about", "blob", "vbscript"]
 

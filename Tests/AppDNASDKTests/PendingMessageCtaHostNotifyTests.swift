@@ -1,7 +1,7 @@
 import XCTest
 @testable import AppDNASDK
 
-/// #2767 — a CTA tap on a journey-delivered (pending) message tells the host's `onMessageAction`, exactly as a message
+/// A CTA tap on a journey-delivered (pending) message tells the host's `onMessageAction`, exactly as a message
 /// shown by its trigger does (`MessageManager`): the action type and `{"url": ...}`. Synthetic values only.
 final class PendingMessageCtaHostNotifyTests: XCTestCase {
     private final class Recorder: AppDNAInAppMessageDelegate {
