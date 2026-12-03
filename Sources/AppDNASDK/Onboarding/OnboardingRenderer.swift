@@ -2308,7 +2308,7 @@ struct OnboardingStepRouter: View {
     private func threeZoneLayout(blocks: [ContentBlock]) -> some View {
         let r = resolvedStep
         ThreeZoneStepLayout(
-            // #2753 — each input's `field_style.dark` for the device appearance (the same array when none has one).
+            // each input's `field_style.dark` for the device appearance (the same array when none has one).
             blocks: FormFieldBlockStyle.resolvedForAppearance(blocks, dark: routerScheme == .dark),
             onAction: handleBlockAction,
             toggleValues: $toggleValues,

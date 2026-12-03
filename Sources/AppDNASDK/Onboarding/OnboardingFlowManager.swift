@@ -99,8 +99,9 @@ final class OnboardingFlowManager {
         SelectedOptionStore.shared.setFlowOptions(flow)
 
         // Build the SwiftUI view with state
-        let rendererView = OnboardingFlowHost(
-            flow: flow,
+        // the flow for the device appearance (its dark variant in dark mode), re-resolved when it changes.
+        let rendererView = OnboardingAppearanceResolved(flow: flow) { appearanceFlow in OnboardingFlowHost(
+            flow: appearanceFlow,
             delegate: delegate,
             eventTracker: eventTracker,
             contentStamp: contentStamp,
@@ -156,7 +157,7 @@ final class OnboardingFlowManager {
                 delegate?.onOnboardingDismissed(flowId: flow.id, atStep: lastStepIndex)
                 viewController.dismiss(animated: true)
             }
-        )
+        ) }
 
         let hostingController = UIHostingController(rootView: rendererView)
         hostingController.modalPresentationStyle = UIModalPresentationStyle.fullScreen

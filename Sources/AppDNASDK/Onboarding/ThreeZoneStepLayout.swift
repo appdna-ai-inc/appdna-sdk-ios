@@ -252,7 +252,7 @@ struct StepHorizontalInset: ViewModifier {
     }
 }
 
-/// #2753 — the flow's `settings.content_padding` / `settings.block_spacing`, published by the onboarding renderer. Nil
+/// the flow's `settings.content_padding` / `settings.block_spacing`, published by the onboarding renderer. Nil
 /// (every other surface, and a flow that sets neither) = the inset and the 12pt gap this always drew.
 private struct AppDNAContentPaddingKey: EnvironmentKey { static let defaultValue: Double? = nil }
 private struct AppDNABlockSpacingKey: EnvironmentKey { static let defaultValue: Double? = nil }

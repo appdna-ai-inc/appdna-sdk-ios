@@ -308,7 +308,7 @@ public struct SurveyTheme: Codable, SparseMergeable {
     /// "none" (default) | "label" | "dot". Read through `requiredMarker`.
     public let required_marker: String?
     public let cta_height: Double?
-    /// #2753 — the free-text field's look (the design system's input tokens). Unset, each derives as before
+    /// the free-text field's look (the design system's input tokens). Unset, each derives as before
     /// (`SurfaceChrome.resolve`'s input tokens); the dark half merges over light like every other key.
     public let input_background_color: String?
     public let input_border_color: String?

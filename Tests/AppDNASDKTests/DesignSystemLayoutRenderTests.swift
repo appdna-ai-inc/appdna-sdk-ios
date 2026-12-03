@@ -1,6 +1,6 @@
 // DesignSystemLayoutRenderTests.swift
 //
-// #2753 — DOES THE DEVICE DRAW THE DESIGN SYSTEM'S SPACING AND INPUT TOKENS? The shared fixture
+// DOES THE DEVICE DRAW THE DESIGN SYSTEM'S SPACING AND INPUT TOKENS? The shared fixture
 // `design_system_spacing_input` pins the decode and the resolution; this draws them. The real OnboardingFlowHost, in a real
 // key window (the PercentWidthAloneRenderTests shape), synthetic content (Rule 11):
 //

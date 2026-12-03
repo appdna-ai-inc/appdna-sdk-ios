@@ -26,7 +26,7 @@ struct SurfaceChromeTokens: Equatable {
     let ctaHeight: Double
     let closeTarget: Double
     let closeDisc: String
-    /// #2753 — the free-text field (a survey's `theme.input_*`, each derived when unset).
+    /// the free-text field (a survey's `theme.input_*`, each derived when unset).
     var inputFill: String = "#FFFFFF"
     var inputStroke: String = "#DBDCDF"
     var inputStrokeWidth: Double = 1
@@ -127,7 +127,7 @@ enum SurfaceChrome {
         let selected = parse(optionSelectedColor) ?? A
         let rawCta = ctaHeight.flatMap { $0.isFinite ? $0 : nil } ?? Double(RenderDefaults.surfaceCtaHeight)
         let cta = min(Double(RenderDefaults.surfaceCtaMaxHeight), max(Double(RenderDefaults.surfaceCtaMinHeight), rawCta))
-        // #2753 — the free-text field: width clamps 0…4 (focused never under 2), radius 0…32; a bad ink is the surface's.
+        // the free-text field: width clamps 0…4 (focused never under 2), radius 0…32; a bad ink is the surface's.
         let inWidth = inputBorderWidth.flatMap { $0.isFinite ? min(4, max(0, $0)) : nil }
         let inRadius = inputCornerRadius.flatMap { $0.isFinite ? min(32, max(0, $0)) : nil } ?? 12
         return SurfaceChromeTokens(

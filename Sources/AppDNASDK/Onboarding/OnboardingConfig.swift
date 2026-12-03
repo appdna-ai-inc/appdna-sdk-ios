@@ -26,6 +26,9 @@ public struct OnboardingFlowConfig: Codable {
     /// The item whose content this flow is serving while Serve instead has swapped it.
     /// Absent otherwise. Read only to stamp events (`ContentStamp`).
     public let served_from: ServedFrom?
+    /// this flow with every `dark` map merged in, decoded beside it; nil when it has none. Not a coding key: it
+    /// is derived from the document, never stored in it. Drawn through `resolved(for:)` (`OnboardingDarkVariant.swift`).
+    var darkVariant: OnboardingDarkVariantBox? = nil
 
     /// Non-optional steps for renderer compatibility
     public var steps: [OnboardingStep] { _steps ?? [] }
@@ -205,7 +208,7 @@ public struct OnboardingSettings: Codable {
     /// left out is the light value, so a flow without `dark` draws exactly as before. Read through `progressColors`.
     public var dark: OnboardingSettingsDark? = nil
 
-    /// #2753 — the gap between a zone's top-level blocks: the authored `block_spacing` (never negative), else 12.
+    /// the gap between a zone's top-level blocks: the authored `block_spacing` (never negative), else 12.
     public static func resolvedBlockSpacing(_ authored: Double?) -> Double {
         guard let v = authored, v.isFinite else { return 12 }
         return max(0, v)

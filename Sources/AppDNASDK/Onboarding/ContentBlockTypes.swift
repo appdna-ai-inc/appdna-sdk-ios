@@ -463,12 +463,12 @@ public struct FormFieldBlockStyle: Codable {
     public let option_text_wrap: Bool?          // true → option text wraps fully; false → single-line truncate
     public let option_image_scale: String?      // "contain" (default) | "cover" | "fit" for per-option images
     public let checkmark_color: String?         // radio/checkmark indicator color, decoupled from fill/accent
-    /// #2753 — the field's colours in dark appearance, a sparse map over the light keys above. A key left out is the
+    /// the field's colours in dark appearance, a sparse map over the light keys above. A key left out is the
     /// light value; no `dark` = the field draws exactly as before. Applied once per step (`resolvedForAppearance`).
     public var dark: FormFieldBlockStyleDark? = nil
 }
 
-/// #2753 — the dark half of a text field's look (the design system's dark input roles).
+/// the dark half of a text field's look (the design system's dark input roles).
 public struct FormFieldBlockStyleDark: Codable, Equatable {
     public var background_color: String?
     public var border_color: String?
@@ -517,7 +517,7 @@ extension FormFieldBlockStyle {
         }
     }
 
-    /// #2753 — a step's blocks for the device appearance: every `field_style` resolved through its `dark` half,
+    /// a step's blocks for the device appearance: every `field_style` resolved through its `dark` half,
     /// recursively through `children` / `stack_children`. Light, or no block with a dark half: the SAME array.
     public static func resolvedForAppearance(_ blocks: [ContentBlock], dark isDark: Bool) -> [ContentBlock] {
         guard isDark, anyDark(blocks) else { return blocks }

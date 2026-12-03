@@ -8,15 +8,17 @@ import SwiftUI
      cta.style.dark                         { bg_color, text_color }
      <section>.config.dark                  { cta_bg_color, cta_text_color, selected_border_color, … }
      <section>.config.cta.style.dark        { bg_color, text_color }
+     layout.dark                            { background }   (the dark page of a self-painted paywall)
 
  for every section under `sections` and `layout.sections`. Rather than teach each of the renderer's many colour reads
  about a second value, the dark appearance is a second CONFIG: the same document with each of those `dark` maps merged
  over its owner, decoded once at the same time as the light one. The renderer then draws whichever matches the device
  (`resolved(for:)`), so every read site sees one value, exactly as it did before.
 
- Only those three places are merged. `dark` is not a reserved word anywhere else in a paywall, so a key of that name
+ Only those four places are merged. `dark` is not a reserved word anywhere else in a paywall, so a key of that name
  elsewhere is left alone. A paywall with no `dark` map has no variant, and draws in dark appearance exactly as before.
- Android does the same merge (`PaywallDarkVariant.kt`); fixture `dto_parsing/paywall_dark_variant`.
+ Android does the same merge (`PaywallDarkVariant.kt`); fixtures `dto_parsing/design_system_dark_surfaces` and
+ `dto_parsing/design_system_dark_painted_pages`.
  */
 enum PaywallDarkVariant {
     /// The document with every `dark` map merged over its owner, or nil when it has none.
@@ -32,10 +34,18 @@ enum PaywallDarkVariant {
             out["sections"] = merged
             changed = true
         }
-        if var layout = out["layout"] as? [String: Any], let sections = layout["sections"] as? [Any], let merged = mergeSections(sections) {
-            layout["sections"] = merged
-            out["layout"] = layout
-            changed = true
+        if var layout = out["layout"] as? [String: Any] {
+            var touched = false
+            // `layout.dark` is the page's own dark half (`background`: the dark page colour).
+            if let merged = merge(layout) { layout = merged; touched = true }
+            if let sections = layout["sections"] as? [Any], let merged = mergeSections(sections) {
+                layout["sections"] = merged
+                touched = true
+            }
+            if touched {
+                out["layout"] = layout
+                changed = true
+            }
         }
         return changed ? out : nil
     }

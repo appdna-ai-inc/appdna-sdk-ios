@@ -73,7 +73,7 @@ public enum BlockFullBleed {
      same thing from its own `screenWidthDp`.
      */
     public static func stepHorizontalInset(screenWidth: Double, contentPadding: Double? = nil) -> Double {
-        // #2753 — a flow's authored `settings.content_padding` IS the inset (the design system's screen padding). Unset:
+        // a flow's authored `settings.content_padding` IS the inset (the design system's screen padding). Unset:
         // the responsive inset this always drew.
         if let p = contentPadding, p.isFinite { return max(0, p) }
         return max(24, screenWidth * 0.08)

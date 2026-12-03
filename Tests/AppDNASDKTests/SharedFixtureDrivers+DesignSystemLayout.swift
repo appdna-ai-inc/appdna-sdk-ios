@@ -1,6 +1,6 @@
 // SharedFixtureDrivers+DesignSystemLayout.swift
 //
-// resolve_design_system_layout  REAL (#2753): the design system's spacing and input tokens as an onboarding flow draws
+// resolve_design_system_layout  REAL: the design system's spacing and input tokens as an onboarding flow draws
 // them. Settings through the `OnboardingSettings` decoder; the inset through `BlockFullBleed.stepHorizontalInset`
 // (what `StepHorizontalInset` pads by); the zone gap through `OnboardingSettings.resolvedBlockSpacing`; the block
 // through the `ContentBlock` decoder and `FormFieldBlockStyle.resolvedForAppearance` (what the step router hands the

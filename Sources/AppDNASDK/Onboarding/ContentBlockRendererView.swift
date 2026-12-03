@@ -347,7 +347,7 @@ struct ContentBlockRendererView: View {
     /// When true, vertical_align is handled by the parent ThreeZoneStepLayout (zone partitioning),
     /// so BlockPositionModifier should not map vertical_align to frame alignment.
     var isZoneManaged: Bool = false
-    /// #2753 — the flow's `settings.content_padding` (the inset a full bleed cancels) and `settings.block_spacing` (the
+    /// the flow's `settings.content_padding` (the inset a full bleed cancels) and `settings.block_spacing` (the
     /// gap between a ZONE's top-level blocks; a nested container keeps 12).
     @SwiftUI.Environment(\.appdnaContentPadding) private var contentPadding
     @SwiftUI.Environment(\.appdnaBlockSpacing) private var blockSpacing
