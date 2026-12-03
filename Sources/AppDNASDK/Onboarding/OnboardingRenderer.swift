@@ -3275,8 +3275,8 @@ enum AuthSuccessLink {
             for b in blocks { all.append(b); flatten(b.children ?? []); flatten(b.stack_children ?? []) }
         }
         flatten((step.config.content_blocks ?? []) + (step.config.sheets ?? []).flatMap { $0.content_blocks })
-        func link(_ b: ContentBlock) -> String? {
-            guard let raw = b.auth_success_link?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        func link(_ block: ContentBlock) -> String? {
+            guard let raw = block.auth_success_link?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
             return raw
         }
         if let id = pressedButtonId, let pressed = all.first(where: { $0.id == id }), let l = link(pressed) { return l }
