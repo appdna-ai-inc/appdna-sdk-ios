@@ -58,8 +58,8 @@ final class PlanLabelTypeRenderTests: XCTestCase {
 
     func testAPlanNameTakesItsOwnColourAndSize() throws {
         XCTAssertEqual(try purpleRows(""), 0, "CONTROL: nothing on the page is #7C3C70 without the key")
-        let small = try purpleRows(#", "label_color": "#7C3C70", "label_font_size": 14"#)
-        let large = try purpleRows(#", "label_color": "#7C3C70", "label_font_size": 30, "label_font_weight": "bold""#)
+        let small = try purpleRows(##", "label_color": "#7C3C70", "label_font_size": 14"##)
+        let large = try purpleRows(##", "label_color": "#7C3C70", "label_font_size": 30, "label_font_weight": "bold""##)
         XCTAssertGreaterThan(small, 6, "the name is drawn in its own colour: \(small)")
         XCTAssertGreaterThan(large, small * 1.6, "a 30pt name is taller than a 14pt one: \(large) vs \(small)")
     }

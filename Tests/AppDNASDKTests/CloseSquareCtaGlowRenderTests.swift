@@ -81,8 +81,8 @@ final class CloseSquareCtaGlowRenderTests: XCTestCase {
     }
 
     func testRoundedSquareCoversMoreThanTheDiscInTheAuthoredFill() throws {
-        let disc = pixels(closeGlyph(try dismiss(#"{ "glyph_bg_color": "#00C000" }"#))).count(green)
-        let square = pixels(closeGlyph(try dismiss(#"{ "glyph_background": "rounded_square", "glyph_corner_radius": 2, "glyph_bg_color": "#00C000" }"#))).count(green)
+        let disc = pixels(closeGlyph(try dismiss(##"{ "glyph_bg_color": "#00C000" }"##))).count(green)
+        let square = pixels(closeGlyph(try dismiss(##"{ "glyph_background": "rounded_square", "glyph_corner_radius": 2, "glyph_bg_color": "#00C000" }"##))).count(green)
         // CONTROL: the harness sees the authored fill on the default disc.
         XCTAssertGreaterThan(disc, 2_000, "the green disc is drawn")
         // A 32pt square has 4/pi the area of its circle (~1.27x); its corners are filled.
@@ -98,12 +98,12 @@ final class CloseSquareCtaGlowRenderTests: XCTestCase {
     // MARK: - the CTA's shadow / glow
 
     private func button(_ shadow: ButtonShadowLook?) throws -> some View {
-        CTAButton(cta: try JSONDecoder().decode(PaywallCTA.self, from: Data(#"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 28 } }"#.utf8)),
+        CTAButton(cta: try JSONDecoder().decode(PaywallCTA.self, from: Data(##"{ "text": "Continue", "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 28 } }"##.utf8)),
                   isPurchasing: false, onTap: {}, shadow: shadow)
     }
 
     func testAShadowDrawsBelowTheFaceInItsColour() throws {
-        let d = try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "button_shadow_color": "#FF0000", "button_shadow_blur": 0, "button_shadow_y": 8 }"#))
+        let d = try XCTUnwrap(PaywallSectionData.decodeForTest(##"{ "button_shadow_color": "#FF0000", "button_shadow_blur": 0, "button_shadow_y": 8 }"##))
         let look = try XCTUnwrap(PaywallPurchaseElements.ctaShadow(d))
         let px = pixels(try button(look))
         let face = try XCTUnwrap(px.rows(black, minRun: 40))
@@ -122,7 +122,7 @@ final class CloseSquareCtaGlowRenderTests: XCTestCase {
     // MARK: - the header's top inset
 
     private func header(_ topInset: CGFloat) throws -> some View {
-        HeaderSection(data: try XCTUnwrap(PaywallSectionData.decodeForTest(#"{ "title": "TITLE", "title_text_color": "#000000", "title_font_size": 28 }"#)),
+        HeaderSection(data: try XCTUnwrap(PaywallSectionData.decodeForTest(##"{ "title": "TITLE", "title_text_color": "#000000", "title_font_size": 28 }"##)),
                       topInset: topInset)
     }
 

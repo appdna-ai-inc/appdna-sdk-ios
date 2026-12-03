@@ -10,7 +10,7 @@ final class GuaranteeLookTests: XCTestCase {
     }
 
     func testInlineResolvesTheRow() throws {
-        let g = PaywallPurchaseElements.guaranteeLook(try section(#"{"text":"x","guarantee_layout":" Inline ","icon":"shield-check","icon_color":"#3CC46B","text_color":"#FFFFFF","font_size":14}"#).data)
+        let g = PaywallPurchaseElements.guaranteeLook(try section(##"{"text":"x","guarantee_layout":" Inline ","icon":"shield-check","icon_color":"#3CC46B","text_color":"#FFFFFF","font_size":14}"##).data)
         XCTAssertTrue(g.inline)
         XCTAssertEqual(g.symbol, "checkmark.shield.fill")
         XCTAssertEqual(g.iconSize, 18)

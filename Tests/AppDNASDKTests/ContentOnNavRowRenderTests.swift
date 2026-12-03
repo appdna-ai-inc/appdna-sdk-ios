@@ -17,7 +17,7 @@ final class ContentOnNavRowRenderTests: XCTestCase {
 
     private func headingTop(onNav: Bool) throws -> CGFloat {
         let layout = onNav ? #","content_on_nav_row":true"# : ""
-        let json = #"{"id":"f","name":"f","version":1,"settings":{"show_progress":false,"dismiss_allowed":true},"steps":[{"id":"s","type":"custom","layout":{"content_blocks":[{"id":"h","type":"heading","text":"HHHH","style":{"font_size":30,"color":"#0000FF"}}]"# + layout + "}}]}"
+        let json = ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":false,"dismiss_allowed":true},"steps":[{"id":"s","type":"custom","layout":{"content_blocks":[{"id":"h","type":"heading","text":"HHHH","style":{"font_size":30,"color":"#0000FF"}}]"## + layout + "}}]}"
         let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
         let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
                                       onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })

@@ -58,7 +58,7 @@ final class TimelineTailRenderTests: XCTestCase {
         let none = try JSONDecoder().decode(PaywallSectionData.self, from: Data("{}".utf8))
         XCTAssertEqual(PaywallPurchaseElements.connectorTail(none), 0)
         XCTAssertNil(PaywallPurchaseElements.connectorTailHex(none))
-        let d = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{"connector_tail":500,"line_color":"#AAAAAA"}"#.utf8))
+        let d = try JSONDecoder().decode(PaywallSectionData.self, from: Data(##"{"connector_tail":500,"line_color":"#AAAAAA"}"##.utf8))
         XCTAssertEqual(PaywallPurchaseElements.connectorTail(d), 120)
         XCTAssertEqual(PaywallPurchaseElements.connectorTailHex(d), "#AAAAAA")
     }
