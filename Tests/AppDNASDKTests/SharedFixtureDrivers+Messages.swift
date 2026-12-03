@@ -41,8 +41,6 @@ extension SharedFixtureTests {
         case "resolve_dark_variant": runResolveDarkVariant(f, h)
         case "resolve_dark_page": runResolveDarkPage(f, h)
         case "resolve_promo_field": runResolvePromoField(f, h)
-        case "resolve_muted_text_colour":
-            h.state["results"] = (f.action.raw["cases"]?.arrayValue ?? []).map { c -> Any in PaywallTextDefaults.mutedHex(on: c.objectValue?["value"]?.stringValue) }
         case "resolve_design_system_layout": runResolveDesignSystemLayout(f, h)
         // Paywall image alt text (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
         case "resolve_paywall_image_alt": runPaywallImageAlt(f, h)
