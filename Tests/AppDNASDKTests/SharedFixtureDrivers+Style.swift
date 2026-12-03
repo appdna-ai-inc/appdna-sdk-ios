@@ -2244,6 +2244,12 @@ extension SharedFixtureTests {
                                           "scale": (t.scale * 1000).rounded() / 1000, "visible": t.visible]
                 if let h { out["row_height"] = h }
                 return out
+            case "wheel_rows":
+                let look = WheelRowLook.resolve(cfg)
+                var out: [String: Any] = ["selected_size_present": look.selectedFontSize != nil, "vertical_only": look.verticalOnly,
+                                          "scale_x": WheelRowLook.scaleX(look, scale: (v["scale"] as? NSNumber)?.doubleValue ?? 1)]
+                if let f = look.selectedFontSize { out["selected_size"] = f }
+                return out
             case "wheel_layout":
                 let look = WheelLayoutLook.resolve(cfg)
                 let sizer = WheelLayoutLook.sizer((v["column"] as? String) ?? "")

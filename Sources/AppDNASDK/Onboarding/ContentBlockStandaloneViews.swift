@@ -1989,7 +1989,9 @@ struct DateWheelPickerBlockView: View {
                         authoredRowHeight: WheelCurveLook.rowHeight(block.field_config?.mapValues { $0.value }).map { CGFloat($0) },
                         rowAngle: WheelCurveLook.angle(block.field_config?.mapValues { $0.value }),
                         // #2807 — a capsule band and packed, centred columns (`WheelLayoutLook`); unset keeps today's.
-                        layout: WheelLayoutLook.resolve(block.field_config?.mapValues { $0.value })
+                        layout: WheelLayoutLook.resolve(block.field_config?.mapValues { $0.value }),
+                        // #2826 — a larger band row and a vertical-only squash (`WheelRowLook`); unset keeps today's.
+                        rows: WheelRowLook.resolve(block.field_config?.mapValues { $0.value })
                     )
                     .environment(\.colorScheme, resolvedScheme)
                     .environment(\.calendar, wheelCalendar)

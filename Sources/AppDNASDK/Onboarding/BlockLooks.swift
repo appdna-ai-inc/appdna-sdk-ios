@@ -1105,3 +1105,21 @@ enum WheelLayoutLook {
         }
     }
 }
+
+/// #2826 — a `date_wheel_picker`'s band row and the drum's squash. `field_config.wheel_selected_font_size` (points, a number
+/// or numeric string, clamped 10–48) is the font size of the row in the band; nil keeps every row at `font_size`.
+/// `field_config.wheel_row_scale: "vertical"` (trimmed, any case) squashes rows on a curved drum only vertically, so the
+/// edge rows keep their width; anything else keeps the uniform shrink. Android `WheelRowLook`, console `resolveWheelRows` /
+/// `wheelRowScaleX`; shared fixture `dto_parsing/block_look_wheel_rows`.
+enum WheelRowLook {
+    struct Look: Equatable { let selectedFontSize: Double?; let verticalOnly: Bool }
+
+    static func resolve(_ fc: [String: Any]?) -> Look {
+        let raw = (fc?["wheel_row_scale"] as? String)?.trimmingCharacters(in: .whitespaces).lowercased()
+        return Look(selectedFontSize: BlockLooks.number(fc?["wheel_selected_font_size"]).map { BlockLooks.clamp($0, 10, 48) },
+                    verticalOnly: raw == "vertical")
+    }
+
+    /// The horizontal scale of a row the drum scales by `scale`: 1 when the squash is vertical only.
+    static func scaleX(_ look: Look, scale: Double) -> Double { look.verticalOnly ? 1 : scale }
+}

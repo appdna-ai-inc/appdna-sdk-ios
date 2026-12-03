@@ -756,6 +756,8 @@ enum BlockKeyTypes {
             "wheel_opacity": "number",
             "wheel_row_angle": "number",
             "wheel_row_height": "number",
+            "wheel_row_scale": "string",
+            "wheel_selected_font_size": "number",
             "wheel_selected_font_weight": "number",
             "wheel_text_color": "string",
             "wheel_visible_rows": "number",
