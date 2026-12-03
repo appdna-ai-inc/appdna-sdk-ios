@@ -483,8 +483,17 @@ struct FormInputPasswordBlock: View {
                     Button {
                         showPassword.toggle()
                     } label: {
-                        Image(systemName: showPassword ? "eye.slash" : "eye")
-                            .foregroundColor(Color(unstyled.icon))
+                        // #2822 — `reveal_icon_color` / `reveal_icon_size` (`PasswordRevealIconLook`); unset as before.
+                        let eye = PasswordRevealIconLook.resolve(block.field_config?.mapValues { $0.value })
+                        Group {
+                            if let size = eye.size {
+                                Image(systemName: showPassword ? "eye.slash" : "eye")
+                                    .resizable().scaledToFit().frame(width: CGFloat(size), height: CGFloat(size))
+                            } else {
+                                Image(systemName: showPassword ? "eye.slash" : "eye")
+                            }
+                        }
+                        .foregroundColor(eye.color.map { Color(hex: $0) } ?? Color(unstyled.icon))
                     }
                     .accessibilityIdentifier("onboarding.password.reveal")
                 }

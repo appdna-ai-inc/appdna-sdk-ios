@@ -445,6 +445,22 @@ enum PasswordRevealToggle {
     }
 }
 
+/// #2822 — the password field's show / hide eye (SF `eye` / `eye.slash`, a line icon). `field_config.reveal_icon_color`
+/// (hex) tints it; `reveal_icon_size` is the icon's box in points, clamped 12–40 (the symbol scaled to fit it). Unset:
+/// nil, the eye drawn as before (the body-size symbol in the unstyled icon ink). Android `PasswordRevealIconLook`,
+/// console `resolvePasswordRevealIcon`; shared fixture `dto_parsing/block_look_password_reveal_icon`.
+struct PasswordRevealIconLook: Equatable {
+    let color: String?
+    let size: Double?
+
+    static func resolve(_ fc: [String: Any]?) -> PasswordRevealIconLook {
+        PasswordRevealIconLook(
+            color: BlockLooks.string(fc?["reveal_icon_color"]),
+            size: BlockLooks.number(fc?["reveal_icon_size"]).map { BlockLooks.clamp($0, 12, 40) }
+        )
+    }
+}
+
 enum CtaUnmetDisplay {
     static func resolve(_ fc: [String: Any]?) -> String {
         (fc?["cta_unmet_display"] as? String) == "hidden" ? "hidden" : "disabled"

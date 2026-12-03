@@ -2206,6 +2206,9 @@ extension SharedFixtureTests {
                 return ["present": true, "color": r.color, "blur": r.blur, "x": r.x, "y": r.y] as [String: Any]
             case "password_reveal_toggle":
                 return ["toggle": PasswordRevealToggle.resolve(cfg)]
+            case "password_reveal_icon":
+                let r = PasswordRevealIconLook.resolve(cfg)
+                return ["color": r.color ?? "", "size": r.size ?? 0] as [String: Any]
             case "grid_cell_vertical_alignment":
                 return ["alignment": GridCellVerticalAlignment.resolve(cfg)]
             case "calendar_month_look":

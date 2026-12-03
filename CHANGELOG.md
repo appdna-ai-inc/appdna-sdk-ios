@@ -10,6 +10,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character at about half that width.
 
 ### Added
+- An onboarding `input_password`'s show / hide eye takes `field_config.reveal_icon_color` (hex) and `reveal_icon_size` (12-40 pt, the icon's box) (#2822). Unset keeps today's eye. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A paywall `timeline` section with `marker_style: icon_disc` takes `connector_tail` (0-120): the rail continues that far below the last disc, fading from its last colour to transparent (#2813). Unset keeps the rail ending at the last disc.
 - A plan takes its own name type on a `vertical_stack` card (#2811): `label_color`, `label_font_size` (8-48) and `label_font_weight` (`regular`, `medium`, `semibold`, `bold`), each winning over the section's `elements.label` style and the selected / unselected text colour. Unset keeps today's name.
 - A `segmented_toggle` plans section with `segmented_width: hug` takes `segmented_padding` (4-32): the space on each side of a plan name in its capsule control, which sets the control's width (#2791). Unset keeps 18; a `fill` control and the native control are not affected.
