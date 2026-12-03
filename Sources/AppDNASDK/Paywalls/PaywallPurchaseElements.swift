@@ -390,6 +390,15 @@ enum PaywallPurchaseElements {
     /// `layout_type: chips`: the rows as wrapping pills.
     static func isChipsLayout(_ d: PaywallSectionData?) -> Bool { featuresListLayout(d) == "chips" }
 
+    /// A features chip's box (`layout_type: chips`): ONE line of its text (1.2 x the item size, 14 unset; the system
+    /// font's own line is ~1.19) with 8 above and below and 14 each side, the ring drawn on its edge, chips 8 apart both
+    /// ways. Android / console the same; pinned by `paywall_purchase_elements` (`feature_chip_box`).
+    static func featureChipBox(_ size: Double?) -> (line: Double, height: Double, padV: CGFloat, padH: CGFloat, gap: CGFloat) {
+        let s = size.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 14
+        let line = (s * 1.2 * 100).rounded() / 100
+        return (line, ((line + 16) * 100).rounded() / 100, 8, 14, 8)
+    }
+
     /// a features section's `layout_type`, trimmed and case-folded: `chips`, `centered` (also `center` /
     /// `centred`: every row centred in the section, its text centre-aligned), else `list`. Console `featuresListLayout`;
     /// shared fixture `dto_parsing/paywall_features_list_layout`.
@@ -746,14 +755,15 @@ struct PaywallFeatureChips: View {
                 PaywallFeaturesTitle(text: title, style: titleStyle, pageBackgroundHex: pageBackgroundHex)
             }
             // A width to wrap at even when asked for an ideal size: the screen less the page's and this row's padding.
-            ChipFlowLayout(spacing: 8, unknownWidthFallback: UIScreen.main.bounds.width - 72) {
+            let box = PaywallPurchaseElements.featureChipBox(data?.itemFontSize.map { Double($0) })
+            ChipFlowLayout(spacing: box.gap, unknownWidthFallback: UIScreen.main.bounds.width - 72) {
                 ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
                     Text(chip)
                         .font(.system(size: data?.itemFontSize ?? 14))
                         .foregroundColor(textColor)
                         .lineLimit(1)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, box.padH)
+                        .padding(.vertical, box.padV)
                         .background(Capsule().fill(ink.opacity(0.06)))
                         .overlay(Capsule().stroke(ink.opacity(0.25), lineWidth: 1))
                         .accessibilityIdentifier("paywall.features.chip")
