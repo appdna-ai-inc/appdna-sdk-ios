@@ -713,6 +713,7 @@ enum BlockKeyTypes {
             "ruler_fill_color": "string",
             "segment_fill": "string",
             "segment_track_shape": "string",
+            "segment_weights": "any",
             "selected_border_bottom_color": "string",
             "selected_border_color": "string",
             "selected_image_overlay_color": "string",

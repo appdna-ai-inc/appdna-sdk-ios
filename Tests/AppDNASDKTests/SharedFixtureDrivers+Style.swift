@@ -2309,6 +2309,14 @@ extension SharedFixtureTests {
                 let r4 = { (v: Double) -> Double in (v * 10000).rounded() / 10000 }
                 return ["proportional": look.proportional, "capsule": look.capsule, "fraction": r4(look.fraction),
                         "fills": (0..<max(total, 0)).map { r4(SegmentedBarLook.fill(look, index: $0, total: total, filled: filled)) }] as [String: Any]
+            case "segment_weights":
+                let w = SegmentedBarLook.weights(cfg)
+                let filled = block.filled_segments ?? 0
+                let total = w?.count ?? (block.total_segments ?? 0)
+                let look = SegmentedBarLook.resolve(cfg, progressValue: block.progress_value, filled: filled, total: total)
+                let r4 = { (v: Double) -> Double in (v * 10000).rounded() / 10000 }
+                return ["weights": w.map { $0.map { String(format: "%g", $0) }.joined(separator: ",") } ?? "none",
+                        "fills": (0..<max(total, 0)).map { r4(SegmentedBarLook.fill(look, index: $0, total: total, filled: filled, weights: w)) }] as [String: Any]
             case "social_icon_size":
                 let sizes = (block.providers ?? []).map { p -> String in
                     SocialIconSizeLook.resolve(p.icon_size?.value).map { String(format: "%g", $0) } ?? "none"
