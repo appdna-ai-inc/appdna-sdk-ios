@@ -592,7 +592,8 @@ struct PaywallRenderer: View {
                                 // #2810 — the authored gated colours, while the unticked consent is what gates it.
                                 disabledLook: consentLine != nil && !consentGiven && selectedPlanId != nil
                                     ? PaywallPurchaseElements.ctaDisabledLook(ctaSec.data) : nil,
-                                shape: PaywallPurchaseElements.ctaShape(ctaSec.data)
+                                shape: PaywallPurchaseElements.ctaShape(ctaSec.data),
+                                shadow: PaywallPurchaseElements.ctaShadow(ctaSec.data)
                             )
                             .ctaAnimation(config.animation?.cta_animation)
                             .applyContainerStyle(ctaSec.style?.container)
@@ -1238,7 +1239,9 @@ struct PaywallRenderer: View {
                 .foregroundColor(glyphColor)
                 .frame(width: glyphSize * 2, height: glyphSize * 2)
                 // #2774 — the shape behind the glyph: the disc (unset, today's), a ring in the glyph's colour, or none.
-                .paywallDismissBacking(PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyphBackground), ink: glyphColor)
+                .paywallDismissBacking(PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyphBackground), ink: glyphColor,
+                                       cornerRadius: PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyphCornerRadius),
+                                       fill: PaywallPurchaseElements.dismissFill(config.dismiss?.glyphBgColor))
         }
         .accessibilityIdentifier("paywall.dismiss.glyph")
         .padding(16)
@@ -1367,7 +1370,7 @@ struct PaywallRenderer: View {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
                                          closeInset: headerCloseInset(for: section),
-                                         topInset: PaywallHeaderInset.topInset(isFirstSection: isFirstBodySection(section)))
+                                         topInset: PaywallHeaderInset.topInset(isFirstSection: isFirstBodySection(section), authored: section.data?.topInset))
                 .applyContainerStyle(section.style?.container))
         case "features":
             // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
@@ -1485,7 +1488,8 @@ struct PaywallRenderer: View {
                 bottomEdgeWidth: section.data?.borderBottomWidth,
                 bottomEdgeColor: section.data?.borderBottomColor,
                 faceHeight: PaywallPurchaseElements.ctaHeight(section.data),
-                shape: PaywallPurchaseElements.ctaShape(section.data)
+                shape: PaywallPurchaseElements.ctaShape(section.data),
+                shadow: PaywallPurchaseElements.ctaShadow(section.data)
               )
               .ctaAnimation(config.animation?.cta_animation)
               .applyContainerStyle(section.style?.container)
@@ -3776,7 +3780,12 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
 enum PaywallHeaderInset {
     /// The space above a header's title: 40 as the FIRST body section (it clears the close control and the top of the
     /// page), 0 below another section, where the section spacing alone separates them. Android / console same.
-    static func topInset(isFirstSection: Bool) -> CGFloat { isFirstSection ? 40 : 0 }
+    /// #2833 — a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: a small inset puts a
+    /// nav title on the close control's row.
+    static func topInset(isFirstSection: Bool, authored: CGFloat? = nil) -> CGFloat {
+        if let a = authored, a.isFinite { return min(max(a, 0), 120) }
+        return isFirstSection ? 40 : 0
+    }
 
     /// Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default.
     static func textWrap(_ raw: String?) -> String {

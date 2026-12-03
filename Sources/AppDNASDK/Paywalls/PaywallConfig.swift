@@ -687,6 +687,13 @@ struct PaywallSectionData: Codable {
     let borderBottomColor: String?
     /// #2597 — `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`).
     let ctaShape: String?
+    /// #2833 — a soft shadow / glow under the CTA, the onboarding button's keys (`PaywallPurchaseElements.ctaShadow`).
+    let buttonShadowColor: String?
+    let buttonShadowBlur: Double?
+    let buttonShadowX: Double?
+    let buttonShadowY: Double?
+    /// #2833 — a header's space above its title (0-120); unset = 40 first / 0 below (`PaywallHeaderInset.topInset`).
+    let topInset: CGFloat?
     /// Timeline: `icon_disc` draws each item as an icon in a filled disc joined by a solid (or gradient) connector,
     /// with the title and subtitle beside it. Absent / anything else draws today's small dots.
     let markerStyle: String?
@@ -995,6 +1002,11 @@ struct PaywallSectionData: Codable {
         case borderBottomWidth = "border_bottom_width"
         case borderBottomColor = "border_bottom_color"
         case ctaShape = "cta_shape"
+        case buttonShadowColor = "button_shadow_color"
+        case buttonShadowBlur = "button_shadow_blur"
+        case buttonShadowX = "button_shadow_x"
+        case buttonShadowY = "button_shadow_y"
+        case topInset = "top_inset"
         case markerStyle = "marker_style"
         case discSize = "disc_size"
         case connectorColor = "connector_color"
@@ -1466,6 +1478,10 @@ struct PaywallDismiss: Codable {
     /// `ellipsis`); resolved by `PaywallPurchaseElements.dismissGlyphBackground` / `dismissGlyph`.
     let glyphBackground: String?
     let glyph: String?
+    /// #2833 — a `rounded_square` backing's corner radius (0-24, unset 10) and the disc / square fill (unset = the
+    /// translucent default); `PaywallPurchaseElements.dismissCornerRadius` / `dismissFill`.
+    let glyphCornerRadius: CGFloat?
+    let glyphBgColor: String?
 
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
@@ -1483,6 +1499,8 @@ struct PaywallDismiss: Codable {
         case allowed, text, color, size, back, glyph
         case fontWeight = "font_weight"
         case glyphBackground = "glyph_background"
+        case glyphCornerRadius = "glyph_corner_radius"
+        case glyphBgColor = "glyph_bg_color"
         case _style = "style"
         case _position = "position"
         case _type = "type"

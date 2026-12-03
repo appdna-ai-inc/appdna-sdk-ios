@@ -127,6 +127,8 @@ struct CTAButton: View {
     var disabledLook: PaywallPurchaseElements.CtaDisabledLook? = nil
     /// #2597 — `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
     var shape: String = "rounded"
+    /// #2833 — a soft shadow / glow under the button's own shape (`PaywallPurchaseElements.ctaShadow`); nil = none.
+    var shadow: ButtonShadowLook? = nil
     private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
 
     private var buttonElement: SectionElementConfig? {
@@ -252,6 +254,8 @@ struct CTAButton: View {
             // #2733 — the face sits on a copy of its own shape (#2597: the pointed one too), `width` lower, and the row
             // grows by it.
             .paywallCTAChunkyEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? buttonBgHex), shape: outline)
+            // #2833 — the shadow / glow under the composited face (and edge), the onboarding button's modifier.
+            .buttonDropShadow(shadow)
         }
         .disabled(isPurchasing || !canPurchase)
         // And it has to LOOK unavailable, not merely behave so. Android's 0.5, because a

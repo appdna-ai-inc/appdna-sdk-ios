@@ -789,7 +789,14 @@ extension SharedFixtureTests {
             if type == "plans_carousel" { return E.carouselCardLayout(raw: d?.carouselCardLayout) }
             if type == "scroll_cue_enabled" { return "\(PaywallScrollCue.enabled(o["scroll_cue"]?.foundation as? Bool))" }
             if type == "header_wrap" { return PaywallHeaderInset.textWrap(d?.textWrap) }
-            if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true)) }
+            if type == "header_top" { return n(PaywallHeaderInset.topInset(isFirstSection: (o["first_section"]?.foundation as? Bool) ?? true, authored: d?.topInset)) }
+            if type == "dismiss_square" {
+                return "\(n(E.dismissCornerRadius(config.dismiss?.glyphCornerRadius)))|\(E.dismissFill(config.dismiss?.glyphBgColor) ?? "")"
+            }
+            if type == "cta_shadow" {
+                guard let sh = E.ctaShadow(d) else { return "" }
+                return "\(sh.color)|\(n(CGFloat(sh.blur)))|\(n(CGFloat(sh.x)))|\(n(CGFloat(sh.y)))"
+            }
             if type == "text_link_text" { return E.textLinkDismissText(o["dismiss_text"]?.foundation as? String) }
             if type == "cta_subtitle_position" { return E.ctaSubtitlePosition(d) }
             if type == "pinned_fade" { return E.pinnedFade(d).map { "\($0.hex)|\(n($0.height))" } ?? "" }

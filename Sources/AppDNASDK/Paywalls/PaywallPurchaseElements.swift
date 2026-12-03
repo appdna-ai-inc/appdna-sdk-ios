@@ -80,8 +80,31 @@ enum PaywallPurchaseElements {
     /// #2774 — the close / back control's backing shape: `ring` or `none` (trimmed, any case), else `disc` (today's).
     /// Android `PaywallPurchaseElements.dismissGlyphBackground`, console `dismissGlyphBackground`.
     static func dismissGlyphBackground(_ raw: String?) -> String {
-        let s = raw?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
-        return s == "ring" || s == "none" ? s : "disc"
+        let s = (raw?.trimmingCharacters(in: .whitespaces).lowercased() ?? "").replacingOccurrences(of: "-", with: "_")
+        return s == "ring" || s == "none" || s == "rounded_square" ? s : "disc"
+    }
+    /// #2833 — a `rounded_square` backing's corner radius: `glyph_corner_radius` clamped 0-24; unset 10.
+    /// Android `PaywallPurchaseElements.dismissCornerRadius`, console `dismissCornerRadius`.
+    static func dismissCornerRadius(_ raw: CGFloat?) -> CGFloat {
+        guard let r = raw, r.isFinite else { return 10 }
+        return min(max(r, 0), 24)
+    }
+    /// #2833 — the disc / rounded square's fill: `glyph_bg_color` trimmed when non-blank, else nil (black at 0.3, as before).
+    /// Android `PaywallPurchaseElements.dismissFill`, console `dismissFill`.
+    static func dismissFill(_ raw: String?) -> String? {
+        guard let s = raw?.trimmingCharacters(in: .whitespaces), !s.isEmpty else { return nil }
+        return s
+    }
+    /// #2833 — a soft shadow / glow under the `cta` section's button: the onboarding button's keys and rule (#2808,
+    /// `ButtonShadowLook.resolve`): `button_shadow_color` turns it on; blur 0-40 (unset 8); x / y -20-20 (unset 0 / 2).
+    /// Android `PaywallPurchaseElements.ctaShadow`, console `ctaShadow`.
+    static func ctaShadow(_ d: PaywallSectionData?) -> ButtonShadowLook? {
+        var fc: [String: Any] = [:]
+        if let v = d?.buttonShadowColor { fc["button_shadow_color"] = v }
+        if let v = d?.buttonShadowBlur { fc["button_shadow_blur"] = v }
+        if let v = d?.buttonShadowX { fc["button_shadow_x"] = v }
+        if let v = d?.buttonShadowY { fc["button_shadow_y"] = v }
+        return ButtonShadowLook.resolve(fc)
     }
     /// #2774 — the close glyph: `ellipsis` (trimmed, any case), else `x`.
     static func dismissGlyph(_ raw: String?) -> String {
@@ -893,11 +916,15 @@ extension View {
     /// #2774 — the close / back glyph's backing: `disc` the black-30% circle (today's), `ring` a 1.5pt outline circle
     /// in the glyph's own ink, `none` the bare glyph.
     @ViewBuilder
-    func paywallDismissBacking(_ backing: String, ink: Color) -> some View {
+    func paywallDismissBacking(_ backing: String, ink: Color, cornerRadius: CGFloat = 10, fill: String? = nil) -> some View {
         switch backing {
         case "none": self
         case "ring": overlay(Circle().stroke(ink, lineWidth: PaywallPurchaseElements.dismissRingWidth))
-        default: background(Color.black.opacity(0.3)).clipShape(Circle())
+        // #2833 — a rounded square, in the authored fill or the disc's translucent black.
+        case "rounded_square":
+            background(fill.map { Color(hex: $0) } ?? Color.black.opacity(0.3))
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        default: background(fill.map { Color(hex: $0) } ?? Color.black.opacity(0.3)).clipShape(Circle())
         }
     }
 }
