@@ -26,7 +26,7 @@ enum OnboardingDarkVariant {
     }
 
     /// Depth first: an object's own `dark` is merged, then every value (the merged ones included) is walked.
-    private static func walk(_ value: Any, _ changed: inout Bool) -> Any {
+    static func walk(_ value: Any, _ changed: inout Bool) -> Any {
         if let array = value as? [Any] {
             var out: [Any] = []
             out.reserveCapacity(array.count)

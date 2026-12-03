@@ -53,8 +53,11 @@ extension SharedFixtureTests {
                         default: return NSNull()
                         }
                     }
-                    guard let d = p.sections.first(where: { ($0.id ?? $0.type) == parts[0] })?.data else { return NSNull() }
+                    guard let section = p.sections.first(where: { ($0.id ?? $0.type) == parts[0] }), let d = section.data else { return NSNull() }
                     switch parts[1] {
+                    case "title_style.color": return SharedFixtureTests.orNull(d.title_style?.color)
+                    case "subtitle_style.color": return SharedFixtureTests.orNull(d.subtitle_style?.color)
+                    case "style.title.color": return SharedFixtureTests.orNull(section.style?.elements?["title"]?.textStyle?.color)
                     case "cta_bg_color": return SharedFixtureTests.orNull(d.ctaBgColor)
                     case "cta_text_color": return SharedFixtureTests.orNull(d.ctaTextColor)
                     case "item_subtitle_color": return SharedFixtureTests.orNull(d.itemSubtitleColor)
