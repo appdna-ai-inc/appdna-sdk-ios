@@ -1596,9 +1596,6 @@ struct FormInputSelectBlock: View {
         }
     }
 
-    // MARK: - Dropdown (default)
-
-    @ViewBuilder
     /// #2789 — the text-option wheel. A pick is a single answer whatever `multi_select` says: the placeholder row clears
     /// it, an option row records that option, through the dropdown's own single-pick write (`DropdownSelectPick`).
     @ViewBuilder
@@ -1619,6 +1616,9 @@ struct FormInputSelectBlock: View {
         }
     }
 
+    // MARK: - Dropdown (default)
+
+    @ViewBuilder
     private func dropdownSelectView(options: [InputOption], fieldId: String) -> some View {
         if SelectOptionTap.isMultiSelect(block) {
             multiDropdownSelectView(options: options, fieldId: fieldId)
