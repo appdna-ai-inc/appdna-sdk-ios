@@ -1485,6 +1485,8 @@ struct ContentBlockRendererView: View {
             )
             // A chunky "3D" bottom edge (`border_bottom_width` / `border_bottom_color`). Absent: untouched.
             .chunkyBottomEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? fillHex), cornerRadius: radius)
+            // #2808 — a soft drop shadow on the button's own shape (`button_shadow_*`); never on a `text` button.
+            .buttonDropShadow(btnVariant == "text" ? nil : ButtonShadowLook.resolve(block.field_config?.mapValues { $0.value }))
         }
         .applyPressedStyle(block.pressed_style)
         // The loading button is not tappable: no pressed-style feedback, no tap.

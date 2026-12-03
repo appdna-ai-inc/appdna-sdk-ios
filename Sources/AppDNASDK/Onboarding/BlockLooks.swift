@@ -391,6 +391,42 @@ enum CtaDisabledInk {
 /// #2780 — a button's label drawn underlined (a link-style "log in"). `field_config.button_underline` true (or the
 /// string "true") underlines the label on every variant; unset or anything else draws it as before. The icon is never
 /// underlined. Android `ButtonUnderline`, console `resolveButtonUnderline`; shared fixture `dto_parsing/block_look_button_underline`.
+/// #2808 — a soft drop shadow on a button's own shape (a shadowed pill CTA), active and inactive alike.
+/// `field_config.button_shadow_color` (hex, `#RRGGBBAA` for a translucent shadow) turns it on; `button_shadow_blur` in
+/// points as a CSS box-shadow blur, clamped 0–40 (unset 8), drawn as a SwiftUI shadow of radius `blur / 2`;
+/// `button_shadow_x` / `button_shadow_y` clamped -20–20 (unset 0 / 2). No colour: nil, no shadow. Not drawn on a `text`
+/// button (it has no shape). Android `ButtonShadowLook`, console `resolveButtonShadow`; shared fixture
+/// `dto_parsing/block_look_button_shadow`.
+struct ButtonShadowLook: Equatable {
+    let color: String
+    let blur: Double
+    let x: Double
+    let y: Double
+
+    static func resolve(_ fc: [String: Any]?) -> ButtonShadowLook? {
+        guard let color = BlockLooks.string(fc?["button_shadow_color"]) else { return nil }
+        return ButtonShadowLook(
+            color: color,
+            blur: BlockLooks.clamp(BlockLooks.number(fc?["button_shadow_blur"]) ?? 8, 0, 40),
+            x: BlockLooks.clamp(BlockLooks.number(fc?["button_shadow_x"]) ?? 0, -20, 20),
+            y: BlockLooks.clamp(BlockLooks.number(fc?["button_shadow_y"]) ?? 2, -20, 20)
+        )
+    }
+}
+
+extension View {
+    /// Draws `ButtonShadowLook` under the view's composited silhouette (the button's filled, clipped shape). nil: untouched.
+    @ViewBuilder
+    func buttonDropShadow(_ look: ButtonShadowLook?) -> some View {
+        if let look {
+            self.compositingGroup()
+                .shadow(color: Color(hex: look.color), radius: CGFloat(look.blur / 2), x: CGFloat(look.x), y: CGFloat(look.y))
+        } else {
+            self
+        }
+    }
+}
+
 enum ButtonUnderline {
     static func resolve(_ fc: [String: Any]?) -> Bool {
         let v = fc?["button_underline"]

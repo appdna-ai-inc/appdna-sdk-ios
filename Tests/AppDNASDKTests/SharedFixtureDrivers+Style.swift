@@ -2194,6 +2194,9 @@ extension SharedFixtureTests {
                 return ["ink": CtaDisabledInk.resolve(cfg) ?? ""]
             case "button_underline":
                 return ["underline": ButtonUnderline.resolve(cfg)]
+            case "button_shadow":
+                guard let r = ButtonShadowLook.resolve(cfg) else { return ["present": false] }
+                return ["present": true, "color": r.color, "blur": r.blur, "x": r.x, "y": r.y] as [String: Any]
             case "password_reveal_toggle":
                 return ["toggle": PasswordRevealToggle.resolve(cfg)]
             case "grid_cell_vertical_alignment":
