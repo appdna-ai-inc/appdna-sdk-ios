@@ -92,6 +92,13 @@
         "auth_success_link": "appdnasample://home"
        },
        {
+        "id": "si_register",
+        "type": "button",
+        "text": "Create account",
+        "action": "register",
+        "auth_success_link": "appdnasample://welcome-new"
+       },
+       {
         "id": "si_forgot",
         "type": "button",
         "variant": "text",

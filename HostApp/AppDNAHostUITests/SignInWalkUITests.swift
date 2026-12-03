@@ -100,6 +100,21 @@ final class SignInWalkUITests: XCTestCase {
         shot(app, self, "07-home-screen")
     }
 
+    /// Password sign-up: "Create account" (`register`) with the password the host accepts completes the flow and opens
+    /// ITS authored link, not the Sign in button's.
+    func testCreateAccountCompletesAndOpensItsOwnLink() {
+        let app = launch()
+        toSignIn(app)
+        type(app.textFields.firstMatch, "user@example.com")
+        type(app.secureTextFields.firstMatch, "correct-pass")
+        app.buttons["Create account"].tap()
+        let home = app.staticTexts["host.deepLinkScreen"]
+        XCTAssertTrue(home.waitForExistence(timeout: 15), "a completed sign-up must open its authored screen")
+        XCTAssertEqual(app.staticTexts["host.deepLinkUrl"].label, "appdnasample://welcome-new")
+        XCTAssertTrue(app.staticTexts["host.authLog"].label.contains("action=register"))
+        shot(app, self, "09-sign-up-home")
+    }
+
     func testTheSocialButtonReachesTheHost() {
         let app = launch()
         toSignIn(app)
