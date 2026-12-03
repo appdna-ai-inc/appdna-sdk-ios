@@ -16,7 +16,7 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
     private let size = CGSize(width: 402, height: 874)
 
     private func config(overlays: Bool) throws -> PaywallConfig {
-        let blocks = (1...24).map {
+        let blocks = (1...60).map {
             "{ \"id\": \"h\($0)\", \"type\": \"header\", \"config\": { \"title\": \"Row \($0)\" }, \"style\": { \"container\": { \"background\": { \"type\": \"color\", \"color\": \"#FF0000\" } } } }"
         }.joined(separator: ",")
         let key = overlays ? ", \"pinned_overlays_body\": true" : ""
@@ -83,6 +83,12 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
         let over = try render(overlays: true, "overlays")
         let bandY = size.height - 4
         let p = row(plain, yPt: bandY), o = row(over, yPt: bandY)
+        for (n, img) in [("default", plain), ("overlays", over)] {
+            let profile = stride(from: CGFloat(540), to: size.height, by: 12).map { y -> String in
+                let r = row(img, yPt: y); return "\(Int(y)):\(r.purple)/\(r.lightBlue)/\(r.red)"
+            }
+            NSLog("[ifx pinned \(n)] y:purple/lightBlue/red \(profile.joined(separator: " "))")
+        }
         print("[pinned-under] default band \(p), overlays band \(o), default mid \(row(plain, yPt: size.height / 3)), overlays mid \(row(over, yPt: size.height / 3))")
         XCTAssertGreaterThan(row(plain, yPt: size.height / 3).red, 100, "CONTROL: the body still draws (red) mid-screen by default")
         XCTAssertGreaterThan(row(over, yPt: size.height / 3).red, 100, "CONTROL: the body still draws (red) mid-screen with the key")
