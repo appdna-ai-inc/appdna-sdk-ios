@@ -160,6 +160,30 @@ struct MeasurementConfig {
     /// #2853 — tick width / lengths / pitch, the major interval and the unit label's weight; unset = today's look.
     /// `measurementRulerTicks`, fixture `dto_parsing/measurement_ruler_ticks`.
     var rulerTicks: MeasurementRulerTicks = measurementRulerTicks(nil)
+    /// #2867 — the centre needle's width / length; nil = today's 2 x 46. `measurementRulerNeedle`, fixture
+    /// `dto_parsing/measurement_ruler_needle`.
+    var rulerNeedle: MeasurementRulerNeedle = measurementRulerNeedle(nil)
+}
+
+/// #2867 — a measurement ruler's centre needle. Console / Android `measurementRulerNeedle`.
+struct MeasurementRulerNeedle: Equatable {
+    /// Width (pt), 0.5-12; nil = 2.
+    let width: Double?
+    /// Length (pt), 1-200; nil = 46. The ruler grows to hold it (never shorter than its 84pt).
+    let height: Double?
+}
+
+/// #2867 — `needle_width` / `needle_height`: a positive number (or a numeric string) wins, clamped to 0.5-12 / 1-200;
+/// else nil (today's needle). Console / Android `measurementRulerNeedle`, fixture `measurement_ruler_needle`.
+func measurementRulerNeedle(_ cfg: [String: Any]?) -> MeasurementRulerNeedle {
+    func pos(_ k: String) -> Double? {
+        guard let n = measurementNum(cfg?[k]), n.isFinite, n > 0 else { return nil }
+        return n
+    }
+    return MeasurementRulerNeedle(
+        width: pos("needle_width").map { min(12, max(0.5, $0)) },
+        height: pos("needle_height").map { min(200, max(1, $0)) }
+    )
 }
 
 /// #2853 — a measurement ruler's tick geometry and its unit label's weight. Console / Android `measurementRulerTicks`.
@@ -313,7 +337,8 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
         rulerLabels: measurementRulerLabels(cfg.mapValues { $0.value }),
         unitTogglePill: measurementUnitTogglePill(cfg.mapValues { $0.value }),
         rulerFill: measurementRulerFill(cfg.mapValues { $0.value }),
-        rulerTicks: measurementRulerTicks(cfg.mapValues { $0.value })
+        rulerTicks: measurementRulerTicks(cfg.mapValues { $0.value }),
+        rulerNeedle: measurementRulerNeedle(cfg.mapValues { $0.value })
     )
 }
 
@@ -631,14 +656,16 @@ struct MeasurementWheelBlockView: View {
                         }
                     }
                 }
-                // Fixed center caret.
+                // Fixed center caret (#2867: `needle_width` / `needle_height`, else 2 x 46).
                 Rectangle()
                     .fill(accentColor)
-                    .frame(width: 2, height: 46)
+                    .frame(width: CGFloat(config.rulerNeedle.width ?? 2), height: CGFloat(config.rulerNeedle.height ?? 46))
+                    .accessibilityIdentifier("measurement.ruler_needle")
             }
             .environment(\.layoutDirection, .leftToRight)
         }
-        .frame(height: 84)
+        // #2867 — a needle longer than the ruler grows it, so a long needle spans the whole band.
+        .frame(height: max(84, CGFloat(config.rulerNeedle.height ?? 0)))
     }
 
     @ViewBuilder

@@ -174,4 +174,13 @@ final class MeasurementPickerRenderTests: XCTestCase {
         XCTAssertGreaterThan(medium, 50, "control: the harness sees the unit label")
         XCTAssertGreaterThan(heavy, medium + medium / 5, "a black-weight unit paints over 20% more ink than medium")
     }
+
+    /// #2867 — `needle_width` / `needle_height` reach the pixels: a 6 x 80 magenta needle paints over three times the
+    /// magenta of today's 2 x 46 (red before #2867: the caret was fixed). Control: the default needle is visible.
+    func testRulerNeedleGeometryReachesThePixels() throws {
+        let plain = count(try frame(ruler(##","needle_color":"#FF00FF""##)), 255, 0, 255)
+        let long = count(try frame(ruler(##","needle_color":"#FF00FF","needle_width":6,"needle_height":80""##)), 255, 0, 255)
+        XCTAssertGreaterThan(plain, 100, "control: the harness sees the default needle")
+        XCTAssertGreaterThan(long, plain * 3, "a 6 x 80 needle paints far more than 2 x 46")
+    }
 }

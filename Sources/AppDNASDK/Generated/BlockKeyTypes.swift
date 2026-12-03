@@ -663,6 +663,8 @@ enum BlockKeyTypes {
             "month_label_font_size": "number",
             "month_label_font_weight": "number",
             "multi_select": "bool",
+            "needle_height": "number",
+            "needle_width": "number",
             "option_accessory": "string",
             "option_icon_disc_color": "string",
             "option_icon_size": "number",
