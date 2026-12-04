@@ -86,8 +86,10 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         let done = app.buttons["Done"]
         let up = done.waitForExistence(timeout: 8)
         shot(app, self, "4-onboarding-web-page")
-        let labels = app.buttons.allElementsBoundByIndex.map { "\($0.identifier)|\($0.label)" }
-        try? (labels.joined(separator: "\n") + "\n\n" + app.debugDescription).write(toFile: "/tmp/deeplink-walk/web-page.txt", atomically: true, encoding: .utf8)
+        // One snapshot of the whole tree: indexing live buttons fails while the page is still drawing.
+        let tree = app.debugDescription
+        let labels = tree.split(separator: "\n").filter { $0.contains("Button") }.joined(separator: " ; ")
+        try? tree.write(toFile: "/tmp/deeplink-walk/web-page.txt", atomically: true, encoding: .utf8)
         print("WEB-PAGE-BUTTONS \(labels)")
         XCTAssertTrue(up, "a web page must still open in the in-app browser; buttons: \(labels)")
         XCTAssertFalse(app.staticTexts["host.linkScreen.via"].exists, "a web page is not a screen in the app")
