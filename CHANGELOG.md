@@ -24,6 +24,12 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A survey's response is sent, `survey_completed` is tracked and `onSurveyCompleted` is called at Submit, while the
+  thank-you is on screen, once. With a thank-you animation the released SDKs did this 2.5 s later, and leaving in between
+  could lose the response when the app was killed. Closing the thank-you early is never reported as a dismissal. A review
+  prompt or a feedback form waits until the thank-you has closed, and so do in-app message triggers.
+- A survey swiped away before Submit is reported (`survey_dismissed`, `onSurveyDismissed`) and no longer stops every
+  later survey from showing until the app is relaunched.
 - A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
   device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
   on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.
