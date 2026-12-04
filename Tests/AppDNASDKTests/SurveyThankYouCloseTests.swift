@@ -147,6 +147,28 @@ final class SurveyThankYouCloseTests: XCTestCase {
         XCTAssertNil(root.presentedViewController)
     }
 
+    /// A swipe, or a tap outside, BEFORE Submit: dismissed once with the answered count, and the next survey can show.
+    func testASheetGoneBeforeSubmitIsDismissedAndFreesTheNextSurvey() throws {
+        let m = makeManager()
+        m.present(surveyId: "fx_a")
+        let lifecycle = try XCTUnwrap(m.lifecycleForTesting)
+        let controller = SurveyRenderer.makeController(config: try config(), lifecycle: lifecycle)
+        root.present(controller, animated: false)
+        spin(0.8)
+        let eight = A11yTree.read([controller.view]).first { $0.accessibilityLabel == "8" || ($0.accessibilityLabel ?? "").hasPrefix("8 ") }
+        XCTAssertNotNil(eight, "\(A11yTree.read([controller.view]).compactMap(\.accessibilityLabel))")
+        _ = eight?.accessibilityActivate()
+        spin(0.3)
+        XCTAssertEqual(lifecycle.answeredCount, 1)
+        root.dismiss(animated: false)
+        spin(0.5)
+        XCTAssertEqual(log.filter { $0 == "survey_dismissed" }.count, 1, "\(log)")
+        XCTAssertEqual(log.filter { $0 == "delegate:dismissed" }.count, 1, "\(log)")
+        XCTAssertFalse(log.contains("survey_completed"))
+        m.present(surveyId: "fx_b")
+        XCTAssertEqual(log.filter { $0 == "survey_shown" }.count, 2, "the next survey shows: \(log)")
+    }
+
     private func wait(_ timeout: TimeInterval, _ cond: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end { if cond() { return true }; spin(0.05) }

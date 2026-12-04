@@ -51,6 +51,9 @@ final class SurveyLifecycle {
         onClosed()
     }
 
+    /// The survey left the screen without its view saying so (a swipe, a tap outside, the host).
+    func gone() { dismiss(answeredCount: answeredCount) }
+
     /// What the survey's view reports.
     func report(_ result: SurveyResult) {
         switch result {

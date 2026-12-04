@@ -29,6 +29,7 @@ final class SurveyRenderer {
                                lifecycle: SurveyLifecycle) -> SurveyHostingController {
             var view = SurveyContainerView(config: config, completion: { lifecycle.report($0) })
             view.onQuestionAnswered = onQuestionAnswered
+            view.onAnsweredCount = { lifecycle.answeredCount = $0 }
             let closer = SurveyCloser()
             view.onThankYouDone = { closer.close() }
             // A bottom sheet takes the height the survey on screen needs; the view reports it.
@@ -36,7 +37,7 @@ final class SurveyRenderer {
             view.onNeededHeight = { fit.update($0) }
             let hostingVC = SurveyHostingController(rootView: view)
             // Next turn: while it disappears its presenter still counts it as presented, and nothing can be shown yet.
-            hostingVC.onGone = { DispatchQueue.main.async { lifecycle.close() } }
+            hostingVC.onGone = { DispatchQueue.main.async { lifecycle.gone() } }
             closer.controller = hostingVC
             closer.onClosed = { lifecycle.close() }
 
@@ -105,6 +106,8 @@ struct SurveyContainerView: View {
     var onQuestionAnswered: ((String, SurveyQuestion, SurveyAnswer) -> Void)?
     /// The thank-you has been read: take the survey off the screen. `completion` was called at Submit.
     var onThankYouDone: (() -> Void)?
+    /// How many questions are answered, whenever that changes (a swipe reports it).
+    var onAnsweredCount: ((Int) -> Void)?
     /// The height the survey needs to show what is on screen without scrolling (a bottom sheet fits itself to it).
     var onNeededHeight: ((CGFloat) -> Void)?
     /// Measured: the whole column, the question slot it gave the question, and the question's own height.
@@ -696,6 +699,7 @@ struct SurveyContainerView: View {
             get: { answers[qId] },
             set: { newValue in
                 answers[qId] = newValue
+                onAnsweredCount?(answers.count)
                 // Track individual question answer
                 if let answer = newValue {
                     // Fire the on_option_select haptic like Android (SurveyActivity onAnswer).
