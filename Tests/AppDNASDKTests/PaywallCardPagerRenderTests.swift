@@ -5,6 +5,7 @@ import SwiftUI
 /// The `carousel_cards` plan style pages: one card per page, the next card comes on screen when the pager advances,
 /// and it opens on the selected plan. A package test cannot synthesise a drag, so the pager is advanced through its
 /// page control's accessibility increment (what VoiceOver does); the drag itself is proven by a device walk.
+/// The plans sit in the bottom zone: a ScrollView's contents are not published to a package test's accessibility tree.
 /// Synthetic plans only.
 @MainActor
 final class PaywallCardPagerRenderTests: XCTestCase {
@@ -16,7 +17,7 @@ final class PaywallCardPagerRenderTests: XCTestCase {
         }.joined(separator: ",")
         let json = """
         { "id": "pw_pager", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
-            { "id": "p", "type": "plans", "config": { "plan_display_style": "carousel_cards", \(extra) "plans": [ \(plans) ] } },
+            { "id": "p", "type": "plans", "zone": "bottom", "config": { "plan_display_style": "carousel_cards", \(extra) "plans": [ \(plans) ] } },
             { "id": "c", "type": "cta", "config": {} } ] },
           "cta": { "text": "Continue" } }
         """
@@ -28,13 +29,14 @@ final class PaywallCardPagerRenderTests: XCTestCase {
     }
 
     private func element(_ h: HostedStep, id: String) -> NSObject? {
-        h.elements().first { ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == id }
+        h.elements().first { A11yTree.identifier($0) == id }
     }
 
     /// Whether the card naming `plan` is on screen (its frame inside the 393pt window).
     private func onScreen(_ h: HostedStep, _ plan: String) -> Bool {
         h.elements().contains { e in
-            guard (e.accessibilityLabel ?? "").contains(plan) else { return false }
+            // The CTA names the selected plan ("Continue — Plan One") and never leaves the screen: it is not a card.
+            guard let l = e.accessibilityLabel, l.contains(plan), !l.hasPrefix("Continue") else { return false }
             let f = e.accessibilityFrame
             return f.width > 0 && f.minX >= -1 && f.maxX <= 394
         }

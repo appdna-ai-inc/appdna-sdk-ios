@@ -94,7 +94,9 @@ final class FlowsWalkTests: XCTestCase {
         let phone = PhoneFrameHost(locale.map { AnyView(framed.environment(\.locale, $0)) } ?? AnyView(framed))
         phone.spin(1.0)
         let match = phone.elements().first { ($0.accessibilityLabel ?? "") == name }
-        let x = match?.accessibilityFrame.minX
+        // The column is a UIView: in a package test (no UIApplication) UIKit leaves its accessibilityFrame at zero, so
+        // its place is read from the view itself; a SwiftUI node answers its accessibilityFrame.
+        let x = (match as? UIView).map { $0.convert($0.bounds, to: nil).minX } ?? match?.accessibilityFrame.minX
         phone.close()
         return x
     }

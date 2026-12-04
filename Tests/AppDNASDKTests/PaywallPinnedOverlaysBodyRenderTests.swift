@@ -16,7 +16,7 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
     private let size = CGSize(width: 402, height: 874)
 
     private func config(overlays: Bool) throws -> PaywallConfig {
-        let blocks = (1...24).map {
+        let blocks = (1...60).map {
             "{ \"id\": \"h\($0)\", \"type\": \"header\", \"config\": { \"title\": \"Row \($0)\" }, \"style\": { \"container\": { \"background\": { \"type\": \"color\", \"color\": \"#FF0000\" } } } }"
         }.joined(separator: ",")
         let key = overlays ? ", \"pinned_overlays_body\": true" : ""
@@ -32,7 +32,7 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
             ]
           },
           "plans": [ { "id": "a", "product_id": "a", "label": "Yearly", "price_display": "$10/year", "is_default": true, "sort_order": 0 } ],
-          "cta": { "text": "Continue" },
+          "cta": { "text": "Continue", "style": { "bg_color": "#111111", "text_color": "#FFFFFF" } },
           "dismiss": { "allowed": true, "style": "x_button" }
         }
         """
@@ -42,7 +42,8 @@ final class PaywallPinnedOverlaysBodyRenderTests: XCTestCase {
     private func render(overlays: Bool, _ name: String) throws -> UIImage {
         var bought: [String] = []
         let view = PaywallRenderer(config: try config(overlays: overlays), onPlanSelected: { p, _ in bought.append(p.id) }, onRestore: {}, onDismiss: { _ in })
-            .frame(width: size.width, height: size.height)
+        // Fills the window: a fixed frame the window's height is centred in the safe area, which put the CTA button, not the
+        // band under it, at the sampled row.
         let host = UIHostingController(rootView: view)
         host.view.bounds = CGRect(origin: .zero, size: size)
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))

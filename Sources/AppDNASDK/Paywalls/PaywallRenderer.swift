@@ -425,12 +425,15 @@ struct PaywallRenderer: View {
                 Color.clear.onAppear { paywallViewportHeight = geo.size.height; recordPinnedHeight(pinnedZoneHeight) }
                     .onChange(of: geo.size.height) { paywallViewportHeight = $0; recordPinnedHeight(pinnedZoneHeight) }
             })
-            // the status bar's height, read by a reader that extends into it (a reader inside the safe area
-            // reports no inset), for a `bleed_top` hero to reach up through.
-            .background(GeometryReader { geo in
-                Color.clear.onAppear { paywallSafeTop = geo.safeAreaInsets.top }
-                    .onChange(of: geo.safeAreaInsets.top) { paywallSafeTop = $0 }
-            }.ignoresSafeArea(.container, edges: .top))
+            // the status bar's height, for a `bleed_top` hero to reach up through: how far a reader that extends into
+            // the top inset reaches above one that stays inside it. (A reader that ignores the inset reports it as 0.)
+            .background(GeometryReader { inside in
+                GeometryReader { outside in
+                    let inset = max(0, inside.frame(in: .global).minY - outside.frame(in: .global).minY)
+                    Color.clear.onAppear { paywallSafeTop = inset }
+                        .onChange(of: inset) { paywallSafeTop = $0 }
+                }.ignoresSafeArea(.container, edges: .top)
+            })
     }
 
     /// The type of the first section the scrolling body draws (the same filter as its `ForEach`).
