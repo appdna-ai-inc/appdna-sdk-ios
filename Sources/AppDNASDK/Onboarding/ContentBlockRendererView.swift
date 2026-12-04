@@ -3314,6 +3314,11 @@ struct ContentBlockRendererView: View {
         let sizesChildren = PlacementRules.centres(placementRules)
         let hasHeight = block.height != nil
         ZStack(alignment: align) {
+            // A stack with nothing in it is still its authored box (a colour tile): an empty ZStack has no width, so its
+            // background drew nothing. Android's `StackBlock` is as wide as its slot.
+            if childBlocks.isEmpty, block.block_style != nil {
+                Color.clear.frame(maxWidth: .infinity).frame(height: hasHeight ? nil : 0).accessibilityHidden(true)
+            }
             ForEach(childBlocks) { child in
                 let place = StackPlace.resolve(child.field_config?.mapValues { $0.value })
                 renderBlock(child).applyBlockContainerStyle(child)
