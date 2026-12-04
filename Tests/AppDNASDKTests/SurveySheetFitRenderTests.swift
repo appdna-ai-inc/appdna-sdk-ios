@@ -79,17 +79,21 @@ final class SurveySheetFitRenderTests: XCTestCase {
                       "control: at the old medium height the last option is not shown whole")
     }
 
-    func testSubmitShowsAThankYouBeforeCompleting() throws {
+    func testSubmitCompletesAndShowsAThankYouBeforeClosing() throws {
         var result: SurveyResult?
-        let hosted = HostedStep(SurveyContainerView(config: try config(options: 2), completion: { result = $0 })
+        var closed = 0
+        var view = SurveyContainerView(config: try config(options: 2), completion: { result = $0 })
+        view.onThankYouDone = { closed += 1 }
+        let hosted = HostedStep(view
             .environment(\.colorScheme, .dark))
         defer { hosted.close() }
         hosted.spin(0.6)
         XCTAssertTrue(hosted.tap("option") { $0 == "Option number 2" })
         XCTAssertTrue(hosted.tap("submit") { $0 == "Submit" })
         XCTAssertTrue(hosted.wait(1.0) { hosted.has(label: SurveyThankYou.defaultText) }, "the thank-you is drawn: \(hosted.labels())")
-        XCTAssertNil(result, "the survey has not closed while the thank-you is up")
-        XCTAssertTrue(hosted.wait(SurveyThankYou.plainHold + 1.5) { result != nil }, "it closes once the thank-you has been read")
+        XCTAssertNotNil(result, "completed at Submit")
+        XCTAssertEqual(closed, 0, "the survey has not closed while the thank-you is up")
+        XCTAssertTrue(hosted.wait(SurveyThankYou.plainHold + 1.5) { closed == 1 }, "it closes once the thank-you has been read")
         if case .completed(let answers)? = result { XCTAssertEqual(answers.count, 1) } else { XCTFail("expected .completed") }
     }
 }

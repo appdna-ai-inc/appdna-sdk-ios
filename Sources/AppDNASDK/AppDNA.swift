@@ -2506,7 +2506,8 @@ public final class AppDNA: @unchecked Sendable {
                 remoteConfigManager: remoteCfg,
                 eventTracker: tracker,
                 apiClient: self.apiClient,
-                experimentManager: experimentMgr
+                experimentManager: experimentMgr,
+                holdTriggers: { [weak triggers = self.triggerDispatcher] up in triggers?.holdForThankYou(up) }
             )
         }
         self.surveyManager = surveyMgr

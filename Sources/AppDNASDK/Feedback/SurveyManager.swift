@@ -16,6 +16,14 @@ final class SurveyManager {
     internal typealias SurveyPresenter = (SurveyConfig, ((String, SurveyQuestion, SurveyAnswer) -> Void)?, @escaping (SurveyResult) -> Void) -> Void
     internal var presentForTesting: SurveyPresenter?
     private var isPresenting = false
+    /// Submitted, and its thank-you still on screen. A survey asked for meanwhile is shown once it has closed.
+    private var thankYouUp = false
+    private var afterThankYou: (() -> Void)?
+    /// Holds (true) and releases (false) trigger evaluation while a thank-you is up: `TriggerDispatcher.holdForThankYou`.
+    private let holdTriggers: (Bool) -> Void
+    private let completedCallbackAtSubmit: Bool
+    /// Test seam: the survey on screen.
+    internal private(set) var lifecycleForTesting: SurveyLifecycle?
 
     private var surveyConfigs: [String: SurveyConfig] = [:]
 
@@ -34,13 +42,17 @@ final class SurveyManager {
         eventTracker: EventTracker,
         apiClient: APIClient? = nil,
         experimentManager: ExperimentManager? = nil,
-        userTraits: @escaping () -> [String: Any] = { AppDNA.getUserTraits() }
+        userTraits: @escaping () -> [String: Any] = { AppDNA.getUserTraits() },
+        holdTriggers: @escaping (Bool) -> Void = { _ in },
+        completedCallbackAtSubmit: Bool = SurveyLifecycle.completedCallbackAtSubmit
     ) {
         self.remoteConfigManager = remoteConfigManager
         self.eventTracker = eventTracker
         self.apiClient = apiClient
         self.experimentManager = experimentManager
         self.userTraits = userTraits
+        self.holdTriggers = holdTriggers
+        self.completedCallbackAtSubmit = completedCallbackAtSubmit
     }
 
     /// Present a specific survey by ID.
@@ -125,6 +137,14 @@ final class SurveyManager {
     // MARK: - Presentation
 
     private func presentSurvey(surveyId: String, config activeConfig: SurveyConfig, triggerEvent: String) {
+        // Submit used to free the slot; now the survey holds it until its thank-you has closed, so a survey the host asks
+        // for in between (from `onSurveyCompleted`) waits for that instead of being refused.
+        if thankYouUp {
+            if afterThankYou == nil {
+                afterThankYou = { [weak self] in self?.presentSurvey(surveyId: surveyId, config: activeConfig, triggerEvent: triggerEvent) }
+            }
+            return
+        }
         guard !isPresenting else { return }
 
         // Pause new survey presentation while the SDK is
@@ -172,34 +192,24 @@ final class SurveyManager {
             AppDNA.surveys.delegate?.onSurveyPresented(surveyId: surveyId)
         }
 
-        let show: SurveyPresenter = presentForTesting ?? { [renderer] config, onAnswered, completion in
-            renderer.present(config: config, onQuestionAnswered: onAnswered, completion: completion)
-        }
-        show(config, { [weak self] surveyName, question, answer in
-            self?.eventTracker.track(event: "survey_question_answered", properties: ContentStamp.stamped([
-                "survey_id": surveyId,
-                "question_id": question.id ?? "",
-                "question_type": question.type ?? "",
-                "answer": answer.answer,
-            ], contentStamp))
-        }) { [weak self] result in
+        var completedAnswers: [SurveyAnswer] = []
+        let lifecycle = SurveyLifecycle(onResult: { [weak self] result in
             guard let self else { return }
-            self.isPresenting = false
 
             switch result {
+            // At Submit, while the thank-you is on screen. What shows something waits for it to close.
             case .completed(let answers):
+                completedAnswers = answers
+                self.thankYouUp = true
+                self.holdTriggers(true)
                 self.frequencyTracker.recordDisplay(surveyId: surveyId)
                 self.trackSurveyCompleted(surveyId: surveyId, config: config, answers: answers, contentStamp: contentStamp)
                 self.submitResponse(surveyId: surveyId, config: config, answers: answers)
-                self.executeFollowUpAction(surveyId: surveyId, config: config, answers: answers, contentStamp: contentStamp)
-                // Fire onSurveyCompleted with the responses
-                // mapped to the public `[SurveyResponse]` shape.
-                let responses = answers.map { SurveyResponse(questionId: $0.question_id, answer: $0.answer) }
-                DispatchQueue.main.async {
-                    AppDNA.surveys.delegate?.onSurveyCompleted(surveyId: surveyId, responses: responses)
-                }
+                self.executeFollowUpAction(surveyId: surveyId, config: config, answers: answers, contentStamp: contentStamp, phase: .atSubmit)
+                if self.completedCallbackAtSubmit { self.fireCompleted(surveyId: surveyId, answers: answers) }
 
             case .dismissed(let answeredCount):
+                self.isPresenting = false
                 self.frequencyTracker.recordDisplay(surveyId: surveyId)
                 self.eventTracker.track(event: "survey_dismissed", properties: ContentStamp.stamped([
                     "survey_id": surveyId,
@@ -210,6 +220,40 @@ final class SurveyManager {
                     AppDNA.surveys.delegate?.onSurveyDismissed(surveyId: surveyId)
                 }
             }
+        }, onClosed: { [weak self] in
+            guard let self else { return }
+            // The thank-you has left the screen: the slot is free, then the triggers and follow-ups it held back run.
+            self.thankYouUp = false
+            self.isPresenting = false
+            let next = self.afterThankYou
+            self.afterThankYou = nil
+            self.holdTriggers(false)
+            self.executeFollowUpAction(surveyId: surveyId, config: config, answers: completedAnswers, contentStamp: contentStamp, phase: .atClose)
+            if !self.completedCallbackAtSubmit { self.fireCompleted(surveyId: surveyId, answers: completedAnswers) }
+            next?()
+        })
+        lifecycleForTesting = lifecycle
+
+        let onAnswered: (String, SurveyQuestion, SurveyAnswer) -> Void = { [weak self] _, question, answer in
+            self?.eventTracker.track(event: "survey_question_answered", properties: ContentStamp.stamped([
+                "survey_id": surveyId,
+                "question_id": question.id ?? "",
+                "question_type": question.type ?? "",
+                "answer": answer.answer,
+            ], contentStamp))
+        }
+        if let presentForTesting {
+            presentForTesting(config, onAnswered) { lifecycle.report($0) }
+        } else {
+            renderer.present(config: config, onQuestionAnswered: onAnswered, lifecycle: lifecycle)
+        }
+    }
+
+    /// Fire onSurveyCompleted with the responses mapped to the public `[SurveyResponse]` shape.
+    private func fireCompleted(surveyId: String, answers: [SurveyAnswer]) {
+        let responses = answers.map { SurveyResponse(questionId: $0.question_id, answer: $0.answer) }
+        DispatchQueue.main.async {
+            AppDNA.surveys.delegate?.onSurveyCompleted(surveyId: surveyId, responses: responses)
         }
     }
 
@@ -253,6 +297,8 @@ final class SurveyManager {
 
     // MARK: - Follow-up actions
 
+    internal enum FollowUpPhase { case atSubmit, atClose }
+
     /// Survey follow-up actions.
     ///
     /// 🔴 This was half a feature. `.positive` fired ONLY for `prompt_review`, `.negative` ONLY for
@@ -266,11 +312,12 @@ final class SurveyManager {
     /// Now mirrors Android `feedback/SurveyManager.kt:299-343` exactly: sentiment (including
     /// neutral) selects the action; the action string routes to prompt_review / show_feedback_form /
     /// trigger_winback / dismiss; and each fires the same event name with the same property keys.
+    /// `phase`: the part that runs at Submit, the part that waits for the thank-you to close, or (nil) both.
     /// `internal`, not `private`: the follow-up dispatch had NO test seam at all, which is how half
     /// of it (neutral, trigger_winback, every follow-up event) stayed unimplemented on iOS while
     /// Android shipped it.
     /// `contentStamp` is the SERVED survey's (`presentSurvey` passes it); nil derives it from `config`.
-    internal func executeFollowUpAction(surveyId: String, config: SurveyConfig, answers: [SurveyAnswer], contentStamp: [String: Any]? = nil) {
+    internal func executeFollowUpAction(surveyId: String, config: SurveyConfig, answers: [SurveyAnswer], contentStamp: [String: Any]? = nil, phase: FollowUpPhase? = nil) {
         let contentStamp = contentStamp ?? ContentStamp.props(for: config)
         let sentiment = determineSentiment(config: config, answers: answers)
         guard let actions = config.follow_up_actions else { return }
@@ -285,6 +332,17 @@ final class SurveyManager {
 
         // Android sends `sentiment.name.lowercase()` — "positive" / "negative" / "neutral".
         let sentimentName = sentiment.analyticsName
+
+        // A win-back is a signal with nothing to show, so it goes with the answers; a prompt or a form waits its turn.
+        if followUp.action == "trigger_winback", phase != .atClose {
+            // The SDK signals; the host launches the winback campaign (Android `SurveyManager.kt`).
+            eventTracker.track(event: surveyFollowUpWinbackEvent, properties: ContentStamp.stamped([
+                "survey_id": surveyId,
+                "sentiment": sentimentName,
+                "message": followUp.message ?? "",
+            ], contentStamp))
+        }
+        if phase == .atSubmit { return }
 
         /*
          A STORE REVIEW PROMPT IS NEVER CONDITIONED ON THE ANSWER.
@@ -333,12 +391,7 @@ final class SurveyManager {
             ], contentStamp))
 
         case "trigger_winback":
-            // The SDK signals; the host launches the winback campaign (Android SurveyManager.kt:329-336).
-            eventTracker.track(event: surveyFollowUpWinbackEvent, properties: ContentStamp.stamped([
-                "survey_id": surveyId,
-                "sentiment": sentimentName,
-                "message": followUp.message ?? "",
-            ], contentStamp))
+            break // Signalled above.
 
         case "dismiss":
             break

@@ -4,7 +4,7 @@ import UIKit
 /// Renders surveys as SwiftUI views and presents them in the appropriate style.
 final class SurveyRenderer {
 
-    func present(config: SurveyConfig, onQuestionAnswered: ((String, SurveyQuestion, SurveyAnswer) -> Void)? = nil, completion: @escaping (SurveyResult) -> Void) {
+    func present(config: SurveyConfig, onQuestionAnswered: ((String, SurveyQuestion, SurveyAnswer) -> Void)? = nil, lifecycle: SurveyLifecycle) {
         DispatchQueue.main.async {
             guard let windowScene = UIApplication.shared.connectedScenes
                 .compactMap({ $0 as? UIWindowScene })
@@ -19,12 +19,26 @@ final class SurveyRenderer {
                 topVC = presented
             }
 
-            var view = SurveyContainerView(config: config, completion: completion)
+            let hostingVC = Self.makeController(config: config, onQuestionAnswered: onQuestionAnswered, lifecycle: lifecycle)
+            topVC.present(hostingVC, animated: true)
+        }
+    }
+
+    /// The controller a survey is presented in, wired to its lifecycle.
+    static func makeController(config: SurveyConfig, onQuestionAnswered: ((String, SurveyQuestion, SurveyAnswer) -> Void)? = nil,
+                               lifecycle: SurveyLifecycle) -> SurveyHostingController {
+            var view = SurveyContainerView(config: config, completion: { lifecycle.report($0) })
             view.onQuestionAnswered = onQuestionAnswered
+            let closer = SurveyCloser()
+            view.onThankYouDone = { closer.close() }
             // A bottom sheet takes the height the survey on screen needs; the view reports it.
             let fit = SurveySheetFit()
             view.onNeededHeight = { fit.update($0) }
-            let hostingVC = UIHostingController(rootView: view)
+            let hostingVC = SurveyHostingController(rootView: view)
+            // Next turn: while it disappears its presenter still counts it as presented, and nothing can be shown yet.
+            hostingVC.onGone = { DispatchQueue.main.async { lifecycle.close() } }
+            closer.controller = hostingVC
+            closer.onClosed = { lifecycle.close() }
 
             switch config.appearance?.presentation ?? "modal" {
             case "fullscreen":
@@ -49,8 +63,37 @@ final class SurveyRenderer {
             }
 
             hostingVC.view.backgroundColor = .clear
-            topVC.present(hostingVC, animated: true)
+            return hostingVC
+    }
+}
+
+/// The survey's own controller: tells when it has left the screen, whoever took it off (a swipe, the host).
+final class SurveyHostingController: UIHostingController<SurveyContainerView> {
+    var onGone: (() -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // Not when something was only presented over it.
+        if isBeingDismissed || presentingViewController == nil { onGone?() }
+    }
+
+    deinit { onGone?() }
+}
+
+/// Takes a survey off the screen once its thank-you has been read.
+final class SurveyCloser {
+    weak var controller: UIViewController?
+    var onClosed: () -> Void = {}
+    static let retryDelay: TimeInterval = 0.3
+
+    func close() {
+        guard let controller, controller.presentingViewController != nil, !controller.isBeingDismissed else { return onClosed() }
+        // Something the host (or the SDK) put over the thank-you: `dismiss` would take THAT down, so wait for it to go.
+        if controller.presentedViewController != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.retryDelay) { self.close() }
+            return
         }
+        controller.dismiss(animated: true) { self.onClosed() }
     }
 }
 
@@ -60,6 +103,8 @@ struct SurveyContainerView: View {
     let config: SurveyConfig
     let completion: (SurveyResult) -> Void
     var onQuestionAnswered: ((String, SurveyQuestion, SurveyAnswer) -> Void)?
+    /// The thank-you has been read: take the survey off the screen. `completion` was called at Submit.
+    var onThankYouDone: (() -> Void)?
     /// The height the survey needs to show what is on screen without scrolling (a bottom sheet fits itself to it).
     var onNeededHeight: ((CGFloat) -> Void)?
     /// Measured: the whole column, the question slot it gave the question, and the question's own height.
@@ -599,6 +644,7 @@ struct SurveyContainerView: View {
     }
 
     private func submitSurvey() {
+        guard !showThankYou else { return }
         trackLeaving()
         // Haptic on submit
         HapticEngine.triggerIfEnabled(
@@ -608,8 +654,8 @@ struct SurveyContainerView: View {
 
         let allAnswers = visibleQuestions.compactMap { answers[$0.id ?? ""] }
 
-        // EVERY submit shows a thank-you before the survey closes. Only a survey with a thank-you
-        // animation used to; every other one dismissed in this frame, with no acknowledgement at all.
+        // EVERY submit shows a thank-you, and the survey closes when it has been read. The answers are reported NOW:
+        // reported after the hold, they were lost when the app was killed during it.
         let animated = theme?.thankyou_lottie_url != nil || theme?.thankyou_particle_effect != nil
         thankYouText = SurveyThankYou.text(config: config, answers: allAnswers, themeText: theme?.thank_you_text)
         withAnimation { showThankYou = true }
@@ -617,9 +663,9 @@ struct SurveyContainerView: View {
             showConfetti = true
             HapticEngine.triggerIfEnabled(.success, config: theme?.haptic)
         }
+        completion(.completed(answers: allAnswers))
         DispatchQueue.main.asyncAfter(deadline: .now() + SurveyThankYou.hold(hasAnimation: animated)) {
-            dismiss()
-            completion(.completed(answers: allAnswers))
+            if let onThankYouDone { onThankYouDone() } else { dismiss() }
         }
     }
 
