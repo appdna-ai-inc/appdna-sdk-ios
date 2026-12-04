@@ -3616,8 +3616,8 @@ struct NavGlyph: View {
 
 /**
  flows10 v10 — how the back control draws an authored `back_button_style.icon`. A leftwards arrow (`←`, `⟵`) is drawn
- as a vector arrow `icon_size` wide (`NavBackArrow`), not as text: the system font's arrow is about half the point
- size wide, so a 26 pt authored arrow came out a thin 14 pt one. Any other glyph stays text; blank = `default` (the
+ as a vector arrow `icon_size` wide (`NavBackArrow`), not as text: the system font's arrow has the font's own width
+ (19 pt at 26 pt semibold on iOS 26) and shape, so it matched neither Android nor the console. Any other glyph stays text; blank = `default` (the
  chevron). Console `resolveNavBackGlyph`, Android `NavBackGlyph`; shared fixture `dto_parsing/nav_back_glyph`.
  */
 enum NavBackGlyph {

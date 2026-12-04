@@ -24,7 +24,7 @@ final class SelectTextWheelRenderTests: XCTestCase {
     }
 
     private func wheel(_ h: HostedStep) -> NSObject? {
-        h.elements().first { ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == "select_wheel" }
+        h.elements().first { A11yTree.identifier($0) == "select_wheel" }
     }
 
     func testAWheelOpensOnItsPlaceholderAndRecordsEachStep() throws {

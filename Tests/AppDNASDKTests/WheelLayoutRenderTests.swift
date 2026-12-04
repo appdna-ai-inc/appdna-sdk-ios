@@ -55,11 +55,13 @@ final class WheelLayoutRenderTests: XCTestCase {
     /// The band's 10% green over white: green clearly above red and blue, and light.
     private func isBand(_ c: (Int, Int, Int)) -> Bool { c.1 - c.0 > 8 && c.1 - c.2 > 8 && c.0 > 150 }
 
-    /// The centres (pt) of the clusters of blue ink on the row below the band: one per column.
+    /// The centres (pt) of the clusters of blue ink on the rows either side of the band: one per column. Both rows, because
+    /// the wheel opens on the current time: in the afternoon the AM/PM column has nothing below PM, in the morning nothing above AM.
     private func columnCentres(_ s: Shot) -> [CGFloat] {
-        let y0 = s.height / 2 + Int(rowHeight * 0.6 * s.scale), y1 = s.height / 2 + Int(rowHeight * 1.4 * s.scale)
+        let near = Int(rowHeight * 0.6 * s.scale), far = Int(rowHeight * 1.4 * s.scale), mid = s.height / 2
+        let ys = Array(mid - far..<mid - near) + Array(mid + near..<mid + far)
         var on = [Bool](repeating: false, count: s.width)
-        for x in 0..<s.width { for y in y0..<y1 where isBlue(rgb(s, x, y)) { on[x] = true; break } }
+        for x in 0..<s.width { for y in ys where isBlue(rgb(s, x, y)) { on[x] = true; break } }
         var centres: [CGFloat] = []
         var start = -1, lastOn = -100
         for x in 0..<s.width {
@@ -90,6 +92,7 @@ final class WheelLayoutRenderTests: XCTestCase {
         let fill = columnCentres(try render([:]))
         XCTAssertEqual(packed.count, 3, "hour, minute and AM/PM are drawn")
         XCTAssertEqual(fill.count, 3)
+        guard packed.count == 3, fill.count == 3 else { return }
         XCTAssertLessThan(packed[2] - packed[0], (fill[2] - fill[0]) * 0.75, "packed columns are closer together")
         XCTAssertEqual((packed[0] + packed[2]) / 2, size.width / 2, accuracy: 24, "the packed group is centred")
     }

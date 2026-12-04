@@ -122,7 +122,7 @@ final class CloseSquareCtaGlowRenderTests: XCTestCase {
     // MARK: - the header's top inset
 
     private func header(_ topInset: CGFloat) throws -> some View {
-        HeaderSection(data: try XCTUnwrap(PaywallSectionData.decodeForTest(##"{ "title": "TITLE", "title_text_color": "#000000", "title_font_size": 28 }"##)),
+        HeaderSection(data: try XCTUnwrap(PaywallSectionData.decodeForTest(##"{ "title": "TITLE", "title_style": { "color": "#000000", "font_size": 28 } }"##)),
                       topInset: topInset)
     }
 

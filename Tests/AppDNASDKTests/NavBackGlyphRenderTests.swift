@@ -6,9 +6,9 @@ import SnapshotTesting
 
 /*
  flows10 v10 — an authored back glyph `←` at 26 pt is drawn as a vector arrow (`NavBackArrow`, the lucide arrow-left
- geometry the console and Android draw), not as the system font's arrow, which is about half that wide. THE CONTROL,
- in the same test: the same character drawn as text the way `NavGlyph` drew it before measures narrower, so the
- measurement can tell the two apart. Mirrors Android `NavBackGlyphRenderTest`. Synthetic data only.
+ geometry the console and Android draw), not as the system font's arrow, whose width is the font's own. THE CONTROL,
+ in the same test: the same character drawn as text the way `NavGlyph` drew it before measures a different width (19 pt
+ on the iOS 26 system font; narrower on older ones), so the measurement can tell the two apart. Mirrors Android `NavBackGlyphRenderTest`. Synthetic data only.
 */
 @MainActor
 final class NavBackGlyphRenderTests: XCTestCase {
@@ -42,8 +42,9 @@ final class NavBackGlyphRenderTests: XCTestCase {
         let vector = try redWidth(NavGlyph(glyph: "\u{2190}", color: .red, size: 26))
         let text = try redWidth(Text("\u{2190}").font(.system(size: 26, weight: .semibold)).foregroundColor(.red))
         NSLog("[nav-back-glyph] vector=\(vector) text=\(text)")
-        XCTAssertGreaterThanOrEqual(vector, 15, "the vector arrow spans most of its 26 pt box (shaft 5...19 on 24 + caps)")
-        XCTAssertLessThan(text, vector, "CONTROL: the text arrow is narrower than the vector one")
+        // (14 shaft + 2 stroke caps) / 24 of 26pt = 17.33: exactly the vector geometry.
+        XCTAssertEqual(vector, 26 * 16 / 24, accuracy: 0.7, "the vector arrow spans its 26 pt box (shaft 5...19 on 24 + caps)")
+        XCTAssertGreaterThan(abs(text - vector), 1, "CONTROL: the text arrow measures differently from the vector one, so the width above names the vector")
         XCTAssertEqual(NavBackGlyph.resolve("Back"), "text")
         XCTAssertEqual(NavBackGlyph.resolve(nil), "default")
     }
