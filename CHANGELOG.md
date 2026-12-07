@@ -135,6 +135,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- one press leaves an onboarding step at most once. Tapping a `social_login` block's email provider calls the host twice (`email_login` and the older `social_login`), and nothing made sure that only one of the two answers could move the flow. Both calls are still made and the `email_login` answer decides: the `social_login` one counts only if `email_login` is unanswered, so a host that handles only `social_login` must add `email_login`. An answer for a step already left, or a flow already completed or dismissed, is ignored, and an identical tap still being answered is not sent again.
 - A paywall `header` section's image takes alt text (`alt`, the Console's **Alt Text** under **Header Image**), read by the same rule as an image section's: VoiceOver reads it as the image's description, and a blank or absent value makes the header image decorative and skipped. A header image used to have no description at all, so words drawn in it (a tier wordmark) were lost to screen readers. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 - New: a paywall header's `text_wrap: "balance"` wraps its title and subtitle balanced (no orphan word).
 - The `text_link` dismiss ("No thanks") is inked for what it is drawn on: an authored `pinned_panel_color` panel (it was

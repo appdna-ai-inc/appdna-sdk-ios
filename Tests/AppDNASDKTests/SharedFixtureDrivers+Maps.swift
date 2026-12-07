@@ -58,6 +58,7 @@ extension SharedFixtureTests {
         case "onboarding_google_credit":  runOnboardingGoogleCredit(f, h)
         case "bridge_step_advance_reply": runBridgeStepAdvanceReply(f, h)
         case "bridge_timeout_floor":      runBridgeTimeoutFloor(f, h)
+        case "advance_gate":              runAdvanceGate(f, h)
         case "parse_window_date":         runParseWindowDate(f, h)
         case "countdown_initial_seconds": runCountdownInitialSeconds(f, h)
         case "form_date_bounds":          runFormDateBounds(f, h)
