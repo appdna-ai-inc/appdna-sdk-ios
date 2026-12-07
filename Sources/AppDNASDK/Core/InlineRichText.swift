@@ -29,8 +29,8 @@ public enum InlineRichText {
 
     /// The markup as drawn: runs carry their own colour / weight / link; the caller's `.font` and
     /// `.foregroundColor` style every other run.
-    public static func attributed(_ text: String, linkColor: Color) -> AttributedString {
-        MarkdownText.attributed(text, linkColor: linkColor, textColor: nil, underlineMarkers: true)
+    public static func attributed(_ text: String, linkColor: Color, linkUnderline: Bool = true) -> AttributedString {
+        MarkdownText.attributed(text, linkColor: linkColor, textColor: nil, underlineMarkers: true, linkUnderline: linkUnderline)
     }
 
     /// The plain characters a reader sees (markers removed), for a string with markup; else the string.

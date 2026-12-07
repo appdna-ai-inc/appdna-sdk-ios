@@ -15,13 +15,15 @@ final class PaywallScrollCueRenderTests: XCTestCase {
     private let size = CGSize(width: 402, height: 874)
     private let page = "#0B1026"
 
-    private func config(rows: Int) throws -> PaywallConfig {
-        let items = (1...rows).map { "{ \"icon\": \"star\", \"title\": \"Synthetic benefit \($0)\" }" }.joined(separator: ",")
+    private func config(rows: Int, scrollCue: String = "") throws -> PaywallConfig {
+        // Short titles: a row's text ends left of the centre, so the only light mark in the centred band is the chevron (with
+        // the cue off nothing covers the body there, and a long title crossing the centre read as a chevron).
+        let items = (1...rows).map { "{ \"icon\": \"star\", \"title\": \"Item \($0)\" }" }.joined(separator: ",")
         let json = """
         {
           "id": "scroll_cue_\(rows)", "name": "Scroll cue",
           "layout": {
-            "type": "stack",
+            "type": "stack", \(scrollCue)
             "background": { "type": "color", "value": "\(page)" },
             "sections": [
               { "id": "h", "type": "header", "config": { "title": "A synthetic headline" } },
@@ -100,6 +102,23 @@ final class PaywallScrollCueRenderTests: XCTestCase {
         return rows
     }
 
+    /**
+     The cue rows once the renderer has caught up with a scroll: polled every 0.1s until `drawn` matches what is
+     expected, or 4s pass (then the last frame is returned and the assertion fails on it). A fixed 0.8s settle was
+     enough on a warm simulator and too short on a cold one: the first run after a build took 7.9s for this test and
+     the cue had not come back yet when the frame was read.
+     */
+    private func cueRows(_ host: UIViewController, _ name: String, scrollBottom: CGFloat, expectDrawn: Bool) -> [Int] {
+        let deadline = Date().addingTimeInterval(4)
+        var rows = cueRows(snapshot(host), scrollBottom: scrollBottom)
+        while rows.isEmpty == expectDrawn && Date() < deadline {
+            settle(0.1)
+            rows = cueRows(snapshot(host), scrollBottom: scrollBottom)
+        }
+        _ = snapshot(host, name)
+        return rows
+    }
+
     func testTheCueShowsWhileTheBodyContinuesAndGoesAtTheEnd() throws {
         let h = host(try config(rows: 30))
         let s = try XCTUnwrap(bodyScrollView(in: h.host.view), "no paywall scroll view in the hosted hierarchy")
@@ -108,17 +127,15 @@ final class PaywallScrollCueRenderTests: XCTestCase {
         // Where the visible body ends: the scroll view's bottom less the pinned group's inset.
         let visibleBottom = s.convert(CGPoint(x: 0, y: s.bounds.maxY - s.adjustedContentInset.bottom), to: h.host.view).y
 
-        let atTop = cueRows(snapshot(h.host, "top"), scrollBottom: visibleBottom)
+        let atTop = cueRows(h.host, "top", scrollBottom: visibleBottom, expectDrawn: true)
         XCTAssertFalse(atTop.isEmpty, "🔴 at the top, with \(Int(limit))pt below, the chevron is drawn above the pinned group")
 
         s.setContentOffset(CGPoint(x: 0, y: limit), animated: false)
-        settle(0.8)
-        let atEnd = cueRows(snapshot(h.host, "end"), scrollBottom: visibleBottom)
+        let atEnd = cueRows(h.host, "end", scrollBottom: visibleBottom, expectDrawn: false)
         XCTAssertTrue(atEnd.isEmpty, "🔴 scrolled to the end the cue is gone, but light pixels remain at rows \(atEnd)")
 
         s.setContentOffset(CGPoint(x: 0, y: max(0, limit - 120)), animated: false)
-        settle(0.8)
-        XCTAssertFalse(cueRows(snapshot(h.host, "back"), scrollBottom: visibleBottom).isEmpty, "scrolled back up, the cue returns")
+        XCTAssertFalse(cueRows(h.host, "back", scrollBottom: visibleBottom, expectDrawn: true).isEmpty, "scrolled back up, the cue returns")
         print("[scroll-cue] max offset \(limit), visible bottom \(visibleBottom), cue rows at top \(atTop.prefix(4))…")
     }
 
@@ -128,5 +145,16 @@ final class PaywallScrollCueRenderTests: XCTestCase {
         XCTAssertLessThanOrEqual(maxOffset(s), 8, "control: two rows fit the screen")
         let visibleBottom = s.convert(CGPoint(x: 0, y: s.bounds.maxY - s.adjustedContentInset.bottom), to: h.host.view).y
         XCTAssertTrue(cueRows(snapshot(h.host, "fits"), scrollBottom: visibleBottom).isEmpty, "a body that fits draws no cue")
+    }
+
+    /// `layout.scroll_cue: false`: the same overflowing body draws no chevron at the top (red on a renderer that ignores it).
+    func testScrollCueFalseDrawsNoCueOnAnOverflowingBody() throws {
+        let h = host(try config(rows: 30, scrollCue: "\"scroll_cue\": false,"))
+        let s = try XCTUnwrap(bodyScrollView(in: h.host.view), "no paywall scroll view in the hosted hierarchy")
+        XCTAssertGreaterThan(maxOffset(s), 40, "the body must overflow for this test to mean anything")
+        let visibleBottom = s.convert(CGPoint(x: 0, y: s.bounds.maxY - s.adjustedContentInset.bottom), to: h.host.view).y
+        XCTAssertTrue(cueRows(h.host, "off", scrollBottom: visibleBottom, expectDrawn: false).isEmpty, "no chevron with scroll_cue false")
+        XCTAssertFalse(PaywallScrollCue.enabled(false))
+        XCTAssertTrue(PaywallScrollCue.enabled(nil))
     }
 }

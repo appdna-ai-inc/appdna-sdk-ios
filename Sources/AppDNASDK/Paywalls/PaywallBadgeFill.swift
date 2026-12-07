@@ -47,8 +47,10 @@ enum PaywallBadgeFill {
     }
 
     /// The badge's background, for `.background(...)` before its clip shape.
-    static func view(_ style: PlanCardStyle) -> AnyView {
-        let r = resolve(style)
+    static func view(_ style: PlanCardStyle) -> AnyView { view(resolve(style)) }
+
+    /// A resolved fill as a view (the header's badge draws one too).
+    static func view(_ r: Resolved) -> AnyView {
         guard r.kind == "gradient" else { return AnyView(Color(hex: r.colors[0])) }
         let rads = r.angle * .pi / 180
         let dx = sin(rads), dy = -cos(rads)

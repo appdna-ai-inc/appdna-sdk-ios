@@ -109,6 +109,29 @@ final class AuthoredImageAccessibilityRenderTests: XCTestCase {
         assertDecorative(try paywall(alt: nil))
     }
 
+    // MARK: paywall header image (the same `alt` key and rule as an image section)
+
+    private func paywallHeader(alt: String?) throws -> Seen {
+        let altJSON = alt.map { #", "alt": "\#($0)""# } ?? ""
+        let json = """
+        { "id": "pw_hdr_alt", "layout": { "type": "stack", "sections": [
+          { "type": "header", "config": { "title": "A synthetic headline", "image_url": "\(imageURL)", "image_alignment": "trailing", "image_max_height": 60\(altJSON) } }
+        ] } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let section = try XCTUnwrap(config.sections.first { $0.type == "header" })
+        return read(HeaderSection(data: section.data, loc: nil, sectionStyle: section.style))
+    }
+
+    func testPaywallHeaderImage() throws {
+        let seen = try paywallHeader(alt: described)
+        assertDescribed(seen)
+        // control: the header's title is read as text, not as the image's description
+        XCTAssertTrue(seen.labels.contains("A synthetic headline"), "the header title is read: \(seen.labels)")
+        assertDecorative(try paywallHeader(alt: "  "))
+        assertDecorative(try paywallHeader(alt: nil))
+    }
+
     // MARK: screen image section
 
     private func screen(alt: String?) throws -> Seen {
