@@ -25,20 +25,10 @@ final class RowPercentFitRenderTests: XCTestCase {
             ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: size.width, height: size.height, alignment: .top).background(Color.white)
-        var image: UIImage?
-        let done = expectation(description: "snapshot")
-        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(userInterfaceStyle: .light))
-            .snapshot(AnyView(view)).run { image = $0; done.fulfill() }
-        wait(for: [done], timeout: 10)
-        let cg = try XCTUnwrap(image?.cgImage)
-        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-        _ = px.withUnsafeMutableBytes { buf in
-            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
-                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        }
-        let scale = CGFloat(cg.width) / size.width
+        .frame(width: size.width, height: size.height, alignment: .top)
+        let r = SettledRender.pixels(view, size: size)  // settled: RowPercentScope measures, then re-lays out
+        let px = r.px; let scale = r.scale
+        struct W { let width: Int; let height: Int }; let cg = W(width: r.width, height: r.height)
         // the heading band: the top 50pt (the heading is the first block)
         let band = Int(50 * scale)
         var minX = cg.width

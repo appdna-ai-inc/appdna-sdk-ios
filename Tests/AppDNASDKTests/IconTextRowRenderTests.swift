@@ -16,20 +16,10 @@ final class IconTextRowRenderTests: XCTestCase {
     private func blackInk(_ blocks: [[String: Any]]) throws -> (count: Int, minX: Int) {
         let decoded = try JSONDecoder().decode([ContentBlock].self, from: JSONSerialization.data(withJSONObject: blocks))
         let view = ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
-            .frame(width: 393, height: 200, alignment: .top).background(Color.white)
-        var out: UIImage?
-        let done = expectation(description: "snapshot")
-        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: 393, height: 200), traits: .init(userInterfaceStyle: .light))
-            .snapshot(AnyView(view)).run { out = $0; done.fulfill() }
-        wait(for: [done], timeout: 10)
-        let cg = try XCTUnwrap(out?.cgImage)
-        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-        _ = px.withUnsafeMutableBytes { buf in
-            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
-                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        }
-        let scale = max(cg.width / 393, 1)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        let r = SettledRender.pixels(view, size: CGSize(width: 393, height: 200))  // settled (the row holds a % child)
+        let px = r.px; struct W { let width: Int; let height: Int }; let cg = W(width: r.width, height: r.height)
+        let scale = max(Int(r.scale), 1)
         var count = 0, minX = Int.max
         for y in 0..<cg.height { for x in 0..<cg.width {
             let i = (y * cg.width + x) * 4
@@ -74,20 +64,10 @@ final class IconTextRowRenderTests: XCTestCase {
     private func blackSpan(_ blocks: [[String: Any]]) throws -> Int {
         let decoded = try JSONDecoder().decode([ContentBlock].self, from: JSONSerialization.data(withJSONObject: blocks))
         let view = ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
-            .frame(width: 393, height: 200, alignment: .top).background(Color.white)
-        var out: UIImage?
-        let done = expectation(description: "snapshot")
-        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: 393, height: 200), traits: .init(userInterfaceStyle: .light))
-            .snapshot(AnyView(view)).run { out = $0; done.fulfill() }
-        wait(for: [done], timeout: 10)
-        let cg = try XCTUnwrap(out?.cgImage)
-        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-        _ = px.withUnsafeMutableBytes { buf in
-            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
-                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        }
-        let scale = max(cg.width / 393, 1); var top = -1, bottom = -1
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        let r = SettledRender.pixels(view, size: CGSize(width: 393, height: 200))  // settled (the row holds a % child)
+        let px = r.px; struct W { let width: Int; let height: Int }; let cg = W(width: r.width, height: r.height)
+        let scale = max(Int(r.scale), 1); var top = -1, bottom = -1
         for y in 0..<cg.height { for x in 0..<cg.width {
             let i = (y * cg.width + x) * 4
             if px[i] < 40 && px[i + 1] < 40 && px[i + 2] < 40 { if top < 0 { top = y }; bottom = y; break }

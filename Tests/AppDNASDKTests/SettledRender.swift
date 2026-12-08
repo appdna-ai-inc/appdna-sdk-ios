@@ -1,40 +1,34 @@
+import SwiftUI
 import UIKit
+import XCTest
 
-/**
- A hosted view, drawn once it has STOPPED CHANGING — not after a fixed pause.
-
- The pixel-equality harnesses (`PlanOrderRenderTests`, `PartialTextStyleRenderTests`, …) used to wait a
- fixed 0.8 s and draw. A paywall's close button fades in with `withAnimation` from `onAppear`, and
- SwiftUI drives that fade frame by frame in this process, so on a loaded machine the draw sometimes
- caught it part-way. Measured on Xcode 27.2 with one paywall drawn twice per pair: 2 of 4 pairs
- differed by 598 pixels, all inside the close button's 31-point square at the top-right corner; at a
- 3 s settle 0 of 3 pairs differed. Two renders of the SAME document then compared unequal — the
- harness's own control failed — and a `"guarantee: 0 px"` ink reading appeared whenever the draw beat
- the button in.
-
- So the view is drawn every 0.3 s until three consecutive frames are byte-identical (or `timeout`
- passes, when the last frame is returned and the caller's assertion reports whatever it shows).
- THREE, not two: with two, the first pair drawn in a process still differed inside the close button's
- square in 1 of 8 light/dark pairs (the other 7 were identical), so one quiet interval is not proof the
- fade is over. A view with nothing animating settles after two extra frames.
- */
+/// A SwiftUI view rendered in a real key window after the run loop has SETTLED, read back as pixels.
+/// Snapshotting renders one layout pass; a view that measures itself and feeds the size back through `@State`
+/// (`RowPercentScope`, #2750) is captured in its first, unsettled pass there: red and green looked the same.
+@MainActor
 enum SettledRender {
-    static func image(of view: UIView, size: CGSize, minimum: TimeInterval = 0.8, timeout: TimeInterval = 6) -> UIImage {
-        RunLoop.current.run(until: Date().addingTimeInterval(minimum))
-        let deadline = Date().addingTimeInterval(timeout)
-        var previous = draw(view, size)
-        var unchanged = 0
-        while Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-            let next = draw(view, size)
-            unchanged = next.pngData() == previous.pngData() ? unchanged + 1 : 0
-            previous = next
-            if unchanged >= 2 { return next }
+    /// RGBA bytes (premultiplied, row-major) and the pixel width/height, of `view` laid out at `size` in a key window.
+    static func pixels<V: View>(_ view: V, size: CGSize) -> (px: [UInt8], width: Int, height: Int, scale: CGFloat) {
+        let host = UIHostingController(rootView: AnyView(view.frame(width: size.width, height: size.height).background(Color.white)))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        window.rootViewController = host
+        window.isHidden = false
+        window.makeKeyAndVisible()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        host.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        let format = UIGraphicsImageRendererFormat(); format.scale = 2
+        let image = UIGraphicsImageRenderer(bounds: host.view.bounds, format: format).image { _ in
+            host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
         }
-        return previous
-    }
-
-    private static func draw(_ view: UIView, _ size: CGSize) -> UIImage {
-        UIGraphicsImageRenderer(size: size).image { ctx in view.layer.render(in: ctx.cgContext) }
+        window.isHidden = true
+        let cg = image.cgImage!
+        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        _ = px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        }
+        return (px, cg.width, cg.height, CGFloat(cg.width) / size.width)
     }
 }
