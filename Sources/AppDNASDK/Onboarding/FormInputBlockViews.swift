@@ -27,11 +27,17 @@ struct FormFieldLabelView: View {
             let labelSize = block.field_style?.label_font_size ?? block.label_font_size
             // label_font_family + label_align were missing entirely.
             let family = block.field_style?.label_font_family
+            // An AUTHORED `field_style.label_font_weight` is the label's weight (#3110: it was read by the toggle label
+            // only, so a field label drew medium whatever was authored). Unset keeps medium; whether the default
+            // should be regular is an owner decision (OWNER-DECISIONS-PENDING, #3110).
+            let authoredWeight: Font.Weight? = formFontWeight(block.field_style?.label_font_weight).map(swiftUIWeight)
             let baseFont: Font = {
                 if let f = family, !f.isEmpty {
-                    return .custom(f, size: CGFloat(labelSize ?? 15))
+                    let custom = Font.custom(f, size: CGFloat(labelSize ?? 15))
+                    return authoredWeight.map { custom.weight($0) } ?? custom
                 }
-                return labelSize.map { Font.system(size: CGFloat($0), weight: .medium) } ?? .subheadline.weight(.medium)
+                let weight = authoredWeight ?? .medium
+                return labelSize.map { Font.system(size: CGFloat($0), weight: weight) } ?? .subheadline.weight(weight)
             }()
             let alignment: HorizontalAlignment = {
                 switch block.field_style?.label_align {
@@ -149,6 +155,21 @@ func formFontWeight(_ raw: String?) -> UIFont.Weight? {
     case "heavy", "800": return .heavy
     case "black", "900": return .black
     default: return nil
+    }
+}
+
+/// A UIKit weight as SwiftUI's (the nine named weights).
+func swiftUIWeight(_ w: UIFont.Weight) -> Font.Weight {
+    switch w {
+    case .ultraLight: return .ultraLight
+    case .thin: return .thin
+    case .light: return .light
+    case .medium: return .medium
+    case .semibold: return .semibold
+    case .bold: return .bold
+    case .heavy: return .heavy
+    case .black: return .black
+    default: return .regular
     }
 }
 
