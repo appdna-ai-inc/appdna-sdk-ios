@@ -49,10 +49,13 @@ final class SingleAdvanceHostTests: XCTestCase {
         super.tearDown()
     }
 
+    /// Every control sits in the step's pinned bottom zone: a package test's accessibility tree publishes the pinned
+    /// zone, not the step's scroll view (StepViewDriverTests), so a control in the scroll view cannot be tapped and the
+    /// whole class read as broken (iOS 26.2: the tree held only "Close").
     private func flow(steps after: Int = 2, hookURL: String? = nil) throws -> OnboardingFlowConfig {
         let hook = hookURL.map { #""hook":{"enabled":true,"webhook_url":"\#($0)"},"# } ?? ""
-        let signup = #"{"id":"signup","type":"custom",\#(hook)"content_blocks":[{"id":"h","type":"heading","text":"Sign up"},{"id":"s","type":"social_login","providers":[{"type":"google","label":"With Google"},{"type":"email","label":"With email"}]},{"id":"l","type":"button","text":"Log in","action":"login"},{"id":"g","type":"button","text":"Continue","action":"next"}]}"#
-        let rest = ["form", "goals"].prefix(after).map { #","# + #"{"id":"\#($0)","type":"custom","content_blocks":[{"id":"h_\#($0)","type":"heading","text":"\#($0) screen"},{"id":"c_\#($0)","type":"button","text":"Go \#($0)","action":"next"}]}"# }.joined()
+        let signup = #"{"id":"signup","type":"custom",\#(hook)"content_blocks":[{"id":"h","type":"heading","text":"Sign up"},{"id":"s","type":"social_login","zone":"bottom","providers":[{"type":"google","label":"With Google"},{"type":"email","label":"With email"}]},{"id":"l","type":"button","text":"Log in","action":"login","zone":"bottom"},{"id":"g","type":"button","text":"Continue","action":"next","zone":"bottom"}]}"#
+        let rest = ["form", "goals"].prefix(after).map { #","# + #"{"id":"\#($0)","type":"custom","content_blocks":[{"id":"h_\#($0)","type":"heading","text":"\#($0) screen"},{"id":"c_\#($0)","type":"button","text":"Go \#($0)","action":"next","zone":"bottom"}]}"# }.joined()
         let json = #"{"id":"f","name":"f","version":1,"steps":[\#(signup)\#(rest)],"settings":{}}"#
         return try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
     }
@@ -106,10 +109,12 @@ final class SingleAdvanceHostTests: XCTestCase {
     }
 
     func testTwoBlocksKeepTheStepAndCompleteNothing() throws {
-        let host = Host { _ in .block(message: "No") }
+        let host = Host { _ in .block(message: "Refused for this test") }
         let h = show(try flow(), host)
         defer { h.close() }
         tap(h, "With email")
+        // control for every "no stray error" assertion in this class: a refusal that IS shown can be read by the harness.
+        XCTAssertTrue(h.wait { h.labels().contains { $0.contains("Refused for this test") } }, "control: the harness reads a shown refusal; labels: \(h.labels())")
         XCTAssertEqual(host.actions.count, 2)
         XCTAssertEqual(viewed, ["signup"])
         XCTAssertEqual(completed, [])
