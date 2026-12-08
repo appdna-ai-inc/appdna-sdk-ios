@@ -817,6 +817,13 @@ extension SharedFixtureTests {
             if type == "scroll_cue_enabled" { return "\(PaywallScrollCue.enabled(o["scroll_cue"]?.foundation as? Bool))" }
             if type == "header_wrap" { return PaywallHeaderInset.textWrap(d?.textWrap) }
             if type == "header_top" { return n(PaywallHeaderInset.topInset(authored: d?.topInset)) }
+            if type == "stack_lift" {
+                func num(_ k: String) -> CGFloat { CGFloat((o[k]?.foundation as? NSNumber)?.doubleValue ?? 0) }
+                let st = o["section_type"]?.foundation as? String
+                return n(PaywallHeaderInset.stackLift(previousType: o["previous_type"]?.foundation as? String, type: st, previousBottom: num("previous_bottom"),
+                                                      gapBetween: num("gap_between"), top: num("top"),
+                                                      inset: st == "header" ? PaywallHeaderInset.topInset(authored: d?.topInset) : 0))
+            }
             if type == "header_stack_lift" {
                 func num(_ k: String) -> CGFloat { CGFloat((o[k]?.foundation as? NSNumber)?.doubleValue ?? 0) }
                 return n(PaywallHeaderInset.stackedHeaderLift(previousBottom: num("previous_bottom"), gapBetween: num("gap_between"), top: num("top"),

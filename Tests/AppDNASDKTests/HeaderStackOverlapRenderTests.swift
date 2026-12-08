@@ -31,16 +31,16 @@ final class HeaderStackOverlapRenderTests: XCTestCase {
     ]
 
     /// (red bottom, blue top) in points, or nil when a colour is missing.
-    private func gap(_ shape: String, _ titles: (String, String), firstIsLegal: Bool = false) throws -> (gap: CGFloat, redBottom: CGFloat, blueTop: CGFloat) {
+    private func gap(_ shape: String, _ titles: (String, String), firstIsLegal: Bool = false, firstOverride: String? = nil, secondExtra: String = "", needsRed: Bool = true) throws -> (gap: CGFloat, redBottom: CGFloat, blueTop: CGFloat) {
         let s = try XCTUnwrap(Self.shapes[shape])
-        let first = firstIsLegal
+        let first = firstOverride ?? (firstIsLegal
             ? ##"{ "id": "h1", "type": "legal", "config": { "text": "\##(titles.0)", "color": "#D00000" }, "style": { \##(s.h1) } }"##
-            : ##"{ "id": "h1", "type": "header", "config": { "title": "\##(titles.0)", "title_style": { "alignment": "center", "font_size": 28, "font_weight": 700, "color": "#D00000" } }, "style": { \##(s.h1) } }"##
+            : ##"{ "id": "h1", "type": "header", "config": { "title": "\##(titles.0)", "title_style": { "alignment": "center", "font_size": 28, "font_weight": 700, "color": "#D00000" } }, "style": { \##(s.h1) } }"##)
         let json = """
         { "id": "stk", "name": "Stack", "layout": { "type": "stack", "spacing": \(s.spacing), "padding": \(s.padding),
             "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
           \(first),
-          { "id": "h2", "type": "header", "config": { "title": "\(titles.1)",
+          { "id": "h2", "type": "header", "config": { "title": "\(titles.1)"\(secondExtra),
             "title_style": { "alignment": "center", "font_size": 32, "font_weight": 700, "color": "#0000D0" },
             "subtitle": "Keep every list and note together in one place",
             "subtitle_style": { "alignment": "center", "font_size": 14, "font_weight": 400, "color": "#008000" } }, "style": { \(s.h2) } },
@@ -71,7 +71,7 @@ final class HeaderStackOverlapRenderTests: XCTestCase {
             if bl > r + 110 && bl > g + 110 && g < 90 { blueTop = min(blueTop, y) }
         } }
         let scale = CGFloat(hh) / 852
-        XCTAssertGreaterThanOrEqual(redBottom, 0, "CONTROL: the harness sees the first (red) title, \(shape)")
+        if needsRed { XCTAssertGreaterThanOrEqual(redBottom, 0, "CONTROL: the harness sees the first (red) title, \(shape)") }
         XCTAssertLessThan(blueTop, Int.max, "CONTROL: the harness sees the second (blue) title, \(shape)")
         let rb = CGFloat(redBottom + 1) / scale, bt = CGFloat(blueTop) / scale
         return (bt - rb, rb, bt)
@@ -97,12 +97,38 @@ final class HeaderStackOverlapRenderTests: XCTestCase {
         XCTAssertEqual(try gap("g2", Self.titles[0]).gap - g1, 32, accuracy: 1)
     }
 
-    /// MEASUREMENT only (no assertion yet): a red legal line with g3's `-60` bottom margin over a header. Not covered by the
-    /// header-on-header lift; recorded so the text-over-text case under a non-header section is measured on this device.
+    /// Measured on 0a591c2996 (8 Dec): a red legal line with g3's `-60` bottom margin over a header draws +37.0 / +35.0 clear,
+    /// because the header's own 40 covers it. Kept as a print, beside the asserting shape below.
     func testMeasureALegalLineWithANegativeMarginOverAHeader() throws {
         for (n, t) in Self.titles.prefix(2).enumerated() {
             let m = try gap("g3", t, firstIsLegal: true)
             print("[header-stack] ios legal-over-header g3 t\(n) gap=\(m.gap) redBottom=\(m.redBottom) blueTop=\(m.blueTop)")
         }
+    }
+
+    /// Text never draws on text under ANY text section. A legal line with a `-90` bottom margin over a header whose
+    /// `top_inset` is 0 (the shape is manufactured: the default 40 hides it). Overlapped before this rule.
+    func testAHeaderUnderALegalLineWithANegativeMarginNeverDrawsOnIt() throws {
+        var failures: [String] = []
+        for (n, t) in Self.titles.prefix(2).enumerated() {
+            let legal = ##"{ "id": "h1", "type": "legal", "config": { "text": "\##(t.0)", "color": "#D00000" }, "style": { "margin": { "top": 0, "bottom": -90, "left": 0, "right": 0 } } }"##
+            let m = try gap("g3", t, firstOverride: legal, secondExtra: #", "top_inset": 0"#)
+            print("[header-stack] ios legal-90-over-header-inset0 t\(n) gap=\(m.gap)")
+            if m.gap < 0 { failures.append("t\(n): \(m.gap)") }
+        }
+        XCTAssertTrue(failures.isEmpty, "text on text under a legal line: \(failures)")
+    }
+
+    /// CONTROL: a negative margin still pulls a title over a hero image (media). The header's title rises by exactly the
+    /// margin difference, 60, as authored: no lift. (The image does not load on the test host; only the title is measured.)
+    func testControlATitleIsStillPulledOverAHeroImage() throws {
+        func blueTop(_ bottom: Int) throws -> CGFloat {
+            let hero = ##"{ "id": "h1", "type": "image", "config": { "image_url": "https://example.invalid/hero.png", "height": 200 }, "style": { "margin": { "top": 0, "bottom": \##(bottom), "left": 0, "right": 0 } } }"##
+            return try gap("g3", Self.titles[0], firstOverride: hero, needsRed: false).blueTop
+        }
+        // -10 and -70, not 0 and -60: an all-zero margin is "no margin" and takes `layout.spacing` instead.
+        let flush = try blueTop(-10), pulled = try blueTop(-70)
+        print("[header-stack] ios hero bottom-10 blueTop=\(flush) bottom-70 blueTop=\(pulled)")
+        XCTAssertEqual(flush - pulled, 60, accuracy: 1, "the title rises 60 over the hero, as authored")
     }
 }

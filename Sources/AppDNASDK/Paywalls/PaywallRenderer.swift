@@ -1314,15 +1314,17 @@ struct PaywallRenderer: View {
     }
 
     /// `previous` is the section drawn just above in the same stack, and `gapAbove` the room that stack adds between
-    /// the two (the pinned bottom zone pads each section by `layout.spacing`; the scroll body adds none). A header right under
-    /// another header is lowered just enough that its title never draws on the one above (`PaywallHeaderInset.stackedHeaderLift`).
+    /// the two (the pinned bottom zone pads each section by `layout.spacing`; the scroll body adds none). A text-bearing section
+    /// right under another text-bearing section is lowered just enough that its text never draws on the text above
+    /// (`PaywallHeaderInset.stackLift`); a negative margin still pulls content over an image or other media.
     private func sectionView(for section: PaywallSection, after previous: PaywallSection? = nil, gapAbove: CGFloat = 0) -> some View {
         let staggerDelay = config.animation?.section_stagger_delay_ms ?? 0
         let m = sectionMargins(section)
         var top = m.top
-        if section.type == "header", let previous, previous.type == "header" {
-            top += PaywallHeaderInset.stackedHeaderLift(previousBottom: sectionMargins(previous).bottom, gapBetween: gapAbove, top: m.top,
-                                                        inset: PaywallHeaderInset.topInset(authored: section.data?.topInset))
+        if let previous {
+            top += PaywallHeaderInset.stackLift(previousType: previous.type, type: section.type, previousBottom: sectionMargins(previous).bottom,
+                                                gapBetween: gapAbove, top: m.top,
+                                                inset: section.type == "header" ? PaywallHeaderInset.topInset(authored: section.data?.topInset) : 0)
         }
         return sectionContent(for: section)
             .padding(EdgeInsets(top: top, leading: m.left, bottom: m.bottom, trailing: m.right))
@@ -3907,6 +3909,20 @@ enum PaywallHeaderInset {
     /// that composes to 0 or more (the live `-40` top margins that cancel the 40) draws exactly as before. Android / console same.
     static func stackedHeaderLift(previousBottom: CGFloat, gapBetween: CGFloat, top: CGFloat, inset: CGFloat) -> CGFloat {
         max(0, -(previousBottom + gapBetween + top + inset))
+    }
+
+    /// The sections a negative margin may pull content over (or pull over others): images and other media, and the
+    /// text-free spacer / divider. Every other section carries text. Android / console same.
+    static let mediaSections: Set<String> = ["image", "video", "video_background", "lottie", "rive", "spacer", "divider"]
+
+    /// Whether a section of this type carries text, so nothing may be pulled onto it and it may not be pulled onto text.
+    static func isTextBearing(_ type: String?) -> Bool { !(mediaSections.contains(type ?? "")) }
+
+    /// [stackedHeaderLift] between two text-bearing sections; 0 when either is media, so a title over a hero image keeps
+    /// its overlap. `inset` is the space above a header's title (its top inset), 0 for any other section. Android / console same.
+    static func stackLift(previousType: String?, type: String?, previousBottom: CGFloat, gapBetween: CGFloat, top: CGFloat, inset: CGFloat) -> CGFloat {
+        guard isTextBearing(previousType), isTextBearing(type) else { return 0 }
+        return stackedHeaderLift(previousBottom: previousBottom, gapBetween: gapBetween, top: top, inset: inset)
     }
 
     /// The horizontal padding a centred header title needs on BOTH sides, in points.
