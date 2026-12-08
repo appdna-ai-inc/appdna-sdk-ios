@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A grid select's `option_height` is the tile's whole height, as the console draws it; tiles drew 20pt taller.
 - A form field label draws an authored `field_style.label_font_weight`; it drew medium whatever was authored. Unset is unchanged (medium).
 - A link written `[**Label**](url)` in rich text or an agreement's consent draws its label bold (and `*italic*` italic), as Android and the console do; it drew regular.
 - A Lucide icon in an onboarding, message or screen content block draws its outline symbol, as the console does, except the names the console draws solid; it drew the filled symbol.

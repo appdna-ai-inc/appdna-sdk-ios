@@ -2318,6 +2318,9 @@ struct FormInputSelectBlock: View {
     // MARK: - Grid (configurable columns with toggle icons, blur, tooltip)
 
     @ViewBuilder
+    /// The padding inside a grid tile, each side. `option_height` includes it.
+    static let gridCellPadding: CGFloat = 10
+
     private func gridSelectView(options: [InputOption], fieldId: String) -> some View {
         let cfg = block.field_config
         let accentHex = block.field_style?.fill_color
@@ -2490,8 +2493,11 @@ struct FormInputSelectBlock: View {
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
-                                    .frame(maxWidth: .infinity, minHeight: optionHeight, maxHeight: .infinity, alignment: cellFrameAlign)
-                                    .padding(10)
+                                    // `option_height` is the TILE's height, padding included, as the console's
+                                    // `min-height` on the border-box cell is: the content's minimum is 20 less (the
+                                    // 10pt padding each side). It was the content's, so every tile drew 20pt taller.
+                                    .frame(maxWidth: .infinity, minHeight: optionHeight.map { max(0, $0 - 2 * Self.gridCellPadding) }, maxHeight: .infinity, alignment: cellFrameAlign)
+                                    .padding(Self.gridCellPadding)
 
                                     // Toggle icon badge. Position, size, and
                                     // colors driven by field_config so the
