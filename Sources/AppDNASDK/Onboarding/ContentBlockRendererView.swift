@@ -916,10 +916,10 @@ struct ContentBlockRendererView: View {
                 base
                 AnimatedTrailingDots(font: styleFont, color: authoredColor ?? ink)
             }
-            .frame(maxWidth: .infinity, alignment: frameAlignment)
+            .modifier(TextBlockWidth(alignment: frameAlignment))
         } else {
             base
-                .frame(maxWidth: .infinity, alignment: frameAlignment)
+                .modifier(TextBlockWidth(alignment: frameAlignment))
         }
         }
     }
@@ -3579,7 +3579,12 @@ struct ContentBlockRendererView: View {
                         // An `auto` or px child keeps its own width (`RowChildSizing`): it used to share the row
                         // equally under `row_child_fill`, squeezing the text beside a small icon to half the width.
                         let sizing = RowChildSizing.mode(child.element_width, childFill: childFill)
-                        renderBlock(child).applyBlockContainerStyle(child)
+                        renderBlock(child)
+                            // A content-sized text child is as wide as its text (wrapping when the row is too narrow),
+                            // as a flex item is in the console: its full-width frame took the row's slack and, with
+                            // the text right-aligned, pushed a centred "text + Skip" group to the right edge.
+                            .environment(\.rowHugsText, RowChildSizing.yieldsWidth(child.type.rawValue, mode: sizing))
+                            .applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
                             // An `auto` child is as wide as its content. An icon block lays its glyph out in a
                             // full-width frame (for `icon_alignment`), which made it as flexible as the fill column
@@ -5076,5 +5081,31 @@ extension BlockFullBleed.Insets {
     }
     var negatedEdgeInsets: EdgeInsets {
         EdgeInsets(top: -CGFloat(top), leading: -CGFloat(left), bottom: -CGFloat(bottom), trailing: -CGFloat(right))
+    }
+}
+
+/// Whether a `text` block is laid out at its text's own width (a content-sized child of a horizontal row) instead of
+/// the full width it is offered.
+private struct RowHugsTextKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var rowHugsText: Bool {
+        get { self[RowHugsTextKey.self] }
+        set { self[RowHugsTextKey.self] = newValue }
+    }
+}
+
+/// A text block's width: the full width offered (its alignment placing the text), or, as a content-sized row child,
+/// the text's own width.
+struct TextBlockWidth: ViewModifier {
+    let alignment: Alignment
+    @SwiftUI.Environment(\.rowHugsText) private var hugs
+
+    func body(content: Content) -> some View {
+        if hugs {
+            content
+        } else {
+            content.frame(maxWidth: .infinity, alignment: alignment)
+        }
     }
 }

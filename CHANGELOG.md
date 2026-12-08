@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A content-sized `text` in a horizontal row is as wide as its text, as in the console, so `row_distribution: center` centres a text + button group; a right-aligned text took the row's slack and pushed the group to the right edge.
 - A `text` button is drawn as a bare label with no side padding, as the console draws it; an auto-width text button in a row sat ~20pt further from the text beside it.
 - A Lucide icon in an onboarding, message or screen content block is drawn from Lucide's own vector paths, as the console draws it (strokes, round caps), instead of the nearest SF Symbol; the toggle, eye and pencil had no faithful SF twin. `bar-chart-2` is an outline too. Names the console draws solid (including `bar-chart`) keep their filled symbol.
 - A `stack` authored `alignment: top_leading` (or `bottom_leading`, `top_trailing`, `bottom_trailing`) places its children there; those spellings fell through to the centre, so a corner badge at the top of a card sat low.

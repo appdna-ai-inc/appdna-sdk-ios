@@ -36,4 +36,22 @@ final class TextButtonBesideTextRenderTests: G10RenderCase {
         XCTAssertGreaterThan(pill, 20, "control: the pill's label sits its padding away")
         XCTAssertLessThan(text, 12, "a text button's label sits right after the text (the row's 6pt gap)")
     }
+
+    /// `row_distribution: center` centres the text + button group, as the console's flex row does: the text is as wide as
+    /// itself, not the row's slack (with `alignment: right` that slack pushed the group to the right edge).
+    func testACentredRowCentresTheTextAndItsButton() throws {
+        func group(_ distribution: String) throws -> (CGFloat, CGFloat) {
+            var raw = row("text")
+            raw[0]["row_distribution"] = distribution
+            let r = try pixels(render(raw))
+            let text = try XCTUnwrap(box(r, magenta), "the text is drawn")
+            let label = try XCTUnwrap(box(r, blue), "the button label is drawn")
+            return (text.minX, size.width - label.maxX)   // the group's left and right margins in the frame
+        }
+        let start = try group("start")
+        let centre = try group("center")
+        NSLog("[g10-row-centre] start=\(start) centre=\(centre)")
+        XCTAssertLessThan(start.0, 40, "control: a start row puts the text at the left (24pt padding)")
+        XCTAssertEqual(centre.0, centre.1, accuracy: 6, "the centred group has equal margins")
+    }
 }
