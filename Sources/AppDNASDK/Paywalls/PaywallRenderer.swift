@@ -458,8 +458,8 @@ struct PaywallRenderer: View {
             SurfaceSplitStack(canSplit: paywallSplit.splits) {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
-                        ForEach(paywallSplit.pitch, id: \.self) { idx in
-                            sectionView(for: orderedSections[idx])
+                        ForEach(Array(paywallSplit.pitch.enumerated()), id: \.element) { n, idx in
+                            sectionView(for: orderedSections[idx], after: n > 0 ? orderedSections[paywallSplit.pitch[n - 1]] : nil)
                         }
                     }
                     .padding(config.layout?.padding ?? 20)
@@ -492,23 +492,20 @@ struct PaywallRenderer: View {
                         // Legal sections that come AFTER cta in the original
                         // section array are pinned INSIDE the bottom inset
                         // below the CTA, so skip them here too.
-                        let isPinnedLegal = section.type == "legal" && pinnedFooterLegalIds.contains(section.id ?? "")
-                        // A section pinned to the bottom zone renders there, not here.
-                        let isBottomZone = bottomZoneIds.contains(section.id ?? "") && section.zone == "bottom"
-                        // In a split, the pitch is drawn in the leading pane instead.
-                        let inLeadPane = splits && paywallSplit.pitch.contains(idx)
-                        if section.type != "cta" && section.type != "sticky_footer" && !isPinnedLegal && !isBottomZone && !inLeadPane {
+                        // A section pinned to the bottom zone renders there, not here; in a split, the pitch is drawn in the leading pane.
+                        if drawnInScrollBody(idx, splits: splits) {
+                            let above = (0..<idx).last { drawnInScrollBody($0, splits: splits) }.map { orderedSections[$0] }
                             let shouldCollapse = section.collapse_on_scroll == true
                             let collapseProgress = shouldCollapse ? min(max(scrollOffset / 50, 0), 1) : 0
 
                             if shouldCollapse {
-                                sectionView(for: section)
+                                sectionView(for: section, after: above)
                                     .opacity(Double(1 - collapseProgress))
                                     .frame(maxHeight: collapseProgress >= 1 ? 0 : .infinity)
                                     .clipped()
                                     .animation(.easeInOut(duration: 0.15), value: collapseProgress >= 1)
                             } else {
-                                sectionView(for: section)
+                                sectionView(for: section, after: above)
                             }
                         }
                     }
@@ -551,8 +548,8 @@ struct PaywallRenderer: View {
                     // group so it measures what is pinned, including the CTA, which is what the
                     // user actually loses body height to.
                     // The authored bottom-zone sections, above the CTA, in authored order.
-                    ForEach(Array(bottomZoneSections.enumerated()), id: \.offset) { _, pinned in
-                        sectionView(for: pinned)
+                    ForEach(Array(bottomZoneSections.enumerated()), id: \.offset) { n, pinned in
+                        sectionView(for: pinned, after: n > 0 ? bottomZoneSections[n - 1] : nil, gapAbove: config.layout?.spacing ?? 16)
                             .padding(.horizontal, config.layout?.padding ?? 20)
                             .padding(.bottom, config.layout?.spacing ?? 16)
                     }
@@ -1306,8 +1303,36 @@ struct PaywallRenderer: View {
 
     // MARK: - Section rendering (AnyView to avoid exponential type-checking on 24-case switch)
 
-    private func sectionView(for section: PaywallSection) -> some View {
+    /// Whether the scroll body draws `orderedSections[idx]`: not the CTA or a sticky footer, a legal pinned under the CTA,
+    /// a bottom-zone section, or (in a split) the pitch drawn in the leading pane.
+    private func drawnInScrollBody(_ idx: Int, splits: Bool) -> Bool {
+        let section = orderedSections[idx]
+        let isPinnedLegal = section.type == "legal" && pinnedFooterLegalIds.contains(section.id ?? "")
+        let isBottomZone = bottomZoneIds.contains(section.id ?? "") && section.zone == "bottom"
+        let inLeadPane = splits && paywallSplit.pitch.contains(idx)
+        return section.type != "cta" && section.type != "sticky_footer" && !isPinnedLegal && !isBottomZone && !inLeadPane
+    }
+
+    /// `previous` is the section drawn just above in the same stack, and `gapAbove` the room that stack adds between
+    /// the two (the pinned bottom zone pads each section by `layout.spacing`; the scroll body adds none). A text-bearing section
+    /// right under another text-bearing section is lowered just enough that its text never draws on the text above
+    /// (`PaywallHeaderInset.stackLift`); a negative margin still pulls content over an image or other media.
+    private func sectionView(for section: PaywallSection, after previous: PaywallSection? = nil, gapAbove: CGFloat = 0) -> some View {
         let staggerDelay = config.animation?.section_stagger_delay_ms ?? 0
+        let m = sectionMargins(section)
+        var top = m.top
+        if let previous {
+            top += PaywallHeaderInset.stackLift(previousType: previous.type, type: section.type, previousBottom: sectionMargins(previous).bottom,
+                                                gapBetween: gapAbove, top: m.top,
+                                                inset: section.type == "header" ? PaywallHeaderInset.topInset(authored: section.data?.topInset) : 0)
+        }
+        return sectionContent(for: section)
+            .padding(EdgeInsets(top: top, leading: m.left, bottom: m.bottom, trailing: m.right))
+            .sectionStagger(config.animation?.section_stagger, delayMs: staggerDelay)
+    }
+
+    /// A section's outer padding: its authored margin, or (with none authored) `layout.spacing` below it.
+    private func sectionMargins(_ section: PaywallSection) -> (top: CGFloat, bottom: CGFloat, left: CGFloat, right: CGFloat) {
         let margin = section.style?.margin
         let hasExplicitMargin = margin != nil && (
             (margin?.top != nil && margin?.top != 0) ||
@@ -1323,9 +1348,7 @@ struct PaywallRenderer: View {
         let bottom = hasExplicitMargin ? CGFloat(margin?.bottom ?? 0) : CGFloat(defaultSpacing)
         let left = CGFloat(margin?.leading ?? margin?.left ?? 0)
         let right = CGFloat(margin?.trailing ?? margin?.right ?? 0)
-        return sectionContent(for: section)
-            .padding(EdgeInsets(top: top, leading: left, bottom: bottom, trailing: right))
-            .sectionStagger(config.animation?.section_stagger, delayMs: staggerDelay)
+        return (top, bottom, left, right)
     }
 
     /**
@@ -3878,6 +3901,28 @@ enum PaywallHeaderInset {
     /// Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default.
     static func textWrap(_ raw: String?) -> String {
         raw?.trimmingCharacters(in: .whitespaces).lowercased() == "balance" ? "balance" : "greedy"
+    }
+
+    /// The extra room a header needs above it so its title never draws on the header right above it. Everything
+    /// between the two boxes is composed: the previous header's bottom margin, any gap the stack adds, this header's top
+    /// margin and its top inset. Below 0 (a `-60` bottom margin over a `0` top margin), the shortfall; otherwise 0, so a shape
+    /// that composes to 0 or more (the live `-40` top margins that cancel the 40) draws exactly as before. Android / console same.
+    static func stackedHeaderLift(previousBottom: CGFloat, gapBetween: CGFloat, top: CGFloat, inset: CGFloat) -> CGFloat {
+        max(0, -(previousBottom + gapBetween + top + inset))
+    }
+
+    /// The sections a negative margin may pull content over (or pull over others): images and other media, and the
+    /// text-free spacer / divider. Every other section carries text. Android / console same.
+    static let mediaSections: Set<String> = ["image", "video", "video_background", "lottie", "rive", "spacer", "divider"]
+
+    /// Whether a section of this type carries text, so nothing may be pulled onto it and it may not be pulled onto text.
+    static func isTextBearing(_ type: String?) -> Bool { !(mediaSections.contains(type ?? "")) }
+
+    /// [stackedHeaderLift] between two text-bearing sections; 0 when either is media, so a title over a hero image keeps
+    /// its overlap. `inset` is the space above a header's title (its top inset), 0 for any other section. Android / console same.
+    static func stackLift(previousType: String?, type: String?, previousBottom: CGFloat, gapBetween: CGFloat, top: CGFloat, inset: CGFloat) -> CGFloat {
+        guard isTextBearing(previousType), isTextBearing(type) else { return 0 }
+        return stackedHeaderLift(previousBottom: previousBottom, gapBetween: gapBetween, top: top, inset: inset)
     }
 
     /// The horizontal padding a centred header title needs on BOTH sides, in points.
