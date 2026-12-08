@@ -618,12 +618,26 @@ struct MeasurementWheelBlockView: View {
 
     // MARK: Ruler (horizontal tick tape + fixed center caret)
 
+    /// The ruler's band, as the console's `MRuler` sizes it (#3111): at least 56, tall enough for a major tick (and its
+    /// number, 16 more), and for the needle. The ticks stand on its foot; the needle hangs from its top.
+    private var rulerBandHeight: CGFloat {
+        max(56, CGFloat(config.rulerTicks.majorHeight) + (config.rulerLabels ? 16 : 0), rulerNeedleHeight)
+    }
+
+    private var rulerNeedleHeight: CGFloat { CGFloat(config.rulerNeedle.height ?? 46) }
+
+    /// One tick column's width: the authored pitch, else the tick itself (the 12pt gap sits between columns).
+    private var rulerColumnWidth: CGFloat { config.rulerTicks.spacing.map { CGFloat($0) } ?? CGFloat(config.rulerTicks.width) }
+
     @ViewBuilder
     private var rulerVisual: some View {
         let vals = displayValues
         GeometryReader { geo in
-            let sidePad = geo.size.width / 2
-            ZStack {
+            // The content inset puts a column's CENTRE on the needle: a snapped column's leading edge sits on the inset,
+            // so the inset is half a column short of the middle. It was the middle, so the selected tick drew half a
+            // pitch right of the needle, a second line beside it (#3111).
+            let sidePad = max(0, geo.size.width / 2 - rulerColumnWidth / 2)
+            ZStack(alignment: .top) {
                 // the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
                 if let fill = config.rulerFill {
                     Rectangle()
@@ -637,12 +651,13 @@ struct MeasurementWheelBlockView: View {
                     // appears, so the needle sat on the FIRST tick with every tick to its right; scroll there explicitly.
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: tickSpacing) {
+                            HStack(alignment: .bottom, spacing: tickSpacing) {
                                 ForEach(vals.indices, id: \.self) { i in
                                     rulerTick(index: i, values: vals)
                                         .id(i)
                                 }
                             }
+                            .frame(height: rulerBandHeight, alignment: .bottom)
                             .scrollTargetLayout()
                         }
                         .contentMargins(.horizontal, sidePad, for: .scrollContent)
@@ -655,13 +670,14 @@ struct MeasurementWheelBlockView: View {
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: tickSpacing) {
+                            HStack(alignment: .bottom, spacing: tickSpacing) {
                                 ForEach(vals.indices, id: \.self) { i in
                                     rulerTick(index: i, values: vals)
                                         .id(i)
                                         .onTapGesture { pick(vals[i]) }
                                 }
                             }
+                            .frame(height: rulerBandHeight, alignment: .bottom)
                             .padding(.horizontal, sidePad)
                         }
                         .onAppear {
@@ -669,22 +685,24 @@ struct MeasurementWheelBlockView: View {
                         }
                     }
                 }
-                // Fixed center caret (`needle_width` / `needle_height`, else 2 x 46).
+                // Fixed center caret (`needle_width` / `needle_height`, else 2 x 46), hanging from the band's top.
                 Rectangle()
                     .fill(accentColor)
-                    .frame(width: CGFloat(config.rulerNeedle.width ?? 2), height: CGFloat(config.rulerNeedle.height ?? 46))
+                    .frame(width: CGFloat(config.rulerNeedle.width ?? 2), height: rulerNeedleHeight)
+                    .frame(maxWidth: .infinity, alignment: .center)
                     .accessibilityIdentifier("measurement.ruler_needle")
             }
             .environment(\.layoutDirection, .leftToRight)
         }
-        // a needle longer than the ruler grows it, so a long needle spans the whole band.
-        .frame(height: max(84, CGFloat(config.rulerNeedle.height ?? 0)))
+        .frame(height: rulerBandHeight)
     }
 
     @ViewBuilder
     private func rulerTick(index i: Int, values vals: [Double]) -> some View {
         let sel = nearestIndex(to: currentDisplay, in: vals)
         let isMajor = i % max(1, config.majorTickInterval) == 0
+        // As the console's column: the tick, and under a major one its number (4 + 12). A column with no number is the
+        // tick alone, standing on the band's foot (#3111: a 12pt spacer under every tick floated them above it).
         VStack(spacing: 4) {
             Rectangle()
                 .fill(i == sel ? accentColor : (isMajor ? majorTickColor : tickColor))
@@ -695,8 +713,7 @@ struct MeasurementWheelBlockView: View {
                     .font(.system(size: 10))
                     .foregroundColor(tickColor)
                     .fixedSize()
-            } else {
-                Spacer().frame(height: 12)
+                    .frame(height: 12)
             }
         }
         // `tick_spacing`: every column exactly the pitch wide (a wider number overflows it, centred), so the ticks

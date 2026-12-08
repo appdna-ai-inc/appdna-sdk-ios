@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A measurement ruler is drawn as the console draws it: its band max(56, a major tick (+16 with numbers), the needle) tall, the ticks on its foot, the needle from its top, and the selected tick centred under the needle. The ticks floated mid-band, and with `tick_spacing` set the selected tick drew half a pitch beside the needle.
 - A grid select's `option_height` is the tile's whole height, as the console draws it; tiles drew 20pt taller.
 - A form field label draws an authored `field_style.label_font_weight`; it drew medium whatever was authored. Unset is unchanged (medium).
 - A link written `[**Label**](url)` in rich text or an agreement's consent draws its label bold (and `*italic*` italic), as Android and the console do; it drew regular.
