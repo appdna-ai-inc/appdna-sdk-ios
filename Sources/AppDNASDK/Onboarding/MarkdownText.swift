@@ -35,7 +35,7 @@ enum MarkdownText {
                         if let baseFont, let intent = run.inlinePresentationIntent,
                            intent.contains(.stronglyEmphasized) || intent.contains(.emphasized) {
                             var f = baseFont
-                            if intent.contains(.stronglyEmphasized) { f = f.bold() }
+                            if intent.contains(.stronglyEmphasized) { f = f.weight(.bold) }
                             if intent.contains(.emphasized) { f = f.italic() }
                             parsed[run.range].font = f
                         }

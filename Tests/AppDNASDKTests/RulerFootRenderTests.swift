@@ -59,7 +59,9 @@ final class RulerFootRenderTests: G10RenderCase {
         let r = try live(walked())
         let band = try XCTUnwrap(box(r, green), "control: the band is drawn")
         let ticks = try XCTUnwrap(box(r, within: band.insetBy(dx: 0, dy: -30), tickInk), "control: the ticks are drawn")
-        let needle = try XCTUnwrap(box(r, within: band.insetBy(dx: 0, dy: -30), blue), "control: the needle is drawn")
+        // The band's rows across the whole width (the shade stops at the needle, so its own box does not hold it).
+        let rows = CGRect(x: 0, y: band.minY, width: frameSize.width, height: band.height)
+        let needle = try XCTUnwrap(box(r, within: rows, blue), "control: the needle is drawn")
         NSLog("[g10-ruler] band=\(band) ticks=\(ticks) needle=\(needle)")
         XCTAssertEqual(band.height, 70, accuracy: 1.5, "the band is as tall as the needle (max(56, 50, 70))")
         XCTAssertEqual(ticks.maxY, band.maxY, accuracy: 1.5, "the ticks stand on the band's foot")
@@ -70,7 +72,7 @@ final class RulerFootRenderTests: G10RenderCase {
     func testNoTickStandsBesideTheNeedle() throws {
         let r = try live(walked())
         let band = try XCTUnwrap(box(r, green), "control: the band is drawn")
-        let needle = try XCTUnwrap(box(r, within: band, blue), "control: the needle is drawn")
+        let needle = try XCTUnwrap(box(r, within: CGRect(x: 0, y: band.minY, width: frameSize.width, height: band.height), blue), "control: the needle is drawn")
         // The pitch is 9: the nearest neighbour columns are 9pt either side. Inside 3pt of the needle, no tick ink.
         let near = count(r, within: CGRect(x: needle.midX - 3.5, y: band.minY, width: 7, height: band.height), tickInk)
         let neighbour = count(r, within: CGRect(x: needle.midX + 6, y: band.minY, width: 6, height: band.height), tickInk)
