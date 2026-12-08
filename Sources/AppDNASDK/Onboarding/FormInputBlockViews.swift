@@ -506,8 +506,15 @@ struct FormInputPasswordBlock: View {
                     } label: {
                         // `reveal_icon_color` / `reveal_icon_size` (`PasswordRevealIconLook`); unset as before.
                         let eye = PasswordRevealIconLook.resolve(block.field_config?.mapValues { $0.value })
+                        // Lucide's own eye, as the console draws it (`Eye`, 22, stroke 1.75): SF's `eye` has a SOLID pupil
+                        // where Lucide's is a ring. SF stays the fallback if the glyph data is ever missing.
+                        let revealSize = CGFloat(eye.size ?? 22)
                         Group {
-                            if let size = eye.size {
+                            if let nodes = LucideGlyphs.nodes[showPassword ? "eye-off" : "eye"] {
+                                LucideGlyphShape(nodes: nodes)
+                                    .stroke(style: StrokeStyle(lineWidth: revealSize * 1.75 / 24, lineCap: .round, lineJoin: .round))
+                                    .frame(width: revealSize, height: revealSize)
+                            } else if let size = eye.size {
                                 Image(systemName: showPassword ? "eye.slash" : "eye")
                                     .resizable().scaledToFit().frame(width: CGFloat(size), height: CGFloat(size))
                             } else {
