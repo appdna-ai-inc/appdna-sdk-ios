@@ -71,6 +71,7 @@ extension SharedFixtureTests {
         case "resolve_warning_banner_ink": runWarningBannerInk(f, h)
         case "resolve_button_label_ink": runButtonLabelInk(f, h)
         case "resolve_row_fill": runRowFill(f, h)
+        case "resolve_row_child_width": runRowChildWidth(f, h)
         case "resolve_dropdown_field_ink": runDropdownFieldInk(f, h)
         case "resolve_summary_tile_fit": runSummaryTileFit(f, h)
         case "resolve_gallery_title_ink": runGalleryTitleInk(f, h)
