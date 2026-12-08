@@ -1534,6 +1534,10 @@ struct ContentBlockRendererView: View {
         .applyPressedStyle(block.pressed_style)
         // The loading button is not tappable: no pressed-style feedback, no tap.
         .allowsHitTesting(!isLoading)
+        // The faded inactive look fades the button AS ONE PICTURE, as the console's CSS `opacity` does (#2982). Without
+        // the group SwiftUI applied 0.4 to the face and the label separately, so the white label was blended over the
+        // already-faded face and drew light grey (~#D2D2D4) where the console and the original keep it white.
+        .compositingGroup()
         .opacity(fadesInactive ? CtaDependencies.inactiveOpacity : 1)
         .opacity(hidesUnmet ? 0 : 1)
         .accessibilityHidden(hidesUnmet)
