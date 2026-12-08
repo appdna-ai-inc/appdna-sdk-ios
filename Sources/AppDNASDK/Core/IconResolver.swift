@@ -210,13 +210,14 @@ public enum IconMapping {
     /// Lives in `AppDNANotificationExtension` (`SFSymbolTables`) so the push extension maps button icons the same way.
     static var lucideToSFSymbol: [String: String] { SFSymbolTables.lucide }
 
-    /// The Lucide names the console draws SOLID (`lucide-solid.ts`: `LUCIDE_SOLID` and the keys of `LUCIDE_KNOCKOUT`;
-    /// the bar charts are outlines, as the source screens draw them). Under `lucideOutline` every other Lucide name draws its outline symbol. Held equal to the
+    /// The Lucide names the console draws SOLID (`lucide-solid.ts`: `LUCIDE_SOLID`, `LUCIDE_BARS` and the keys of
+    /// `LUCIDE_KNOCKOUT`; `bar-chart-2` is an outline, as the source screens draw it). Under `lucideOutline` every other Lucide name draws its outline symbol. Held equal to the
     /// console's sets by `lucide-solid-ios-parity.test.ts`; the Kotlin twin is `LucideIconMapping.drawnSolid`.
     static let lucideDrawnSolid: Set<String> = [
         "star", "heart", "home", "user", "users", "bell", "cloud", "zap", "flag", "bookmark", "moon", "shield", "crown",
         "tag", "send", "message-circle", "folder", "file", "pie-chart", "trophy", "gift", "thumbs-up", "thumbs-down",
         "sparkles",
+        "bar-chart",
         "circle-arrow-right", "arrow-right-circle",
     ]
 
