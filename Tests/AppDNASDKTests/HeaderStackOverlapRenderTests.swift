@@ -34,8 +34,8 @@ final class HeaderStackOverlapRenderTests: XCTestCase {
     private func gap(_ shape: String, _ titles: (String, String), firstIsLegal: Bool = false) throws -> (gap: CGFloat, redBottom: CGFloat, blueTop: CGFloat) {
         let s = try XCTUnwrap(Self.shapes[shape])
         let first = firstIsLegal
-            ? #"{ "id": "h1", "type": "legal", "config": { "text": "\#(titles.0)", "color": "#D00000" }, "style": { \#(s.h1) } }"#
-            : #"{ "id": "h1", "type": "header", "config": { "title": "\#(titles.0)", "title_style": { "alignment": "center", "font_size": 28, "font_weight": 700, "color": "#D00000" } }, "style": { \#(s.h1) } }"#
+            ? ##"{ "id": "h1", "type": "legal", "config": { "text": "\##(titles.0)", "color": "#D00000" }, "style": { \##(s.h1) } }"##
+            : ##"{ "id": "h1", "type": "header", "config": { "title": "\##(titles.0)", "title_style": { "alignment": "center", "font_size": 28, "font_weight": 700, "color": "#D00000" } }, "style": { \##(s.h1) } }"##
         let json = """
         { "id": "stk", "name": "Stack", "layout": { "type": "stack", "spacing": \(s.spacing), "padding": \(s.padding),
             "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
