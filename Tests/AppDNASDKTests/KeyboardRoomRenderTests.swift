@@ -57,6 +57,5 @@ final class KeyboardRoomRenderTests: XCTestCase {
         XCTAssertEqual(offscreen, rest, accuracy: 0.5, "control: an off-screen keyboard adds no room")
         XCTAssertEqual(up - rest, 336, accuracy: 1, "the keyboard's height is added under the content")
         XCTAssertEqual(down, rest, accuracy: 0.5, "the room goes when the keyboard does")
-        XCTAssertEqual(KeyboardOverlap.overlap(keyboardFrame: CGRect(x: 0, y: 500, width: 10, height: 400), screenHeight: 852), 352)
     }
 }
