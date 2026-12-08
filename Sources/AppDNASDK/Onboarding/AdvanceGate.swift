@@ -54,6 +54,9 @@ final class AdvanceGate {
         return ticket
     }
 
+    /// Is this ticket's answer still awaited? Not once the press stopped waiting on it (a refusal shown, or decided).
+    func isAwaited(_ ticket: Ticket) -> Bool { inFlight.contains { $0 === ticket } }
+
     /// May this ticket still act on the flow, which is now at `currentIndex`?
     func isLive(_ ticket: Ticket, currentIndex: Int) -> Bool {
         !finished && !ticket.press.decided && ticket.serial == serial && ticket.stepIndex == currentIndex

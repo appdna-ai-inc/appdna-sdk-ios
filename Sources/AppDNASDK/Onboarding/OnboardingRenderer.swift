@@ -1138,7 +1138,7 @@ struct OnboardingFlowHost: View {
 
         // Only show loading after a delay — avoids flash for instant responses
         let showLoadingTimer = DispatchWorkItem { [self] in
-            guard advanceGate.isLive(ticket, currentIndex: currentIndex) else { return }
+            guard advanceGate.isLive(ticket, currentIndex: currentIndex), advanceGate.isAwaited(ticket) else { return }
             isProcessing = true
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: showLoadingTimer)
