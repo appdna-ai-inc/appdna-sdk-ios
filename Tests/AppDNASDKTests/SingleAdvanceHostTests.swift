@@ -95,8 +95,8 @@ final class SingleAdvanceHostTests: XCTestCase {
         XCTAssertEqual(completed, ["signup"])
     }
 
-    func testALateBlockDoesNotPutItsErrorOverTheNextStep() throws {
-        let host = Host(delay: { $0 == "email_login" ? 0 : 1.2 }) { $0 == "email_login" ? .proceed : .block(message: "Late refusal") }
+    func testALateEmailLoginBlockDoesNotPutItsErrorOverTheNextStep() throws {
+        let host = Host(delay: { $0 == "social_login" ? 0 : 1.2 }) { $0 == "social_login" ? .proceed : .block(message: "Late refusal") }
         let h = show(try flow(), host)
         defer { h.close() }
         tap(h, "With email")
@@ -205,11 +205,20 @@ final class SingleAdvanceHostTests: XCTestCase {
         XCTAssertFalse(labels.contains { $0.contains(refusal) })
     }
 
-    func testThePublishedSampleHostThatHandlesOnlyTheLegacyActionStaysAndTellsTheUser() throws {
+    /// The published sample before `email_login` existed: it signs email users in under `social_login` and blocks every
+    /// sign-in action it does not know, `email_login` included. That host must work exactly as before: one advance.
+    func testAHostThatHandlesOnlyTheLegacyActionMovesOnceAndShowsTheAccountStep() throws {
         let labels = try emailTap(sample("social_login"))
-        XCTAssertEqual(viewed, ["signup"])
-        XCTAssertEqual(completed, [])
-        XCTAssertTrue(labels.contains { $0.contains(refusal) })
+        XCTAssertEqual(viewed, ["signup", "form"])
+        XCTAssertEqual(completed, ["signup"])
+        XCTAssertFalse(labels.contains { $0.contains(refusal) })
+    }
+
+    func testALegacyOnlyHostWhoseLegacyCallAnswersLastStillMovesOnce() throws {
+        let legacyOnly = sample("social_login")
+        _ = try emailTap(Host(delay: { $0 == "social_login" ? 0.5 : 0 }) { legacyOnly.answer($0) })
+        XCTAssertEqual(viewed, ["signup", "form"])
+        XCTAssertEqual(completed, ["signup"])
     }
 
     func testThePublishedSampleHostThatHandlesNeitherStaysAndOneThatHandlesBothMovesOnce() throws {
@@ -220,17 +229,18 @@ final class SingleAdvanceHostTests: XCTestCase {
         XCTAssertEqual(completed, ["signup"])
     }
 
-    func testAWrongPasswordIsNotWalkedPastByACatchAllProceedWhicheverAnswersFirst() throws {
+    func testTheLegacyProceedDrivesOverAnEmailLoginRefusalOnceWhicheverAnswersFirst() throws {
         for slow in ["email_login", "social_login"] {
             _ = try emailTap(Host(delay: { $0 == slow ? 0.5 : 0 }) { $0 == "email_login" ? .block(message: "Wrong password") : .proceed })
-            XCTAssertEqual(viewed, ["signup"], "\(slow) answers last")
-            XCTAssertEqual(completed, [])
+            XCTAssertEqual(viewed, ["signup", "form"], "\(slow) answers last")
+            XCTAssertEqual(completed, ["signup"])
         }
     }
 
-    func testAStayFromEmailLoginKeepsTheStep() throws {
-        _ = try emailTap(Host { $0 == "email_login" ? .stay(message: "Check your inbox") : .proceed })
+    func testTwoStaysKeepTheStep() throws {
+        _ = try emailTap(Host { _ in .stay(message: "Check your inbox") })
         XCTAssertEqual(viewed, ["signup"])
+        XCTAssertEqual(completed, [])
     }
 
     func testAnUnhandledEmailLoginLeavesTheDecisionToTheLegacyAnswer() throws {
@@ -241,9 +251,17 @@ final class SingleAdvanceHostTests: XCTestCase {
         XCTAssertEqual(viewed, ["signup", "form"])
     }
 
-    /// With no delegate a step webhook takes both calls: `email_login`'s reply decides and the step moves once.
-    func testAWebhookStepsEmailTapMovesOnceAndEmailLoginDecides() throws {
-        for (email, social, expected) in [("proceed", "block", ["signup", "form"]), ("block", "proceed", ["signup"]), ("proceed", "proceed", ["signup", "form"])] {
+    func testAHostThatHandlesOnlyEmailLoginStillSignsInOnce() throws {
+        let unhandled = StepAdvanceResult.proceedWithData(["__appdna_unhandled": true])
+        _ = try emailTap(Host { $0 == "social_login" ? unhandled : .proceed })
+        XCTAssertEqual(viewed, ["signup", "form"])
+        XCTAssertEqual(completed, ["signup"])
+    }
+
+    /// With no delegate a step webhook takes both calls: the legacy reply drives, `email_login`'s is used when the legacy
+    /// one refuses, and the step moves once.
+    func testAWebhookStepsEmailTapMovesOnceAndTheLegacyReplyDrives() throws {
+        for (email, social, expected) in [("proceed", "block", ["signup", "form"]), ("block", "proceed", ["signup", "form"]), ("proceed", "proceed", ["signup", "form"]), ("block", "block", ["signup"])] {
             setUp()
             let server = try LoopbackServer { body in
                 #"{"action":"\#(body.contains(#""email_login""#) ? email : social)","message":"m"}"#

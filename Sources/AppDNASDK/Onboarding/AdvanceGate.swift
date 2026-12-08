@@ -9,7 +9,7 @@ import Foundation
 ///
 /// Main thread only. Android `AdvanceGate`.
 final class AdvanceGate {
-    /// One submission. `pressAction` is the press it belongs to: the email pair's legacy half belongs to `email_login`.
+    /// One submission. `pressAction` is the press it belongs to: the email pair's legacy half joins its `email_login` call.
     final class Ticket {
         let serial: Int
         let stepIndex: Int
@@ -63,12 +63,23 @@ final class AdvanceGate {
     func answered(_ ticket: Ticket, _ result: StepAdvanceResult, currentIndex: Int) -> StepAdvanceResult? {
         inFlight.removeAll { $0 === ticket }
         guard isLive(ticket, currentIndex: currentIndex) else { return nil }
-        ticket.press.answers.append((ticket.action, result))
-        guard let applied = EmailPairRule.decide(ticket.press) else { return nil }
-        // Decided: nothing waits on the press's other call, and its late answer is ignored.
-        ticket.press.decided = true
-        inFlight.removeAll { $0.press === ticket.press }
-        return applied
+        let press = ticket.press
+        press.answers.append((ticket.action, result))
+        switch EmailPairRule.decide(press) {
+        case .wait:
+            return nil
+        case .interim(let refusal):
+            // A refusal is shown now and the press stays open for the other call. Nothing waits on that call
+            // (no spinner, and a retry is sent), but if it later moves the flow on, that still counts.
+            press.shownIndex = press.answers.count - 1
+            inFlight.removeAll { $0.press === press }
+            return refusal
+        case .decided(let applied, let answerIndex):
+            // Decided: nothing waits on the press's other call, and its late answer is ignored.
+            press.decided = true
+            inFlight.removeAll { $0.press === press }
+            return answerIndex == press.shownIndex ? nil : applied
+        }
     }
 
     /// The flow left the step (forward, back, skipped, jumped or handed over to a paywall).
@@ -97,24 +108,55 @@ final class EmailPairPress {
     var asked: [String?] = []
     var answers: [(action: String?, result: StepAdvanceResult)] = []
     var decided = false
+    /// The index in `answers` of a refusal already applied while the press stayed open.
+    var shownIndex: Int?
 }
 
-/// Which answer of a press is applied. The email pair: `email_login` decides. The legacy `social_login` answer counts only
-/// when the host did not handle `email_login` at all; a block or a stay from `email_login` is never overruled by it, and
-/// a refusal of it never holds back an `email_login` that proceeds. Any other press has one answer, its own.
+/// Which answer of a press is applied. Any press but the email pair has one answer, its own.
+///
+/// The email pair (#2927): the LEGACY `social_login` answer drives, as it always has, so a host that handles only the
+/// legacy action behaves exactly as before and no host is required to handle `email_login`. `email_login` is additive:
+/// its answer is used only when the legacy answer does not move the flow on (a block, a stay, or a wrapper's
+/// unhandled reply), so a host that handles only `email_login` still signs its users in. Either way the press moves
+/// the flow at most once. Both refuse: the legacy refusal is shown, unless the legacy call was unhandled and
+/// `email_login` said something.
 ///
 /// Reads the host's RAW answers: an unhandled one must not have been turned into a block yet.
 enum EmailPairRule {
+    enum Decision {
+        /// Nothing to apply yet: the legacy answer, which drives, is still awaited.
+        case wait
+        /// Apply this refusal now; the press stays open, and its other answer may still move the flow.
+        case interim(StepAdvanceResult)
+        /// The press is decided: apply the answer at `answerIndex` in the press's answers.
+        case decided(StepAdvanceResult, answerIndex: Int)
+    }
+
     static func isUnhandled(_ result: StepAdvanceResult) -> Bool {
         guard case .proceedWithData(let data) = result else { return false }
         return data["__appdna_unhandled"] as? Bool == true
     }
 
-    /// The answer to apply now, or nil while the one that decides is still awaited.
-    static func decide(_ press: EmailPairPress) -> StepAdvanceResult? {
-        guard press.asked.contains("email_login") else { return press.answers.last?.result }
-        guard let email = press.answers.first(where: { $0.action == "email_login" })?.result else { return nil }
-        guard isUnhandled(email), press.asked.contains("social_login") else { return email }
-        return press.answers.first(where: { $0.action == "social_login" })?.result
+    /// Does this answer move the flow on (proceed, skip)? A block, a stay and an unhandled reply do not.
+    static func moves(_ result: StepAdvanceResult) -> Bool {
+        switch result {
+        case .block, .stay: return false
+        default: return !isUnhandled(result)
+        }
+    }
+
+    static func decide(_ press: EmailPairPress) -> Decision {
+        guard press.asked.contains("email_login"), press.asked.contains("social_login") else {
+            return .decided(press.answers[press.answers.count - 1].result, answerIndex: press.answers.count - 1)
+        }
+        let emailAt = press.answers.firstIndex(where: { $0.action == "email_login" })
+        guard let legacyAt = press.answers.firstIndex(where: { $0.action == "social_login" }) else { return .wait }
+        let legacy = press.answers[legacyAt].result
+        if moves(legacy) { return .decided(legacy, answerIndex: legacyAt) }
+        guard let emailAt else { return .interim(legacy) }
+        let email = press.answers[emailAt].result
+        if moves(email) { return .decided(email, answerIndex: emailAt) }
+        if isUnhandled(legacy) && !isUnhandled(email) { return .decided(email, answerIndex: emailAt) }
+        return .decided(legacy, answerIndex: legacyAt)
     }
 }
