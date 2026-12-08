@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A link written `[**Label**](url)` in rich text or an agreement's consent draws its label bold (and `*italic*` italic), as Android and the console do; it drew regular.
 - A Lucide icon in an onboarding, message or screen content block draws its outline symbol, as the console does, except the names the console draws solid; it drew the filled symbol.
 - A gated button with no inactive colour fades as one picture, so its white label stays white; the label was blended to light grey over the faded face.
 - The Apple mark in a social login button takes the label colour (white on the black button); it drew in the system tint, blue.

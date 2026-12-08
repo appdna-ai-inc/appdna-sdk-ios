@@ -3078,7 +3078,7 @@ struct ContentBlockRendererView: View {
                 let textCol: Color? = rtStyle?.color.map { Color(hex: $0) }
                 // field_config.link_underline: false draws the links with no underline.
                 let attributed = MarkdownText.attributed(content, linkColor: linkCol, textColor: textCol, underlineMarkers: true,
-                                                         linkUnderline: LinkUnderline.resolve(block: block))
+                                                         linkUnderline: LinkUnderline.resolve(block: block), baseFont: styleFont)
                 // Unstyled runs take their ink from what is behind the block (light on a dark step or
                 // fill), as text does; an authored colour is on the runs themselves and wins.
                 UnstyledInkReader { ink in

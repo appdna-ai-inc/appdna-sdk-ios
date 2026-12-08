@@ -2863,7 +2863,7 @@ struct ConsentRow: View {
             .accessibilityRepresentation { Toggle(consent.text, isOn: $isChecked) }
             .accessibilityIdentifier("agreement.consent.\(consent.id)")
             Text(MarkdownText.attributed(consent.text, linkColor: linkColor, textColor: textColor, underlineMarkers: false,
-                                         linkUnderline: LinkUnderline.resolve(block: block)))
+                                         linkUnderline: LinkUnderline.resolve(block: block), baseFont: look.font))
                 .font(look.font)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(ConsentLabelTap { isChecked.toggle() })
@@ -2952,7 +2952,7 @@ struct AgreementBlock: View {
         if #available(iOS 15.0, *) {
             // Parsed per line so a `\n` in the consent copy is preserved (as rich_text); no `++underline++`.
             Text(MarkdownText.attributed(text, linkColor: linkColor, textColor: textColor, underlineMarkers: false,
-                                         linkUnderline: LinkUnderline.resolve(block: block)))
+                                         linkUnderline: LinkUnderline.resolve(block: block), baseFont: look.font))
                 .font(look.font)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
