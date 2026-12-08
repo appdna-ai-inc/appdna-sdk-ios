@@ -24,24 +24,44 @@ final class GatedCtaFadeRenderTests: G10RenderCase {
         ]
     }
 
+    /// The button's own box: the rows where `face` covers most of the width (a select row above is not one of them).
+    private func faceRows(_ r: Pixels, _ face: Match) -> CGRect? {
+        var top = -1, bottom = -1
+        for y in 0..<r.h {
+            var n = 0
+            for x in 0..<r.w {
+                let i = (y * r.w + x) * 4
+                if face(r.px[i], r.px[i + 1], r.px[i + 2]) { n += 1 }
+            }
+            if n > r.w / 3 { if top < 0 { top = y }; bottom = y }
+        }
+        guard top >= 0 else { return nil }
+        return CGRect(x: 0, y: CGFloat(top) / r.scale, width: CGFloat(r.w) / r.scale, height: CGFloat(bottom - top + 1) / r.scale)
+    }
+
     func testAFadedGatedButtonKeepsItsLabelWhite() throws {
         // The faded face: #1C1B20 at 40% on white is ~(164,164,166).
         let fadedFace: Match = { r, g, b in (150...180).contains(Int(r)) && (150...180).contains(Int(g)) && abs(Int(r) - Int(b)) < 10 }
         let darkFace: Match = { r, g, b in r < 40 && g < 40 && b < 45 }
+        // The old look: the label blended over the faded face, ~(210,210,212).
+        let greyInk: Match = { r, g, b in (198...228).contains(Int(r)) && (198...228).contains(Int(g)) && (198...228).contains(Int(b)) }
 
         // CONTROL: answered, the button is active, and the harness sees its white label on the dark face.
         let active = try pixels(render(gatedDark(), values: ["kit": "a"]))
-        let activeFace = try XCTUnwrap(box(active, darkFace), "control: the active face is drawn")
-        let activeLabel = count(active, within: activeFace, nearWhite)
+        let activeRows = try XCTUnwrap(faceRows(active, darkFace), "control: the active face is drawn")
+        let activeFace = try XCTUnwrap(box(active, within: activeRows, darkFace), "control: the active face's extent")
+        let activeLabel = count(active, within: activeFace.insetBy(dx: 12, dy: 4), nearWhite)
         XCTAssertGreaterThan(activeLabel, 150, "control: the harness can see a white label on the face")
 
         let faded = try pixels(render(gatedDark()))
-        let face = try XCTUnwrap(box(faded, fadedFace), "the inactive face is drawn faded")
-        let label = count(faded, within: face, nearWhite)
-        // The old look blended the label over the faded face: ~(210,210,212), so no near-white pixel inside the face.
-        let greyLabel = count(faded, within: face) { r, g, b in (195...235).contains(Int(r)) && (195...235).contains(Int(g)) && (195...235).contains(Int(b)) }
-        NSLog("[g10-gated] activeLabel=\(activeLabel) fadedLabel=\(label) greyLabel=\(greyLabel) face=\(face)")
+        let rows = try XCTUnwrap(faceRows(faded, fadedFace), "the inactive face is drawn faded")
+        let face = try XCTUnwrap(box(faded, within: rows, fadedFace), "the faded face's extent")
+        let inner = face.insetBy(dx: 12, dy: 4)
+        let label = count(faded, within: inner, nearWhite)
+        let grey = count(faded, within: inner, greyInk)
+        NSLog("[g10-gated] activeLabel=\(activeLabel) fadedLabel=\(label) grey=\(grey) rows=\(rows)")
+        // Inside the face (inset past its rounded ends) the only white is the label.
         XCTAssertGreaterThan(label, activeLabel / 2, "the faded label is still white, as the console draws it")
-        XCTAssertLessThan(greyLabel, label, "the label is not blended to light grey over the faded face")
+        XCTAssertLessThan(grey, activeLabel / 4, "the label is not blended to light grey over the faded face")
     }
 }
