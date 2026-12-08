@@ -1313,7 +1313,7 @@ struct PaywallRenderer: View {
         return section.type != "cta" && section.type != "sticky_footer" && !isPinnedLegal && !isBottomZone && !inLeadPane
     }
 
-    /// #3138 — `previous` is the section drawn just above in the same stack, and `gapAbove` the room that stack adds between
+    /// `previous` is the section drawn just above in the same stack, and `gapAbove` the room that stack adds between
     /// the two (the pinned bottom zone pads each section by `layout.spacing`; the scroll body adds none). A header right under
     /// another header is lowered just enough that its title never draws on the one above (`PaywallHeaderInset.stackedHeaderLift`).
     private func sectionView(for section: PaywallSection, after previous: PaywallSection? = nil, gapAbove: CGFloat = 0) -> some View {
@@ -3901,7 +3901,7 @@ enum PaywallHeaderInset {
         raw?.trimmingCharacters(in: .whitespaces).lowercased() == "balance" ? "balance" : "greedy"
     }
 
-    /// #3138 — the extra room a header needs above it so its title never draws on the header right above it. Everything
+    /// The extra room a header needs above it so its title never draws on the header right above it. Everything
     /// between the two boxes is composed: the previous header's bottom margin, any gap the stack adds, this header's top
     /// margin and its top inset. Below 0 (a `-60` bottom margin over a `0` top margin), the shortfall; otherwise 0, so a shape
     /// that composes to 0 or more (the live `-40` top margins that cancel the 40) draws exactly as before. Android / console same.

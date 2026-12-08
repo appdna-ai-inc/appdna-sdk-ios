@@ -3,15 +3,15 @@ import SwiftUI
 @testable import AppDNASDK
 
 /**
- #3138: a header right under another header never draws its title on the one above, whatever margins the two carry.
+ A header right under another header never draws its title on the one above, whatever margins the two carry.
 
  The REAL `PaywallRenderer`, drawn to pixels (the scroll body is invisible to the accessibility reader), the first title in
  red and the second in blue; the gap is the blue ink's top minus the red ink's bottom, in points (minus = text on text).
  Four shapes, each with a short, a longer and a wrapping pair of titles:
  - g1: the second header's `-40` top margin cancels its 40 (the shape most published paywalls use);
  - g2: a `-60` bottom margin under the first, a `52` top margin on the second;
- - g3: a `-60` bottom margin under the first and nothing on the second: overlapped before #3138;
- - g4: no margins, `layout.spacing` `-60`: overlapped before #3138.
+ - g3: a `-60` bottom margin under the first and nothing on the second: overlapped before this change;
+ - g4: no margins, `layout.spacing` `-60`: overlapped before this change.
  CONTROLS: the harness sees both titles, red above blue; and g3 is lowered only as far as g1 sits (both compose to 0), not more.
  Android `HeaderStackOverlapRenderTest`; console `PaywallPreview.header-stack-overlap`. Synthetic copy.
  */
