@@ -1,0 +1,127 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+
+/*
+ G10 layout PROBES (centr-02 bottom sheet, centr-10 card stack): the real step / blocks rendered, the boxes logged as
+ `[g10-probe …]`, and the console's geometry asserted. Synthetic flows with flat colours standing in for photos.
+*/
+@MainActor
+final class G10LayoutProbeTests: G10RenderCase {
+
+    // MARK: centr-02 — a bottom-zone row with background_bleed_bottom: edge
+
+    private func sheetFlow(imageBackground: Bool) -> String {
+        let bg = imageBackground
+            ? #"{"type":"image","image_url":"https://g10-fidelity.invalid/bg.png","image_fit":"cover"}"#
+            : #"{"type":"color","color":"#00FF00"}"#
+        return ##"""
+        {"id":"f","name":"f","version":1,"settings":{"show_progress":false,"allow_back":true},"steps":[{"id":"s","type":"custom","hide_progress":true,
+         "layout":{"background":\##(bg),"content_blocks":[
+          {"id":"sp","type":"spacer","spacer_height":430},
+          {"id":"row","type":"row","row_direction":"vertical","spacing":10,"zone":"bottom",
+           "field_config":{"bg_color":"#3A3633","corner_radius":12,"row_padding":28,"background_bleed_left":"edge","background_bleed_right":"edge","background_bleed_bottom":"edge"},
+           "children":[
+            {"id":"h","type":"heading","text":"A TWO LINE TITLE FOR THE SHEET","style":{"font_size":25,"font_weight":900,"color":"#FFFFFF","alignment":"center"}},
+            {"id":"t","type":"text","text":"A line of body copy under the title.","style":{"font_size":15,"color":"#FFFFFF","alignment":"center"}},
+            {"id":"b","type":"button","text":"GO","action":"next","bg_color":"#FF00FF","text_color":"#FFFFFF","button_height":48}
+           ]}]}}]}
+        """##
+    }
+
+    private func screenHost<V: View>(_ view: V) -> (UIWindow, UIViewController) {
+        let bounds = UIScreen.main.bounds
+        let host = UIHostingController(rootView: view)
+        let window = UIWindow(frame: bounds)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        return (window, host)
+    }
+
+    private func sheetBoxes(imageBackground: Bool) throws -> (sheet: CGRect?, button: CGRect?, screen: CGSize, insets: UIEdgeInsets) {
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 80)).image { c in
+            UIColor.green.setFill(); c.fill(CGRect(x: 0, y: 0, width: 40, height: 80))
+        }.pngData()!
+        let u = URL(string: "https://g10-fidelity.invalid/bg.png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
+        let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(sheetFlow(imageBackground: imageBackground).utf8))
+        let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
+                                      onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
+        let (window, host) = screenHost(view.environment(\.colorScheme, .light))
+        defer { window.isHidden = true }
+        let screen = UIScreen.main.bounds.size
+        var sheet: CGRect?, button: CGRect?
+        let end = Date().addingTimeInterval(10)
+        repeat {
+            let image = SettledRender.image(of: host.view, size: screen)
+            let cg = try XCTUnwrap(image.cgImage)
+            var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+            _ = px.withUnsafeMutableBytes { buf in
+                CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                    .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            }
+            let r: Pixels = (px, cg.width, cg.height, CGFloat(cg.width) / screen.width)
+            sheet = box(r) { r, g, b in abs(Int(r) - 0x3A) < 6 && abs(Int(g) - 0x36) < 6 && abs(Int(b) - 0x33) < 6 }
+            button = box(r, magenta)
+        } while (sheet == nil || button == nil) && Date() < end
+        return (sheet, button, screen, window.safeAreaInsets)
+    }
+
+    func testABottomSheetRowSitsAboveTheHomeIndicatorAndBleedsToTheEdge() throws {
+        for image in [false, true] {
+            let r = try sheetBoxes(imageBackground: image)
+            NSLog("[g10-probe sheet image=\(image)] screen=\(r.screen) insets=\(r.insets) sheet=\(String(describing: r.sheet)) button=\(String(describing: r.button))")
+            let sheet = try XCTUnwrap(r.sheet, "the sheet is drawn"), button = try XCTUnwrap(r.button, "the button is drawn")
+            XCTAssertEqual(sheet.maxY, r.screen.height, accuracy: 1.5, "the sheet bleeds to the screen's bottom edge (image=\(image))")
+            // Console: row padding 28 under the button, the zone's 8, and the home indicator's inset under that.
+            XCTAssertGreaterThanOrEqual(r.screen.height - button.maxY, 28 + 8 + r.insets.bottom - 1.5,
+                                        "the button sits its padding above the home indicator (image=\(image))")
+        }
+    }
+
+    // MARK: centr-10 — a card stack followed by a row of cards
+
+    private func cardStack() -> [[String: Any]] {
+        let chip: (String) -> [String: Any] = { t in
+            ["id": "c\(t)", "type": "text", "element_width": "auto", "text": t,
+             "block_style": ["border_width": 1, "border_color": "#FFFFFF", "border_radius": 4, "padding_top": 1, "padding_bottom": 1, "padding_left": 5, "padding_right": 5],
+             "style": ["font_size": 12, "font_weight": 500, "color": "#FFFFFF", "line_height": 1.2]]
+        }
+        return [
+            ["id": "stk", "type": "stack", "height": 230, "alignment": "top_leading", "block_style": ["border_radius": 12, "margin_top": 14],
+             "children": [
+                ["id": "img", "type": "image", "image_url": "https://g10-fidelity.invalid/blue.png", "height": 230, "corner_radius": 12, "image_fit": "cover"],
+                ["id": "rb", "type": "row", "row_direction": "vertical", "spacing": 0,
+                 "block_style": ["padding_left": 14, "padding_right": 14, "padding_bottom": 4], "field_config": ["stack_align": "bottom_left"],
+                 "children": [
+                    ["id": "hh", "type": "heading", "text": "Card title", "style": ["font_size": 16, "font_weight": 700, "color": "#FFFFFF"]],
+                    ["id": "chips", "type": "row", "row_direction": "horizontal", "spacing": 6, "wrap": true, "row_child_fill": false,
+                     "children": [chip("12 weeks"), chip("Kit"), chip("Paced")]],
+                 ]],
+             ]],
+            ["id": "below", "type": "row", "row_direction": "horizontal", "spacing": 8, "block_style": ["background_color": "#FF00FF"],
+             "children": [["id": "sp2", "type": "spacer", "spacer_height": 60]]],
+        ]
+    }
+
+    func testACardStackKeepsTheBlockGapToTheNextRow() throws {
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 60)).image { c in
+            UIColor.blue.setFill(); c.fill(CGRect(x: 0, y: 0, width: 80, height: 60))
+        }.pngData()!
+        let u = URL(string: "https://g10-fidelity.invalid/blue.png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
+        let r = try pixels(render(cardStack(), height: 600), height: 600)
+        let blue: Match = { r, g, b in r < 40 && g < 40 && b > 200 }
+        let card = box(r, blue)
+        let next = box(r, magenta)
+        let white = card.flatMap { box(r, within: $0, nearWhite) }
+        NSLog("[g10-probe cards] card=\(String(describing: card)) next=\(String(describing: next)) whiteInCard=\(String(describing: white))")
+        let c = try XCTUnwrap(card, "the card is drawn"), n = try XCTUnwrap(next, "the next row is drawn")
+        XCTAssertEqual(c.height, 230, accuracy: 1.5, "the card is its authored height")
+        XCTAssertEqual(n.minY - c.maxY, 12, accuracy: 2, "the renderer's 12pt block gap separates the card and the next row")
+    }
+}
