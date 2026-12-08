@@ -124,4 +124,38 @@ final class G10LayoutProbeTests: G10RenderCase {
         XCTAssertEqual(c.height, 230, accuracy: 1.5, "the card is its authored height")
         XCTAssertEqual(n.minY - c.maxY, 12, accuracy: 2, "the renderer's 12pt block gap separates the card and the next row")
     }
+
+    // MARK: a corner badge on a stacked picture card (the badge is the first child of a padded vertical row)
+
+    func testACornerBadgeSitsOnTheCardsTopEdge() throws {
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 60)).image { c in
+            UIColor.blue.setFill(); c.fill(CGRect(x: 0, y: 0, width: 80, height: 60))
+        }.pngData()!
+        let u = URL(string: "https://g10-fidelity.invalid/blue.png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
+        let chip: [String: Any] = ["id": "c1", "type": "badge", "element_width": "auto", "badge_text": "Chip", "badge_bg_color": "#00000000", "badge_text_color": "#FFFFFF", "badge_corner_radius": 4]
+        let raw: [[String: Any]] = [[
+            "id": "stk", "type": "stack", "height": 270, "alignment": "top_leading", "block_style": ["border_radius": 12],
+            "children": [
+                ["id": "img", "type": "image", "image_url": "https://g10-fidelity.invalid/blue.png", "height": 270, "corner_radius": 12, "image_fit": "cover"],
+                ["id": "row", "type": "row", "row_direction": "vertical", "spacing": 8,
+                 "block_style": ["padding_left": 14, "padding_right": 14, "padding_bottom": 14],
+                 "children": [
+                    ["id": "tag", "type": "badge", "badge_text": "Corner", "badge_bg_color": "#FF00FF", "badge_text_color": "#FFFFFF", "badge_corner_radius": 0, "horizontal_align": "left", "horizontal_offset": -14],
+                    ["id": "sp", "type": "spacer", "spacer_height": 71],
+                    ["id": "hd", "type": "heading", "text": "Card title", "style": ["font_size": 20, "font_weight": 700, "color": "#FFFFFF"], "horizontal_align": "left"],
+                    ["id": "chips", "type": "row", "row_direction": "horizontal", "spacing": 6, "children": [chip]],
+                    ["id": "go", "type": "button", "text": "SELECT", "bg_color": "#FFFFFF", "text_color": "#000000", "button_height": 36],
+                 ]],
+            ],
+        ]]
+        let r = try pixels(render(raw, height: 600), height: 600)
+        let blue: Match = { r, g, b in r < 40 && g < 40 && b > 200 }
+        let card = box(r, blue)
+        let badge = box(r, magenta)
+        NSLog("[g10-probe badge] card=\(String(describing: card)) badge=\(String(describing: badge))")
+        let c = try XCTUnwrap(card, "the card is drawn"), b = try XCTUnwrap(badge, "the badge is drawn")
+        XCTAssertEqual(b.minY, c.minY, accuracy: 1.5, "the badge sits on the card's top edge")
+        XCTAssertEqual(b.minX, c.minX, accuracy: 1.5, "the badge sits on the card's left edge")
+    }
 }
