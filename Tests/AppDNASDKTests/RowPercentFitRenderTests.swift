@@ -11,24 +11,36 @@ import SnapshotTesting
  above it started off-screen ("lex's plan"). THE CONTROL: the same heading with no row starts at the step's padding,
  so a harness that could not see the heading fails the control, not the assertion.
 */
+/*
+ 🔴 KNOWN LIMIT (G11, 8 Dec 2026): this harness does NOT reproduce #2750. Run against the launch tip 8d873f0255 (without
+ the fix) both layout tests PASS, because the fixed `.frame(width:)` around the renderer hides the overflow. Two
+ replacements were tried on the Mac: the step's ScrollView container (one-pass snapshot and a settled key-window
+ render) reads the heading at 0.0 on the launch tip AND on the fix, while the device walk of the same flow shows the
+ fix keeps the step inside the screen. The #2750 iOS proof is that device before/after
+ (scratch-keep/launch/paid-1207/g11/fix2750/s15-before-after.png); a discriminating render test needs the real step
+ container and is tracked in #3154. These tests stay as regression checks of the shared rule and of the fixed-width case.
+*/
 @MainActor
 final class RowPercentFitRenderTests: XCTestCase {
     private let size = CGSize(width: 330, height: 260)
 
     private func leftmostInk(_ blocks: [[String: Any]]) throws -> CGFloat {
         let decoded = try JSONDecoder().decode([ContentBlock].self, from: JSONSerialization.data(withJSONObject: blocks))
-        // The REAL step container (ThreeZoneStepLayout): the renderer in a vertical ScrollView under a FLEXIBLE
-        // `.frame(maxWidth: .infinity)`. A fixed `.frame(width:)` around the renderer (the first version of this harness)
-        // forced 330 pt and hid the overflow: both tests passed on the launch tip, where the device walk showed the step
-        // widened. A flexible frame takes a child's larger width, which is what the device does.
-        let view = ScrollView(showsIndicators: false) {
-            ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        let view = ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
+            .padding(16).frame(width: size.width, height: size.height, alignment: .top).background(Color.white)
+        var image: UIImage?
+        let done = expectation(description: "snapshot")
+        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(userInterfaceStyle: .light))
+            .snapshot(AnyView(view)).run { image = $0; done.fulfill() }
+        wait(for: [done], timeout: 10)
+        let cg = try XCTUnwrap(image?.cgImage)
+        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        _ = px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
         }
-        .frame(width: size.width, height: size.height, alignment: .top)
-        let r = RowSettledPixels.pixels(view, size: size)  // settled: RowPercentScope measures, then re-lays out
-        let px = r.px; let scale = r.scale
-        struct W { let width: Int; let height: Int }; let cg = W(width: r.width, height: r.height)
+        let scale = CGFloat(cg.width) / size.width
         // the heading band: the top 50pt (the heading is the first block)
         let band = Int(50 * scale)
         var minX = cg.width
