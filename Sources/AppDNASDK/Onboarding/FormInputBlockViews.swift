@@ -27,9 +27,9 @@ struct FormFieldLabelView: View {
             let labelSize = block.field_style?.label_font_size ?? block.label_font_size
             // label_font_family + label_align were missing entirely.
             let family = block.field_style?.label_font_family
-            // An AUTHORED `field_style.label_font_weight` is the label's weight (#3110: it was read by the toggle label
+            // An AUTHORED `field_style.label_font_weight` is the label's weight (it was read by the toggle label
             // only, so a field label drew medium whatever was authored). Unset keeps medium; whether the default
-            // should be regular is an owner decision (OWNER-DECISIONS-PENDING, #3110).
+            // should be regular is an open product decision.
             let authoredWeight: Font.Weight? = formFontWeight(block.field_style?.label_font_weight).map(swiftUIWeight)
             let baseFont: Font = {
                 if let f = family, !f.isEmpty {
@@ -2027,7 +2027,7 @@ struct FormInputSelectBlock: View {
                                     Color.gray.opacity(0.15)
                                 }
                                 .frame(width: flushW)
-                                // `minHeight: 0` (#2975): with no minimum a flexible frame cannot be shorter than its
+                                // `minHeight: 0`: with no minimum a flexible frame cannot be shorter than its
                                 // child, so a filled picture taller than the row made this frame, and the clip with
                                 // it, as tall as the picture, and it ran into the neighbouring rows.
                                 .frame(minHeight: 0, maxHeight: .infinity)

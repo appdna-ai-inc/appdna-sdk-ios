@@ -14,7 +14,7 @@ enum MarkdownText {
     ///   does not draw them).
     /// - `linkUnderline`: false draws the links with no underline (`LinkUnderline`); `++text++` still underlines.
     /// - `baseFont`: the font the Text is drawn in. A link run whose label is `**bold**` / `*italic*` gets it bolded /
-    ///   italicised ON THE RUN (#2984): SwiftUI drew a link's label in the plain font and dropped its emphasis, so
+    ///   italicised ON THE RUN: SwiftUI drew a link's label in the plain font and dropped its emphasis, so
     ///   `[**Terms**](url)` came out regular where Android and the console draw it bold. nil: the runs as parsed.
     @available(iOS 15.0, *)
     static func attributed(_ markdown: String, linkColor: Color, textColor: Color?, underlineMarkers: Bool, linkUnderline: Bool = true, baseFont: Font? = nil) -> AttributedString {

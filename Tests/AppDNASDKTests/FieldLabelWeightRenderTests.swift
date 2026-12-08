@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #3110 (iOS half): a form field label takes an AUTHORED `field_style.label_font_weight`; unset keeps medium (the
+/// A form field label takes an AUTHORED `field_style.label_font_weight`; unset keeps medium (the
 /// default is parked for the owner). Read as the magenta ink of the label.
 @MainActor
 final class FieldLabelWeightRenderTests: G10RenderCase {

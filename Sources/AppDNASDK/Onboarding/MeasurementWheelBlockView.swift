@@ -618,7 +618,7 @@ struct MeasurementWheelBlockView: View {
 
     // MARK: Ruler (horizontal tick tape + fixed center caret)
 
-    /// The ruler's band, as the console's `MRuler` sizes it (#3111): at least 56, tall enough for a major tick (and its
+    /// The ruler's band, as the console's `MRuler` sizes it: at least 56, tall enough for a major tick (and its
     /// number, 16 more), and for the needle. The ticks stand on its foot; the needle hangs from its top.
     private var rulerBandHeight: CGFloat {
         max(56, CGFloat(config.rulerTicks.majorHeight) + (config.rulerLabels ? 16 : 0), rulerNeedleHeight)
@@ -635,7 +635,7 @@ struct MeasurementWheelBlockView: View {
         GeometryReader { geo in
             // The content inset puts a column's CENTRE on the needle: a snapped column's leading edge sits on the inset,
             // so the inset is half a column short of the middle. It was the middle, so the selected tick drew half a
-            // pitch right of the needle, a second line beside it (#3111).
+            // pitch right of the needle, a second line beside it.
             let sidePad = max(0, geo.size.width / 2 - rulerColumnWidth / 2)
             ZStack(alignment: .top) {
                 // the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
@@ -702,7 +702,7 @@ struct MeasurementWheelBlockView: View {
         let sel = nearestIndex(to: currentDisplay, in: vals)
         let isMajor = i % max(1, config.majorTickInterval) == 0
         // As the console's column: the tick, and under a major one its number (4 + 12). A column with no number is the
-        // tick alone, standing on the band's foot (#3111: a 12pt spacer under every tick floated them above it).
+        // tick alone, standing on the band's foot (a 12pt spacer under every tick floated them above it).
         VStack(spacing: 4) {
             Rectangle()
                 .fill(i == sel ? accentColor : (isMajor ? majorTickColor : tickColor))

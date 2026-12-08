@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #2984: `[**Label**](url)` in rich_text and an agreement's consent draws its label BOLD, as Android and the console
+/// `[**Label**](url)` in rich_text and an agreement's consent draws its label BOLD, as Android and the console
 /// do. Read as the magenta ink of the link label: bold strokes carry more ink than regular ones.
 @MainActor
 final class BoldLinkRenderTests: G10RenderCase {

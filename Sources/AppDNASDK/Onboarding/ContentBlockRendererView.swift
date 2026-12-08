@@ -532,7 +532,7 @@ struct ContentBlockRendererView: View {
         )
         .onPreferenceChange(ContainerWidthPrefKey.self) { measuredContainerWidth = $0 }
         .environment(\.appdnaContainerWidth, measuredContainerWidth)
-        // A Lucide icon in a block draws its outline, as the console does, unless the console fills that name (#2983).
+        // A Lucide icon in a block draws its outline, as the console does, unless the console fills that name.
         .environment(\.lucideOutline, true)
     }
 
@@ -1536,7 +1536,7 @@ struct ContentBlockRendererView: View {
         .applyPressedStyle(block.pressed_style)
         // The loading button is not tappable: no pressed-style feedback, no tap.
         .allowsHitTesting(!isLoading)
-        // The faded inactive look fades the button AS ONE PICTURE, as the console's CSS `opacity` does (#2982). Without
+        // The faded inactive look fades the button AS ONE PICTURE, as the console's CSS `opacity` does. Without
         // the group SwiftUI applied 0.4 to the face and the label separately, so the white label was blended over the
         // already-faded face and drew light grey (~#D2D2D4) where the console and the original keep it white.
         .compositingGroup()

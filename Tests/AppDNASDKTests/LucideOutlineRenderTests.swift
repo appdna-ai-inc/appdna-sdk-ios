@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #2983: in a content block a Lucide icon draws its OUTLINE symbol, as the console does, except the names the console
+/// In a content block a Lucide icon draws its OUTLINE symbol, as the console does, except the names the console
 /// fills (`IconMapping.lucideDrawnSolid`, held equal to `lucide-solid.ts`). Read as magenta ink of a 48pt button icon.
 @MainActor
 final class LucideOutlineRenderTests: G10RenderCase {

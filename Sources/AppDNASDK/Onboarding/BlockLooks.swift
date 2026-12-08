@@ -943,7 +943,7 @@ struct RowContainerChrome: ViewModifier {
     let borderWidth: CGFloat
     let borderColor: Color?
     /// How far the row's background reaches past it up and down (`background_bleed_top/_bottom`), given back to the
-    /// children so only the fill grows (#centr-02): `renderBlock` pulls the box out by the same amount. Without it the
+    /// children so only the fill grows: `renderBlock` pulls the box out by the same amount. Without it the
     /// row kept its height and the negative padding MOVED it, so a bottom-zone sheet bleeding to the edge dropped its
     /// content into the home-indicator area.
     var bleedTop: CGFloat = 0

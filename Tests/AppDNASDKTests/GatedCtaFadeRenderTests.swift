@@ -3,10 +3,10 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #2982: a gated CTA with no inactive colour fades as one picture, so its white label stays white (console: CSS opacity on the button).
+/// A gated CTA with no inactive colour fades as one picture, so its white label stays white (console: CSS opacity on the button).
 @MainActor
 final class GatedCtaFadeRenderTests: G10RenderCase {
-    // MARK: 1 — a gated CTA's faded label stays white (#2982)
+    // MARK: 1 — a gated CTA's faded label stays white
 
     /// A dark primary button gated on a select nobody has answered: drawn at 40% as ONE picture.
     private func gatedDark() -> [[String: Any]] {

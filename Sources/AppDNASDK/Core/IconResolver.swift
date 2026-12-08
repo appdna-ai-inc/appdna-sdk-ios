@@ -83,9 +83,9 @@ struct IconTint: ViewModifier {
     }
 }
 
-/// Whether a Lucide icon with no solid look on the console draws its OUTLINE symbol (#2983). Set by
+/// Whether a Lucide icon with no solid look on the console draws its OUTLINE symbol. Set by
 /// `ContentBlockRendererView` for onboarding, message and screen blocks: Lucide is an outline set, and the console draws
-/// every Lucide name as strokes except `IconMapping.lucideDrawnSolid`. Paywall components leave it off (#2832).
+/// every Lucide name as strokes except `IconMapping.lucideDrawnSolid`. Paywall components leave it off.
 struct LucideOutlineKey: EnvironmentKey {
     static let defaultValue = false
 }

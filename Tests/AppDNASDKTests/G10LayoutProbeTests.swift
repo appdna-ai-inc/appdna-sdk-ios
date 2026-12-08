@@ -4,18 +4,18 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- G10 layout PROBES (centr-02 bottom sheet, centr-10 card stack): the real step / blocks rendered, the boxes logged as
+ Layout PROBES (a bottom-sheet row, a card stack): the real step / blocks rendered, the boxes logged as
  `[g10-probe …]`, and the console's geometry asserted. Synthetic flows with flat colours standing in for photos.
 */
 @MainActor
 final class G10LayoutProbeTests: G10RenderCase {
 
-    // MARK: centr-02 — a bottom-zone row with background_bleed_bottom: edge
+    // MARK: a bottom-zone row with background_bleed_bottom: edge
 
     private func sheetFlow(imageBackground: Bool) -> String {
         let bg = imageBackground
-            ? #"{"type":"image","image_url":"https://g10-fidelity.invalid/bg.png","image_fit":"cover"}"#
-            : #"{"type":"color","color":"#00FF00"}"#
+            ? ##"{"type":"image","image_url":"https://g10-fidelity.invalid/bg.png","image_fit":"cover"}"##
+            : ##"{"type":"color","color":"#00FF00"}"##
         return ##"""
         {"id":"f","name":"f","version":1,"settings":{"show_progress":false,"allow_back":true},"steps":[{"id":"s","type":"custom","hide_progress":true,
          "layout":{"background":\##(bg),"content_blocks":[
@@ -83,7 +83,7 @@ final class G10LayoutProbeTests: G10RenderCase {
         }
     }
 
-    // MARK: centr-10 — a card stack followed by a row of cards
+    // MARK: a card stack followed by a row of cards
 
     private func cardStack() -> [[String: Any]] {
         let chip: (String) -> [String: Any] = { t in

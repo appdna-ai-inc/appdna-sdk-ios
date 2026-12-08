@@ -3,10 +3,10 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #2975: a trailing_flush option picture is cropped to its row and never runs into the next one.
+/// A trailing_flush option picture is cropped to its row and never runs into the next one.
 @MainActor
 final class TrailingFlushImageClipRenderTests: G10RenderCase {
-    // MARK: 8 — a trailing flush picture is clipped to its row (#2975)
+    // MARK: 8 — a trailing flush picture is clipped to its row
 
     static let tallURL = "https://g10-fidelity.invalid/tall.png"
     static let wideURL = "https://g10-fidelity.invalid/wide.png"

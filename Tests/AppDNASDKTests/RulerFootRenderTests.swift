@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #3111 (iOS): the measurement ruler as the console's `MRuler` draws it. The band (`ruler_fill_color`, green) is
+ The measurement ruler as the console's `MRuler` draws it. The band (`ruler_fill_color`, green) is
  max(56, major tick (+16 with numbers), needle) tall; the ticks (magenta) stand on its foot; the needle (blue) hangs from
  its top; the selected column's centre is under the needle, so no tick line stands beside it. Rendered in a live window
  (the tape scrolls to its value on appear) and read as pixels. The authored shape is the walked one: tick 1 x 30 / 50,
