@@ -2317,10 +2317,10 @@ struct FormInputSelectBlock: View {
 
     // MARK: - Grid (configurable columns with toggle icons, blur, tooltip)
 
-    @ViewBuilder
     /// The padding inside a grid tile, each side. `option_height` includes it.
     static let gridCellPadding: CGFloat = 10
 
+    @ViewBuilder
     private func gridSelectView(options: [InputOption], fieldId: String) -> some View {
         let cfg = block.field_config
         let accentHex = block.field_style?.fill_color
