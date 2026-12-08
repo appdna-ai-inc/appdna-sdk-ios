@@ -17,7 +17,7 @@ final class IconTextRowRenderTests: XCTestCase {
         let decoded = try JSONDecoder().decode([ContentBlock].self, from: JSONSerialization.data(withJSONObject: blocks))
         let view = ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
             .frame(maxWidth: .infinity, alignment: .topLeading)
-        let r = SettledRender.pixels(view, size: CGSize(width: 393, height: 200))  // settled (the row holds a % child)
+        let r = RowSettledPixels.pixels(view, size: CGSize(width: 393, height: 200))  // settled (the row holds a % child)
         let px = r.px; struct W { let width: Int; let height: Int }; let cg = W(width: r.width, height: r.height)
         let scale = max(Int(r.scale), 1)
         var count = 0, minX = Int.max
@@ -65,7 +65,7 @@ final class IconTextRowRenderTests: XCTestCase {
         let decoded = try JSONDecoder().decode([ContentBlock].self, from: JSONSerialization.data(withJSONObject: blocks))
         let view = ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
             .frame(maxWidth: .infinity, alignment: .topLeading)
-        let r = SettledRender.pixels(view, size: CGSize(width: 393, height: 200))  // settled (the row holds a % child)
+        let r = RowSettledPixels.pixels(view, size: CGSize(width: 393, height: 200))  // settled (the row holds a % child)
         let px = r.px; struct W { let width: Int; let height: Int }; let cg = W(width: r.width, height: r.height)
         let scale = max(Int(r.scale), 1); var top = -1, bottom = -1
         for y in 0..<cg.height { for x in 0..<cg.width {

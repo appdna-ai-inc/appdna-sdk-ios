@@ -26,7 +26,7 @@ final class RowPercentFitRenderTests: XCTestCase {
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
-        let r = SettledRender.pixels(view, size: size)  // settled: RowPercentScope measures, then re-lays out
+        let r = RowSettledPixels.pixels(view, size: size)  // settled: RowPercentScope measures, then re-lays out
         let px = r.px; let scale = r.scale
         struct W { let width: Int; let height: Int }; let cg = W(width: r.width, height: r.height)
         // the heading band: the top 50pt (the heading is the first block)
