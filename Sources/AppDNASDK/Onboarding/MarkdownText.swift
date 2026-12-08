@@ -56,8 +56,8 @@ enum MarkdownText {
     }
 
     /// `[**Label**](url)` written as `**[Label](url)**` (and `*`/`_` alike), so the link's run CARRIES the emphasis.
-    /// Two render passes showed a link label written `[**Label**](url)` drawing regular (bold and regular links drew the
-    /// same ink) where Android and the console draw it bold; `BoldLinkRenderTests` reads the attributes the run carries.
+    /// Foundation's inline parser gives a link written `[**Label**](url)` NO `inlinePresentationIntent` (measured: the
+    /// link run's intent is nil), so the label drew regular where Android and the console draw it bold.
     static func emphasisOutsideLinks(_ line: String) -> String {
         guard line.contains("](") else { return line }
         var out = line

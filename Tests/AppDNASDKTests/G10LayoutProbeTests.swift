@@ -262,7 +262,8 @@ final class G10LayoutProbeTests: G10RenderCase {
         let program = try XCTUnwrap(box(r, blue), "the program card is drawn")
         let left = try XCTUnwrap(box(r, green), "the left card is drawn")
         // the chips' white borders inside the program card's lower third
-        let chips = box(r, within: CGRect(x: program.minX, y: program.maxY - 60, width: program.width, height: 60), nearWhite)
+        // Inset past the card's 12pt rounded corners, where the white page shows through and is not a chip.
+        let chips = box(r, within: CGRect(x: program.minX + 14, y: program.maxY - 60, width: program.width - 28, height: 60), nearWhite)
         NSLog("[g10-probe program] program=\(program) left=\(left) chipsInk=\(String(describing: chips))")
         XCTAssertEqual(program.height, 230, accuracy: 1.5, "the program card is its authored height")
         XCTAssertEqual(left.minY - program.maxY, 12, accuracy: 2, "the renderer's 12pt gap separates the cards")

@@ -49,9 +49,9 @@ final class BoldLinkRenderTests: G10RenderCase {
         XCTAssertTrue(plain.runs.contains { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }, "control: ** parses")
         // What Foundation alone gives a bold label inside a link (logged, the reason for the rewrite).
         let raw = try XCTUnwrap(MarkdownLinks.parseLine("[**WWWW**](https://example.com/a)"))
-        NSLog("[g10-boldlink attrs] raw link intent=\(String(describing: linkRun(raw)?.inlinePresentationIntent)) rewritten=\(MarkdownText.emphasisOutsideLinks("[**WWWW**](https://example.com/a)"))")
-        let a = MarkdownText.attributed("[**WWWW**](https://example.com/a)", linkColor: .blue, textColor: nil,
-                                        underlineMarkers: false, baseFont: .system(size: 22))
+        NSLog("[g10-boldlink attrs] raw link intent=\(String(describing: linkRun(raw)?.inlinePresentationIntent))")
+        // Only API the base sources have too, so this test compiles (and fails for its reason) in a red pass.
+        let a = MarkdownText.attributed("[**WWWW**](https://example.com/a)", linkColor: .blue, textColor: nil, underlineMarkers: false)
         let run = try XCTUnwrap(linkRun(a), "the link survives")
         XCTAssertEqual(run.link?.absoluteString, "https://example.com/a")
         XCTAssertTrue(run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true, "the link run is strongly emphasised")
