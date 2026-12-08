@@ -77,6 +77,16 @@ public enum RenderDefaults {
     static let surveyOptionRadius: CGFloat = 16
     /// Gap between survey choice cards.
     static let surveyOptionGap: CGFloat = 12
+    /// Survey chip minimum height (a capsule: radius = height / 2).
+    static let surveyChipHeight: CGFloat = 40
+    /// Survey chip horizontal padding.
+    static let surveyChipPaddingHorizontal: CGFloat = 16
+    /// Gap between survey chips, both axes.
+    static let surveyChipGap: CGFloat = 8
+    /// Survey chip label size (medium weight).
+    static let surveyChipFontSize: CGFloat = 15
+    /// Survey grid cell minimum height (icon above the label).
+    static let surveyGridCellMinHeight: CGFloat = 96
     /// Survey progress bar height.
     static let surveyProgressHeight: CGFloat = 4
     /// Default survey question size (semibold) when `question_font_size` is unset.

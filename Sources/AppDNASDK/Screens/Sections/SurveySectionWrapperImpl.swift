@@ -118,7 +118,10 @@ private struct SurveyQuestionView: View {
                     options: decoded.options,
                     emoji_config: decoded.emoji_config,
                     free_text_config: decoded.free_text_config,
-                    image_url: decoded.image_url
+                    image_url: decoded.image_url,
+                    likert_config: decoded.resolvedLikertConfig,
+                    subtitle: decoded.subtitle,
+                    display_style: decoded.choice_config?.display_style
                 )
             }
             return decoded

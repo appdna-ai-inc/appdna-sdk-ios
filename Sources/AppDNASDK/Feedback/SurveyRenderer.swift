@@ -245,30 +245,68 @@ struct SurveyContainerView: View {
             .background(SurveyHeightReader { questionHeight = $0; reportNeededHeight() })
     }
 
+    /// Every question on the screen, in order, 28pt apart (one question: exactly the single-question layout).
     @ViewBuilder
     private var questionAreaContent: some View {
+        VStack(spacing: 28) {
+            ForEach(pageQuestions, id: \.id) { question in
+                questionBlock(question)
+            }
+        }
+    }
+
+    /// One question with its image.
+    @ViewBuilder
+    private func questionBlock(_ question: SurveyQuestion) -> some View {
         VStack(spacing: 16) {
-            // Question-level image
-            if currentQuestionIndex < visibleQuestions.count,
-               let imageUrl = visibleQuestions[currentQuestionIndex].image_url {
+            // Question-level image (above the question; `trailing` draws it beside the title instead)
+            if let imageUrl = question.image_url, question.imagePosition == .top, !question.isInfo {  // an info item draws its own image
                 MediaImageView(url: imageUrl, maxHeight: 140, cornerRadius: 8)
                     .padding(.horizontal)
                     // No description can be authored for this image, so it is decorative: VoiceOver skips it (AuthoredImageAccessibility).
                     .authoredImageAccessibility(nil)
             }
 
-            // Current question: apply style engine + theme font
-            // Honor theme.text_align.
-            if currentQuestionIndex < visibleQuestions.count {
-                // The theme's text colour reaches the question unless the style authors
-                // its own: chained after the style, it lost to the `.primary` a colourless
-                // style applies closest to the text.
-                styledQuestion(questionView(for: visibleQuestions[currentQuestionIndex]))
-                    .font(themeFont)
-                    .foregroundColor(textColor)
-                    .multilineTextAlignment(themeTextAlignment)
-            }
+            // The question: apply style engine + theme font. Honor theme.text_align.
+            // The theme's text colour reaches the question unless the style authors
+            // its own: chained after the style, it lost to the `.primary` a colourless
+            // style applies closest to the text.
+            styledQuestion(questionView(for: question))
+                .font(themeFont)
+                .foregroundColor(textColor)
+                .multilineTextAlignment(themeTextAlignment)
+                // the title draws the image beside itself when the question asks for it (`SurveyQuestionTitle`).
+                .environment(\.surveyTitleThumbnailURL, question.imagePosition == .trailing ? question.image_url : nil)
         }
+    }
+
+    // MARK: - Screens (several questions on one screen)
+
+    /// The questions on this screen: `currentQuestionIndex` is a screen's first question, and consecutive visible
+    /// questions with its `page` share the screen (`SurveyPages`). A question with no page is a screen of its own.
+    private var pageRange: Range<Int> {
+        guard currentQuestionIndex < visibleQuestions.count else { return currentQuestionIndex..<currentQuestionIndex }
+        return SurveyPages.range(visibleQuestions, containing: currentQuestionIndex)
+    }
+
+    private var pageQuestions: [SurveyQuestion] { Array(visibleQuestions[pageRange]) }
+
+    /// Several questions share this screen: they scroll together (never the centred single-question layout).
+    private var isMultiQuestionPage: Bool { pageRange.count > 1 }
+
+    /// This screen's number and the screen count, for the progress bar.
+    private var pagePosition: (number: Int, count: Int) {
+        let starts = SurveyPages.starts(visibleQuestions)
+        let n = (starts.lastIndex(where: { $0 <= pageRange.lowerBound }) ?? 0) + 1
+        return (n, max(1, starts.count))
+    }
+
+    /// The last screen: its CTA is Submit.
+    private var isLastPage: Bool { pageRange.upperBound >= visibleQuestions.count }
+
+    /// Where a question that fits sits: under a header / progress bar it starts at the top, else it is centred.
+    private var questionAlignment: SurveyQuestionAlignment {
+        .resolve(headerTitle: config.appearance?.headerTitle, showProgress: config.appearance?.show_progress)
     }
 
     /// What the survey needs to show without scrolling: everything around the question slot as laid out, plus the
@@ -279,18 +317,20 @@ struct SurveyContainerView: View {
         onNeededHeight?(columnHeight - slotHeight + question)
     }
 
-    /// The question centred between two Spacers: the layout of every question that fits.
+    /// The layout of every question that fits: centred between two Spacers, or at the top over one.
     private var centredQuestion: some View {
         VStack(spacing: 16) {
-            Spacer()
+            if questionAlignment == .center { Spacer() }
             questionArea
+                .padding(.top, questionAlignment == .top ? 8 : 0)
             Spacer()
         }
+        .accessibilityIdentifier("survey.question_area.\(questionAlignment.rawValue)")
     }
 
     /// The question on screen is answered by typing (its editor sizes and scrolls itself).
     private var isTypedQuestion: Bool {
-        guard currentQuestionIndex < visibleQuestions.count else { return false }
+        guard !isMultiQuestionPage, currentQuestionIndex < visibleQuestions.count else { return false }
         return SurveyAnswerEvents.typed.contains(visibleQuestions[currentQuestionIndex].type ?? "")
     }
 
@@ -349,11 +389,15 @@ struct SurveyContainerView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 32)
                 } else if !showIntro || theme?.intro_lottie_url == nil {
+                    // the optional header bar: Back, the title, ✕.
+                    if let headerTitle = config.appearance?.headerTitle {
+                        surveyHeader(headerTitle)
+                    }
                     // Progress indicator
                     if (config.appearance?.show_progress ?? false) && !visibleQuestions.isEmpty {
                         // a 4pt track in the survey's own ink blended into its background, the fill in the accent.
                         GeometryReader { geo in
-                            let share = CGFloat(currentQuestionIndex + 1) / CGFloat(max(1, visibleQuestions.count))
+                            let share = CGFloat(pagePosition.number) / CGFloat(pagePosition.count)
                             ZStack(alignment: .leading) {
                                 Capsule().fill(tokens.progressTrackColor)
                                 Capsule().fill(tokens.progressFillColor)
@@ -364,7 +408,9 @@ struct SurveyContainerView: View {
                         .accessibilityElement()
                         .accessibilityLabel("Progress")
                         .accessibilityIdentifier("survey.progress")
-                        .accessibilityValue("Question \(currentQuestionIndex + 1) of \(visibleQuestions.count)")
+                        .accessibilityValue(isMultiQuestionPage || pagePosition.count != visibleQuestions.count
+                            ? "Page \(pagePosition.number) of \(pagePosition.count)"
+                            : "Question \(pagePosition.number) of \(pagePosition.count)")
                     }
 
                     // A question taller than the room scrolls, and the navigation below stays pinned. In a plain
@@ -374,7 +420,17 @@ struct SurveyContainerView: View {
                     // a ScrollView. A typed answer keeps the plain layout: its editor has a bounded height and scrolls
                     // itself, and switching layouts while the keyboard shrinks the room would rebuild the editor and
                     // drop its focus.
-                    if isTypedQuestion {
+                    if isMultiQuestionPage {
+                        // Several questions on one screen always scroll together, so a typed answer among them never
+                        // switches layout (and drops its focus) when the keyboard shrinks the room.
+                        ScrollView(.vertical, showsIndicators: true) {
+                            questionArea
+                                .padding(.vertical, 8)
+                        }
+                        // the sheet fits to a several-question screen exactly as to a single question.
+                        .background(SurveyHeightReader { slotHeight = $0; reportNeededHeight() })
+                        .onDisappear { slotHeight = 0; questionHeight = 0; reportNeededHeight() }
+                    } else if isTypedQuestion {
                         centredQuestion
                     } else {
                         ViewThatFits(in: .vertical) {
@@ -391,9 +447,15 @@ struct SurveyContainerView: View {
                     // Navigation: the full-width primary CTA, Back beside it once past the first question, and a
                     // quiet "Not now" text link under it when dismissal is allowed.
                     HStack(spacing: 12) {
-                        if currentQuestionIndex > 0 {
+                        // the selection counter beside the CTA ("Choose up to 3  2/3").
+                        if let limited = pageQuestions.first(where: { $0.type == "multi_choice" && $0.maxSelections != nil }),
+                           let max = limited.maxSelections {
+                            selectionCounter(limited, max: max)
+                        }
+                        if pageRange.lowerBound > 0 && !headerDrawsBack {
                             Button("Back") {
-                                currentQuestionIndex -= 1
+                                // To the first question of the previous screen.
+                                currentQuestionIndex = SurveyPages.start(visibleQuestions, containing: pageRange.lowerBound - 1)
                             }
                             .accessibilityIdentifier("survey.back")
                             .font(.system(size: RenderDefaults.surfaceCtaFontSize, weight: .medium))
@@ -401,7 +463,7 @@ struct SurveyContainerView: View {
                             .frame(minWidth: 44, minHeight: CGFloat(tokens.ctaHeight))
                         }
 
-                        if currentQuestionIndex < visibleQuestions.count - 1 {
+                        if !isLastPage {
                             primaryCTA("Next", id: "survey.next") {
                                 advanceQuestion()
                                 // Haptic on step advance
@@ -417,8 +479,8 @@ struct SurveyContainerView: View {
                         }
                     }
 
-                    // Dismiss link
-                    if config.appearance?.dismiss_allowed ?? true {
+                    // Dismiss link (the header's ✕ replaces it when there is a header)
+                    if (config.appearance?.dismiss_allowed ?? true) && config.appearance?.headerTitle == nil {
                         Button("Not now") {
                             let answered = answers.count
                             dismiss()
@@ -472,6 +534,68 @@ struct SurveyContainerView: View {
         }
     }
 
+    // MARK: - Header bar and selection counter
+
+    /// The header draws Back (so the navigation row does not).
+    private var headerDrawsBack: Bool {
+        config.appearance?.headerTitle != nil && (config.appearance?.header_back ?? true)
+    }
+
+    private func surveyHeader(_ title: String) -> some View {
+        ZStack {
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(textColor)
+                .lineLimit(1)
+                .padding(.horizontal, 48)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("survey.header.title")
+            HStack {
+                if headerDrawsBack && pageRange.lowerBound > 0 {
+                    Button {
+                        currentQuestionIndex = SurveyPages.start(visibleQuestions, containing: pageRange.lowerBound - 1)
+                    } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
+                    }
+                    .foregroundColor(textColor)
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("survey.header.back")
+                }
+                Spacer()
+                if config.appearance?.dismiss_allowed ?? true {
+                    Button {
+                        let answered = answers.count
+                        dismiss()
+                        completion(.dismissed(answeredCount: answered))
+                    } label: {
+                        Image(systemName: "xmark").font(.system(size: 16, weight: .semibold))
+                    }
+                    .foregroundColor(textColor)
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("survey.header.close")
+                }
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func selectionCounter(_ question: SurveyQuestion, max: Int) -> some View {
+        let n = (answers[question.id ?? ""]?.answer as? [String])?.count ?? 0
+        let caption = question.choice_config?.selection_caption?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return HStack(spacing: 6) {
+            if let caption, !caption.isEmpty {
+                Text(caption).font(.system(size: 13)).foregroundColor(tokens.ink2Color).lineLimit(2)
+            }
+            Text("\(n)/\(max)")
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .foregroundColor(n >= max ? accentColor : textColor)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("survey.selection.counter")
+    }
+
     // MARK: - Question routing
 
     @ViewBuilder
@@ -510,6 +634,9 @@ struct SurveyContainerView: View {
          question may carry either. A type this switch does not name falls to `default:` and draws
          NOTHING, which is exactly how a likert question reached a respondent as empty space.
         */
+        case "info":
+            // static content on the screen: no answer.
+            SurveyInfoItemView(question: q)
         case "likert", "scale":
             LikertQuestionView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor)
         default:
@@ -566,35 +693,47 @@ struct SurveyContainerView: View {
             },
             // the subtitle is interpolated like the question text, and passed explicitly:
             // the init defaults it to nil, which would drop it from every rendered question.
-            subtitle: question.subtitle.map { e.interpolate($0, context: ctx) }
+            subtitle: question.subtitle.map { e.interpolate($0, context: ctx) },
+            // passed explicitly for the same reason: chips / grid would otherwise draw as rows.
+            display_style: question.choice_config?.display_style,
+            // and the page, for the same reason (questionView only draws; grouping reads the decoded question).
+            page: question.page,
+            // the selection limit, its caption and an info item's icon ride on the copy too.
+            max_selections: question.choice_config?.max_selections,
+            selection_caption: question.choice_config?.selection_caption.map { e.interpolate($0, context: ctx) },
+            icon: question.icon,
+            // where the image sits rides on the copy too, or a thumbnail beside the title would draw above it.
+            image_position: question.image_position
         )
     }
 
     // MARK: - Logic
 
+    /// Every required question on the screen is answered.
     private var canAdvance: Bool {
         guard currentQuestionIndex < visibleQuestions.count else { return false }
-        let q = visibleQuestions[currentQuestionIndex]
-        if q.required ?? false {
-            return answers[q.id ?? ""] != nil
-        }
-        return true
+        // an info item is never required and never answered.
+        return pageQuestions.allSatisfy { q in q.isInfo || !(q.required ?? false) || answers[q.id ?? ""] != nil }
     }
 
-    /// The question on screen, left forward (Next / Submit): its typed answer is tracked now, once.
+    /// The questions on screen, left forward (Next / Submit): each typed answer is tracked now, once.
     private func trackLeaving() {
         guard currentQuestionIndex < visibleQuestions.count else { return }
-        let q = visibleQuestions[currentQuestionIndex]
-        if let e = answerEvents.leaving(questionId: q.id ?? "") {
-            onQuestionAnswered?(config.name ?? "", q, SurveyAnswer(question_id: e.questionId, answer: e.answer))
+        for q in pageQuestions {
+            if let e = answerEvents.leaving(questionId: q.id ?? "") {
+                onQuestionAnswered?(config.name ?? "", q, SurveyAnswer(question_id: e.questionId, answer: e.answer))
+            }
         }
     }
 
     private func advanceQuestion() {
         trackLeaving()
+        let leaving = pageRange
         computeVisibleQuestions()
-        if currentQuestionIndex < visibleQuestions.count - 1 {
-            currentQuestionIndex += 1
+        // To the first question after this screen (re-read: an answer on it may have revealed or hidden questions).
+        let next = SurveyPages.end(visibleQuestions, from: SurveyPages.start(visibleQuestions, containing: min(leaving.lowerBound, max(0, visibleQuestions.count - 1))))
+        if next < visibleQuestions.count {
+            currentQuestionIndex = next
         }
     }
 

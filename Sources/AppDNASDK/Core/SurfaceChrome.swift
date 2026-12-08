@@ -78,6 +78,35 @@ enum SurfaceChrome {
 
     static func hex(_ c: RGB) -> String { String(format: "#%02X%02X%02X", c.r, c.g, c.b) }
 
+    /// WCAG relative luminance and contrast, for the secondary ink below.
+    static func luminance(_ c: RGB) -> Double {
+        func ch(_ v: Int) -> Double {
+            let s = Double(v) / 255
+            return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b)
+    }
+    static func contrast(_ a: RGB, _ b: RGB) -> Double {
+        let (x, y) = (luminance(a), luminance(b))
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
+    /// The secondary ink (captions, scale end labels, "Not now"): the text mixed 40% toward the background, unless
+    /// that falls below WCAG AA (4.5:1) on it; then the mix steps back toward the text in 5% steps until it clears,
+    /// down to the text itself. A near-black brand ink measured 4.39:1 at 40%. Same arithmetic in the console and on
+    /// Android (`secondaryInk`), held by the shared fixture `dto_parsing/surface_chrome_tokens`.
+    static let secondaryInkMix = 0.4
+    static let secondaryInkMinContrast = 4.5
+    static func secondaryInk(_ T: RGB, _ B: RGB) -> RGB {
+        var step = Int((secondaryInkMix * 20).rounded())
+        while step >= 0 {
+            let c = mix(T, B, Double(step) / 20)
+            if contrast(c, B) >= secondaryInkMinContrast { return c }
+            step -= 1
+        }
+        return T
+    }
+
     /// `mix` on hex strings, for callers outside the token set (the onboarding progress track).
     static func mixHex(_ a: String?, _ b: String?, _ t: Double, fallbackA: String, fallbackB: String) -> String {
         hex(mix(parse(a) ?? parse(fallbackA)!, parse(b) ?? parse(fallbackB)!, t))
@@ -110,7 +139,7 @@ enum SurfaceChrome {
             selectedStroke: hex(selected),
             selectedStrokeWidth: max(2, strokeWidth),
             selectedFill: hex(mix(selected, B, 0.85)),
-            ink2: hex(mix(T, B, 0.4)),
+            ink2: hex(secondaryInk(T, B)),
             progressTrack: hex(parse(progressTrackColor) ?? mix(T, B, 0.88)),
             progressFill: hex(parse(progressFillColor) ?? A),
             ctaHeight: cta,

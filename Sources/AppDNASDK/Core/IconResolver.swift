@@ -86,10 +86,20 @@ struct IconTint: ViewModifier {
 public struct IconView: View {
     let ref: IconReference
     let defaultSize: CGFloat
+    /// draw a mapped symbol's OUTLINE variant (the SF name without `.fill`) where one exists; false = as mapped.
+    let outline: Bool
 
-    init(ref: IconReference, size: CGFloat = 24) {
+    init(ref: IconReference, size: CGFloat = 24, outline: Bool = false) {
         self.ref = ref
         self.defaultSize = size
+        self.outline = outline
+    }
+
+    /// The symbol drawn for a mapped name: its outline variant when `outline` is set and SF Symbols has it, else as mapped.
+    private func symbol(_ sfName: String) -> String {
+        guard outline else { return sfName }
+        let bare = IconMapping.outlineSymbolName(sfName)
+        return bare != sfName && UIImage(systemName: bare) != nil ? bare : sfName
     }
 
     private var iconSize: CGFloat {
@@ -112,7 +122,7 @@ public struct IconView: View {
             case "lucide":
                 // Map common Lucide names to SF Symbols (a component name such as `CheckCircle` reads as `check-circle`)
                 if let sfName = IconMapping.lucideToSFSymbol[IconMapping.lucideKey(iconName)] {
-                    Image(systemName: sfName)
+                    Image(systemName: symbol(sfName))
                         .font(.system(size: iconSize))
                         .modifier(IconTint(color: iconColor))
                 } else if let emoji = IconMapping.lucideToEmoji[IconMapping.lucideKey(iconName)] {
@@ -127,7 +137,7 @@ public struct IconView: View {
             case "material":
                 // Map Material Icons to SF Symbols
                 if let sfName = IconMapping.materialToSFSymbol[iconName] {
-                    Image(systemName: sfName)
+                    Image(systemName: symbol(sfName))
                         .font(.system(size: iconSize))
                         .modifier(IconTint(color: iconColor))
                 } else if let emoji = IconMapping.materialToEmoji[iconName] {
@@ -176,6 +186,12 @@ public func resolveIcon(_ value: Any?) -> IconReference? {
 public enum IconMapping {
     /// Lives in `AppDNANotificationExtension` (`SFSymbolTables`) so the push extension maps button icons the same way.
     static var lucideToSFSymbol: [String: String] { SFSymbolTables.lucide }
+
+    /// an SF Symbol name's outline variant: every `fill` component dropped (`lock.open.fill` -> `lock.open`,
+    /// `hand.thumbsup.fill` -> `hand.thumbsup`, `bell` stays `bell`). `IconView(outline:)` draws it only when SF Symbols has it.
+    static func outlineSymbolName(_ sfName: String) -> String {
+        sfName.split(separator: ".").filter { $0 != "fill" }.joined(separator: ".")
+    }
 
     static let lucideToEmoji: [String: String] = [
         "check": "\u{2713}",
