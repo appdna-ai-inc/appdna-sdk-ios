@@ -2659,9 +2659,12 @@ struct ContentBlockRendererView: View {
 
         switch type {
         case "apple":
+            // The mark takes the label's colour unless a monochrome style forces one. `.foregroundColor(nil)` here
+            // RESET the ink to the Button's tint, so the default style drew a system-blue logo on the black pill while
+            // the console and the original draw it white with the label.
             return AnyView(Image(systemName: "applelogo")
                 .font(size.map { Font.system(size: $0, weight: .medium) } ?? Font.body.weight(.medium))
-                .foregroundColor(monoColor))
+                .foregroundColor(monoColor ?? buttonTextColor))
         case "google":
             if let mono = monoColor {
                 // A monochrome style is an explicit author choice, and Google's guidelines allow a
