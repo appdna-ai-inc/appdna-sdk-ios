@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A Lucide icon in an onboarding, message or screen content block draws its outline symbol, as the console does, except the names the console draws solid; it drew the filled symbol.
+- A gated button with no inactive colour fades as one picture, so its white label stays white; the label was blended to light grey over the faded face.
+- The Apple mark in a social login button takes the label colour (white on the black button); it drew in the system tint, blue.
+- A select option's `trailing_flush` picture is cropped to its row; a picture taller than the row ran into the next one.
 - The Lucide names `pencil` and `arrow-up-right` draw their icon on iOS instead of a question mark.
 - An image with `bleed_top` as a paywall's first section reaches the top edge through the status bar; it stopped below the status bar.
 - A `stack` with no children and a `block_style` draws its own box (its background, over its `height`), as Android does; it drew nothing.

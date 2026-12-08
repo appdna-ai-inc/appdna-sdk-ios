@@ -532,6 +532,8 @@ struct ContentBlockRendererView: View {
         )
         .onPreferenceChange(ContainerWidthPrefKey.self) { measuredContainerWidth = $0 }
         .environment(\.appdnaContainerWidth, measuredContainerWidth)
+        // A Lucide icon in a block draws its outline, as the console does, unless the console fills that name (#2983).
+        .environment(\.lucideOutline, true)
     }
 
     /// What a horizontal row holding a percentage child reserves for everything else (its fixed-width
