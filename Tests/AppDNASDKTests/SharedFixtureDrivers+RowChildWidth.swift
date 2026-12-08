@@ -4,7 +4,7 @@ import XCTest
 extension SharedFixtureTests {
     // resolve_row_child_width (#3147) REAL: the lenient `[ContentBlock]` decode, then each row child's width through
     // `SizeValue.parse`, the parser `rowBlock`'s `applyRelativeSizing(width:)` frames the child with. A px width is a
-    // fixed frame ("fixed:<n>"), a % width a fraction of what the row leaves ("fraction:<f>").
+    // fixed frame ("fixed:<n>"), a % width a fraction ("fraction:<f>").
     // IconTextRowRenderTests proves the rendered row draws the text.
     func runRowChildWidth(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
