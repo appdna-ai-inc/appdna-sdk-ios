@@ -269,4 +269,51 @@ final class G10LayoutProbeTests: G10RenderCase {
         XCTAssertEqual(left.minY - program.maxY, 12, accuracy: 2, "the renderer's 12pt gap separates the cards")
         if let chips { XCTAssertGreaterThanOrEqual(program.maxY - chips.maxY, 3, "the chips sit inside the card, above its foot") }
     }
+
+    // MARK: centr-13 shape: where each part of a top_leading picture card's content column sits
+
+    /// The C2 walk read the card's button ending ~50pt above the card's foot (console ~26). This logs every part's frame
+    /// (tag, heading, chip box, button) against the card, so the device column can be compared with the console's part
+    /// by part. Its assertions are the console's own geometry for a `top_leading` stack: the column starts at the card's
+    /// top edge and the parts follow each other `spacing` apart, with the spacers' heights; the empty band under the
+    /// button is the card's height minus the column, as it is in the console.
+    func testATopLeadingCardColumnIsLaidOutFromTheTop() throws {
+        seed("https://g10-fidelity.invalid/c13.png", .blue)
+        let chip: (String) -> [String: Any] = { id in
+            ["id": id, "type": "badge", "element_width": "auto", "badge_text": "Chip", "badge_bg_color": "#00000000", "badge_text_color": "#FFFF00",
+             "badge_corner_radius": 4, "block_style": ["border_width": 1, "border_color": "#FFFF00", "border_radius": 4]]
+        }
+        let raw: [[String: Any]] = [[
+            "id": "stk", "type": "stack", "height": 270, "alignment": "top_leading", "block_style": ["border_radius": 12],
+            "children": [
+                ["id": "img", "type": "image", "image_url": "https://g10-fidelity.invalid/c13.png", "height": 270, "corner_radius": 12, "image_fit": "cover"],
+                ["id": "col", "type": "row", "row_direction": "vertical", "spacing": 8,
+                 "block_style": ["padding_left": 14, "padding_right": 14, "padding_bottom": 14],
+                 "children": [
+                    ["id": "tag", "type": "badge", "badge_text": "Corner", "badge_bg_color": "#FF00FF", "badge_text_color": "#FFFFFF", "badge_corner_radius": 0, "horizontal_align": "left", "horizontal_offset": -14],
+                    ["id": "sp", "type": "spacer", "spacer_height": 71],
+                    ["id": "hd", "type": "heading", "text": "Card title", "style": ["font_size": 20, "font_weight": 700, "color": "#00FF00", "alignment": "left"], "horizontal_align": "left"],
+                    ["id": "sp1", "type": "spacer", "spacer_height": 1],
+                    ["id": "chips", "type": "row", "row_direction": "horizontal", "spacing": 6, "wrap": true, "row_child_fill": false, "horizontal_align": "left",
+                     "children": [chip("c1"), chip("c2")]],
+                    ["id": "go", "type": "button", "text": "SELECT", "action": "next", "bg_color": "#FF0000", "text_color": "#000000", "button_height": 36],
+                 ]],
+            ],
+        ]]
+        let r = try pixels(render(raw, height: 600), height: 600)
+        let blue: Match = { r, g, b in r < 60 && g < 60 && b > 150 }
+        let green: Match = { r, g, b in r < 80 && g > 200 && b < 80 }
+        let yellow: Match = { r, g, b in r > 200 && g > 200 && b < 80 }
+        let red: Match = { r, g, b in r > 220 && g < 40 && b < 40 }
+        let card = try XCTUnwrap(box(r, blue), "the card is drawn")
+        let tag = try XCTUnwrap(box(r, magenta), "the tag is drawn")
+        let title = try XCTUnwrap(box(r, green), "the title is drawn")
+        let chips = try XCTUnwrap(box(r, yellow), "the chips are drawn")
+        let button = try XCTUnwrap(box(r, red), "the button is drawn")
+        NSLog("[g10-probe c13] card=\(card) tag=\(tag) title=\(title) chips=\(chips) button=\(button) "
+              + "tagH=\(tag.height) chipH=\(chips.height) footBand=\(card.maxY - button.maxY) column=\(button.maxY - card.minY + 14)")
+        XCTAssertEqual(tag.minY, card.minY, accuracy: 1.5, "the column starts at the card's top edge (#3129)")
+        XCTAssertEqual(button.height, 36, accuracy: 1.5, "the button is its authored height")
+        XCTAssertEqual(button.minY - chips.maxY, 8, accuracy: 2, "the button sits `spacing` under the chips")
+    }
 }
