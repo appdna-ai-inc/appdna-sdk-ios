@@ -2006,7 +2006,10 @@ struct FormInputSelectBlock: View {
                                     Color.gray.opacity(0.15)
                                 }
                                 .frame(width: flushW)
-                                .frame(maxHeight: .infinity)
+                                // `minHeight: 0` (#2975): with no minimum a flexible frame cannot be shorter than its
+                                // child, so a filled picture taller than the row made this frame, and the clip with
+                                // it, as tall as the picture, and it ran into the neighbouring rows.
+                                .frame(minHeight: 0, maxHeight: .infinity)
                                 .clipped()
                                 .accessibilityIdentifier("option.\(oi).image")
                             }
