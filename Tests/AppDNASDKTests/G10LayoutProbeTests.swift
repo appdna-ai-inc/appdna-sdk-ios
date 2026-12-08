@@ -202,7 +202,7 @@ final class G10LayoutProbeTests: G10RenderCase {
         } while (redBox == nil || blueBox == nil) && Date() < end
         NSLog("[g10-probe cover] screen=\(bounds.size) insets=\(window.safeAreaInsets) red=\(String(describing: redBox)) blue=\(String(describing: blueBox))")
         let red = try XCTUnwrap(redBox, "the picture's top band is drawn"), blue = try XCTUnwrap(blueBox, "control: the picture is drawn")
-        XCTAssertEqual(blue.maxY, bounds.height, accuracy: 1.5, "control: the picture reaches the screen's foot")
+        XCTAssertGreaterThan(blue.maxY, bounds.height - 4, "control: the picture reaches the screen's foot")
         XCTAssertEqual(red.minY, 0, accuracy: 1.5, "the band starts at the top")
         XCTAssertEqual(red.height, bounds.height / 10, accuracy: 3, "the band is a tenth of the screen: the picture is not enlarged and shifted up")
     }

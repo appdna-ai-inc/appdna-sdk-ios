@@ -3301,21 +3301,11 @@ struct ContentBlockRendererView: View {
     @ViewBuilder
     private func stackBlock(_ block: ContentBlock) -> some View {
         let childBlocks = containerChildren(block).sorted { ($0.z_index ?? 0) < ($1.z_index ?? 0) } // stack_children = the editor's key (match rowBlock); was dropped → ZStack rendered empty
-        let align: Alignment = {
-            // Normalize hyphenated editor values (top-left, center-left, bottom-center)
-            // to underscores so they map; also handle the *-center / center-* variants.
-            switch (block.alignment ?? "").replacingOccurrences(of: "-", with: "_") {
-            case "top_left", "topLeading": return .topLeading
-            case "top", "top_center", "topCenter": return .top
-            case "top_right", "topTrailing": return .topTrailing
-            case "left", "leading", "center_left": return .leading
-            case "right", "trailing", "center_right": return .trailing
-            case "bottom_left", "bottomLeading": return .bottomLeading
-            case "bottom", "bottom_center", "bottomCenter": return .bottom
-            case "bottom_right", "bottomTrailing": return .bottomTrailing
-            default: return .center
-            }
-        }()
+        // The stack's own alignment, read the way a child's `stack_align` is (`StackPlace`): the editor writes
+        // `top_leading`, `top-left`, `topLeading` and the rest. `top_leading` was missing from the old switch, so a
+        // stack authored top-leading CENTRED its unplaced children: a corner badge at the top of a padded card row sat
+        // half the card's spare height low. Anything unknown stays centred, as before.
+        let align: Alignment = StackPlace.resolve(["stack_align": block.alignment as Any]).map(StackPlace.alignment) ?? .center
 
         // Placement rules 2: a stack child's `element_width` (a percentage of the stack, px, or a bare number) is honoured,
         // as the console preview draws it (owner: "SDKs honour %"). Rules 1 (a flow published before the stamp) keeps the
