@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall header drawn right under another header is lowered just enough that its title never draws on the one above (#3138): a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. No new key.
 - An image with `bleed_top` as a paywall's first section reaches the top edge through the status bar; it stopped below the status bar.
 - A `stack` with no children and a `block_style` draws its own box (its background, over its `height`), as Android does; it drew nothing.
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
