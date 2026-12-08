@@ -136,8 +136,15 @@ public struct IconView: View {
                     .modifier(IconTint(color: iconColor))
 
             case "lucide":
+                // In a content block, a Lucide name the console strokes is drawn from Lucide's own vectors (the same
+                // lucide-react paths the console draws), not an SF Symbol stand-in: a toggle, an eye with a ring pupil and
+                // a pencil have no faithful SF twin.
+                if lucideOutline, !IconMapping.lucideDrawnSolid.contains(IconMapping.lucideKey(iconName)),
+                   let nodes = LucideGlyphs.nodes[IconMapping.lucideKey(iconName)] {
+                    LucideGlyphView(nodes: nodes, size: iconSize)
+                        .modifier(IconTint(color: iconColor))
                 // Map common Lucide names to SF Symbols (a component name such as `CheckCircle` reads as `check-circle`)
-                if let sfName = IconMapping.lucideToSFSymbol[IconMapping.lucideKey(iconName)] {
+                } else if let sfName = IconMapping.lucideToSFSymbol[IconMapping.lucideKey(iconName)] {
                     Image(systemName: symbol(sfName, lucideName: IconMapping.lucideKey(iconName)))
                         .font(.system(size: iconSize))
                         .modifier(IconTint(color: iconColor))
@@ -203,14 +210,13 @@ public enum IconMapping {
     /// Lives in `AppDNANotificationExtension` (`SFSymbolTables`) so the push extension maps button icons the same way.
     static var lucideToSFSymbol: [String: String] { SFSymbolTables.lucide }
 
-    /// The Lucide names the console draws SOLID (`lucide-solid.ts`: `LUCIDE_SOLID`, `LUCIDE_BARS` and the keys of
-    /// `LUCIDE_KNOCKOUT`). Under `lucideOutline` every other Lucide name draws its outline symbol. Held equal to the
+    /// The Lucide names the console draws SOLID (`lucide-solid.ts`: `LUCIDE_SOLID` and the keys of `LUCIDE_KNOCKOUT`;
+    /// the bar charts are outlines, as the source screens draw them). Under `lucideOutline` every other Lucide name draws its outline symbol. Held equal to the
     /// console's sets by `lucide-solid-ios-parity.test.ts`; the Kotlin twin is `LucideIconMapping.drawnSolid`.
     static let lucideDrawnSolid: Set<String> = [
         "star", "heart", "home", "user", "users", "bell", "cloud", "zap", "flag", "bookmark", "moon", "shield", "crown",
         "tag", "send", "message-circle", "folder", "file", "pie-chart", "trophy", "gift", "thumbs-up", "thumbs-down",
         "sparkles",
-        "bar-chart", "bar-chart-2",
         "circle-arrow-right", "arrow-right-circle",
     ]
 

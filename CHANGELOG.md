@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A Lucide icon in an onboarding, message or screen content block is drawn from Lucide's own vector paths, as the console draws it (strokes, round caps), instead of the nearest SF Symbol; the toggle, eye and pencil had no faithful SF twin. The bar charts are outlines too. Names the console draws solid keep their filled symbol.
 - A `stack` authored `alignment: top_leading` (or `bottom_leading`, `top_trailing`, `bottom_trailing`) places its children there; those spellings fell through to the centre, so a corner badge at the top of a card sat low.
 - While the keyboard is up, a step's scrolling content gains room under it, so a button in the content that the keyboard covers can be scrolled above it; the content still does not move on its own when a field is focused.
 - A styled row whose background bleeds to the top or bottom edge (`background_bleed_top/_bottom`) grows its fill to the edge and keeps its children in place; the row was moved instead, so a bottom-zone sheet dropped its content into the home-indicator area.

@@ -3,8 +3,9 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// In a content block a Lucide icon draws its OUTLINE symbol, as the console does, except the names the console
-/// fills (`IconMapping.lucideDrawnSolid`, held equal to `lucide-solid.ts`). Read as magenta ink of a 48pt button icon.
+/// In a content block a Lucide icon is drawn from Lucide's own vectors (the lucide-react paths the console draws), as
+/// strokes, except the names the console fills (`IconMapping.lucideDrawnSolid`), which keep their filled SF symbol.
+/// Read as the magenta ink of a 48pt button icon.
 @MainActor
 final class LucideOutlineRenderTests: G10RenderCase {
     private func iconButton(_ library: String, _ name: String) -> [[String: Any]] {
@@ -19,19 +20,31 @@ final class LucideOutlineRenderTests: G10RenderCase {
     }
 
     func testALucideIconInABlockDrawsItsOutline() throws {
-        // CONTROL: the harness tells the filled symbol from its outline.
-        let sfFilled = try ink("sf-symbols", "info.circle.fill")
-        let sfOutline = try ink("sf-symbols", "info.circle")
-        XCTAssertGreaterThan(sfFilled, sfOutline * 2, "control: a filled disc has far more ink than its outline")
+        // CONTROL: the harness tells a filled symbol from its outline.
+        let sfFilled = try ink("sf-symbols", "lock.fill")
+        let sfOutline = try ink("sf-symbols", "lock")
+        XCTAssertGreaterThan(sfFilled, sfOutline + 500, "control: a filled lock has more ink than its outline")
+        let lock = try ink("lucide", "lock")
+        NSLog("[g10-lucide] sfLockFilled=\(sfFilled) sfLock=\(sfOutline) lucideLock=\(lock)")
+        XCTAssertGreaterThan(lock, 200, "the Lucide lock is drawn")
+        XCTAssertLessThan(lock, sfFilled * 3 / 4, "the Lucide lock is strokes, not the filled symbol")
+    }
 
-        let lucideInfo = try ink("lucide", "info")
-        let lucideLock = try ink("lucide", "lock")
-        let sfLockFilled = try ink("sf-symbols", "lock.fill")
-        let sfLock = try ink("sf-symbols", "lock")
-        NSLog("[g10-lucide] sfFilled=\(sfFilled) sfOutline=\(sfOutline) info=\(lucideInfo) lock=\(lucideLock) sfLockFilled=\(sfLockFilled) sfLock=\(sfLock)")
-        XCTAssertEqual(Double(lucideInfo), Double(sfOutline), accuracy: Double(sfOutline) * 0.05, "lucide info draws info.circle")
-        XCTAssertEqual(Double(lucideLock), Double(sfLock), accuracy: Double(sfLock) * 0.05, "lucide lock draws lock")
-        XCTAssertGreaterThan(sfLockFilled, sfLock, "control: lock.fill has more ink than lock")
+    /// Lucide `toggle-left` is a rounded 20 x 14 rect and a radius-3 circle at (9, 12) of its 24 box, all strokes: the
+    /// circle's centre is EMPTY and its ring is inked. SF Symbols has no such glyph (the old mapping drew `switch.2`).
+    func testTheToggleIsLucidesOwnGlyph() throws {
+        let r = try pixels(render(iconButton("lucide", "toggle-left")))
+        let glyph = try XCTUnwrap(box(r, magenta), "the toggle is drawn")
+        // The ink spans the rect (x 2...22, y 5...19 of 24) plus a 1-unit half stroke each side: 22 x 16 units.
+        let s = glyph.width / 22
+        let left = glyph.minX - 1 * s, top = glyph.minY - 4 * s
+        let centre = CGRect(x: left + 9 * s - 1, y: top + 12 * s - 1, width: 2, height: 2)
+        let ring = CGRect(x: left + 6 * s - 1, y: top + 12 * s - 1, width: 2, height: 2)
+        let centreInk = count(r, within: centre, magenta), ringInk = count(r, within: ring, magenta)
+        NSLog("[g10-lucide-toggle] glyph=\(glyph) centreInk=\(centreInk) ringInk=\(ringInk)")
+        XCTAssertGreaterThan(ringInk, 0, "control: the ring at the circle's left edge is inked")
+        XCTAssertEqual(centreInk, 0, "the circle's centre is empty (a stroked ring, not a filled knob)")
+        XCTAssertEqual(glyph.width / glyph.height, 22.0 / 16.0, accuracy: 0.12, "the glyph is the 20 x 14 rounded rect")
     }
 
     func testANameTheConsoleFillsStaysFilled() throws {

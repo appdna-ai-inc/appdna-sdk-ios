@@ -159,7 +159,7 @@ final class G10LayoutProbeTests: G10RenderCase {
         XCTAssertEqual(b.minX, c.minX, accuracy: 1.5, "the badge sits on the card's left edge")
     }
 
-    // MARK: a full-screen cover background picture keeps its own top band (#3128)
+    // MARK: a full-screen cover background picture keeps its own top band
 
     func testACoverBackgroundIsNotShiftedUp() throws {
         // A phone-shaped picture (1179 x 2556): its top tenth red, the rest blue. Drawn `cover` on the screen, the red
