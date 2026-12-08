@@ -24,6 +24,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A `row`'s `element_height` is a minimum: a row whose content is taller grows instead of clipping it. A generated
+  summary row authored at 72 with 16 padding showed only its first line (G11 run 4, the plan screen).
 - A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
   device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
   on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.

@@ -483,7 +483,9 @@ struct ContentBlockRendererView: View {
                 // Otherwise the field stays tiny inside a tall empty wrapper.
                 let isInputBlock = resolvedBlock.type.rawValue.hasPrefix("input_")
                 let effectiveHeight = isInputBlock ? nil : resolvedBlock.element_height
-                let isExpandableBlock = resolvedBlock.type == .input_select
+                // #3147: a ROW's element_height is a minimum too (as on Android and in the console preview). A fixed height
+                // under the row's own container style clipped a generated plan-summary row (72, 16 padding) to its first line.
+                let isExpandableBlock = resolvedBlock.type == .input_select || resolvedBlock.type == .row
 
                 // A nested block gets its container style where its container draws it
                 // (`renderBlock(child).applyBlockContainerStyle(child)`), as on Android, where every block,
