@@ -62,6 +62,29 @@ final class RowPercentFitRenderTests: XCTestCase {
         XCTAssertEqual(withRow, control, accuracy: 1.5, "the row pushed the step sideways: heading starts at \(withRow) vs \(control)")
     }
 
+    /// G11 run 4, screen 15 (8 Dec 2026): the generated plan-summary row. A 100% row of element_height 72 with 16 padding,
+    /// a 48px icon padded 12, and an 80% two-paragraph rich text with margin_left 12. 48 + 12 + 80% + 32 of padding
+    /// overflows the row; on iOS the step went wide ("lex's plan") and the answer line was not on screen.
+    private let summaryRow: [String: Any] = [
+        "id": "s", "type": "row", "row_child_fill": false, "row_distribution": "start", "vertical_align": "center",
+        "element_width": "100%", "element_height": "72",
+        "block_style": ["background_color": "#F3F7F5", "border_radius": 16, "padding_top": 16, "padding_bottom": 16, "padding_left": 16, "padding_right": 16],
+        "children": [
+            ["id": "si", "type": "icon", "icon_ref": ["library": "lucide", "name": "flag", "color": "#1E6B4E"], "icon_size": 24, "element_width": "48px",
+             "block_style": ["padding_top": 12, "padding_bottom": 12, "padding_left": 12, "padding_right": 12, "background_color": "#E6F0EB", "border_radius": 24]],
+            ["id": "st", "type": "rich_text", "element_width": "80%", "block_style": ["margin_left": 12],
+             "markdown_content": "Synthetic label\n\n**Synthetic answer**", "style": ["color": "#000000", "font_size": 15, "line_height": 1.3]],
+        ],
+    ]
+
+    func testTheGeneratedSummaryRowStaysInsideTheStep() throws {
+        let control = try leftmostInk([heading])
+        XCTAssertEqual(control, 16, accuracy: 3, "control: the heading alone starts at the step padding (the harness sees it)")
+        let withRow = try leftmostInk([heading, summaryRow])
+        NSLog("[row-percent] summary row: heading starts at \(withRow) (control \(control))")
+        XCTAssertEqual(withRow, control, accuracy: 1.5, "the summary row pushed the step sideways: heading starts at \(withRow) vs \(control)")
+    }
+
     func testTheSharedRuleShrinksPercentagesThatDoNotFit() {
         // 0.36 + 0.52 of 330 plus 48 reserved does not fit: both shrink by one factor and fill the rest exactly
         let c = rowPercentContainer(inner: 330, reserved: 48, fractionSum: 0.88)
