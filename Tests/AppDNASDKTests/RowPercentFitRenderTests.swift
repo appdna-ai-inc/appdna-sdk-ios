@@ -17,8 +17,15 @@ final class RowPercentFitRenderTests: XCTestCase {
 
     private func leftmostInk(_ blocks: [[String: Any]]) throws -> CGFloat {
         let decoded = try JSONDecoder().decode([ContentBlock].self, from: JSONSerialization.data(withJSONObject: blocks))
-        let view = ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
-            .padding(16).frame(width: size.width, height: size.height, alignment: .top).background(Color.white)
+        // The REAL step container (ThreeZoneStepLayout): the renderer in a vertical ScrollView under a FLEXIBLE
+        // `.frame(maxWidth: .infinity)`. A fixed `.frame(width:)` around the renderer (the first version of this harness)
+        // forced 330 pt and hid the overflow: both tests passed on the launch tip, where the device walk showed the step
+        // widened. A flexible frame takes a child's larger width, which is what the device does.
+        let view = ScrollView(showsIndicators: false) {
+            ContentBlockRendererView(blocks: decoded, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(width: size.width, height: size.height, alignment: .top).background(Color.white)
         var image: UIImage?
         let done = expectation(description: "snapshot")
         Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(userInterfaceStyle: .light))
