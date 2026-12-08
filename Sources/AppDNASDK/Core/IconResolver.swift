@@ -102,7 +102,7 @@ public struct IconView: View {
     let defaultSize: CGFloat
     /// draw a mapped symbol's OUTLINE variant (the SF name without `.fill`) where one exists; false = as mapped.
     let outline: Bool
-    @Environment(\.lucideOutline) private var lucideOutline
+    @SwiftUI.Environment(\.lucideOutline) private var lucideOutline
 
     init(ref: IconReference, size: CGFloat = 24, outline: Bool = false) {
         self.ref = ref
