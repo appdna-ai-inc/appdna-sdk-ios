@@ -158,4 +158,52 @@ final class G10LayoutProbeTests: G10RenderCase {
         XCTAssertEqual(b.minY, c.minY, accuracy: 1.5, "the badge sits on the card's top edge")
         XCTAssertEqual(b.minX, c.minX, accuracy: 1.5, "the badge sits on the card's left edge")
     }
+
+    // MARK: a full-screen cover background picture keeps its own top band (#3128)
+
+    func testACoverBackgroundIsNotShiftedUp() throws {
+        // A phone-shaped picture (1179 x 2556): its top tenth red, the rest blue. Drawn `cover` on the screen, the red
+        // band is a tenth of the screen tall, from the very top.
+        let size = CGSize(width: 1179, height: 2556)
+        let png = UIGraphicsImageRenderer(size: size).image { c in
+            UIColor.blue.setFill(); c.fill(CGRect(origin: .zero, size: size))
+            UIColor.red.setFill(); c.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height / 10))
+        }.pngData()!
+        let u = URL(string: "https://g10-fidelity.invalid/cover.png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
+        let json = ##"""
+        {"id":"f","name":"f","version":1,"settings":{"show_progress":false},"steps":[{"id":"s","type":"custom","hide_progress":true,
+         "layout":{"background":{"type":"image","image_url":"https://g10-fidelity.invalid/cover.png","image_fit":"cover"},
+          "content_blocks":[{"id":"t","type":"text","text":"Working","style":{"font_size":22,"color":"#FFFFFF","alignment":"center"}}]}}]}
+        """##
+        let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
+        let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
+                                      onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
+        let bounds = UIScreen.main.bounds
+        let host = UIHostingController(rootView: view.environment(\.colorScheme, .light))
+        let window = UIWindow(frame: bounds)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var redBox: CGRect?, blueBox: CGRect?
+        let end = Date().addingTimeInterval(10)
+        repeat {
+            let image = SettledRender.image(of: host.view, size: bounds.size)
+            let cg = try XCTUnwrap(image.cgImage)
+            var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+            _ = px.withUnsafeMutableBytes { buf in
+                CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                    .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            }
+            let r: Pixels = (px, cg.width, cg.height, CGFloat(cg.width) / bounds.width)
+            redBox = box(r) { r, g, b in r > 200 && g < 50 && b < 50 }
+            blueBox = box(r) { r, g, b in r < 50 && g < 50 && b > 200 }
+        } while (redBox == nil || blueBox == nil) && Date() < end
+        NSLog("[g10-probe cover] screen=\(bounds.size) insets=\(window.safeAreaInsets) red=\(String(describing: redBox)) blue=\(String(describing: blueBox))")
+        let red = try XCTUnwrap(redBox, "the picture's top band is drawn"), blue = try XCTUnwrap(blueBox, "control: the picture is drawn")
+        XCTAssertEqual(blue.maxY, bounds.height, accuracy: 1.5, "control: the picture reaches the screen's foot")
+        XCTAssertEqual(red.minY, 0, accuracy: 1.5, "the band starts at the top")
+        XCTAssertEqual(red.height, bounds.height / 10, accuracy: 3, "the band is a tenth of the screen: the picture is not enlarged and shifted up")
+    }
 }
