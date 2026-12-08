@@ -27,7 +27,7 @@ final class EmptyCentredImageSlotRenderTests: XCTestCase {
             .frame(width: 393, height: 500, alignment: .top).background(Color.white)
         var out: UIImage?
         let done = expectation(description: "snapshot")
-        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: 393, height: 500), traits: .init(displayScale: 1, userInterfaceStyle: .light))
+        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: 393, height: 500), traits: .init(userInterfaceStyle: .light))
             .snapshot(AnyView(view)).run { out = $0; done.fulfill() }
         wait(for: [done], timeout: 10)
         let cg = try XCTUnwrap(out?.cgImage)
@@ -62,7 +62,7 @@ final class EmptyCentredImageSlotRenderTests: XCTestCase {
             .frame(width: 393, height: 400, alignment: .top).background(Color.white)
         var out: UIImage?
         let done = expectation(description: "snapshot")
-        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: 393, height: 400), traits: .init(displayScale: 1, userInterfaceStyle: .light))
+        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: 393, height: 400), traits: .init(userInterfaceStyle: .light))
             .snapshot(AnyView(view)).run { out = $0; done.fulfill() }
         wait(for: [done], timeout: 10)
         let cg = try XCTUnwrap(out?.cgImage)
