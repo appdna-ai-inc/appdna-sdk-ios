@@ -8,7 +8,10 @@ import XCTest
 @MainActor
 enum RowSettledPixels {
     static func pixels<V: View>(_ view: V, size: CGSize) -> (px: [UInt8], width: Int, height: Int, scale: CGFloat) {
-        let host = UIHostingController(rootView: AnyView(view.frame(width: size.width, height: size.height).background(Color.white)))
+        // No safe area: in a real key window a ScrollView insets its content by the status bar, which moved the heading out
+        // of the band a test reads (the control read 330 = no ink). The step owns its own insets; this measures the content.
+        let host = UIHostingController(rootView: AnyView(view.frame(width: size.width, height: size.height).background(Color.white).ignoresSafeArea()))
+        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
         host.view.bounds = CGRect(origin: .zero, size: size)
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         window.rootViewController = host
