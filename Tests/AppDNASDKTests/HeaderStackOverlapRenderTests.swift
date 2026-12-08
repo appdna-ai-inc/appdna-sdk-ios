@@ -31,13 +31,15 @@ final class HeaderStackOverlapRenderTests: XCTestCase {
     ]
 
     /// (red bottom, blue top) in points, or nil when a colour is missing.
-    private func gap(_ shape: String, _ titles: (String, String)) throws -> (gap: CGFloat, redBottom: CGFloat, blueTop: CGFloat) {
+    private func gap(_ shape: String, _ titles: (String, String), firstIsLegal: Bool = false) throws -> (gap: CGFloat, redBottom: CGFloat, blueTop: CGFloat) {
         let s = try XCTUnwrap(Self.shapes[shape])
+        let first = firstIsLegal
+            ? #"{ "id": "h1", "type": "legal", "config": { "text": "\#(titles.0)", "color": "#D00000" }, "style": { \#(s.h1) } }"#
+            : #"{ "id": "h1", "type": "header", "config": { "title": "\#(titles.0)", "title_style": { "alignment": "center", "font_size": 28, "font_weight": 700, "color": "#D00000" } }, "style": { \#(s.h1) } }"#
         let json = """
         { "id": "stk", "name": "Stack", "layout": { "type": "stack", "spacing": \(s.spacing), "padding": \(s.padding),
             "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
-          { "id": "h1", "type": "header", "config": { "title": "\(titles.0)",
-            "title_style": { "alignment": "center", "font_size": 28, "font_weight": 700, "color": "#D00000" } }, "style": { \(s.h1) } },
+          \(first),
           { "id": "h2", "type": "header", "config": { "title": "\(titles.1)",
             "title_style": { "alignment": "center", "font_size": 32, "font_weight": 700, "color": "#0000D0" },
             "subtitle": "Keep every list and note together in one place",
@@ -93,5 +95,14 @@ final class HeaderStackOverlapRenderTests: XCTestCase {
         XCTAssertEqual(g3, g1, accuracy: 1, "g3 lowered to where g1 sits, not further")
         // and a shape that already clears (g2) is not moved: its second title keeps its authored 52 + 40 - 60 = 32 above the gap g1 has.
         XCTAssertEqual(try gap("g2", Self.titles[0]).gap - g1, 32, accuracy: 1)
+    }
+
+    /// MEASUREMENT only (no assertion yet): a red legal line with g3's `-60` bottom margin over a header. Not covered by the
+    /// header-on-header lift; recorded so the text-over-text case under a non-header section is measured on this device.
+    func testMeasureALegalLineWithANegativeMarginOverAHeader() throws {
+        for (n, t) in Self.titles.prefix(2).enumerated() {
+            let m = try gap("g3", t, firstIsLegal: true)
+            print("[header-stack] ios legal-over-header g3 t\(n) gap=\(m.gap) redBottom=\(m.redBottom) blueTop=\(m.blueTop)")
+        }
     }
 }
