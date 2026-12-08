@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 
 /// Rich text as `rich_text` and an agreement's copy draw it: Foundation's markdown parser, inline syntax
 /// only, one line at a time (`MarkdownLinks.parseLine`), links in `linkColor` and underlined.
@@ -24,7 +25,7 @@ enum MarkdownText {
         var result = AttributedString()
         for (index, line) in lines.enumerated() {
             if index > 0 { result.append(AttributedString("\n")) }
-            if var parsed = MarkdownLinks.parseLine(line) {
+            if var parsed = MarkdownLinks.parseLine(emphasisOutsideLinks(line)) {
                 for run in parsed.runs {
                     if let link = run.link, let hex = colorRunHex(link.absoluteString) {
                         // `[word](color:EE6885)` colours a run; it is not a link.
@@ -52,6 +53,21 @@ enum MarkdownText {
         }
         if underlineMarkers { applyUnderlineMarkers(&result) }
         return result
+    }
+
+    /// `[**Label**](url)` written as `**[Label](url)**` (and `*`/`_` alike), so the link's run CARRIES the emphasis.
+    /// Two render passes showed a link label written `[**Label**](url)` drawing regular (bold and regular links drew the
+    /// same ink) where Android and the console draw it bold; `BoldLinkRenderTests` reads the attributes the run carries.
+    static func emphasisOutsideLinks(_ line: String) -> String {
+        guard line.contains("](") else { return line }
+        var out = line
+        for marker in ["***", "**", "__", "*", "_"] {
+            let m = NSRegularExpression.escapedPattern(for: marker)
+            guard let re = try? NSRegularExpression(pattern: "\\[\(m)([^\\]\\n]+?)\(m)\\]\\(([^)\\s]+(?:\\s+\"[^\"]*\")?)\\)") else { continue }
+            let range = NSRange(out.startIndex..., in: out)
+            out = re.stringByReplacingMatches(in: out, range: range, withTemplate: "\(marker)[$1]($2)\(marker)")
+        }
+        return out
     }
 
     /// The hex of a `color:` run target, or nil when the target is an ordinary link.
