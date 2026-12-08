@@ -942,6 +942,12 @@ struct RowContainerChrome: ViewModifier {
     let blur: Bool
     let borderWidth: CGFloat
     let borderColor: Color?
+    /// How far the row's background reaches past it up and down (`background_bleed_top/_bottom`), given back to the
+    /// children so only the fill grows (#centr-02): `renderBlock` pulls the box out by the same amount. Without it the
+    /// row kept its height and the negative padding MOVED it, so a bottom-zone sheet bleeding to the edge dropped its
+    /// content into the home-indicator area.
+    var bleedTop: CGFloat = 0
+    var bleedBottom: CGFloat = 0
 
     @ViewBuilder
     private var backdrop: some View {
@@ -957,6 +963,8 @@ struct RowContainerChrome: ViewModifier {
         if inset.clip {
             content
                 .padding(CGFloat(inset.padding))
+                .padding(.top, bleedTop)
+                .padding(.bottom, bleedBottom)
                 .background { backdrop }
                 .clipShape(RoundedRectangle(cornerRadius: corner))
                 .overlay {
@@ -965,6 +973,8 @@ struct RowContainerChrome: ViewModifier {
         } else {
             content
                 .padding(CGFloat(inset.padding))
+                .padding(.top, bleedTop)
+                .padding(.bottom, bleedBottom)
                 .background { backdrop }
         }
     }

@@ -3444,7 +3444,8 @@ struct ContentBlockRendererView: View {
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
             view.modifier(RowContainerChrome(
                 inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
-                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol
+                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol,
+                bleedTop: CGFloat(bleedInsets(block).top), bleedBottom: CGFloat(bleedInsets(block).bottom)
             ))
         }
     }
@@ -3621,7 +3622,8 @@ struct ContentBlockRendererView: View {
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
             view.modifier(RowContainerChrome(
                 inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
-                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol
+                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol,
+                bleedTop: CGFloat(bleedInsets(block).top), bleedBottom: CGFloat(bleedInsets(block).bottom)
             ))
         }
     }
