@@ -206,4 +206,66 @@ final class G10LayoutProbeTests: G10RenderCase {
         XCTAssertEqual(red.minY, 0, accuracy: 1.5, "the band starts at the top")
         XCTAssertEqual(red.height, bounds.height / 10, accuracy: 3, "the band is a tenth of the screen: the picture is not enlarged and shifted up")
     }
+
+    // MARK: a program card over a row of two smaller cards (images with a gradient scrim, badges, locks, chip rows)
+
+    private func seed(_ url: String, _ color: UIColor) {
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 60)).image { c in
+            color.setFill(); c.fill(CGRect(x: 0, y: 0, width: 80, height: 60))
+        }.pngData()!
+        let u = URL(string: url)!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
+    }
+
+    private func card(_ id: String, url: String, height: Int, title: String, chips: Bool, offsetY: Int, margin: Int?) -> [String: Any] {
+        let chip: (String) -> [String: Any] = { t in
+            ["id": "\(id)c\(t)", "type": "text", "element_width": "auto", "text": t,
+             "block_style": ["border_width": 1, "border_color": "#FFFFFF", "border_radius": 4, "padding_top": 1, "padding_bottom": 1, "padding_left": 5, "padding_right": 5],
+             "style": ["font_size": 12, "font_weight": 500, "color": "#FFFFFF", "alignment": "left", "line_height": 1.2]]
+        }
+        var inner: [[String: Any]] = [["id": "\(id)h", "type": "heading", "text": title, "style": ["font_size": chips ? 16 : 13, "font_weight": 700, "color": "#FFFFFF", "alignment": "left"], "horizontal_align": "left"]]
+        if chips {
+            inner.append(["id": "\(id)chips", "type": "row", "row_direction": "horizontal", "spacing": 6, "wrap": true, "row_child_fill": false,
+                          "horizontal_align": "left", "children": [chip("Twelve"), chip("Kit"), chip("Paced")]])
+        }
+        var style: [String: Any] = ["border_radius": 12]
+        if let margin { style["margin_top"] = margin }
+        return [
+            "id": id, "type": "stack", "height": height, "alignment": "top_leading", "block_style": style,
+            "children": [
+                ["id": "\(id)i", "type": "image", "image_url": url, "height": height, "corner_radius": 12, "image_fit": "cover",
+                 "field_config": ["overlay_gradient": ["direction": "to_bottom", "stops": [["color": "#000000", "position": 35, "opacity": 0], ["color": "#000000", "position": 100, "opacity": 0.2]]]]],
+                ["id": "\(id)b", "type": "badge", "badge_text": "Tag", "badge_bg_color": "#333333", "badge_text_color": "#FFFFFF", "badge_corner_radius": 0,
+                 "horizontal_align": "left", "field_config": ["stack_align": "top_left"]],
+                ["id": "\(id)r", "type": "row", "row_direction": "vertical", "spacing": 0, "children": inner,
+                 "block_style": ["padding_left": 14, "padding_right": 14, "padding_bottom": chips ? 4 : 2], "field_config": ["stack_align": "bottom_left"]],
+                ["id": "\(id)l", "type": "icon", "icon_ref": ["library": "lucide", "name": "lock", "color": "#FFFFFF", "size": 16], "icon_alignment": "center",
+                 "field_config": ["stack_align": "center", "stack_offset_y": offsetY], "icon_size": 16],
+            ],
+        ]
+    }
+
+    func testAProgramCardKeepsItsGapAndItsChipsSitAboveItsFoot() throws {
+        seed("https://g10-fidelity.invalid/c1.png", .blue)
+        seed("https://g10-fidelity.invalid/c2.png", .green)
+        seed("https://g10-fidelity.invalid/c3.png", .red)
+        let raw: [[String: Any]] = [
+            card("p", url: "https://g10-fidelity.invalid/c1.png", height: 230, title: "Program title", chips: true, offsetY: -34, margin: 14),
+            ["id": "two", "type": "row", "row_direction": "horizontal", "spacing": 8, "children": [
+                card("m", url: "https://g10-fidelity.invalid/c2.png", height: 150, title: "Left card", chips: false, offsetY: -12, margin: nil),
+                card("n", url: "https://g10-fidelity.invalid/c3.png", height: 150, title: "Right card", chips: false, offsetY: -12, margin: nil),
+            ]],
+        ]
+        let r = try pixels(render(raw, height: 700), height: 700)
+        let blue: Match = { r, g, b in r < 60 && g < 60 && b > 150 }
+        let green: Match = { r, g, b in r < 60 && g > 150 && b < 60 }
+        let program = try XCTUnwrap(box(r, blue), "the program card is drawn")
+        let left = try XCTUnwrap(box(r, green), "the left card is drawn")
+        // the chips' white borders inside the program card's lower third
+        let chips = box(r, within: CGRect(x: program.minX, y: program.maxY - 60, width: program.width, height: 60), nearWhite)
+        NSLog("[g10-probe program] program=\(program) left=\(left) chipsInk=\(String(describing: chips))")
+        XCTAssertEqual(program.height, 230, accuracy: 1.5, "the program card is its authored height")
+        XCTAssertEqual(left.minY - program.maxY, 12, accuracy: 2, "the renderer's 12pt gap separates the cards")
+        if let chips { XCTAssertGreaterThanOrEqual(program.maxY - chips.maxY, 3, "the chips sit inside the card, above its foot") }
+    }
 }
