@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall section's container (`style.container`) and its element styles (`style.elements`) that name no `corner_radius` are clipped to their `border.radius`, as the console preview draws them, on a paywall whose document carries `render_revision` 1 or later (the console writes it on every publish). A paywall published before carries none and keeps its square corners until it is published again. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 - A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.
 - A paywall header drawn right under another header is lowered just enough that its title never draws on the one above: a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. No new key.
 - An onboarding `input_password`'s show / hide eye is Lucide's `Eye` / `EyeOff` drawn as strokes (stroke 1.75), as the console draws it, instead of SF's `eye` / `eye.slash`; unset `reveal_icon_size` draws it at the console's 22 pt. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
