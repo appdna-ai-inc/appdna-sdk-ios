@@ -304,15 +304,190 @@ struct MemoryMatchBlockView: View {
 
 // MARK: - Month calendar
 
-/// Per-month descriptor for the (possibly multi-month) calendar grid.
-private struct CalendarMonthDesc {
-    let index: Int          // 0-based position in the stack
-    let label: String       // header text
-    let daysInMonth: Int    // clamped 0...31
-    let startOffset: Int    // weekday of the 1st (0=Sun), clamped 0...6
-    let year: Int
-    let month: Int          // 1...12
-    let today: Int          // today's day for this month, -1 if none
+/**
+ flows10 — what a month calendar draws: its months (with the arrows moved `nav` months from the authored one), the
+ greyed-out future days, whether the ‹ › arrows show and which way they go, and its ink. Twin of Android
+ `CalendarMonthModel` and the console's `calendarMonthModel` (src/lib/onboarding/calendar-month.ts); shared fixture
+ `dto_parsing/calendar_month_model`. Every new key unset = the calendar as it shipped.
+ */
+struct CalendarMonthModel {
+    struct Month: Equatable {
+        let index: Int          // months from the authored one
+        let label: String
+        let year: Int
+        let month: Int
+        let days: Int
+        let offset: Int         // weekday of the 1st, 0 = Sunday
+        let today: Int          // -1 when today is not in this month
+        let disabledFrom: Int?  // days from this one on are greyed and cannot be picked
+    }
+
+    static let navLimit = 120
+    static let monthNames = ["January", "February", "March", "April", "May", "June",
+                             "July", "August", "September", "October", "November", "December"]
+
+    let months: [Month]
+    let showNav: Bool
+    let canPrev: Bool
+    let canNext: Bool
+    let useIso: Bool
+    let dayColor: String?
+    let weekdayColor: String?
+    let monthLabelColor: String?
+
+    static func daysIn(_ year: Int, _ month: Int) -> Int {
+        let table = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        let m = min(max(month, 1), 12)
+        if m == 2 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) { return 29 }
+        return table[m - 1]
+    }
+
+    static func addMonths(_ year: Int, _ month: Int, _ delta: Int) -> (Int, Int) {
+        let total = (month - 1) + delta
+        let y = year + Int((Double(total) / 12).rounded(.down))
+        return (y, ((total % 12) + 12) % 12 + 1)
+    }
+
+    /// "June 2026" → (2026, 6); falls back to (2026, 6) so all surfaces agree.
+    static func parseBaseMonth(_ label: String) -> (Int, Int) {
+        var month = 6
+        var year = 2026
+        for p in label.lowercased().split(separator: " ").map(String.init) {
+            if let idx = monthNames.firstIndex(where: { $0.lowercased().hasPrefix(p) || p.hasPrefix($0.lowercased()) }) {
+                month = idx + 1
+            } else if let y = Int(p), y > 1900 && y < 3000 {
+                year = y
+            }
+        }
+        return (year, month)
+    }
+
+    private static func int(_ v: AnyCodable?, _ fallback: Int) -> Int {
+        if let i = v?.value as? Int { return i }
+        if let d = cfgDouble(v), d.isFinite { return Int(d) }
+        return fallback
+    }
+    private static func color(_ v: AnyCodable?) -> String? {
+        guard let s = v?.value as? String, !s.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return s
+    }
+
+    init(fieldConfig cfg: [String: AnyCodable]?, nav navOffset: Int = 0) {
+        let monthLabel = (cfg?["month_label"]?.value as? String) ?? "June 2026"
+        let daysInMonth = min(max(Self.int(cfg?["days_in_month"], 30), 0), 31)
+        let startOffset = min(max(Self.int(cfg?["start_offset"], 0), 0), 6)
+        let today = Self.int(cfg?["today"], -1)
+        let monthsShown = min(max(Self.int(cfg?["months_shown"], 1), 1), 12)
+        let showNav = (cfg?["show_nav_arrows"]?.value as? Bool) == true && monthsShown == 1
+        let disableFuture = (cfg?["disable_future"]?.value as? Bool) == true && today >= 1
+        let upper = disableFuture ? 0 : Self.navLimit
+        let nav = showNav ? min(max(navOffset, -Self.navLimit), upper) : 0
+        let (baseYear, baseMonth) = Self.parseBaseMonth(monthLabel)
+
+        func offsetAt(_ index: Int) -> Int {
+            var off = startOffset
+            if index > 0 {
+                var prevDays = daysInMonth
+                for i in 1...index {
+                    off = (off + prevDays) % 7
+                    let (y, m) = Self.addMonths(baseYear, baseMonth, i)
+                    prevDays = Self.daysIn(y, m)
+                }
+            } else if index < 0 {
+                for i in stride(from: -1, through: index, by: -1) {
+                    let (y, m) = Self.addMonths(baseYear, baseMonth, i)
+                    off = (((off - Self.daysIn(y, m)) % 7) + 7) % 7
+                }
+            }
+            return off
+        }
+
+        var list: [Month] = []
+        for i in 0..<monthsShown {
+            let index = nav + i
+            let disabledFrom: Int? = !disableFuture ? nil : index < 0 ? nil : index > 0 ? 1 : (today + 1 <= daysInMonth ? today + 1 : nil)
+            if index == 0 {
+                list.append(Month(index: 0, label: monthLabel, year: baseYear, month: baseMonth, days: daysInMonth, offset: startOffset, today: today, disabledFrom: disabledFrom))
+            } else {
+                let (y, m) = Self.addMonths(baseYear, baseMonth, index)
+                list.append(Month(index: index, label: "\(Self.monthNames[m - 1]) \(y)", year: y, month: m, days: Self.daysIn(y, m), offset: offsetAt(index), today: -1, disabledFrom: disabledFrom))
+            }
+        }
+        months = list
+        self.showNav = showNav
+        canPrev = showNav && nav > -Self.navLimit
+        canNext = showNav && nav < upper
+        useIso = monthsShown > 1 || showNav
+        dayColor = Self.color(cfg?["day_color"])
+        weekdayColor = Self.color(cfg?["weekday_color"])
+        monthLabelColor = Self.color(cfg?["month_label_color"])
+    }
+
+    /// The one-line summary the shared fixture compares across the three renderers.
+    var summary: String {
+        let ms = months.map { "\($0.label)|\($0.days)|\($0.offset)|\($0.today)|\($0.disabledFrom.map(String.init) ?? "-")" }.joined(separator: ";")
+        return "\(ms)|nav:\(showNav ? 1 : 0)\(canPrev ? "<" : "")\(canNext ? ">" : "")|iso:\(useIso ? 1 : 0)|ink:\(dayColor ?? "-"),\(weekdayColor ?? "-"),\(monthLabelColor ?? "-")"
+    }
+}
+
+/**
+ a month calendar's type: the weekday header's letters (`weekday_format`: `letter` S M T, the default; `short`
+ Sun Mon; `short_upper` SUN MON) and size (`weekday_font_size`, 8–24, unset 12), the day numerals' size (`day_font_size`,
+ 10–32, unset 15), the month heading's size (`month_label_font_size`, 12–36, unset 20) and weight
+ (`month_label_font_weight`, 100–900, unset 700), and a › after the heading (`month_label_chevron`). Unset = the calendar
+ as it shipped. Twin of Android `CalendarMonthLook` and the console's `calendarMonthLook`; shared fixture
+ `dto_parsing/calendar_month_look`.
+ */
+struct CalendarMonthLook: Equatable {
+    static let weekdaySets: [String: [String]] = [
+        "letter": ["S", "M", "T", "W", "T", "F", "S"],
+        "short": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        "short_upper": ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
+    ]
+
+    let weekdays: [String]
+    let weekdayFontSize: Double
+    let dayFontSize: Double
+    let monthLabelFontSize: Double
+    let monthLabelFontWeight: Int
+    let monthLabelChevron: Bool
+
+    private static func num(_ raw: Any?, _ fallback: Double, _ lo: Double, _ hi: Double) -> Double {
+        guard let n = BlockLooks.number(raw) else { return fallback }
+        return BlockLooks.clamp(n, lo, hi)
+    }
+
+    init(fieldConfig cfg: [String: Any]?) {
+        let fmt = ((cfg?["weekday_format"] as? String) ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        weekdays = Self.weekdaySets[fmt] ?? Self.weekdaySets["letter"]!
+        weekdayFontSize = Self.num(cfg?["weekday_font_size"], 12, 8, 24)
+        dayFontSize = Self.num(cfg?["day_font_size"], 15, 10, 32)
+        monthLabelFontSize = Self.num(cfg?["month_label_font_size"], 20, 12, 36)
+        monthLabelFontWeight = Int((Self.num(cfg?["month_label_font_weight"], 700, 100, 900) / 100).rounded()) * 100
+        let chev = cfg?["month_label_chevron"]
+        monthLabelChevron = (chev as? Bool) == true || (chev as? String) == "true"
+    }
+
+    var headingWeight: Font.Weight {
+        switch monthLabelFontWeight {
+        case ..<200: return .thin
+        case ..<300: return .ultraLight
+        case ..<400: return .light
+        case ..<500: return .regular
+        case ..<600: return .medium
+        case ..<700: return .semibold
+        case ..<800: return .bold
+        case ..<900: return .heavy
+        default: return .black
+        }
+    }
+
+    private static func fmt(_ n: Double) -> String { n == n.rounded() ? String(Int(n)) : String(n) }
+
+    /// The one-line summary the shared fixture compares across the three renderers.
+    var summary: String {
+        "wd:\(weekdays.joined(separator: ","))@\(Self.fmt(weekdayFontSize))|day:\(Self.fmt(dayFontSize))|label:\(Self.fmt(monthLabelFontSize))/\(monthLabelFontWeight)|chev:\(monthLabelChevron ? 1 : 0)"
+    }
 }
 
 /// Month calendar. Renders `months_shown` (default 1) consecutive month grids stacked vertically.
@@ -332,107 +507,84 @@ struct CalendarMonthBlockView: View {
     @State private var selectedIso: String? = nil   // multi-month single-select ISO
     @State private var rangeStart: String? = nil
     @State private var rangeEnd: String? = nil
-
-    private static let monthNames = ["January", "February", "March", "April", "May", "June",
-                                     "July", "August", "September", "October", "November", "December"]
-
-    private func daysIn(_ year: Int, _ month: Int) -> Int {
-        let table = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-        let m = min(max(month, 1), 12)
-        if m == 2 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) { return 29 }
-        return table[m - 1]
-    }
-
-    private func addMonths(_ year: Int, _ month: Int, _ delta: Int) -> (Int, Int) {
-        let total = (month - 1) + delta
-        return (year + total / 12, total % 12 + 1)
-    }
-
-    /// Parse "June 2026" → (2026, 6). Falls back to (2026, 6) so all surfaces agree.
-    private func parseBaseMonth(_ label: String) -> (Int, Int) {
-        let parts = label.lowercased().split(separator: " ").map(String.init)
-        var month = 6
-        var year = 2026
-        for p in parts {
-            if let idx = Self.monthNames.firstIndex(where: { $0.lowercased().hasPrefix(p) || p.hasPrefix($0.lowercased()) }) {
-                month = idx + 1
-            } else if let y = Int(p), y > 1900 && y < 3000 {
-                year = y
-            }
-        }
-        return (year, month)
-    }
+    /// flows10 — months the ‹ › arrows have moved from the authored month (`show_nav_arrows`).
+    @State private var navOffset: Int = 0
 
     private func iso(_ y: Int, _ m: Int, _ d: Int) -> String {
         String(format: "%04d-%02d-%02d", y, m, d)
     }
 
     var body: some View {
-        let cfg = block.field_config
         let fieldId = block.field_id ?? block.id
-        let monthLabel = (cfg?["month_label"]?.value as? String) ?? "June 2026"
-        // Clamp 0...31 — a negative days_in_month made `0..<(startOffset+daysInMonth)` a malformed Range.
-        let daysInMonth = min(max((cfg?["days_in_month"]?.value as? Int) ?? Int(cfgDouble(cfg?["days_in_month"]) ?? 30), 0), 31)
-        let startOffset = min(max((cfg?["start_offset"]?.value as? Int) ?? Int(cfgDouble(cfg?["start_offset"]) ?? 0), 0), 6)
-        let today = (cfg?["today"]?.value as? Int) ?? Int(cfgDouble(cfg?["today"]) ?? -1)
-        let monthsShown = min(max((cfg?["months_shown"]?.value as? Int) ?? Int(cfgDouble(cfg?["months_shown"]) ?? 1), 1), 12)
-        let rangeSelectable = (cfg?["range_selectable"]?.value as? Bool) ?? false
-
-        // Build the month descriptors. Month 0 honors authored days/offset/today; later months continue the
-        // weekday flow ((prevOffset + prevDays) % 7) and use real day counts for the parsed base month.
-        let (baseYear, baseMonth) = parseBaseMonth(monthLabel)
-        var months: [CalendarMonthDesc] = []
-        var prevOffset = startOffset
-        var prevDays = daysInMonth
-        for i in 0..<monthsShown {
-            if i == 0 {
-                months.append(CalendarMonthDesc(index: 0, label: monthLabel, daysInMonth: daysInMonth, startOffset: startOffset, year: baseYear, month: baseMonth, today: today))
-            } else {
-                let (yi, mi) = addMonths(baseYear, baseMonth, i)
-                let di = daysIn(yi, mi)
-                let off = (prevOffset + prevDays) % 7
-                months.append(CalendarMonthDesc(index: i, label: "\(Self.monthNames[mi - 1]) \(yi)", daysInMonth: di, startOffset: off, year: yi, month: mi, today: -1))
-                prevOffset = off
-                prevDays = di
-            }
-        }
+        // flows10 — months, arrows, greyed future days and ink from `CalendarMonthModel` (fixture
+        // `calendar_month_model`); every new key unset draws the calendar as it shipped.
+        let model = CalendarMonthModel(fieldConfig: block.field_config, nav: navOffset)
+        let rangeSelectable = (block.field_config?["range_selectable"]?.value as? Bool) ?? false
 
         return VStack(spacing: 20) {
-            ForEach(months, id: \.index) { m in
-                monthGrid(m, fieldId: fieldId, monthsShown: monthsShown, rangeSelectable: rangeSelectable)
+            ForEach(model.months, id: \.index) { m in
+                monthGrid(m, model: model, fieldId: fieldId, rangeSelectable: rangeSelectable)
             }
         }
         .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
-    private func monthGrid(_ m: CalendarMonthDesc, fieldId: String, monthsShown: Int, rangeSelectable: Bool) -> some View {
+    private func monthGrid(_ m: CalendarMonthModel.Month, model: CalendarMonthModel, fieldId: String, rangeSelectable: Bool) -> some View {
         let cfg = block.field_config
+        let monthsShown = model.months.count
         let seededDays = ((cfg?["selected_days"]?.value as? [Any]) ?? []).compactMap { ($0 as? Int) ?? ($0 as? Double).map { Int($0) } }
         let accent = Color(hex: block.active_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
-        let weekdays = ["S", "M", "T", "W", "T", "F", "S"]
-        let cells = (0..<(m.startOffset + m.daysInMonth)).map { $0 - m.startOffset + 1 }
+        let dayInk = model.dayColor.map { Color(hex: $0) } ?? Color.white.opacity(0.9)
+        let weekdayInk = model.weekdayColor.map { Color(hex: $0) } ?? Color.white.opacity(0.5)
+        let labelInk = model.monthLabelColor.map { Color(hex: $0) } ?? Color.white
+        // weekday letters / size, day numeral size, month heading size / weight and its › (`CalendarMonthLook`).
+        let look = CalendarMonthLook(fieldConfig: cfg?.mapValues { $0.value })
+        let weekdays = look.weekdays
+        let cells = (0..<(m.offset + m.days)).map { $0 - m.offset + 1 }
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
         VStack(spacing: 8) {
-            Text(m.label).font(.system(size: 20, weight: .bold)).foregroundColor(.white).frame(maxWidth: .infinity)
+            if model.showNav {
+                HStack(spacing: 12) {
+                    monthHeading(m.label, look: look, ink: labelInk, accent: accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { navOffset -= 1 } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(model.canPrev ? accent : labelInk.opacity(0.3))
+                            .frame(width: 32, height: 32)
+                    }
+                    .disabled(!model.canPrev)
+                    .accessibilityLabel("Previous month")
+                    Button { navOffset += 1 } label: {
+                        Image(systemName: "chevron.right").font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(model.canNext ? accent : labelInk.opacity(0.3))
+                            .frame(width: 32, height: 32)
+                    }
+                    .disabled(!model.canNext)
+                    .accessibilityLabel("Next month")
+                }
+            } else {
+                monthHeading(m.label, look: look, ink: labelInk, accent: accent).frame(maxWidth: .infinity)
+            }
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
-                    Text(weekdays[i]).font(.system(size: 12, weight: .medium)).foregroundColor(.white.opacity(0.5)).frame(maxWidth: .infinity)
+                    Text(weekdays[i]).font(.system(size: CGFloat(look.weekdayFontSize), weight: .medium)).foregroundColor(weekdayInk).frame(maxWidth: .infinity)
                 }
             }
             LazyVGrid(columns: columns, spacing: 0) {
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
-                    let inMonth = day >= 1 && day <= m.daysInMonth
+                    let inMonth = day >= 1 && day <= m.days
+                    let disabled = inMonth && m.disabledFrom.map { day >= $0 } == true
                     let isoStr = inMonth ? iso(m.year, m.month, day) : ""
                     // Selection state
                     let isRangeStart = rangeSelectable && rangeStart != nil && isoStr == rangeStart
                     let isRangeEnd = rangeSelectable && rangeEnd != nil && isoStr == rangeEnd
                     let inRange = rangeSelectable && rangeStart != nil && rangeEnd != nil && isoStr > rangeStart! && isoStr < rangeEnd!
                     let singleSel: Bool = {
-                        guard !rangeSelectable, inMonth else { return false }
-                        if monthsShown <= 1 { return (m.index == 0 && seededDays.contains(day)) || selectedDay == day }
-                        return selectedIso == isoStr
+                        guard !rangeSelectable, inMonth, !disabled else { return false }
+                        if !model.useIso { return (m.index == 0 && seededDays.contains(day)) || selectedDay == day }
+                        return selectedIso == isoStr || (selectedIso == nil && monthsShown <= 1 && m.index == 0 && seededDays.contains(day))
                     }()
                     let isSelected = isRangeStart || isRangeEnd || singleSel
                     let isToday = inMonth && day == m.today
@@ -446,17 +598,18 @@ struct CalendarMonthBlockView: View {
                                 Circle().stroke(accent, lineWidth: 1.5).frame(width: 34, height: 34)
                             }
                             Text("\(day)")
-                                .font(.system(size: 15, weight: (isToday || isSelected) ? .bold : .regular))
-                                .foregroundColor(isSelected ? .white : .white.opacity(0.9))
+                                .font(.system(size: CGFloat(look.dayFontSize), weight: (isToday || isSelected) ? .bold : .regular))
+                                .foregroundColor(isSelected ? .white : dayInk)
+                                .opacity(disabled ? 0.3 : 1)
                         }
                     }
                     .frame(height: 42)
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        guard inMonth else { return }
+                        guard inMonth, !disabled else { return }
                         if rangeSelectable {
                             handleRangeTap(isoStr, fieldId: fieldId)
-                        } else if monthsShown <= 1 {
+                        } else if !model.useIso {
                             selectedDay = day
                             inputValues[fieldId] = day
                             onInteract(block.id, "day_selected", String(day))
@@ -467,6 +620,20 @@ struct CalendarMonthBlockView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// The month heading, and the › after it when `month_label_chevron` is on (`CalendarMonthLook`).
+    private func monthHeading(_ label: String, look: CalendarMonthLook, ink: Color, accent: Color) -> some View {
+        HStack(spacing: 4) {
+            Text(label).font(.system(size: CGFloat(look.monthLabelFontSize), weight: look.headingWeight)).foregroundColor(ink)
+            if look.monthLabelChevron {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: CGFloat(look.monthLabelFontSize) * 0.7, weight: .semibold))
+                    .foregroundColor(accent)
+                    .accessibilityLabel("Month chevron")
+                    .accessibilityIdentifier("calendar.month_chevron")
             }
         }
     }

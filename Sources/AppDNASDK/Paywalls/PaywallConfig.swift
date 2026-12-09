@@ -240,6 +240,8 @@ struct PaywallLayout: Codable {
     let spacing: CGFloat?
     let padding: CGFloat?
     let footer_padding: CGFloat?  // Bottom padding for CTA/footer zone (default 8)
+    /// `scroll_cue`: false draws no overflow scroll cue above the pinned group. Unset = the cue.
+    let scroll_cue: Bool?
     /// Full screen (default), a bottom sheet or a centred card over the app, with its backdrop.
     let presentation: SurfacePresentationConfig?
     // A section with a bad field costs that section, not the whole paywall.
@@ -291,6 +293,12 @@ struct PaywallSection: Codable {
         if _config != nil { _config?.plans = newPlans }
     }
 
+    /**
+     the section's config as a plain dictionary, kept only for a `chart` section: its points and settings are
+     read by `ChartModel` (the same keys as the chart content block's `field_config`), not by `PaywallSectionData`.
+     */
+    private(set) var chartConfig: [String: Any]? = nil
+
     enum CodingKeys: String, CodingKey {
         case _type = "type"
         case id
@@ -299,6 +307,27 @@ struct PaywallSection: Codable {
         case style
         case collapse_on_scroll
         case zone
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        _type = try c.decodeIfPresent(String.self, forKey: ._type)
+        id = try c.decodeIfPresent(String.self, forKey: .id)
+        _data = try c.decodeIfPresent(PaywallSectionData.self, forKey: ._data)
+        _config = try c.decodeIfPresent(PaywallSectionData.self, forKey: ._config)
+        style = try c.decodeIfPresent(SectionStyleConfig.self, forKey: .style)
+        collapse_on_scroll = try c.decodeIfPresent(Bool.self, forKey: .collapse_on_scroll)
+        zone = try c.decodeIfPresent(String.self, forKey: .zone)
+        if _type == "chart" {
+            let fromData: [String: AnyCodable]? = (try? c.decodeIfPresent([String: AnyCodable].self, forKey: ._data)) ?? nil
+            let fromConfig: [String: AnyCodable]? = (try? c.decodeIfPresent([String: AnyCodable].self, forKey: ._config)) ?? nil
+            chartConfig = (fromData ?? fromConfig)?.mapValues(\.value)
+        }
+    }
+
+    init(_type: String?, id: String?, data: PaywallSectionData?, style: SectionStyleConfig?, collapse_on_scroll: Bool?, zone: String?, chartConfig: [String: Any]? = nil) {
+        self._type = _type; self.id = id; self._data = data; self._config = nil; self.style = style
+        self.collapse_on_scroll = collapse_on_scroll; self.zone = zone; self.chartConfig = chartConfig
     }
 }
 
@@ -313,6 +342,8 @@ struct PaywallSectionData: Codable {
     let imageMaxHeight: CGFloat?
     let title_style: TextStyleConfig?
     let subtitle_style: TextStyleConfig?
+    /// Header `text_wrap`: `balance` wraps the title and subtitle balanced; unset is greedy.
+    let textWrap: String?
 
     // Features
     let features: [String]?
@@ -331,6 +362,8 @@ struct PaywallSectionData: Codable {
     let testimonial: String?
     let subType: String?       // "app_rating", "countdown", "trial_badge"
     let countdownSeconds: Int?
+    /// award / stats / logos items (`SocialProofVariants.resolve`). Any JSON decodes; the resolver keeps what it can draw.
+    let proofItems: AnyCodable?
     let text: String?
     let restoreText: String?        // CTA section: restore purchase text
     let showRestore: Bool?          // CTA section: show restore button
@@ -357,15 +390,33 @@ struct PaywallSectionData: Codable {
     // Image section
     let height: CGFloat?
     let cornerRadius: CGFloat?
+    /// the image runs edge to edge (no side inset, no corner radius): `PaywallImageBleed`.
+    let bleed: Bool?
+    /// with `bleed`, the photo fades into the page at its foot so a following header can overlap it.
+    let fadeBottom: Bool?
+    /// as the first body section, the image runs up under the status bar (`PaywallImageTopBleed`).
+    var bleedTop: Bool? = nil
+    /// `image_frame: "phone"`: the image as a phone's screen in a device frame (`PaywallPhoneFrame`).
+    var imageFrame: String? = nil
+    /// the framed device's width, % of the column (40–100, default 80).
+    var imageFrameWidth: Double? = nil
+    /// the bezel's colour (default #111111).
+    var imageFrameColor: String? = nil
 
     // Spacer section
     let spacerHeight: CGFloat?
 
     // Testimonial section
+    /// The console content tab's quote / author look (`config.quote_style` / `author_style`): read when the section's
+    /// `style.elements.quote` / `author_name` carries no text style (`PaywallTestimonialStyle`).
+    let quote_style: TextStyleConfig?
+    let author_style: TextStyleConfig?
     let quote: String?
     let authorName: String?
     let authorRole: String?
     let avatarUrl: String?
+    /// `minimal` testimonial: the author as a pill of this colour (no dash). Unset = "— name".
+    let authorBgColor: String?
 
     // Rich media in paywall sections
     let lottieUrl: String?
@@ -403,6 +454,8 @@ struct PaywallSectionData: Codable {
     // Legal section
     let color: String?
     let links: [PaywallLink]?
+    /// `false` (or "false") draws the legal text's links with no underline; unset keeps them underlined.
+    var linkUnderline: AnyCodable? = nil
 
     // Divider section
     let thickness: CGFloat?
@@ -498,6 +551,13 @@ struct PaywallSectionData: Codable {
     let iconBgSize: CGFloat?       // Circle diameter (default 32)
     let spacing: CGFloat?
 
+    // FAQ / accordion section: question rows that expand to their answer. Lenient: one bad item costs that item.
+    @LenientArray var faqItems: [PaywallFaqItem]?
+    let expandFirst: Bool?
+    let questionColor: String?
+    let answerColor: String?
+    // (the hairline colour is the section's existing `dividerColor` / `divider_color`, shared with the divider section)
+
     // Comparison table section
     let tableColumns: [PaywallTableColumn]?
     let tableRows: [PaywallTableRow]?
@@ -576,6 +636,115 @@ struct PaywallSectionData: Codable {
     // CTA gradient
     let ctaGradient: PaywallGradient?
 
+    /// A consent checkbox above the CTA (`cta` section). A non-blank `consent_text` draws the box unticked, and the CTA
+    /// stays disabled until it is ticked (`PaywallPurchaseElements`). The text may carry an inline markdown link.
+    let consentText: String?
+    let consentCheckboxColor: String?
+    let consentTextColor: String?
+    let consentLinkColor: String?
+    let consentFontSize: CGFloat?
+    /// the consent box's shape (`square` / `circle`), size (16-40) and whether the gated CTA is faded.
+    let consentCheckboxShape: String?
+    let consentCheckboxSize: CGFloat?
+    let consentDimsCta: Bool?
+    /// the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5).
+    let consentCheckboxBorderColor: String?
+    let consentCheckboxBorderWidth: CGFloat?
+    /// The space between the consent row and the CTA under it (0-40); unset keeps today's. `PaywallPurchaseElements.consentGap`.
+    let consentGap: CGFloat?
+    /// the gated CTA's face and label colours while the unticked consent gates it (either alone).
+    let ctaDisabledBgColor: String?
+    let ctaDisabledTextColor: String?
+    /// The row under the CTA: a note chip on the left ("Pay with qualifying FSA/HSA"), Restore on the right with
+    /// `restore_position: footer_row`.
+    /// A features section bound to the SELECTED plan's `features`: `included` shows the rows it names, `excluded` the
+    /// rows it lacks (drawn as excluded). Absent shows every row as authored.
+    let planFilter: String?
+    /// A features section's rows as pills (`chips`) instead of the check list; anything else draws the list.
+    let layoutType: String?
+    /// `segmented_toggle`: `false` hides the selected plan's price line under the toggle (the page states the price).
+    let showSelectedPrice: Bool?
+    /// `segmented_toggle`: `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row.
+    let segmentedWidth: String?
+    /// the segmented capsule control's height (24-64) and plan-name size (10-24); unset = today's size.
+    let segmentedHeight: CGFloat?
+    let segmentedFontSize: CGFloat?
+    /// the space on each side of a plan name in a `hug` capsule control (4-32); unset = 18.
+    let segmentedPadding: CGFloat?
+    /// one weight for every plan name on the capsule control (regular / medium / semibold / bold); nil = today's.
+    let segmentedFontWeight: String?
+    /// `guarantee_layout` on a guarantee section: `stacked` (unset) or `inline` (`PaywallPurchaseElements.guaranteeLook`).
+    let guaranteeLayout: String?
+    /// The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling).
+    let cardBgColor: String?
+    let cardTextColor: String?
+    let cardBorderRadius: CGFloat?
+    let body: String?
+    let itemFontSize: CGFloat?
+    let footerNoteText: String?
+    let footerNoteIcon: String?
+    /// `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
+    let footerNoteIconStyle: String?
+    /// A help glyph after the chip: its icon name, colour (unset = the chip's text) and the link a tap opens.
+    /// `PaywallPurchaseElements.footerNoteHelp`.
+    let footerNoteHelpIcon: String?
+    let footerNoteHelpColor: String?
+    let footerNoteHelpUrl: String?
+    let footerNoteBgColor: String?
+    let footerNoteTextColor: String?
+    /// An opaque panel behind the whole pinned group (`cta` section), with rounded top corners.
+    let pinnedPanelColor: String?
+    let pinnedPanelRadius: CGFloat?
+    /// the space between the panel's top edge and the first pinned row (0-40, unset 20).
+    let pinnedPanelTopInset: CGFloat?
+    /// a fade into the pinned group (`PaywallPurchaseElements.pinnedFade`).
+    let pinnedFadeColor: String?
+    let pinnedFadeHeight: CGFloat?
+    /// The scrolling body continues under the pinned group (`PaywallPurchaseElements.pinnedOverlaysBody`).
+    let pinnedOverlaysBody: Bool?
+    /// A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections).
+    let ctaSubtitle: String?
+    let ctaSubtitleColor: String?
+    let ctaSubtitleFontSize: CGFloat?
+    /// `inside` (unset) or `below` the button (`PaywallPurchaseElements.ctaSubtitlePosition`).
+    let ctaSubtitlePosition: String?
+    /// the CTA's chunky bottom edge, the onboarding button's keys (`PaywallPurchaseElements.ctaChunkyEdge`).
+    let borderBottomWidth: Double?
+    let borderBottomColor: String?
+    /// `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`).
+    let ctaShape: String?
+    /// a soft shadow / glow under the CTA, the onboarding button's keys (`PaywallPurchaseElements.ctaShadow`).
+    let buttonShadowColor: String?
+    let buttonShadowBlur: Double?
+    let buttonShadowX: Double?
+    let buttonShadowY: Double?
+    /// a header's space above its title (0-120); unset = 40 (`PaywallHeaderInset.topInset`).
+    let topInset: CGFloat?
+    /// Timeline: `icon_disc` draws each item as an icon in a filled disc joined by a solid (or gradient) connector,
+    /// with the title and subtitle beside it. Absent / anything else draws today's small dots.
+    let markerStyle: String?
+    let discSize: CGFloat?
+    /// The console's connector colour key; `line_color` wins when both are set.
+    let connectorColor: String?
+    let connectorGradient: PaywallGradient?
+    let connectorWidth: CGFloat?
+    /// the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none.
+    let connectorTail: CGFloat?
+    /// an icon-disc item's title and subtitle as one paragraph beside the disc; unset = the title on its own line.
+    let titleInline: Bool?
+    /// the icon-disc glyphs' style: `outline` draws each item's outline symbol (the SF name without `.fill`);
+    /// unset / anything else keeps today's filled symbols. Read through `PaywallPurchaseElements.timelineIconStyle`.
+    let iconStyle: String?
+    /// The space under each icon-disc step (0-48); unset = 18, or 10 with `compact`. `PaywallPurchaseElements.timelineStepGap`.
+    let stepGap: CGFloat?
+    /// The width of an item's disc ring (`icon_border_color`), clamped 0.5-4; unset = 1. `PaywallPurchaseElements.discRing`.
+    let discBorderWidth: CGFloat?
+    /// The console's timeline title keys, honoured by the `icon_disc` look.
+    let titleTextColor: String?
+    let titleFontSize: CGFloat?
+    let titleFontWeight: String?
+    let subtitleTextColor: String?
+
     // Plan card/badge styling (Gap 11)
     let cardCornerRadius: CGFloat?
     let cardPadding: CGFloat?
@@ -592,14 +761,33 @@ struct PaywallSectionData: Codable {
     let badgeBorderWidth: CGFloat?   // Border width for badge
     let badgeIcon: String?           // SF Symbol or emoji before badge text
     let badgeFontSize: CGFloat?      // Badge text size in pt (default 11 = .caption2)
+    /// a header's tier badge words (`PaywallHeaderBadge`); with `badge_italic` / `badge_gap`.
+    var badgeText: String? = nil
+    var badgeItalic: Bool? = nil
+    var badgeGap: Double? = nil
     let subtitlePosition: String?    // "below_name", "below_price" (default), "above_price"
     let showDivider: Bool?           // Divider between price and features
     let dividerColor: String?        // Divider color
     let selectedBorderColor: String?
     let selectedBgColor: String?
     let selectedTextColor: String?      // Text color applied to all plan text elements when selected
+    /// The trial line's and the savings line's colours on every plan style that draws them (`PlanOfferColours`).
+    let trialTextColor: String?
+    let savingsTextColor: String?
     let unselectedBorderColor: String?  // Border color for non-selected cards (defaults to a subtle gray)
     let unselectedBgColor: String?      // Background color for non-selected cards (supports "transparent")
+    /// `vertical_stack` / `grouped_list`: `leading` draws the selection circle before the plan's text, `none` not at all.
+    let radioPosition: String?
+    /// The selected circle's fill and the unselected ring. Unset = today's colours.
+    let radioColor: String?
+    let radioUnselectedColor: String?
+    /// the indicator's look: `radio_style` `check` | `dot`, `radio_unselected_style` `ring` | `filled`, and
+    /// `radio_size` (12-48). Unset = today's circle (`PaywallPlanIndicator.resolve`).
+    let radioStyle: String?
+    let radioUnselectedStyle: String?
+    let radioSize: CGFloat?
+    /// `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name.
+    let carouselCardLayout: String?
     let selectedScale: CGFloat?
     /// Color of the struck-through original price (plans[].original_price_display).
     let strikethroughColor: String?
@@ -623,6 +811,8 @@ struct PaywallSectionData: Codable {
     let buttonTextColor: String?
     let buttonFontSize: CGFloat?
     let buttonFontWeight: String?
+    /// `before_subtitle`: a stacked card's struck original price leads its subtitle line; unset = with the price.
+    let strikethroughPosition: String?
 
     enum CodingKeys: String, CodingKey {
         case title, subtitle, features, plans, cta, rating, testimonial, text, quote, height
@@ -648,6 +838,8 @@ struct PaywallSectionData: Codable {
         case extraButtons = "extra_buttons"
         case restoreFontSize = "restore_font_size"
         case title_style, subtitle_style
+        case quote_style, author_style
+        case textWrap = "text_wrap"
         case imageUrl = "image_url"
         case imageAlignment = "image_alignment"
         case imageMaxHeight = "image_max_height"
@@ -655,11 +847,19 @@ struct PaywallSectionData: Codable {
         case guaranteeText = "guarantee_text"
         case subType = "sub_type"
         case countdownSeconds = "countdown_seconds"
+        case proofItems = "proof_items"
         case cornerRadius = "corner_radius"
+        case bleed
+        case fadeBottom = "fade_bottom"
+        case bleedTop = "bleed_top"
+        case imageFrame = "image_frame"
+        case imageFrameWidth = "image_frame_width"
+        case imageFrameColor = "image_frame_color"
         case spacerHeight = "spacer_height"
         case authorName = "author_name"
         case authorRole = "author_role"
         case avatarUrl = "avatar_url"
+        case authorBgColor = "author_bg_color"
         case lottieUrl = "lottie_url"
         case lottieLoop = "lottie_loop"
         case lottieSpeed = "lottie_speed"
@@ -686,6 +886,7 @@ struct PaywallSectionData: Codable {
         case backgroundColor = "background_color"
         case fontSize = "font_size"
         case alignment, color, links, thickness
+        case linkUnderline = "link_underline"
         case lineStyle = "style"
         case alt
         case marginTop = "margin_top"
@@ -737,6 +938,10 @@ struct PaywallSectionData: Codable {
         case iconBgOpacity = "icon_bg_opacity"
         case iconBgSize = "icon_bg_size"
         case spacing
+        case faqItems = "faq_items"
+        case expandFirst = "expand_first"
+        case questionColor = "question_color"
+        case answerColor = "answer_color"
         case tableColumns = "table_columns"
         case tableRows = "rows"
         case checkColor = "check_color"
@@ -782,19 +987,32 @@ struct PaywallSectionData: Codable {
         case badgeBorderWidth = "badge_border_width"
         case badgeIcon = "badge_icon"
         case badgeFontSize = "badge_font_size"
+        case badgeText = "badge_text"
+        case badgeItalic = "badge_italic"
+        case badgeGap = "badge_gap"
         case subtitlePosition = "subtitle_position"
         case showDivider = "show_divider"
         case dividerColor = "divider_color"
         case selectedBorderColor = "selected_border_color"
         case selectedBgColor = "selected_bg_color"
         case selectedTextColor = "selected_text_color"
+        case trialTextColor = "trial_text_color"
+        case savingsTextColor = "savings_text_color"
         case unselectedBorderColor = "unselected_border_color"
         case unselectedBgColor = "unselected_bg_color"
+        case radioPosition = "radio_position"
+        case radioColor = "radio_color"
+        case radioUnselectedColor = "radio_unselected_color"
+        case radioStyle = "radio_style"
+        case radioUnselectedStyle = "radio_unselected_style"
+        case radioSize = "radio_size"
+        case carouselCardLayout = "carousel_card_layout"
         case selectedScale = "selected_scale"
         case strikethroughColor = "strikethrough_color"
         case strikethroughFontSize = "strikethrough_font_size"
         case strikethroughGap = "strikethrough_gap"
         case priceLayout = "price_layout"
+        case strikethroughPosition = "strikethrough_position"
         case layout, orientation
         case planDisplayStyle = "plan_display_style"
         case showPlanIcons = "show_plan_icons"
@@ -807,6 +1025,73 @@ struct PaywallSectionData: Codable {
         case featureColumns = "feature_columns"
         case featureGap = "feature_gap"
         case ctaGradient = "cta_gradient"
+        case consentText = "consent_text"
+        case consentCheckboxColor = "consent_checkbox_color"
+        case consentTextColor = "consent_text_color"
+        case consentLinkColor = "consent_link_color"
+        case consentFontSize = "consent_font_size"
+        case consentCheckboxShape = "consent_checkbox_shape"
+        case consentCheckboxSize = "consent_checkbox_size"
+        case consentDimsCta = "consent_dims_cta"
+        case consentCheckboxBorderColor = "consent_checkbox_border_color"
+        case consentCheckboxBorderWidth = "consent_checkbox_border_width"
+        case consentGap = "consent_gap"
+        case ctaDisabledBgColor = "cta_disabled_bg_color"
+        case ctaDisabledTextColor = "cta_disabled_text_color"
+        case planFilter = "plan_filter"
+        case layoutType = "layout_type"
+        case showSelectedPrice = "show_selected_price"
+        case segmentedWidth = "segmented_width"
+        case segmentedHeight = "segmented_height"
+        case segmentedFontSize = "segmented_font_size"
+        case segmentedPadding = "segmented_padding"
+        case segmentedFontWeight = "segmented_font_weight"
+        case guaranteeLayout = "guarantee_layout"
+        case cardBgColor = "card_bg_color"
+        case cardTextColor = "card_text_color"
+        case cardBorderRadius = "card_border_radius"
+        case body
+        case itemFontSize = "item_font_size"
+        case footerNoteText = "footer_note_text"
+        case footerNoteIcon = "footer_note_icon"
+        case footerNoteIconStyle = "footer_note_icon_style"
+        case footerNoteHelpIcon = "footer_note_help_icon"
+        case footerNoteHelpColor = "footer_note_help_color"
+        case footerNoteHelpUrl = "footer_note_help_url"
+        case footerNoteBgColor = "footer_note_bg_color"
+        case footerNoteTextColor = "footer_note_text_color"
+        case pinnedPanelColor = "pinned_panel_color"
+        case pinnedPanelRadius = "pinned_panel_radius"
+        case pinnedPanelTopInset = "pinned_panel_top_inset"
+        case pinnedFadeColor = "pinned_fade_color"
+        case pinnedFadeHeight = "pinned_fade_height"
+        case pinnedOverlaysBody = "pinned_overlays_body"
+        case ctaSubtitle = "cta_subtitle"
+        case ctaSubtitleColor = "cta_subtitle_color"
+        case ctaSubtitleFontSize = "cta_subtitle_font_size"
+        case ctaSubtitlePosition = "cta_subtitle_position"
+        case borderBottomWidth = "border_bottom_width"
+        case borderBottomColor = "border_bottom_color"
+        case ctaShape = "cta_shape"
+        case buttonShadowColor = "button_shadow_color"
+        case buttonShadowBlur = "button_shadow_blur"
+        case buttonShadowX = "button_shadow_x"
+        case buttonShadowY = "button_shadow_y"
+        case topInset = "top_inset"
+        case markerStyle = "marker_style"
+        case discSize = "disc_size"
+        case connectorColor = "connector_color"
+        case connectorGradient = "connector_gradient"
+        case connectorWidth = "connector_width"
+        case connectorTail = "connector_tail"
+        case titleInline = "title_inline"
+        case iconStyle = "icon_style"
+        case stepGap = "step_gap"
+        case discBorderWidth = "disc_border_width"
+        case titleTextColor = "title_text_color"
+        case titleFontSize = "title_font_size"
+        case titleFontWeight = "title_font_weight"
+        case subtitleTextColor = "subtitle_text_color"
     }
 }
 
@@ -935,6 +1220,12 @@ struct PaywallPlan: Codable, Identifiable {
     /// selected/unselected text colour, because the whole point is to make ONE tier's price stand
     /// out from the others; anything that could override it would defeat it.
     let price_color: String?
+    /// this plan's NAME type on its card (`PaywallPurchaseElements.planLabelLook`): colour, size 8-48, weight.
+    let label_color: String?
+    let label_font_size: Double?
+    let label_font_weight: String?
+    /// this plan's PRICE weight on its card (`PaywallPurchaseElements.planPriceWeight`).
+    let price_font_weight: String?
     /// This plan's subtitle type. Section-level `elements.description` styles every plan
     /// identically, which is the opposite of what an author wants when one tier should read
     /// differently.
@@ -946,6 +1237,21 @@ struct PaywallPlan: Codable, Identifiable {
     let display_mode: String?
     let text_only_font_size: Double?
     let text_only_color: String?
+    /// a PACK (consumable / add-on): the count, drawn large, with `unit_label` under it (`PlanPack`).
+    let quantity: Double?
+    let unit_label: String?
+    /// The authored per-unit figure, used only when the drawn price is authored too (`PlanPack.perUnitPrice`).
+    let per_unit_price_display: String?
+    /// Where the per-unit price goes: `{price}`, default "{price} each".
+    let per_unit_format: String?
+
+    /// The pack's count when this plan is a pack (a whole number >= 1), else nil: the card draws as before.
+    var packQuantity: Int? { PlanPack.quantity(quantity) }
+    /// The per-unit price, in the DRAWN price's own currency, or nil to draw nothing.
+    var perUnitPrice: String? {
+        PlanPack.perUnitPrice(priceShown: displayPrice, priceSource: priceSource, storeAmount: resolvedStoreAmount,
+                              quantity: packQuantity, authored: per_unit_price_display)
+    }
 
     /// Display name — try label first (Firestore), then name (legacy)
     var displayName: String { label ?? name ?? "" }
@@ -1034,7 +1340,10 @@ struct PaywallPlan: Codable, Identifiable {
         case price_total_display
         case description_badge
         case price_color, subtitle_color, subtitle_font_size, subtitle_align
+        case label_color, label_font_size, label_font_weight
+        case price_font_weight
         case display_mode, text_only_font_size, text_only_color
+        case quantity, unit_label, per_unit_price_display, per_unit_format
         case productId = "product_id"
         case trialDuration = "trial_duration"
         case isDefault = "is_default"
@@ -1087,12 +1396,21 @@ struct PaywallPlan: Codable, Identifiable {
         // Per-plan presentation. `try?` throughout for the same reason as the
         // badge above: a malformed override must cost the author that override, never the paywall.
         self.price_color = try? c.decodeIfPresent(String.self, forKey: .price_color)
+        self.label_color = try? c.decodeIfPresent(String.self, forKey: .label_color)
+        self.label_font_size = PaywallPlan.looseDouble(c, .label_font_size)
+        self.label_font_weight = try? c.decodeIfPresent(String.self, forKey: .label_font_weight)
+        self.price_font_weight = try? c.decodeIfPresent(String.self, forKey: .price_font_weight)
         self.subtitle_color = try? c.decodeIfPresent(String.self, forKey: .subtitle_color)
         self.subtitle_font_size = PaywallPlan.looseDouble(c, .subtitle_font_size)
         self.subtitle_align = try? c.decodeIfPresent(String.self, forKey: .subtitle_align)
         self.display_mode = try? c.decodeIfPresent(String.self, forKey: .display_mode)
         self.text_only_font_size = PaywallPlan.looseDouble(c, .text_only_font_size)
         self.text_only_color = try? c.decodeIfPresent(String.self, forKey: .text_only_color)
+        // lenient, as everything here: a malformed pack field costs the pack look, never the paywall.
+        self.quantity = PaywallPlan.looseDouble(c, .quantity)
+        self.unit_label = try? c.decodeIfPresent(String.self, forKey: .unit_label)
+        self.per_unit_price_display = PaywallPlan.looseString(c, .per_unit_price_display)
+        self.per_unit_format = try? c.decodeIfPresent(String.self, forKey: .per_unit_format)
     }
 
     /// A JSON number, or a numeric string rendered as one — the console writes sizes through a
@@ -1215,6 +1533,8 @@ struct PaywallExtraButton: Codable, Identifiable {
     let style: String?
     /// Its own radius; unset inherits the CTA's.
     let corner_radius: Double?
+    /// its label weight; unset = medium (`text`) / semibold (`filled`), as before.
+    let font_weight: String?
 
     /// Identifiable for ForEach without requiring the console to mint ids.
     var id: String { "\(text ?? "")|\(action ?? "")|\(url ?? "")" }
@@ -1231,6 +1551,16 @@ struct PaywallDismiss: Codable {
     private let _position: String?
     let color: String?
     let size: CGFloat?
+    /// a `text_link`'s weight; unset = regular, as before.
+    let fontWeight: String?
+    /// the shape behind the X / chevron (`disc` unset, `ring`, `none`) and the close glyph (`x` unset,
+    /// `ellipsis`); resolved by `PaywallPurchaseElements.dismissGlyphBackground` / `dismissGlyph`.
+    let glyphBackground: String?
+    let glyph: String?
+    /// a `rounded_square` backing's corner radius (0-24, unset 10) and the disc / square fill (unset = the
+    /// translucent default); `PaywallPurchaseElements.dismissCornerRadius` / `dismissFill`.
+    let glyphCornerRadius: CGFloat?
+    let glyphBgColor: String?
 
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
@@ -1245,7 +1575,11 @@ struct PaywallDismiss: Codable {
     let back: PaywallBackButton?
 
     enum CodingKeys: String, CodingKey {
-        case allowed, text, color, size, back
+        case allowed, text, color, size, back, glyph
+        case fontWeight = "font_weight"
+        case glyphBackground = "glyph_background"
+        case glyphCornerRadius = "glyph_corner_radius"
+        case glyphBgColor = "glyph_bg_color"
         case _style = "style"
         case _position = "position"
         case _type = "type"
@@ -1335,9 +1669,12 @@ struct PaywallGenericItem: Codable {
     let description: String?   // icon_grid
     let text: String?          // features
     let image_url: String?     // features
-    let included: Bool?        // features (false = excluded)
+    var included: Bool?        // features (false = excluded); `var` so a plan-bound list can mark an item excluded
     let emoji: String?         // features
     let color: String?         // timeline item color
+    let icon_color: String?    // timeline `icon_disc`: the glyph's colour (default white)
+    let icon_bg_color: String? // timeline `icon_disc`: the disc's fill (default `color`, then the status colour)
+    let icon_border_color: String? // timeline `icon_disc`: a ring inside the disc's edge (unset = none)
 
     /// Display text — try text, title, label
     var displayText: String? { text ?? title ?? label }
@@ -1348,6 +1685,30 @@ struct PaywallTableColumn: Codable {
     let highlighted: Bool?
     /// this column's header text and check marks (a "Premium" column in the brand colour).
     let color: String?
+
+    private enum CodingKeys: String, CodingKey { case label, highlighted, color }
+
+    init(label: String?, highlighted: Bool?, color: String?) {
+        self.label = label; self.highlighted = highlighted; self.color = color
+    }
+
+    /// a bare string is a column with that label (as Android reads it); an object reads its keys.
+    init(from decoder: Decoder) throws {
+        if let single = try? decoder.singleValueContainer(), let text = try? single.decode(String.self) {
+            self.init(label: text, highlighted: nil, color: nil)
+            return
+        }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(label: try? c.decodeIfPresent(String.self, forKey: .label),
+                  highlighted: try? c.decodeIfPresent(Bool.self, forKey: .highlighted),
+                  color: try? c.decodeIfPresent(String.self, forKey: .color))
+    }
+}
+
+/// one FAQ row: a question that expands to its answer.
+struct PaywallFaqItem: Codable {
+    let question: String?
+    let answer: String?
 }
 
 struct PaywallTableRow: Codable {
@@ -1616,5 +1977,24 @@ enum PaywallMediaSection {
             controls: !autoplay,
             inline_playback: true
         )
+    }
+}
+
+/// A paywall spacer's height: `spacer_height`, else `height` (what the console editor writes), else 24 pt.
+/// Mirrors Android `PaywallSpacerHeight`; shared fixture `paywall_section_key_fallbacks`.
+enum PaywallSpacerHeight {
+    static func resolve(_ data: PaywallSectionData?) -> CGFloat {
+        data?.spacerHeight ?? data?.height ?? 24
+    }
+}
+
+/// A testimonial's quote / author text style: the section's `style.elements.<key>` (the Style tab) first, else the
+/// content tab's `config.quote_style` / `author_style`. Mirrors Android `PaywallTestimonialStyle`.
+enum PaywallTestimonialStyle {
+    static func quote(elementStyle: TextStyleConfig?, data: PaywallSectionData?) -> TextStyleConfig? {
+        elementStyle ?? data?.quote_style
+    }
+    static func author(elementStyle: TextStyleConfig?, data: PaywallSectionData?) -> TextStyleConfig? {
+        elementStyle ?? data?.author_style
     }
 }

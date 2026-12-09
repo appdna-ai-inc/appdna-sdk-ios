@@ -66,6 +66,8 @@ extension SharedFixtureTests {
         case "load_served_screen": runLoadServedScreen(f, h)
         case "resolve_option_label_markdown": runOptionLabelMarkdown(f, h)
         case "resolve_date_wheel": runDateWheel(f, h)
+        // A vertical number wheel's authored drum and row pitch (SharedFixtureDrivers+NumberWheelRows.swift).
+        case "resolve_number_wheel_rows": runNumberWheelRows(f, h)
         case "resolve_container_children": runContainerChildren(f, h)
         case "resolve_rating_answer": runRatingAnswer(f, h)
         case "resolve_loading_variant": runLoadingVariant(f, h)
@@ -97,6 +99,8 @@ extension SharedFixtureTests {
         case "resolve_segmented_label": runSegmentedLabel(f, h)
         // The record-mode placement matrix (SharedFixtureDrivers+BlockPlacement.swift).
         case "measure_block_placement": await runBlockPlacement(f, h)
+        // A block_style margin of either sign (SharedFixtureDrivers+BlockMargin.swift).
+        case "measure_block_margin": await runBlockMargin(f, h)
         // Every tracked event (SDK and host) → message / survey triggers (SharedFixtureDrivers+Triggers.swift).
         case "dispatch_triggers": runDispatchTriggers(f, h)
         default: return false

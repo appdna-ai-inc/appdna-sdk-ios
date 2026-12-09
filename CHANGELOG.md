@@ -6,12 +6,141 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.
+- A paywall header drawn right under another header is lowered just enough that its title never draws on the one above: a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. No new key.
+- An onboarding `input_password`'s show / hide eye is Lucide's `Eye` / `EyeOff` drawn as strokes (stroke 1.75), as the console draws it, instead of SF's `eye` / `eye.slash`; unset `reveal_icon_size` draws it at the console's 22 pt. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A content-sized `text` in a horizontal row is as wide as its text, as in the console, so `row_distribution: center` centres a text + button group; a right-aligned text took the row's slack and pushed the group to the right edge.
+- A `text` button is drawn as a bare label with no side padding, as the console draws it; an auto-width text button in a row sat ~20pt further from the text beside it.
+- A Lucide icon in an onboarding, message or screen content block is drawn from Lucide's own vector paths, as the console draws it (strokes, round caps), instead of the nearest SF Symbol; the toggle, eye and pencil had no faithful SF twin. `bar-chart-2` is an outline too. Names the console draws solid (including `bar-chart`) keep their filled symbol.
+- A `stack` authored `alignment: top_leading` (or `bottom_leading`, `top_trailing`, `bottom_trailing`) places its children there; those spellings fell through to the centre, so a corner badge at the top of a card sat low.
+- While the keyboard is up, a step's scrolling content gains room under it, so a button in the content that the keyboard covers can be scrolled above it; the content still does not move on its own when a field is focused.
+- A styled row whose background bleeds to the top or bottom edge (`background_bleed_top/_bottom`) grows its fill to the edge and keeps its children in place; the row was moved instead, so a bottom-zone sheet dropped its content into the home-indicator area.
+- A measurement ruler is drawn as the console draws it: its band max(56, a major tick (+16 with numbers), the needle) tall, the ticks on its foot, the needle from its top, and the selected tick centred under the needle. The ticks floated mid-band, and with `tick_spacing` set the selected tick drew half a pitch beside the needle.
+- A grid select's `option_height` is the tile's whole height, as the console draws it; tiles drew 20pt taller.
+- A form field label draws an authored `field_style.label_font_weight`; it drew medium whatever was authored. Unset is unchanged (medium).
+- A link written `[**Label**](url)` in rich text or an agreement's consent draws its label bold (and `*italic*` italic), as Android and the console do; it drew regular.
+- A Lucide icon in an onboarding, message or screen content block draws its outline symbol, as the console does, except the names the console draws solid; it drew the filled symbol.
+- A gated button with no inactive colour fades as one picture, so its white label stays white; the label was blended to light grey over the faded face.
+- The Apple mark in a social login button takes the label colour (white on the black button); it drew in the system tint, blue.
+- A select option's `trailing_flush` picture is cropped to its row; a picture taller than the row ran into the next one.
+- The Lucide names `pencil` and `arrow-up-right` draw their icon on iOS instead of a question mark.
+- An image with `bleed_top` as a paywall's first section reaches the top edge through the status bar; it stopped below the status bar.
+- A `stack` with no children and a `block_style` draws its own box (its background, over its `height`), as Android does; it drew nothing.
+- The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
+- A paywall's scrolling body stops at the pinned group's top edge, as Android and the console draw it: it used to scroll under the group and show through a translucent `pinned_fade_color` or on an image / video page. A `cta` section's new `pinned_overlays_body: true` keeps the body running under the group, seen through its backdrop (the panel, the fade colour, else the page's solid colour).
+- A line chart's series badge pill (`series_badge_text`) draws its text in the readable ink for its fill: dark on a light series `color`, white on a dark one. It was always white, so a light series colour hid the text. No new key.
+- A force-choice paywall (`dismiss.allowed: false`, no `delay_seconds`) with `style: text_link` no longer draws the "No thanks" link; Android never did.
+- An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character, whose width is the font's own.
+
 ### Added
 - Dark mode colours for onboarding flows and paywalls. `settings.dark` (`progress_color`, `progress_track_color`) colours
   a flow's progress bar on a device in dark appearance; on a paywall, a `dark` map beside the light colours it pairs
   (`cta.style.dark`, a section's `config.dark`, a section's `config.cta.style.dark`) is written over them in dark
   appearance. Keys left out keep their light colours; a surface without `dark` draws as before. Store prices fill in the
   same way in both appearances. Shared fixture `dto_parsing/design_system_dark_surfaces`.
+- A plan takes its own price weight on its card: `price_font_weight` (`regular`, `medium`, `semibold`, `bold`), winning over the section's `elements.price` weight. Unset keeps today's price.
+- A plan takes its own price weight on its card: `price_font_weight` (`regular`, `medium`, `semibold`, `bold`), winning over the section's `elements.price` weight. Unset keeps today's price.
+- A `cta` section's pinned panel takes `pinned_panel_top_inset` (0-40): the space between the panel's top edge and the first pinned row. Unset keeps 20.
+- A `stacked_pair` chart takes `value_font_weight` (the big figures' weight, 100-900) and `average_line_style` (`dashed` or `dotted`: circular 1.5pt dots). Unset keeps semibold figures and the dashed line.
+- A paywall's close / back control can sit on a rounded square (`dismiss.glyph_background: rounded_square`, `glyph_corner_radius` 0-24, default 10) in an authored fill (`glyph_bg_color`, also for the disc); a `cta` section's button takes a shadow or glow (`button_shadow_color`, `button_shadow_blur`, `button_shadow_x`, `button_shadow_y`, the onboarding button's keys); a `header` section's `top_inset` (0-120) replaces its space above the title. Unset keeps today's disc, no shadow and 40.
+- An onboarding `input_slider` headline's stop can be an image (`stop_icons` entry `{ image_url }`, drawn at the stop size as authored) and the other stops' opacity is authorable (`stop_icon_inactive_opacity`, 0-1). Unset keeps today's icons at 35%.
+- A line chart's comparison fill takes `compare_fill: above_baseline`: it fills only where the second line rises above its first value, between the line and that value's level. Other values are unchanged.
+- A line chart (onboarding / message block, paywall section) takes a comparison fill (`compare_fill` `below` / `above`, `compare_fill_opacity`), a caption offset for the second line (`compare_label_offset_x` / `_y`) and a series badge at the plot's bottom-left (`series_badge_text` pill, `series_badge_image_url` logo). Unset keeps today's chart.
+- A `chart` takes `field_config.grid_top_value`: with `show_grid`, its top guide line sits at that value's level and the middle one halfway from it to the bottom. Unset keeps the guide lines at the plot's top, middle and bottom.
+- A paywall `cta` section's footer note chip takes a help glyph after it: `footer_note_help_icon` (e.g. `help-circle`, now a paywall icon name), `footer_note_help_color`, and `footer_note_help_url`, which a tap opens as a link. Unset draws no glyph.
+- A paywall `cta` section with a consent checkbox takes `consent_gap` (0-40): the space between the consent row and the button. Unset keeps the group's spacing (`restore_gap`, default 8).
+- A paywall `timeline` with `marker_style: icon_disc` takes `step_gap` (0-48): the space under each step, and `items[].icon_border_color` with `disc_border_width` (0.5-4, default 1): a thin ring inside that item's disc. Unset keeps today's 18 (10 compact) and no ring.
+- A paywall `guarantee` section takes `guarantee_layout: "inline"`: one centred row, the icon at `font_size` + 4 in `icon_color` (else the accent) then the text at `font_size` (8-40, default 13) in `text_color`, no capsule. Unset keeps today's icon above a tinted capsule.
+- A `chart` with `chart_type: "stacked_pair"` (paywall section, onboarding and message block) takes `panels_joined` (one card behind both panels and a divider down the middle), `divider_color`, and `title_font_weights` ([line 1, line 2], 100-900) so a title can be a light label over a bold name. Unset keeps two cards, no divider and medium titles.
+- An onboarding `input_password`'s show / hide eye takes `field_config.reveal_icon_color` (hex) and `reveal_icon_size` (12-40 pt, the icon's box). Unset keeps today's eye. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A paywall `segmented_toggle` capsule control takes `segmented_font_weight` (`regular`, `medium`, `semibold`, `bold`): every plan name at that weight. Unset keeps the selected name semibold and the others medium.
+- A paywall `timeline` with `marker_style: icon_disc` takes `icon_style: outline`: each disc glyph drawn as its outline symbol. Unset keeps today's filled glyphs. A `cta` section's footer note chip takes the same choice as `footer_note_icon_style`.
+- A paywall `timeline` with `marker_style: icon_disc` takes `item_subtitle_font_size` (10-24): each step's body size. Unset keeps 14.
+- A measurement `wheel_picker` ruler takes `field_config.ruler_fill_color`: the ruler's band is shaded from its leading edge to the needle in that colour, behind the ticks. Unset or blank keeps today's unshaded ruler.
+- A measurement `wheel_picker` ruler takes its tick geometry and unit weight: `field_config.tick_width`, `tick_height`, `major_tick_height`, `tick_spacing` (points) and `unit_font_weight` (100-900). Unset keeps today's 2-point ticks 18 / 32 long, the platform's spacing and a medium unit. `major_tick_interval` is now also honoured by the console preview.
+- A measurement `wheel_picker` ruler takes its centre needle's width and length: `field_config.needle_width` (0.5-12) and `needle_height` (1-200), in points. Unset keeps today's 2 x 46 needle; a needle longer than the 84-point ruler grows it so it spans the band.
+- Each onboarding `social_login` provider takes `icon_size` (10–48 points; a number or numeric string) for its glyph: the brand mark, envelope, letter fallback or custom `icon_url`. Unset keeps today's sizes.
+- An onboarding `input_slider` headline takes `field_config.stop_icon_size` (16–72 points; unset 32) for each stop's glyph box and `slider_track_inset` (0–80; unset 0) to inset the track from each side.
+- A `date_wheel_picker`'s selection band takes `field_config.wheel_band_color`, drawn as authored with its own alpha. Unset keeps today's band: the highlight colour at 10%.
+- An onboarding orbiting-icons loader takes `field_config.progress_line_gap` (20-120), the space between its progress line and the orbit, so its caption can sit closer to the orbit than the line does. Unset keeps today's 20.
+- A date wheel can draw the row in its band larger than its neighbours (`field_config.wheel_selected_font_size`) and squash the rows of a curved wheel only vertically (`field_config.wheel_row_scale: "vertical"`), so its edge rows keep their width instead of shrinking to dots. Unset keeps today's wheel.
+- A paywall `timeline` section with `marker_style: icon_disc` takes `connector_tail` (0-120): the rail continues that far below the last disc, fading from its last colour to transparent. Unset keeps the rail ending at the last disc.
+- A segmented `progress_bar` takes `field_config.segment_weights`: one weight per segment, each segment's width in proportion to it (the count follows the list); a proportional fill runs over the weighted track. Unset keeps `total_segments` equal segments.
+- A measurement `wheel_picker` ruler takes `field_config.major_tick_color`: its major ticks (every `major_tick_interval`) in that colour. Unset or blank keeps every tick in `tick_color`.
+- Each onboarding `social_login` provider takes `icon_spacing` (0–40 points; a number or numeric string): the space between its glyph and its label. Unset keeps today's space.
+- A headline `input_slider` takes its thumb's size (`field_config.slider_thumb_size`, 12–48 points) and drop shadow (`slider_thumb_shadow_color`, `_blur`, `_x`, `_y`). Unset keeps today's thumb.
+- A paywall icon-disc `timeline` takes `title_inline: true` (each title and subtitle as one paragraph), and a stacked `plans` section takes `strikethrough_position: before_subtitle` (the struck original price leads the subtitle line instead of sitting with the price). Unset keeps both as today.
+- A plan takes its own name type on a `vertical_stack` card: `label_color`, `label_font_size` (8-48) and `label_font_weight` (`regular`, `medium`, `semibold`, `bold`), each winning over the section's `elements.label` style and the selected / unselected text colour. Unset keeps today's name.
+- A `segmented_toggle` plans section with `segmented_width: hug` takes `segmented_padding` (4-32): the space on each side of a plan name in its capsule control, which sets the control's width. Unset keeps 18; a `fill` control and the native control are not affected.
+- An onboarding `input_select` takes `field_config.display_style: "wheel"`: a single-choice question on a spinning wheel of its option labels (a centre band, the rows above and below fading), with the placeholder as its "nothing chosen" first row. `wheel_visible_rows`, `wheel_row_height`, `wheel_font_size` and `wheel_band_color` style it. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An onboarding `calendar_month` takes its type in `field_config`: `weekday_format` (`letter`, `short`, `short_upper`), `weekday_font_size`, `day_font_size`, `month_label_font_size`, `month_label_font_weight` and `month_label_chevron` (a › after the month heading). Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A grid onboarding `input_select` tile taller than its content takes `field_config.grid_cell_vertical_alignment` (`top`, `center`, `bottom`) to place its image and label up and down the tile. Unset is `center`, as iOS has always drawn it; Android and the console used to pin the content to the top, and now centre it too. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An onboarding step takes `progress_override` (0-1, at the step root, in `layout` or `config`): the `continuous_bar` progress bar is drawn that full on the step instead of by the step count (a "Step 8 of 8" step draws a full bar though more steps follow). Unset keeps the count. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An onboarding `button` takes `field_config.button_underline: true`, which underlines its label (never its icon) on every variant: a link-style "Log in" or "Why do we ask?". Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An onboarding `button` takes a drop shadow on its own shape: `field_config.button_shadow_color` (hex, `#RRGGBBAA` for a translucent one) turns it on, with `button_shadow_blur` (0-40, default 8) and `button_shadow_x` / `button_shadow_y` (-20 to 20, defaults 0 / 2); active and inactive alike, never on a `text` button. Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A consent-gated paywall CTA takes `cta_disabled_bg_color` and `cta_disabled_text_color` on the `cta` section: while the unticked box gates it, the button's face and label draw in them at full strength (either alone), instead of fading its own colours; ticking restores the enabled look. Unset keeps the fade. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
+- Any onboarding block takes `field_config.rotation` (degrees, -45 to 45): it is drawn turned about its centre without moving its neighbours. A child of a `stack` takes `field_config.stack_offset_x` / `stack_offset_y`, a nudge from its place that may reach past the stack's edge (a face popping out of a tilted card's corner). Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A child of an onboarding `stack` takes `field_config.stack_align` (one of nine places, `top_left` to `bottom_right`), which wins over the stack's `alignment` for that child only: a tag top-left, a caption bottom-left and a lock icon in the centre of one card. Unset keeps the stack's alignment. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An onboarding `timeline` block can draw every item on its own card joined by the connector (`field_config.item_card_color`, `item_card_radius`, `current_card_border_color`), with an item's `icon` in its disc and the connector below a completed item in `completed_color`; `field_config.line_width` sets the connector's thickness. Unset keeps the dots-and-line timeline. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An onboarding `carousel` block takes `field_config.peek` (points of the next page shown at the trailing edge), `spacing` (the gap between pages) and `show_indicators: false` (no dots); unset keeps one full-width page with dots. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An onboarding `row` with a fill, border or blur takes `field_config.row_padding` (0-48) for its inner inset; set, the children are clipped to its corners so a filled child (a header band) runs flush to the card's edge (unset keeps 12 inside a border, else 0).
+- An onboarding select's round radio takes `field_config.radio_size` (diameter, default 22) and `field_config.radio_stroke_width` (default 2), drawn in `radio_border_color` once either is set (unset keeps today's radio).
+- An onboarding stacked select takes `field_config.option_indicator_gap` (points, 0–40), the space between the radio or checkbox and the rest of its row; unset keeps the row's spacing.
+- An onboarding `agreement` takes `field_config.checkbox_corner_radius` (points, 0–11; unset 6, `0` a square box) and `field_config.agreement_font_size` (points, 10–24) for its consent text; unset keeps today's look.
+- An onboarding `date_wheel_picker` takes `field_config.wheel_selected_font_weight` (100–900) for the row in its band; unset keeps it bold.
+- An onboarding `rating`'s stars and label line up on the side its `horizontal_align` names (`left` / `right`), inside the block too; they were always centred within it. Unset keeps them centred.
+- An onboarding select's unselected disc (`radio_unselected_fill_color`) takes `radio_size` when it is set, matching the selected ring; it was a fixed 22. Unset keeps 22.
+- An onboarding step takes `content_on_nav_row: true`: its content starts at the top of the chrome rows, which are drawn over it, so a title can sit beside the back chevron. Unset keeps the content below the chrome.
+- A segmented onboarding `progress_bar` takes `field_config.segment_fill: "proportional"`, which fills the segments to `progress_value` (else `filled_segments / total_segments`) so the fill can end part-way through a segment, and `field_config.segment_track_shape: "capsule"`, which rounds only the bar's outer ends; unset keeps whole segments, each rounded by `corner_radius`.
+- Each onboarding `social_login` provider takes `font_weight` (100–900, rounded to the nearest 100; a number or numeric string) for its label; unset keeps semibold (600).
+- An onboarding nav-row icon button (`nav_accessory` with `type: icon`) takes `button_size` (the circle's diameter, 16–64, default 32) and `border_width` (the ring's weight, 0.5–6, default 1.5). Unset draws the same 32 / 1.5 button as before.
+- An onboarding flow takes `settings.nav_divider` (`color`, `thickness` 0.25–8, default 1): a hairline across the full width at the foot of the chrome, in no height. A step's own `nav_divider` replaces it and `{ "hidden": true }` removes it there. Unset draws no line.
+- An onboarding step takes `bottom_zone_floats: true`: its bottom zone (the pinned CTA) floats over the scrolling content, which runs on under it, with an optional `bottom_zone_fade` (`color`, `height` 0–300, default 48) behind it. Unset keeps the content ending above the zone.
+- An onboarding `date_wheel_picker` takes `field_config.wheel_band_shape: "capsule"` (a capsule selection band) and `field_config.wheel_column_layout: "packed"` with `field_config.wheel_column_gap` (0–80, default 24), which sizes each column to its widest value and centres them; unset keeps the radius-8 band and even columns.
+- An onboarding `date_wheel_picker` takes `field_config.wheel_row_height` (24–60, the row pitch) and `field_config.wheel_row_angle` (0–30 degrees per row), which bends the rows round a drum so they bunch up and shrink away from the band; unset keeps the flat wheel.
+- An onboarding `date_wheel_picker` takes `field_config.wheel_column_order` (`dmy`, `mdy` or `ymd`) to fix the order of its day, month and year columns, and `field_config.wheel_month_format: "full"` to name the months in full (unset keeps the locale's order and the short names).
+- A paywall `cta` section takes `pinned_fade_color` and `pinned_fade_height` (16–200, default 64): the pinned group sits on that colour and the scrolling content fades into it above the group. An authored `pinned_panel_color` wins; unset keeps today's backdrop.
+- A paywall consent checkbox's ring takes `consent_checkbox_border_color` (the unticked ring's colour) and `consent_checkbox_border_width` (1–4, default 1.5, both states). Unset keeps the thin ring in the text colour at 50%.
+- A paywall consent checkbox takes `consent_checkbox_shape` (`square` · `circle`), `consent_checkbox_size` (16–40, default 22) and `consent_dims_cta: false`, which draws the CTA it gates at full strength while it stays gated. Unset keeps the rounded square and the faded button.
+- A paywall close (or back) control takes `dismiss.glyph_background` (`disc` · `ring` · `none`: the filled circle, an outline circle in the glyph's colour, or the bare glyph) and `dismiss.glyph` (`x` · `ellipsis`). Unset keeps the filled circle and the cross.
+- A paywall `cta` section's button takes `cta_height` (36–80): the face's height, clamped (a chunky edge adds below it; a second line inside makes it a minimum). Unset keeps today's height.
+- A paywall `cta` section's button can have pointed ends: `cta_shape: "pointed"` draws a hexagon, each end a point at half its height, 14 points in (unset keeps the rounded button). A gradient and a `border_bottom_width` edge follow the outline.
+- A paywall `text_link` dismiss takes `dismiss.font_weight` (`normal` · `medium` · `semibold` · `bold`; unset normal), and a `cta` section's extra button takes `font_weight` (unset: medium for `text`, semibold for `filled`): a bold "NO THANKS".
+- A paywall `cta` section's button takes the onboarding button's chunky "3D" bottom edge: `border_bottom_width` (0–16) and `border_bottom_color` (unset: the fill darkened 20%). A disabled button draws it flat, in its fill.
+- A paywall CTA's second line can sit under the button, outside it: `cta_subtitle_position: "below"` on the `cta` and `sticky_footer` sections (unset keeps it inside the button), inked off the page at 60% unless `cta_subtitle_color` is set.
+- A paywall `image` section takes `bleed_top: true`: as the first section of a full-screen paywall it runs up under the status bar to the top edge (no band above it), growing by the top padding and the status bar so its foot stays put. Unset keeps it below the status bar.
+- A paywall `header` section takes a tier badge: `badge_text` draws a filled pill wordmark above the title (`badge_position` `top_left` / `top_center` / `top_right`) or after it (`inline`), with `badge_text_color`, `badge_bg_color` / `badge_gradient`, `badge_font_size`, `badge_italic` and `badge_gap` (unset draws no badge).
+- A paywall `image` section takes `image_frame: "phone"`: the image is drawn as a phone's screen inside a device frame (`image_frame_width` % of the column, default 80; bezel `image_frame_color`, default #111111), cut off at the section's foot (unset keeps the flat image).
+- A paywall `features` section takes `layout_type: "centered"`: every row is centred in the section, its icon beside centre-aligned text (unset keeps the leading list).
+- A `segmented_toggle` plans section takes `segmented_height` (24-64) and `segmented_font_size` (10-24) to size its capsule control. Unset keeps today's size; the native control is not resized.
+- Plan cards (`vertical_stack`) and `grouped_list` rows take the selection indicator's look: `radio_style: "dot"` draws a radio (a ring with a centre dot), `radio_unselected_style: "filled"` draws the unselected circle as a filled disc, and `radio_size` (12-48) sizes it, a check disc included. Unset keeps today's circle.
+- Onboarding `rich_text`, a `heading` with a colour run and an `agreement`'s copy take `field_config.link_underline: false` to draw their markdown links in the link colour with no underline (unset keeps them underlined; `++text++` still underlines); a paywall `legal` section takes `link_underline: false` for its links the same way.
+- An onboarding `input_password` block takes `field_config.show_reveal_toggle: false` to draw no show / hide toggle (unset keeps it).
+- A `chart` (paywall section, onboarding and message block) takes `chart_type: "stacked_pair"`: a before / after pair of panels on one scale, each a title, a caption, a big figure, an optional dashed average and per-day stacked bars (`panels`, `segment_colors`, `title_color`, `value_color`, `panel_color`, `average_color`).
+- A paywall can turn off its overflow scroll cue with `layout.scroll_cue: false` (unset keeps the cue).
+- Plan cards (`vertical_stack`) and `grouped_list` rows take `radio_position` (`leading` puts the selection circle
+  before the plan's text, `none` draws none; `trailing` stays the default) and `radio_color` / `radio_unselected_color`.
+- `badge_position: trailing` draws a plan's badge in its name row at the trailing edge, inside the card.
+- The console can now author a `text_link` dismiss's words (`dismiss.text`, "No thanks" when unset), which the SDK
+  already drew; it is trimmed, and a blank value falls back to "No thanks".
+- `carousel_cards` takes `carousel_card_layout: name_row`: the plan's image beside a large name and its description,
+  left-aligned, with no price line or selection circle.
+- A `minimal` testimonial takes `author_bg_color`: the author's name on a capsule of that colour, without the dash.
+- A `social_login` block can draw its providers as round icon-only buttons in one row (`field_config.provider_layout: "icon_row"`, `icon_button_size`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A button with `cta_dependencies` can stay hidden until they hold (`field_config.cta_unmet_display: "hidden"`) instead of showing inactive. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A button drawn inactive can draw its label and icon in their own colour (`field_config.cta_disabled_text_color`), e.g. grey on a grey disabled fill. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A `social_login` provider takes `show_icon`: `true` draws an envelope on the email button, `false` hides a provider's glyph. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- An `orbiting_icons` loader can hold still (`field_config.orbit_duration_ms: 0`) and draw a thin progress line above the orbit (`show_progress_line`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A text input or location input can centre or right-align its placeholder and text (`field_config.input_text_align`). A location input now takes its `field_style.font_size` and `placeholder_color`. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A stacked select can draw its unselected radios as filled discs (`field_config.radio_unselected_fill_color`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A `segmented_toggle` plans section takes `segmented_width`: `hug` sizes the control (native or coloured) to its plan
+  names and centres it; `fill`, the default, spans the row as before.
+- A `button` can carry an icon from an icon library (`field_config.button_icon`, before or after the label with `button_icon_position`). See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A chunky "3D" bottom edge under a button and under stacked select option cards (`border_bottom_width`, `border_bottom_color`, `selected_border_bottom_color`).
+- A speech bubble's tail can sit on its leading side (`bubble_tail: "leading"`), with a border (`bubble_border_width`, `bubble_border_color`), text size and weight (`bubble_font_size`, `bubble_font_weight`), and `[word](color:HEX)` colour runs.
+- An image can reach both side edges of the screen (`field_config.bleed_sides`).
+- A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 - Keep RevenueCat or Adapty for purchases and let AppDNA run the paywall: `AppDNA.billing.setPurchaseController(_:)`
   takes an `AppDNAPurchaseController` (a few lines that call your provider). Under `.revenueCat` / `.adapty`, a paywall
   plan tap and the restore button call it, and the paywall routes, dismisses and emits `purchase_*` events as with
@@ -30,21 +159,63 @@ the project uses [Semantic Versioning](https://semver.org/).
   width through a preference that, inside the step, arrived once as 0, so the percentage fell back to a fraction of
   the whole column. A summary row of a 48px icon and an 80% text made the step about 27 points wider than the phone,
   and its heading started off the side inset (G11 run 4, the plan screen).
-- A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
-  device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
-  on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.
-- An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
-  attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
+- one press leaves an onboarding step at most once. Tapping a `social_login` block's email provider calls the host twice (`email_login` and the older `social_login`), and nothing made sure that only one of the two answers could move the flow. Both calls are still made and the `social_login` answer decides, so a host that handles only `social_login` works as before and no host has to handle `email_login`; the `email_login` answer is used only when the `social_login` one does not move the flow on (a block, a stay, an unhandled reply). An answer for a step already left, or a flow already completed or dismissed, is ignored, and an identical tap still being answered is not sent again.
+- A paywall `header` section's image takes alt text (`alt`, the Console's **Alt Text** under **Header Image**), read by the same rule as an image section's: VoiceOver reads it as the image's description, and a blank or absent value makes the header image decorative and skipped. A header image used to have no description at all, so words drawn in it (a tier wordmark) were lost to screen readers. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
+- New: a paywall header's `text_wrap: "balance"` wraps its title and subtitle balanced (no orphan word).
+- The `text_link` dismiss ("No thanks") is inked for what it is drawn on: an authored `pinned_panel_color` panel (it was
+  read off the page, so a dark page drew it white on a white panel), or the dismiss `color` when set.
+- A vertical `wheel_picker` that authors `highlight_color` draws its selection band in that colour (at 10%, as the date wheel does) with the SDK's own column; the system wheel drew its grey band whatever was authored. Unauthored wheels are unchanged.
+- **An icon + label row no longer splits into equal halves.** A `row` with `row_child_fill` unset whose children are
+  only a small mark (an `icon`, or an `image` / `lottie` at most 64 pt) and text drew the icon centred in the left half
+  and its label in the right half, ~140 pt apart. It is now content-sized, as if `row_child_fill: false`; an authored
+  `true` / `false` or `column_ratios` keeps its meaning.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that
   started at 12 (or 00) and 00, so a wheel opening at 12:00 had nothing above the band and could not be scrolled from 12
   to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour wheels; VoiceOver's
   adjust wraps with them. The AM/PM, year, month and day columns stay finite, and the stored answer is unchanged.
+- On iOS 17 and later, a ruler measurement picker opens centred on its default value. It could open with the needle on the first tick, every tick to its right.
+- A button with `element_width: "auto"` pads its label 20pt on each side, so its rounded corners no longer clip the first and last letters.
+- A button's `style.font_size` / `font_weight` / `font_family` (and its own `font_size`) set its label; they were drawn as the default semibold body.
+- In a `row`, a child with `element_width: "auto"` or a fixed width keeps its own width under `row_child_fill`, so the text beside a small icon gets the rest of the row.
+- A linear loader with `show_percentage` no longer draws its small percentage when `loading_order` already draws the percentage headline.
+- An inactive button with a chunky bottom edge draws the edge flat, in its own fill colour.
+- A `speech_bubble` with `element_width: "auto"` hugs its text instead of spanning the width.
+- The paywall close button no longer covers the first section when that section is not a header or a hero image
+  (for example the plans first, on a sheet): the content starts below it.
+  See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#the-close-button-never-covers-the-first-section).
+- A **modal or fullscreen in-app message taller than the screen** (or than its bottom sheet or card) scrolls its
+  hero, title, body and content blocks, and keeps its buttons pinned and tappable at the foot. It used to grow past
+  the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
+  [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages#long-content).
 - A button gated on an Agreement that holds several consents (`cta_dependencies` with `all_selected`, `answered` or
   `min_selected`) now turns active as its consents are ticked. Each consent is stored under `<field_id>.<consent_id>`, and
   the gate read `field_id` alone, so the button stayed inactive with every box ticked and the step could not be passed.
 - A paywall header below another section (a hero image, a chart) keeps the full width: the close control's footprint
   is reserved only when the header is the first section, because below that the close floats over the section above.
   The header also no longer adds a 16pt margin on each side, so a large title wraps where it does on Android.
+- A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
+  device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
+  on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.
+- A numbered list draws its numbers at full strength in the item text colour; they were drawn at 60%, which put even
+  a near-black brand colour below WCAG AA contrast on a light card.
+- The `radio_list` plan style draws each plan as a rounded row: the selected row on `selected_bg_color` with a 2pt
+  `selected_border_color` border, the plan name and badge, the trial line, the price large and bold (a second price
+  after ` · ` in `price_display` goes on its own smaller line), and the savings line. It drew no trial line and no
+  savings line on this style.
+- New `trial_text_color` and `savings_text_color` on the plans section colour the trial line and the savings line on
+  every plan style. Unset, they keep the paywall accent and green.
+- The paywall scroll cue's chevron is drawn on a strip of solid page colour below its fade, so it no longer sits on
+  top of the text of a body line the pinned group cuts.
+- Unstyled secondary text on onboarding steps now meets a 4.5:1 contrast: an input's placeholder is #636874 on a light
+  step (it was the system placeholder grey, about 1.7:1 on white) and white at 60% on a dark one (was 50%), and a
+  loading checklist's unstyled pending rows use the same colour.
+- A survey's or message's quieter text (scale end labels, captions, "Not now") steps closer to the text colour when
+  its usual 40% blend toward the background would fall below 4.5:1; a near-black brand text colour measured 4.39:1.
+- A paywall `icon_grid` item whose `icon` is a picker name (`zap`, `check`, `dollar-sign`) draws that icon, as the
+  features list does; the grid tried every name as an SF Symbol, so names that are not one drew nothing. SF Symbol
+  names keep drawing.
+- An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
+  attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - A bottom-sheet survey no longer freezes the app on "Next": the sheet re-fits to the question after its height reports
   settle, outside the sheet's own layout pass, so a height that alternated with each re-fit can no longer loop.
 - A bottom sheet (a message or a paywall presented as a sheet) whose drag the system cancels springs back into place;
@@ -77,6 +248,38 @@ the project uses [Semantic Versioning](https://semver.org/).
   verification, as Android does, so the subscription is attributed to the paywall.
 
 ### Added
+- **Survey question placement**: a question that fits starts at the top under a header bar or the progress bar (it is still centred when neither is drawn), and `image_position: "trailing"` draws a question's image as a 56pt rounded thumbnail beside its title instead of above it. See [Surveys](https://docs.appdna.ai/sdks/ios/surveys#rich-media).
+- An in-app message's close control can sit top-left (`content.close_button_position: leading`). See [In-app messages](https://docs.appdna.ai/sdks/ios/in-app-messages#close-button-corner).
+- **Survey info text, selection limits and a header bar**. A question of `type: "info"` draws static content (heading, paragraph, optional icon or image) that takes no answer and can share a screen with questions; `choice_config.max_selections` caps a `multi_choice` and draws an `n/max` counter (with an optional `selection_caption`) beside the CTA; `appearance.header_title` / `header_back` draw a header bar (Back, title, ✕). See [Surveys](https://docs.appdna.ai/sdks/ios/surveys#info-text-selection-limits-and-a-header-bar).
+- **Paywall looks**: a plan badge as a full-width strip across the top of its card (`badge_position: top-banner`), a
+  `grouped_list` plan layout (every plan a row in one card, hairline dividers, a check on the selected row), and an
+  image section that runs edge to edge (`bleed`) and can fade into the page (`fade_bottom`).
+  See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#full-width-plan-badge-grouped-plan-list-and-edge-to-edge-image).
+- **A comparison table content block** (`comparison_table`) for onboarding steps and in-app messages, drawn by the
+  paywall's comparison table from the same keys. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#comparison-table-block).
+- **A paywall FAQ section** (`faq`): questions that expand to their answers on a tap, the first optionally open,
+  in the page's ink or authored colours. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#faq-section).
+- **A ruler-style slider** (`input_slider` with `field_config.slider_style: "ruler"`): the value drawn large with its
+  unit over a tick ruler that slides under a fixed marker; drag it, or adjust it with VoiceOver / TalkBack. The answer
+  is stored exactly as the track slider's. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#ruler-style-slider).
+- **Survey options as chips or a grid** (`choice_config.display_style`): a `single_choice` / `multi_choice` question
+  can draw its options as wrapping pills (`chips`) or a two-column grid of cards with the icon above the label
+  (`grid`). Selection, `required` and `show_if` are unchanged; absent or any other value draws the rows it always did.
+  See [Surveys](https://docs.appdna.ai/sdks/ios/surveys#option-layout-rows-chips-or-grid).
+- **Social proof: award laurels, big-number stats, press logos**. A `social_proof` content block (onboarding steps and in-app message `content_blocks`) and the paywall `social_proof` section's new `award` / `stats` / `logos` sub-types draw an award between two laurel branches, two or three big figures over their labels, or a row of monochrome logos (or wordmarks), from `proof_items: [{ title, subtitle, image_url }]`, with `accent_color` / `text_color` and a caption. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#social-proof-awards-stats-logos).
+- A **`chart` block and paywall section**: a line or bar graph of 2–12 labelled points, with an optional highlighted
+  point and bubble label ("Goal"), a gradient fill, point labels and a draw-in animation (off under reduced motion).
+  It works on onboarding steps, in in-app message content blocks and as a paywall section. See
+  [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding#chart).
+- **Paywall packs** (consumables and add-ons): a plan with `quantity` draws its count large over `unit_label`, with no
+  radio circle, and a per-unit line worked out from the price it draws, in that price's own currency ("4,49 €" for 3
+  shows "1,50 € each"; `per_unit_format`, `per_unit_price_display` only for an authored price). A CTA text may carry
+  `{price}` for the selected plan's price. Plans without `quantity` draw as before.
+  See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#packs-consumables-and-add-ons).
+- **Several survey questions on one screen**: consecutive questions with the same `page` number share a screen,
+  scroll together and are answered with one Next / Submit that waits for every required answer on it (a rating,
+  follow-up chips and a comment, for example). A question with no `page` keeps a screen of its own. See
+  [Surveys](https://docs.appdna.ai/sdks/ios/surveys#several-questions-on-one-screen).
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
   `~~strikethrough~~`, `[a phrase](color:FF7A00)` for a coloured run and `[a label](https://…)` for a tappable link.

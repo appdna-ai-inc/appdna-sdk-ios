@@ -86,10 +86,18 @@ struct ModalView: View {
         return p.isFullscreen ? nil : p
     }
 
+    /// The room a presenting sheet / card gives the card (nil for the classic modal, whose screen proposes it).
+    @SwiftUI.Environment(\.messageRoomHeight) private var room
+
     /// The card itself: centred over the classic backdrop, or inside `PresentedSurface` as a sheet / card.
     @ViewBuilder
     private var card: some View {
+        // The hero and copy scroll once taller than the room the buttons leave; the buttons stay pinned at the
+        // card's foot (`MessageScrollingCopy`). A card that fits is laid out as before.
+        MessageRoomProposal(room: room) {
         VStack(spacing: 0) {
+            MessageScrollingCopy {
+            VStack(spacing: 0) {
             hero
 
             VStack(spacing: 12) {
@@ -119,7 +127,14 @@ struct ModalView: View {
                 if let blocks = content.content_blocks, !blocks.isEmpty {
                     MessageBlocksView(blocks: blocks, onCTATap: onCTATap, onDismiss: onDismiss)
                 }
+            }
+            .padding(.horizontal, RenderDefaults.messageModalPadding)
+            .padding(.top, RenderDefaults.messageModalPadding)
+            .padding(.top, hasHero ? 0 : 8)
+            }
+            }
 
+                // The buttons, pinned under the copy: 12pt spacing + 8pt above them, as when they shared its column.
                 VStack(spacing: 4) {
                     // CTA button: ctaHeight tall, button_corner_radius (default 14), 17pt semibold.
                     if let ctaText = content.cta_text {
@@ -149,14 +164,14 @@ struct ModalView: View {
                         .messageDismissControl(visible: dismissUnlocked)
                     }
                 }
-                .padding(.top, 8)
-            }
-            .padding(RenderDefaults.messageModalPadding)
-            .padding(.top, hasHero ? 0 : 8)
+                .padding(.top, 20)
+                .padding(.horizontal, RenderDefaults.messageModalPadding)
+                .padding(.bottom, RenderDefaults.messageModalPadding)
+        }
         }
         .background(Color(hex: content.background_color ?? "#FFFFFF"))
         .clipShape(RoundedRectangle(cornerRadius: CGFloat(content.corner_radius ?? 16), style: .continuous))
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: content.closeButtonAlignment) {
             SurfaceCloseButton(tokens: content.chrome, ink: ink, overHero: hasHero,
                                plain: content.closeButtonIsPlain, action: onDismiss)
                 .padding(6)
@@ -195,6 +210,9 @@ struct ModalView: View {
             // A card, not a stretched sheet, on a wide window (`SurfaceColumn`).
             .frame(maxWidth: SurfaceColumn.maxWidth)
             .padding(.horizontal, 24)
+            // 24pt clear of the screen's top and bottom once the card is as tall as the room (a card that fits is
+            // centred, so this moves nothing).
+            .padding(.vertical, 24)
             // Off the crease of a half-open folding phone.
             .appdnaFoldAvoiding()
             }

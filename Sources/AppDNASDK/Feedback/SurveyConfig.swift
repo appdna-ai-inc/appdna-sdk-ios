@@ -33,6 +33,36 @@ public struct SurveyConfig: Codable {
 public struct ChoiceConfig: Codable {
     /// One malformed option costs that option.
     @LenientArray public var options: [SurveyQuestionOption]?
+    /// How the options are drawn: `rows` (default), `chips` or `grid`. Lenient: a value of the wrong type is
+    /// ignored (rows) and costs nothing else. Read it through `SurveyQuestion.choiceDisplayStyle`.
+    @LenientScalar public var display_style: String?
+    /// multi_choice: at most this many options can be picked; further taps are ignored, and an "n/max" counter
+    /// is drawn beside the CTA. A whole number of at least 1, else no limit (`SurveySelectionLimit`).
+    @LenientScalar public var max_selections: Double?
+    /// an optional caption drawn before that counter ("Choose up to 3").
+    @LenientScalar public var selection_caption: String?
+
+    public init(options: [SurveyQuestionOption]? = nil, display_style: String? = nil, max_selections: Double? = nil, selection_caption: String? = nil) {
+        self._options = LenientArray(wrappedValue: options)
+        self._display_style = LenientScalar(wrappedValue: display_style)
+        self._max_selections = LenientScalar(wrappedValue: max_selections)
+        self._selection_caption = LenientScalar(wrappedValue: selection_caption)
+    }
+}
+
+/// How a choice question's options are drawn. Anything but `chips` / `grid` (trimmed, any case) is `rows`,
+/// so an unknown value from a newer console draws the default rather than nothing. Fixture:
+/// `dto_parsing/survey_choice_display_style` (Android `SurveyChoiceDisplayStyle.resolve`, console `SurveyPreview`).
+public enum SurveyChoiceDisplayStyle: String {
+    case rows, chips, grid
+
+    public static func resolve(_ raw: String?) -> SurveyChoiceDisplayStyle {
+        switch raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "chips": return .chips
+        case "grid": return .grid
+        default: return .rows
+        }
+    }
 }
 
 public struct SurveyQuestion: Codable {
@@ -43,6 +73,10 @@ public struct SurveyQuestion: Codable {
     public let subtitle: String?
     public let required: Bool?
     public let show_if: ShowIfCondition?
+    /// Several questions on one screen: consecutive visible questions with the same `page` share a screen, one
+    /// Next / Submit and one check that every required answer is in (`SurveyPages`). Absent: a screen of its own.
+    /// Lenient: a value of the wrong type is ignored, as Android ignores it, and costs nothing else.
+    @LenientScalar public var page: Double?
 
     // Type-specific configs
     public let nps_config: NPSConfig?
@@ -74,14 +108,38 @@ public struct SurveyQuestion: Codable {
     private let scale_config: LikertConfig?
     // Question-level image
     public let image_url: String?
+    /// where the question image sits: `top` (above the question, the default) or `trailing` (a small rounded
+    /// thumbnail beside the question title). Read it through `imagePosition`.
+    @LenientScalar public var image_position: String?
+    /// an `info` item's icon (drawn above its heading). Lenient: a malformed icon costs only the icon.
+    @LenientScalar public var icon: IconReference?
+
+    /// an `info` item: static content (heading = `text`, paragraph = `subtitle`, optional icon / image) that
+    /// can share a screen with questions. It has no answer, is never required, and is skipped by every answer check.
+    public var isInfo: Bool { (type ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "info" }
+
+    /// Where the question image is drawn (`SurveyQuestionImagePosition`).
+    public var imagePosition: SurveyQuestionImagePosition { .resolve(image_position) }
+
+    /// The selection limit of a multi_choice question: nil = no limit.
+    public var maxSelections: Int? { SurveySelectionLimit.resolve(choice_config?.max_selections) }
 
     /// Resolved options — prefer choice_config.options, fall back to flat options
     public var options: [SurveyQuestionOption]? { choice_config?.options ?? _options }
+
+    /// How this question's options are drawn: rows unless `choice_config.display_style` says chips / grid.
+    public var choiceDisplayStyle: SurveyChoiceDisplayStyle { .resolve(choice_config?.display_style) }
 
     /// The subtitle to draw: trimmed, and nil when absent, null or blank (nothing is drawn).
     public var displaySubtitle: String? {
         guard let s = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
         return s
+    }
+
+    /// The question's page number: a whole number of at least 1, else nil (a screen of its own).
+    public var pageNumber: Int? {
+        guard let p = page, p.isFinite, p >= 1, p.rounded() == p, p < 1_000_000 else { return nil }
+        return Int(p)
     }
 
     /// Resolved likert config — prefer the canonical `likert_config`, fall back to `scale_config`.
@@ -94,14 +152,27 @@ public struct SurveyQuestion: Codable {
         rating_config: RatingConfig?, options: [SurveyQuestionOption]?,
         emoji_config: EmojiConfig?, free_text_config: FreeTextConfig?, image_url: String?,
         likert_config: LikertConfig? = nil,
-        subtitle: String? = nil
+        subtitle: String? = nil,
+        display_style: String? = nil,
+        page: Double? = nil,
+        max_selections: Double? = nil,
+        selection_caption: String? = nil,
+        icon: IconReference? = nil,
+        image_position: String? = nil
     ) {
         self.id = id; self.type = type; self.text = text; self.required = required
         self.subtitle = subtitle
+        self._page = LenientScalar(wrappedValue: page)
         self.show_if = show_if; self.nps_config = nps_config; self.csat_config = csat_config
-        self.rating_config = rating_config; self.choice_config = nil; self._options = options
+        self.rating_config = rating_config; self._options = options
+        // the display style rides on the copy: this init used to drop the whole choice_config.
+        self.choice_config = (display_style != nil || max_selections != nil || selection_caption != nil)
+            ? ChoiceConfig(options: nil, display_style: display_style, max_selections: max_selections, selection_caption: selection_caption)
+            : nil
+        self._icon = LenientScalar(wrappedValue: icon)
         self.emoji_config = emoji_config; self.free_text_config = free_text_config
         self.image_url = image_url
+        self._image_position = LenientScalar(wrappedValue: image_position)
         /*
          The interpolated copy carries the RESOLVED config, so a question authored under the legacy
          `scale_config` keeps its anchor labels through interpolation. Setting the alias to nil here
@@ -111,11 +182,52 @@ public struct SurveyQuestion: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, type, text, subtitle, required, show_if
+        case id, type, text, subtitle, required, show_if, page
         case nps_config, csat_config, rating_config, choice_config
         case _options = "options"
-        case emoji_config, free_text_config, image_url
+        case emoji_config, free_text_config, image_url, icon, image_position
         case likert_config, scale_config
+    }
+}
+
+/// Where a survey question's image is drawn: `trailing` (trimmed, any case) puts it beside the question title as a
+/// small rounded thumbnail; anything else, absent included, draws it above the question. Shared fixture
+/// `dto_parsing/survey_question_image_position` (Android `SurveyQuestionImagePosition`, console `survey-question-layout.ts`).
+public enum SurveyQuestionImagePosition: String {
+    case top, trailing
+    public static func resolve(_ raw: String?) -> SurveyQuestionImagePosition {
+        raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "trailing" ? .trailing : .top
+    }
+    /// The thumbnail's side, in points.
+    public static let thumbnailSize: CGFloat = 56
+}
+
+/// Where a question that FITS sits in the room above the navigation: at the TOP when a header bar or the progress
+/// bar is drawn (the quiz pattern: the question starts under the bar), else vertically CENTRED. A question taller
+/// than the room scrolls either way. Shared fixture `dto_parsing/survey_question_alignment` (Android
+/// `SurveyQuestionAlignment`, console `survey-question-layout.ts`).
+public enum SurveyQuestionAlignment: String {
+    case top, center
+    public static func resolve(headerTitle: String?, showProgress: Bool?) -> SurveyQuestionAlignment {
+        let header = !(headerTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        return header || (showProgress ?? false) ? .top : .center
+    }
+}
+
+/// a multi_choice selection limit: a whole number of at least 1, else no limit. Shared fixture
+/// `dto_parsing/survey_content_items` (Android `SurveySelectionLimit`, console `survey-content-items.ts`).
+public enum SurveySelectionLimit {
+    public static func resolve(_ raw: Double?) -> Int? {
+        guard let v = raw, v.isFinite, v >= 1, v.rounded() == v, v < 1_000 else { return nil }
+        return Int(v)
+    }
+
+    /// The selection after a tap on `id`: a selected option is removed; an unselected one is added unless the limit
+    /// is reached (the tap is ignored).
+    public static func toggle(_ current: [String], _ id: String, limit: Int?) -> [String] {
+        if let i = current.firstIndex(of: id) { var c = current; c.remove(at: i); return c }
+        if let limit, current.count >= limit { return current }
+        return current + [id]
     }
 }
 
@@ -259,6 +371,17 @@ public struct SurveyAppearance: Codable {
     public let question_text_style: TextStyleConfig?
     public let option_style: ElementStyleConfig?
     public let corner_radius: Int?
+    /// an optional header bar above the question: this title (centred), Back on the left once past the first
+    /// screen, and ✕ on the right when dismissal is allowed. Blank or absent: no header (the survey as before).
+    public var header_title: String? = nil
+    /// whether the header draws Back (default true). Ignored without a header.
+    public var header_back: Bool? = nil
+
+    /// The header title to draw, or nil (no header bar).
+    public var headerTitle: String? {
+        guard let t = header_title?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        return t
+    }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -269,6 +392,8 @@ public struct SurveyAppearance: Codable {
         question_text_style = try container.decodeIfPresent(TextStyleConfig.self, forKey: .question_text_style)
         option_style = try container.decodeIfPresent(ElementStyleConfig.self, forKey: .option_style)
         corner_radius = container.lenient(Int.self, .corner_radius)
+        header_title = container.lenient(String.self, .header_title)
+        header_back = container.lenient(Bool.self, .header_back)
     }
 }
 

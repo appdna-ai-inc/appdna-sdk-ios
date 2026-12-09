@@ -79,6 +79,8 @@ struct CTAButton: View {
     var planNameSuffix: String? = nil
     /// The localised `{cta}` / `{plan}` format; nil = the default.
     var planNameFormat: String? = nil
+    /// the selected plan's drawn price, filling a `{price}` in the label ("Get 15 boosts for {price}").
+    var selectedPrice: String? = nil
     /// CTA text font size (console "Section Font Size" = cta_font_size). Applied only when no
     /// Style-tab button text_style is set. Parity with Android (PaywallActivity.kt:2548, 17f
     /// baseline) + preview (PaywallPreview.tsx:1385).
@@ -104,9 +106,33 @@ struct CTAButton: View {
     var restoreCornerRadius: CGFloat? = nil
     /// Restore action
     var onRestore: (() -> Void)? = nil
+    /// A second, smaller line under the label (`cta_subtitle`, already localised); nil keeps the one-line button.
+    var subtitle: String? = nil
+    /// Its colour (default: the label's colour at 85%) and size (default 12).
+    var subtitleColor: String? = nil
+    var subtitleFontSize: CGFloat? = nil
+    /// `below` draws `subtitle` under the button, outside it; anything else keeps it inside.
+    var subtitlePosition: String = "inside"
+    private var subtitleBelow: Bool { subtitlePosition == "below" }
+    /// the chunky bottom edge's two authored keys (`border_bottom_width`, `border_bottom_color`); nil = flat.
+    var bottomEdgeWidth: Double? = nil
+    var bottomEdgeColor: String? = nil
+    /// the face height (`PaywallPurchaseElements.ctaHeight`); nil keeps the vertical padding. A minimum when a
+    /// second line sits inside the button.
+    var faceHeight: CGFloat? = nil
+    /// false keeps a disabled button at full strength (`consent_dims_cta: false` while only the consent gates it).
+    var dimsWhenDisabled: Bool = true
+    /// the gated colours (`cta_disabled_bg_color` / `cta_disabled_text_color`), passed only while the unticked
+    /// consent gates the button; nil keeps today's look. Set: the face / label draw in them, unfaded.
+    var disabledLook: PaywallPurchaseElements.CtaDisabledLook? = nil
+    /// `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
+    var shape: String = "rounded"
+    /// a soft shadow / glow under the button's own shape (`PaywallPurchaseElements.ctaShadow`); nil = none.
+    var shadow: ButtonShadowLook? = nil
+    private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
 
     private var buttonElement: SectionElementConfig? {
-        sectionStyle?.elements?["button"]
+        sectionStyle?.ctaButton
     }
     private var buttonTextStyle: TextStyleConfig? {
         buttonElement?.textStyle
@@ -114,12 +140,14 @@ struct CTAButton: View {
     /// The button's container half, from either spelling (`element_style` or flattened).
     private var buttonContainer: ElementStyleConfig? { buttonElement?.container }
     private var buttonBgColor: Color {
+        if let hex = disabledLook?.bg { return Color(hex: hex) }
         if let hex = buttonContainer?.background?.color {
             return Color(hex: hex)
         }
         return Color(hex: cta?.resolvedBgColor ?? (AppDNA.brandAccentHex ?? "#6366F1"))
     }
     private var buttonTextColor: Color {
+        if let hex = disabledLook?.text { return Color(hex: hex) }
         if let ts = buttonTextStyle, let hex = ts.color {
             return Color(hex: hex)
         }
@@ -127,6 +155,15 @@ struct CTAButton: View {
     }
     private var buttonCornerRadius: CGFloat {
         CGFloat(cta?.resolvedCornerRadius ?? 12.0)
+    }
+    /// The fill's hex, as `buttonBgColor` resolves it: what an unauthored edge colour is darkened from.
+    private var buttonBgHex: String {
+        disabledLook?.bg ?? buttonContainer?.background?.color ?? cta?.resolvedBgColor ?? (AppDNA.brandAccentHex ?? "#6366F1")
+    }
+    /// The resolved edge: flat, in the fill, while the button cannot be tapped.
+    private var chunkyEdge: ChunkyEdge.Resolved? {
+        ChunkyEdge.button(PaywallPurchaseElements.chunkyEdgeConfig(width: bottomEdgeWidth, color: bottomEdgeColor),
+                          fillHex: buttonBgHex, disabled: isPurchasing || !canPurchase)
     }
 
     private var restoreTextStyle: TextStyleConfig? {
@@ -160,7 +197,9 @@ struct CTAButton: View {
     private var displayText: String {
         let base = loc?("cta.text", textOverride ?? cta?.text ?? "Subscribe")
             ?? textOverride ?? cta?.text ?? "Subscribe"
-        return CTAPlanName.compose(base: base, plan: planNameSuffix, format: planNameFormat)
+        // A label carrying `{price}` already says what it buys: it is not also suffixed with the plan's name.
+        return CTAPlanName.compose(base: PlanPack.fillCtaPrice(base, price: selectedPrice),
+                                   plan: PlanPack.hasToken(base) ? nil : planNameSuffix, format: planNameFormat)
     }
 
     private var subscribeButton: some View {
@@ -173,40 +212,55 @@ struct CTAButton: View {
                 if let ts = buttonTextStyle {
                     // Merged over the unstyled label below: a colour-only button style
                     // keeps the authored/17pt semibold label.
-                    Text(isPurchasing ? "Processing..." : displayText)
-                        .applyTextStyle(ts, defaults: TextStyleDefaults(
-                            font: .system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)),
-                            size: Double(ctaFontSize ?? 17),
-                            weight: paywallFontWeightValue(ctaFontWeight, default: 600),
-                            color: buttonTextColor))
+                    PaywallCTALabel(
+                        title: Text(isPurchasing ? "Processing..." : displayText)
+                            .applyTextStyle(ts, defaults: TextStyleDefaults(
+                                font: .system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)),
+                                size: Double(ctaFontSize ?? 17),
+                                weight: paywallFontWeightValue(ctaFontWeight, default: 600),
+                                color: buttonTextColor),
+                                colorOverride: disabledLook?.text.map { Color(hex: $0) }),
+                        subtitle: (isPurchasing || subtitleBelow) ? nil : subtitle,
+                        subtitleColor: subtitleColor.map { Color(hex: $0) } ?? buttonTextColor.opacity(0.85),
+                        subtitleSize: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize)
                 } else {
-                    Text(isPurchasing ? "Processing..." : displayText)
-                        .font(.system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)))
-                        .foregroundColor(buttonTextColor)
+                    PaywallCTALabel(
+                        title: Text(isPurchasing ? "Processing..." : displayText)
+                            .font(.system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)))
+                            .foregroundColor(buttonTextColor),
+                        subtitle: (isPurchasing || subtitleBelow) ? nil : subtitle,
+                        subtitleColor: subtitleColor.map { Color(hex: $0) } ?? buttonTextColor.opacity(0.85),
+                        subtitleSize: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize)
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, CGFloat(cta?.resolvedPaddingVertical ?? 16))
+            .paywallCTAHeight(faceHeight, twoLines: subtitle != nil && !subtitleBelow && !isPurchasing,
+                              padding: CGFloat(cta?.resolvedPaddingVertical ?? 16))
             .background(
                 Group {
-                    if let grad = ctaGradient, let stops = grad.stops, stops.count >= 2 {
-                        RoundedRectangle(cornerRadius: buttonCornerRadius)
+                    if disabledLook?.bg == nil, let grad = ctaGradient, let stops = grad.stops, stops.count >= 2 {
+                        outline
                             .fill(LinearGradient(
                                 stops: stops.map { Gradient.Stop(color: Color(hex: $0.color ?? "#000"), location: ($0.position ?? 0) / 100.0) },
                                 startPoint: .leading,
                                 endPoint: .trailing
                             ))
                     } else {
-                        RoundedRectangle(cornerRadius: buttonCornerRadius)
+                        outline
                             .fill(buttonBgColor)
                     }
                 }
             )
+            // the face sits on a copy of its own shape (the pointed one too), `width` lower, and the row
+            // grows by it.
+            .paywallCTAChunkyEdge(chunkyEdge?.width, color: Color(hex: chunkyEdge?.color ?? buttonBgHex), shape: outline)
+            // the shadow / glow under the composited face (and edge), the onboarding button's modifier.
+            .buttonDropShadow(shadow)
         }
         .disabled(isPurchasing || !canPurchase)
         // And it has to LOOK unavailable, not merely behave so. Android's 0.5, because a
         // control that refuses a tap while looking normal is the harder defect to report.
-        .opacity(canPurchase ? 1 : 0.5)
+        .opacity(canPurchase || !dimsWhenDisabled || disabledLook != nil ? 1 : 0.5)
         // The rest of the button's authored container. Its background is already resolved
         // into `buttonBgColor` and painted above, so only the other halves are applied here.
         .applyElementStyle(buttonContainer?.withoutBackground)
@@ -269,13 +323,29 @@ struct CTAButton: View {
         }
     }
 
+    /// The button, and under it, outside it, a `below` second line at the page's readable ink x 60% unless
+    /// authored, the Restore link's default.
+    private var subscribeGroup: some View {
+        VStack(spacing: PaywallPurchaseElements.ctaSubtitleBelowGap) {
+            subscribeButton
+            if subtitleBelow, let line = subtitle, !isPurchasing {
+                Text(line)
+                    .font(.system(size: subtitleFontSize ?? PaywallPurchaseElements.defaultSubtitleFontSize))
+                    .foregroundColor(subtitleColor.map { Color(hex: $0) } ?? restoreDefaultColor)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("paywall.cta.subtitle.below")
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: restoreGap ?? 8) {
             if restorePosition == "above" {
                 restoreButton
-                subscribeButton
+                subscribeGroup
             } else {
-                subscribeButton
+                subscribeGroup
                 restoreButton
             }
         }

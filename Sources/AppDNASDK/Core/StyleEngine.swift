@@ -20,6 +20,8 @@ public struct TextStyleConfig: Codable {
     public let letter_spacing: Double?
     public let opacity: Double?
     public let text_transform: String?  // "none", "uppercase", "lowercase"
+    /// flows10 — `{ type, angle, stops: [{ color, position }] }`, read by `TextGradient.resolve` (heading / text blocks).
+    public var text_gradient: AnyCodable? = nil
 }
 
 /// Background style (color, gradient, image, or animation).
@@ -39,6 +41,8 @@ public struct BackgroundStyleConfig: Codable {
     public let lottie_url: String?   // Lottie animation URL for fullscreen bg
     public let rive_url: String?     // Rive animation URL for fullscreen bg
     public let animation_loop: Bool? // Loop animation (default true)
+    /// a gradient scrim over an image background, above `overlay` (`OverlayGradientScrim`).
+    public var overlay_gradient: AnyCodable? = nil
 }
 
 public struct GradientConfig: Codable {
@@ -193,6 +197,15 @@ public struct SectionStyleConfig: Codable {
     public let elements: [String: SectionElementConfig]?
     public let margin: SpacingMargin?
     public let position: SectionPositionConfig?
+
+    /// The CTA button's element style (`cta` and `sticky_footer` sections): `elements.button`, else
+    /// `elements.button_text`. `button` is the key both SDKs, the paywall generator and the publisher use;
+    /// the console's Style tab used to write `button_text`, so a paywall published before the console
+    /// moved to `button` still carries its authored CTA style under that name. Android
+    /// `SectionStyleConfig.ctaButton`; shared fixture `paywall_cta_button_element_key`.
+    public var ctaButton: SectionElementConfig? {
+        elements?["button"] ?? elements?["button_text"]
+    }
 }
 
 /// Animation configuration.
@@ -656,6 +669,8 @@ enum StyleEngine {
                         Color(hex: overlay)
                     }
                 }
+                // a gradient scrim (keeps white text readable, or fades the photo into a colour).
+                OverlayGradientScrim(raw: bg?.overlay_gradient?.value)
             }
         case "lottie":
             // Full-screen Lottie animation background (item #1)
@@ -688,6 +703,7 @@ enum StyleEngine {
                         Color(hex: overlay)
                     }
                 }
+                OverlayGradientScrim(raw: bg?.overlay_gradient?.value)
             }
         case "rive":
             // Full-screen Rive animation background (item #1)
@@ -721,6 +737,7 @@ enum StyleEngine {
                         Color(hex: overlay)
                     }
                 }
+                OverlayGradientScrim(raw: bg?.overlay_gradient?.value)
             }
         default:
             Color.clear

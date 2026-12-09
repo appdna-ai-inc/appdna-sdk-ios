@@ -97,6 +97,8 @@ public struct MessageContent: Codable {
     // and the ✕ look: "disc" (default) or "plain". Lenient: a wrong type is ignored, never a dropped message.
     @LenientScalar public var cta_height: Double?
     @LenientScalar public var close_button_style: String?
+    /// Which top corner the close control sits in: `leading` (top left), else trailing (top right).
+    @LenientScalar public var close_button_position: String?
     // Dark-mode overrides (sparse). When rendering in dark
     // appearance any field set here wins over the matching light field
     // above; unset fields fall back to the light value. Callers should
@@ -118,7 +120,7 @@ public struct MessageContent: Codable {
         blur_backdrop: BlurConfig? = nil,
         dismiss_allowed: Bool? = nil, dismiss_delay: Double? = nil,
         dark: MessageContentDark? = nil,
-        cta_height: Double? = nil, close_button_style: String? = nil,
+        cta_height: Double? = nil, close_button_style: String? = nil, close_button_position: String? = nil,
         presentation: SurfacePresentationConfig? = nil,
         content_blocks: [ContentBlock]? = nil,
         content_blocks_dark: [ContentBlock]? = nil
@@ -141,6 +143,7 @@ public struct MessageContent: Codable {
         self.dismiss_allowed = dismiss_allowed; self.dismiss_delay = dismiss_delay
         self.dark = dark
         self.cta_height = cta_height; self.close_button_style = close_button_style
+        self._close_button_position = LenientScalar(wrappedValue: close_button_position)
     }
 }
 
@@ -183,6 +186,12 @@ extension MessageContent {
     /// `plain` drops the close disc; anything else (absent, unknown) draws it.
     var closeButtonIsPlain: Bool {
         close_button_style?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "plain"
+    }
+
+    /// The close control's corner: top left for `leading`, else top right (absent, unknown). Fixture
+    /// `dto_parsing/message_close_button_position`.
+    var closeButtonAlignment: Alignment {
+        close_button_position?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "leading" ? .topLeading : .topTrailing
     }
 
     /// The chrome tokens for this (already dark-resolved) content.
@@ -261,6 +270,7 @@ extension MessageContent {
             dark: nil,
             cta_height: cta_height,
             close_button_style: close_button_style,
+            close_button_position: close_button_position,
             presentation: presentation,
             content_blocks: content_blocks_dark ?? content_blocks
         )

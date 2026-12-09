@@ -24,6 +24,10 @@ public enum ContentBlockType: String, Codable {
     case media_gallery
     /// One long image scrolling in a seamless loop (left / right / up / down).
     case animated_image
+    /// award laurels / big-number stats / a press-logo row (`field_config.sub_type`, `proof_items`).
+    case social_proof
+    /// a line or bar graph of 2–12 labelled points (settings in field_config).
+    case chart
     // EPIC-4b — section background (vertical color zones behind overlaid content)
     case section_background
     // Swipeable carousel (paged content + dot indicator)
@@ -46,6 +50,8 @@ public enum ContentBlockType: String, Codable {
     // rich label with [terms](url)/[privacy](url) links, persisting a Bool to inputValues; its
     // `field_required` gates the CTA via RequiredFieldGate.
     case agreement
+    // a free-vs-premium comparison table (the paywall section's table, keys under `field_config`).
+    case comparison_table
     // Form input block types (22 types)
     case input_text, input_textarea, input_number, input_email, input_phone
     case input_password, input_date, input_time, input_datetime
@@ -438,6 +444,8 @@ public struct FormFieldBlockStyle: Codable {
     public let focused_background_color: String?
     public let label_color: String?
     public let label_font_size: Double?
+    /// flows10 — the label's weight (`regular` … `black`, or `400` … `900`). Read by the toggle's inline label.
+    public let label_font_weight: String?
     // `label_position` has been settable in the console (and honoured by
     // the web preview) since it shipped, but NEITHER native decoded it, so authors were
     // setting a control that did nothing on device. "hidden" is the value with a defined
@@ -558,6 +566,7 @@ extension FormFieldBlockStyle {
         self.focused_background_color = c.lenient(String.self, .focused_background_color)
         self.label_color = c.lenient(String.self, .label_color)
         self.label_font_size = c.lenient(Double.self, .label_font_size)
+        self.label_font_weight = c.lenientSize(.label_font_weight)
         self.label_position = c.lenient(String.self, .label_position)
         self.label_align = c.lenient(String.self, .label_align)
         self.label_font_family = c.lenient(String.self, .label_font_family)
@@ -641,6 +650,9 @@ public struct InputOption: Codable, Identifiable {
     public let leading_text: String?    // small label at the START of the row
     public let trailing_text: String?   // small label at the END of the row (e.g. "Casual")
     public let badge: OptionBadge?      // e.g. a RECOMMENDED chip on the option
+    /// An icon-library glyph for the option (`{ library, name, color? }`), drawn instead of the `icon` emoji
+    /// (`OptionIconLook`).
+    public let icon_ref: IconReference?
 
     public struct OptionBadge: Codable {
         public let text: String?
@@ -688,6 +700,8 @@ public struct InputOption: Codable, Identifiable {
         self.leading_text = container.lenient(String.self, .leading_text)
         self.trailing_text = container.lenient(String.self, .trailing_text)
         self.badge = try container.decodeIfPresent(OptionBadge.self, forKey: .badge)
+        // Lenient: a malformed icon costs the option its icon, never the step.
+        self.icon_ref = try? container.decodeIfPresent(IconReference.self, forKey: .icon_ref)
     }
 
     /// Non-optional value — falls back to id if value is nil.
@@ -714,6 +728,7 @@ public struct InputOption: Codable, Identifiable {
         case bg_color, selected_bg_color, selected_text_color
         case cell_alignment
         case text_alignment, label_markdown, leading_text, trailing_text, badge
+        case icon_ref
     }
 
     /// Resolve which image URL to show for the given selection state.
@@ -1383,6 +1398,16 @@ public struct SocialProviderConfig: Codable {
     /// the colours were there and the size was not, so a provider could be styled to match a brand
     /// everywhere except its type.
     public let font_size: Double?
+    /// the label's weight, 100–900 (a number or numeric string, `SocialLabelWeightLook`); nil draws semibold.
+    public let font_weight: AnyCodable?
+    /// the glyph's size in points, 10–48 (a number or numeric string, `SocialIconSizeLook`); nil keeps today's.
+    public let icon_size: AnyCodable?
+    /// The space between the glyph and the label in points, 0–40 (a number or numeric string, `SocialIconSpacingLook`);
+    /// nil keeps the button's 10.
+    public let icon_spacing: AnyCodable?
+    /// The provider's glyph on or off (`SocialProviderGlyph`): `false` draws none, `true` gives the email
+    /// provider an envelope, nil keeps the default.
+    public let show_icon: Bool?
 }
 
 /// A single item for the `animated_loading` checklist OR for the
@@ -1569,6 +1594,9 @@ public struct ContentBlock: Codable, Identifiable {
     public let dot_size: Double?
     public let dot_spacing: Double?
     public let active_dot_width: Double?
+    /// The width of every dot but the active one; unset = `dot_size` (round dots, as shipped). With the rectangle
+    /// shape it makes equal-width dashes.
+    public var inactive_dot_width: Double? = nil
     public let dot_shape: String?   // "circle" (default) | "triangle" | "rectangle" | "star"
     public let alignment: String?
 
@@ -1864,7 +1892,7 @@ public struct ContentBlock: Codable, Identifiable {
         case zone, vertical_align, horizontal_align, vertical_offset, horizontal_offset
         // Phase A: new block fields
         case dot_count, active_index, active_color, inactive_color
-        case dot_size, dot_spacing, active_dot_width, dot_shape, alignment
+        case dot_size, dot_spacing, active_dot_width, inactive_dot_width, dot_shape, alignment
         case providers, button_style, button_height, spacing
         case show_divider, divider_text
         // Social-Login styling v2
@@ -1998,6 +2026,7 @@ public struct ContentBlock: Codable, Identifiable {
         self.dot_size = c.lenient(Double.self, .dot_size)
         self.dot_spacing = c.lenient(Double.self, .dot_spacing)
         self.active_dot_width = c.lenient(Double.self, .active_dot_width)
+        self.inactive_dot_width = c.lenient(Double.self, .inactive_dot_width)
         self.dot_shape = c.lenient(String.self, .dot_shape)
         self.alignment = c.lenient(String.self, .alignment)
         self.providers = try c.decodeIfPresent([SocialProviderConfig].self, forKey: .providers)
