@@ -425,16 +425,16 @@ public struct PressedStyle: Codable {
 
 /// Custom visual styling for form input blocks.
 public struct FormFieldBlockStyle: Codable {
-    public let background_color: String?
-    public let border_color: String?
+    public var background_color: String?
+    public var border_color: String?
     public let border_width: Double?
     public let corner_radius: Double?
     public let height: String?           // sm, md, lg
-    public let text_color: String?
-    public let placeholder_color: String?
+    public var text_color: String?
+    public var placeholder_color: String?
     public let font_size: Double?
     public let font_weight: String?
-    public let focused_border_color: String?
+    public var focused_border_color: String?
     public let focused_background_color: String?
     public let label_color: String?
     public let label_font_size: Double?
@@ -463,6 +463,72 @@ public struct FormFieldBlockStyle: Codable {
     public let option_text_wrap: Bool?          // true → option text wraps fully; false → single-line truncate
     public let option_image_scale: String?      // "contain" (default) | "cover" | "fit" for per-option images
     public let checkmark_color: String?         // radio/checkmark indicator color, decoupled from fill/accent
+    /// the field's colours in dark appearance, a sparse map over the light keys above. A key left out is the
+    /// light value; no `dark` = the field draws exactly as before. Applied once per step (`resolvedForAppearance`).
+    public var dark: FormFieldBlockStyleDark? = nil
+}
+
+/// the dark half of a text field's look (the design system's dark input roles).
+public struct FormFieldBlockStyleDark: Codable, Equatable {
+    public var background_color: String?
+    public var border_color: String?
+    public var focused_border_color: String?
+    public var text_color: String?
+    public var placeholder_color: String?
+
+    public init(background_color: String? = nil, border_color: String? = nil, focused_border_color: String? = nil,
+                text_color: String? = nil, placeholder_color: String? = nil) {
+        self.background_color = background_color; self.border_color = border_color
+        self.focused_border_color = focused_border_color; self.text_color = text_color; self.placeholder_color = placeholder_color
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        background_color = c.lenient(String.self, .background_color)
+        border_color = c.lenient(String.self, .border_color)
+        focused_border_color = c.lenient(String.self, .focused_border_color)
+        text_color = c.lenient(String.self, .text_color)
+        placeholder_color = c.lenient(String.self, .placeholder_color)
+    }
+
+    var isEmpty: Bool { [background_color, border_color, focused_border_color, text_color, placeholder_color].allSatisfy { ($0 ?? "").isEmpty } }
+}
+
+extension FormFieldBlockStyle {
+    /// The style a field draws for the device appearance: in dark, each colour `dark` sets replaces the light one
+    /// (an empty string counts as unset); in light, or with no `dark`, the style unchanged.
+    public func resolved(dark isDark: Bool) -> FormFieldBlockStyle {
+        guard isDark, let d = dark, !d.isEmpty else { return self }
+        var out = self
+        func pick(_ v: String?, _ light: String?) -> String? { (v?.isEmpty == false) ? v : light }
+        out.background_color = pick(d.background_color, background_color)
+        out.border_color = pick(d.border_color, border_color)
+        out.focused_border_color = pick(d.focused_border_color, focused_border_color)
+        out.text_color = pick(d.text_color, text_color)
+        out.placeholder_color = pick(d.placeholder_color, placeholder_color)
+        return out
+    }
+
+    /// Does any block in this tree carry a dark field style? (Only then does the step pay for a copy.)
+    static func anyDark(_ blocks: [ContentBlock]) -> Bool {
+        blocks.contains { b in
+            (b.field_style?.dark.map { !$0.isEmpty } ?? false)
+                || anyDark(b.children ?? []) || anyDark(b.stack_children ?? [])
+        }
+    }
+
+    /// a step's blocks for the device appearance: every `field_style` resolved through its `dark` half,
+    /// recursively through `children` / `stack_children`. Light, or no block with a dark half: the SAME array.
+    public static func resolvedForAppearance(_ blocks: [ContentBlock], dark isDark: Bool) -> [ContentBlock] {
+        guard isDark, anyDark(blocks) else { return blocks }
+        return blocks.map { b in
+            var out = b
+            out.field_style = b.field_style?.resolved(dark: true)
+            if let c = b.children { out.children = resolvedForAppearance(c, dark: true) }
+            if let c = b.stack_children { out.stack_children = resolvedForAppearance(c, dark: true) }
+            return out
+        }
+    }
 }
 
 /*
@@ -510,6 +576,7 @@ extension FormFieldBlockStyle {
         self.option_text_wrap = c.lenient(Bool.self, .option_text_wrap)
         self.option_image_scale = c.lenient(String.self, .option_image_scale)
         self.checkmark_color = c.lenient(String.self, .checkmark_color)
+        self.dark = c.lenient(FormFieldBlockStyleDark.self, .dark)
     }
 }
 
@@ -1735,7 +1802,7 @@ public struct ContentBlock: Codable, Identifiable {
     public let field_label: String?
     public let field_placeholder: String?
     public let field_required: Bool?
-    public let field_style: FormFieldBlockStyle?
+    public var field_style: FormFieldBlockStyle?
     /// `var`, not `let`, for the same reason `StepConfig`'s fields are: the host-data hook lets a host
     /// replace a single block's options, and a merge that had to rebuild the whole ContentBlock
     /// through its memberwise init would silently drop any field the author of that call forgot —

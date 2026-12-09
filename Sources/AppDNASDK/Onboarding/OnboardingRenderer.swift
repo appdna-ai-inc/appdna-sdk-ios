@@ -84,6 +84,8 @@ struct OnboardingFlowHost: View {
     var body: some View {
         celebratedContent
             .environment(\.appdnaPlacementRules, PlacementRules.of(flow.settings.placement_rules))
+            .environment(\.appdnaContentPadding, flow.settings.content_padding.map(Double.init))
+            .environment(\.appdnaBlockSpacing, flow.settings.block_spacing.map(Double.init))
             .overlay(alignment: .bottom) {
             if let message = errorToastMessage {
                 Text(message)
@@ -2306,7 +2308,8 @@ struct OnboardingStepRouter: View {
     private func threeZoneLayout(blocks: [ContentBlock]) -> some View {
         let r = resolvedStep
         ThreeZoneStepLayout(
-            blocks: blocks,
+            // each input's `field_style.dark` for the device appearance (the same array when none has one).
+            blocks: FormFieldBlockStyle.resolvedForAppearance(blocks, dark: routerScheme == .dark),
             onAction: handleBlockAction,
             toggleValues: $toggleValues,
             loc: loc,

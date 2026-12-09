@@ -99,10 +99,13 @@ final class OnboardingFlowManager {
         SelectedOptionStore.shared.setFlowOptions(flow)
 
         // Build the SwiftUI view with state
-        let rendererView = OnboardingFlowHost(
-            flow: flow,
+        // The flow for the device appearance (its dark variant in dark mode), re-resolved when it changes. The host is
+        // built inside a closure now, so the tracker is captured as a value rather than through self.
+        let tracker = eventTracker
+        let rendererView = OnboardingAppearanceResolved(flow: flow) { appearanceFlow in OnboardingFlowHost(
+            flow: appearanceFlow,
             delegate: delegate,
-            eventTracker: eventTracker,
+            eventTracker: tracker,
             contentStamp: contentStamp,
             onStepViewed: { [weak self] stepId, stepIndex in
                 self?.eventTracker.track(event: "onboarding_step_viewed", properties: ContentStamp.stamped([
@@ -156,7 +159,7 @@ final class OnboardingFlowManager {
                 delegate?.onOnboardingDismissed(flowId: flow.id, atStep: lastStepIndex)
                 viewController.dismiss(animated: true)
             }
-        )
+        ) }
 
         let hostingController = UIHostingController(rootView: rendererView)
         hostingController.modalPresentationStyle = UIModalPresentationStyle.fullScreen

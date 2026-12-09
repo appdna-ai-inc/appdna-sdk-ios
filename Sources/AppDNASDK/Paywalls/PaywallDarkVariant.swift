@@ -8,69 +8,30 @@ import SwiftUI
      cta.style.dark                         { bg_color, text_color }
      <section>.config.dark                  { cta_bg_color, cta_text_color, selected_border_color, … }
      <section>.config.cta.style.dark        { bg_color, text_color }
+     layout.dark                            { background }   (the dark page of a self-painted paywall)
 
- for every section under `sections` and `layout.sections`. Rather than teach each of the renderer's many colour reads
- about a second value, the dark appearance is a second CONFIG: the same document with each of those `dark` maps merged
- over its owner, decoded once at the same time as the light one. The renderer then draws whichever matches the device
- (`resolved(for:)`), so every read site sees one value, exactly as it did before.
+ and a `dark` map on any nested object: a text style (`title_style`, `style.elements.title.text_style`), an item, a plan.
+ Rather than teach each of the renderer's many colour reads about a second value, the dark appearance is a second
+ CONFIG: the same document with each of those `dark` maps merged over its owner, decoded once at the same time as the
+ light one. The renderer then draws whichever matches the device (`resolved(for:)`), so every read site sees one value.
 
- Only those three places are merged. `dark` is not a reserved word anywhere else in a paywall, so a key of that name
- elsewhere is left alone. A paywall with no `dark` map has no variant, and draws in dark appearance exactly as before.
- Android does the same merge (`PaywallDarkVariant.kt`); fixture `dto_parsing/paywall_dark_variant`.
+ Only an object is a `dark` map; a string or boolean of that name is left alone. A paywall with no `dark` map has no variant, and draws in dark appearance exactly as before.
+ Android does the same merge (`PaywallDarkVariant.kt`); fixtures `dto_parsing/design_system_dark_surfaces` and
+ `dto_parsing/design_system_dark_painted_pages`.
  */
 enum PaywallDarkVariant {
-    /// The document with every `dark` map merged over its owner, or nil when it has none.
+    /// Where a paywall authors what it draws. `dark` is merged anywhere inside these, and nowhere else.
+    static let drawnKeys = ["cta", "sections", "layout", "plans", "background", "dismiss"]
+
+    /// The document with every `dark` map inside its drawn parts merged over its owner, or nil when it has none.
     static func overlaid(_ doc: [String: Any]) -> [String: Any]? {
         var changed = false
         var out = doc
-        if var cta = out["cta"] as? [String: Any], let style = cta["style"] as? [String: Any], let merged = merge(style) {
-            cta["style"] = merged
-            out["cta"] = cta
-            changed = true
-        }
-        if let sections = out["sections"] as? [Any], let merged = mergeSections(sections) {
-            out["sections"] = merged
-            changed = true
-        }
-        if var layout = out["layout"] as? [String: Any], let sections = layout["sections"] as? [Any], let merged = mergeSections(sections) {
-            layout["sections"] = merged
-            out["layout"] = layout
-            changed = true
+        for key in drawnKeys {
+            guard let value = doc[key] else { continue }
+            out[key] = OnboardingDarkVariant.walk(value, &changed)
         }
         return changed ? out : nil
-    }
-
-    private static func mergeSections(_ sections: [Any]) -> [Any]? {
-        var changed = false
-        let out: [Any] = sections.map { item in
-            guard var section = item as? [String: Any], var config = section["config"] as? [String: Any] else { return item }
-            var touched = false
-            if let merged = merge(config) { config = merged; touched = true }
-            if var cta = config["cta"] as? [String: Any], let style = cta["style"] as? [String: Any], let merged = merge(style) {
-                cta["style"] = merged
-                config["cta"] = cta
-                touched = true
-            }
-            guard touched else { return item }
-            changed = true
-            section["config"] = config
-            return section
-        }
-        return changed ? out : nil
-    }
-
-    /// `object` with its `dark` map's set keys written over it (a null or empty value is "use the light one"), or nil
-    /// when it has no `dark` map.
-    private static func merge(_ object: [String: Any]) -> [String: Any]? {
-        guard let dark = object["dark"] as? [String: Any] else { return nil }
-        var out = object
-        out.removeValue(forKey: "dark")
-        for (k, v) in dark {
-            if v is NSNull { continue }
-            if let s = v as? String, s.isEmpty { continue }
-            out[k] = v
-        }
-        return out
     }
 }
 

@@ -610,9 +610,32 @@ struct PaywallSectionData: Codable {
     /// `inline` (default, unchanged) or `headline_stacked`: a large
     /// current price with the struck was-price and the real charged total beneath it.
     let priceLayout: String?
+    /// the promo-code section's own look (`promo_input`): the keys the console's Input / Button Styling writes
+    /// (plus the design system's input border and placeholder); dark through the section's `config.dark` like every
+    /// other section colour. `border_radius` (above) is the field's and the button's. Resolved by `PromoFieldStyle`.
+    let inputBgColor: String?
+    let inputBorderColor: String?
+    let inputTextColor: String?
+    let inputPlaceholderColor: String?
+    let inputBorderWidth: CGFloat?
+    let inputFontSize: CGFloat?
+    let buttonBg: String?
+    let buttonTextColor: String?
+    let buttonFontSize: CGFloat?
+    let buttonFontWeight: String?
 
     enum CodingKeys: String, CodingKey {
         case title, subtitle, features, plans, cta, rating, testimonial, text, quote, height
+        case inputBgColor = "input_bg_color"
+        case inputBorderColor = "input_border_color"
+        case inputTextColor = "input_text_color"
+        case inputPlaceholderColor = "input_placeholder_color"
+        case inputBorderWidth = "input_border_width"
+        case inputFontSize = "input_font_size"
+        case buttonBg = "button_bg"
+        case buttonTextColor = "button_text_color"
+        case buttonFontSize = "button_font_size"
+        case buttonFontWeight = "button_font_weight"
         case restoreText = "restore_text"
         case showRestore = "show_restore"
         case restorePosition = "restore_position"
