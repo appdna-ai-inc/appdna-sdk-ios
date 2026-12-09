@@ -27,19 +27,32 @@ extension SharedFixtureTests {
             switch obj["surface"]?.stringValue {
             case "in_app_message":
                 guard let content = obj["content"]?.foundation as? [String: Any],
-                      let data = try? JSONSerialization.data(withJSONObject: ["name": name, "message_type": "modal", "content": content]),
+                      // The REAL decode path: the dark blocks are prepared on the document, as RemoteConfigManager does.
+                      let data = try? JSONSerialization.data(withJSONObject: MessageDarkBlocks.prepare(["name": name, "message_type": "modal", "content": content])),
                       let decoded = try? JSONDecoder().decode(MessageConfig.self, from: data),
                       let mc = decoded.content else {
                     XCTFail("[\(f.id)] case \(name): the message did not decode")
                     return NSNull()
                 }
+                // `read`: "<block id>.<path>" of the blocks the resolved content draws (the typed blocks, encoded back).
+                let reads = obj["read"]?.arrayValue?.compactMap { $0.stringValue } ?? []
                 func colours(_ m: MessageContent) -> [String: Any] {
-                    [
+                    var r: [String: Any] = [
                         "background_color": SharedFixtureTests.orNull(m.background_color),
                         "text_color": SharedFixtureTests.orNull(m.text_color),
                         "button_color": SharedFixtureTests.orNull(m.button_color),
                         "button_text_color": SharedFixtureTests.orNull(m.button_text_color),
                     ]
+                    if !reads.isEmpty {
+                        let arr = (try? JSONEncoder().encode(m.content_blocks ?? [])).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
+                        for path in reads {
+                            let parts = path.split(separator: ".").map(String.init)
+                            var cur: Any? = arr.first { ($0["id"] as? String) == parts.first }
+                            for k in parts.dropFirst() { cur = (cur as? [String: Any])?[k] }
+                            r["blocks.\(path)"] = SharedFixtureTests.orNull(cur as? String)
+                        }
+                    }
+                    return r
                 }
                 return ["light": colours(mc.resolved(for: .light)), "dark": colours(mc.resolved(for: .dark))] as [String: Any]
             case "survey":

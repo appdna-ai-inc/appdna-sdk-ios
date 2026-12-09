@@ -752,7 +752,7 @@ final class RemoteConfigManager {
         for (key, value) in messagesDict {
             guard key != "version" else { continue }
             guard let dict = value as? [String: Any],
-                  let jsonData = try? Self.sanitizedJSONData(dict),
+                  let jsonData = try? Self.sanitizedJSONData(MessageDarkBlocks.prepare(dict)),
                   let config = try? Self.snakeCaseDecoder.decode(MessageConfig.self, from: jsonData) else {
                 continue
             }
@@ -1105,7 +1105,7 @@ final class RemoteConfigManager {
     /// packed per id). Incremental (matches paywall/onboarding/survey per-item parsers).
     private func parseSingleMessage(id: String, data: [String: Any]) {
         do {
-            let jsonData = try Self.sanitizedJSONData(data)
+            let jsonData = try Self.sanitizedJSONData(MessageDarkBlocks.prepare(data))
             let config = try Self.snakeCaseDecoder.decode(MessageConfig.self, from: jsonData)
             queue.async { self.messages[id] = config }
         } catch {

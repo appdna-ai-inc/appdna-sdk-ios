@@ -54,7 +54,8 @@ struct MessageRenderer: View {
             cta_height: config.content?.cta_height,
             close_button_style: config.content?.close_button_style,
             presentation: config.content?.presentation,
-            content_blocks: config.content?.content_blocks
+            content_blocks: config.content?.content_blocks,
+            content_blocks_dark: config.content?.content_blocks_dark
         )
     }
 

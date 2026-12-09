@@ -52,6 +52,8 @@ public struct MessageContent: Codable {
     /// Content blocks (the onboarding block system) drawn under the title / body of a modal or fullscreen message:
     /// feature rows with icons, badges, images, side-by-side buttons, a legal line. One bad block costs that block.
     @LenientArray public var content_blocks: [ContentBlock]?
+    /// The same blocks as a dark device draws them (`MessageDarkBlocks.prepare`, added at decode); nil without blocks.
+    @LenientArray public var content_blocks_dark: [ContentBlock]?
     public let title: String?
     public let body: String?
     public let image_url: String?
@@ -118,10 +120,12 @@ public struct MessageContent: Codable {
         dark: MessageContentDark? = nil,
         cta_height: Double? = nil, close_button_style: String? = nil,
         presentation: SurfacePresentationConfig? = nil,
-        content_blocks: [ContentBlock]? = nil
+        content_blocks: [ContentBlock]? = nil,
+        content_blocks_dark: [ContentBlock]? = nil
     ) {
         self.presentation = presentation
         self.content_blocks = content_blocks
+        self.content_blocks_dark = content_blocks_dark
         self.title = title; self.body = body; self.image_url = image_url
         self.cta_text = cta_text; self.cta_action = cta_action; self.dismiss_text = dismiss_text
         self.background_color = background_color; self.banner_position = banner_position
@@ -258,7 +262,7 @@ extension MessageContent {
             cta_height: cta_height,
             close_button_style: close_button_style,
             presentation: presentation,
-            content_blocks: content_blocks
+            content_blocks: content_blocks_dark ?? content_blocks
         )
     }
 }
