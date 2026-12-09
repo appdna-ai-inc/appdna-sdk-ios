@@ -36,6 +36,8 @@ struct OnboardingFlowHost: View {
     /// A step submission whose completion event is waiting on the hook's verdict. See
     /// `PendingStepCompletion` and `applyOutcome`.
     @State private var pendingStepCompletion: PendingStepCompletion?
+    /// One press leaves a step at most once; see `AdvanceGate`.
+    @State private var advanceGate = AdvanceGate()
     @State private var loadingText: String = "Processing..."
     @State private var errorMessage: String?
     @State private var showError = false
@@ -579,6 +581,7 @@ struct OnboardingFlowHost: View {
                     HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
                     // No late interaction reply may act on a dismissed flow.
                     interactionStore.setCurrentPresentation(-1)
+                    advanceGate.finish()
                     onFlowDismissed(step.id, currentIndex)
                 } label: {
                     // The same affordance in the other corner, so it takes the same authored
@@ -593,6 +596,7 @@ struct OnboardingFlowHost: View {
                     pendingStepCompletion = nil
                     HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
                     interactionStore.setCurrentPresentation(-1)
+                    advanceGate.finish()
                     onFlowDismissed(step.id, currentIndex)
                 } label: {
                     NavBackFace(chrome: chrome, glyph: backStyle?.icon, color: backColor, size: backSize)
@@ -635,6 +639,7 @@ struct OnboardingFlowHost: View {
                     HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
                     // No late interaction reply may act on a dismissed flow.
                     interactionStore.setCurrentPresentation(-1)
+                    advanceGate.finish()
                     onFlowDismissed(step.id, currentIndex)
                 } label: {
                     DismissGlyph(style: dismissStyle, fallbackColor: chromeOnDark ? UnstyledInk.darkChrome : UnstyledInk.lightChrome)
@@ -668,6 +673,8 @@ struct OnboardingFlowHost: View {
                     // `applyOutcome`, recording a completion for the step they just abandoned. Clear it.
                     pendingStepCompletion = nil
                     HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
+                    advanceGate.left()
+                    isProcessing = false
                     navigationHistory.removeLast()
                     withAnimation(.easeInOut(duration: 0.25)) {
                         let nextSerial = OnboardingPresentation.serial(presentationSerial, from: currentIndex, to: previousIndex)
@@ -752,6 +759,7 @@ struct OnboardingFlowHost: View {
             pendingStepCompletion = nil
             HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
             interactionStore.setCurrentPresentation(-1)
+            advanceGate.finish()
             onFlowDismissed(step.id, currentIndex)
         default:
             break
@@ -1047,6 +1055,14 @@ struct OnboardingFlowHost: View {
         // Both sinks now get the REDACTED map. The host still receives the credentials in full:
         // `executeClientHook` hands the delegate the raw `data` as `stepData` below, which is how it
         // actually signs the user in. Nobody else needs them, so nobody else gets them.
+        // A double tap whose first tap is still with the host is not sent again, and a step the flow has already
+        // left (it stays on screen while the next one's images load) sends nothing.
+        var ticket: AdvanceGate.Ticket?
+        if delegate != nil || hasServerHook {
+            guard !isPreloadingNextStep, let begun = advanceGate.begin(stepId: step.id, stepIndex: currentIndex, data: data) else { return }
+            ticket = begun
+        }
+
         let safeData = AuthSecretRedactor.redact(data, in: step)
         if let safeData {
             responses[step.id] = safeData
@@ -1067,7 +1083,7 @@ struct OnboardingFlowHost: View {
         SessionDataStore.shared.setOnboardingResponses(responses)
 
         // Determine hook type — client delegate takes priority over server hook
-        if delegate != nil {
+        if delegate != nil, let ticket {
             // 🔴 `onboarding_step_completed` USED TO FIRE HERE — BEFORE THE HOOK HAD DECIDED ANYTHING.
             //
             // On a hook step the hook is what decides whether the step completes. A `login` step whose
@@ -1084,11 +1100,13 @@ struct OnboardingFlowHost: View {
             // The emit now happens in `applyOutcome`, the single place where the pure machine's
             // decision becomes navigation, and only when the flow ACTUALLY LEAVES the step. Same for
             // the server-hook path below; both converge on `handleHookResult`.
-            pendingStepCompletion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
-            executeClientHook(step: step, data: data)
-        } else if let hook = step.hook, hook.enabled == true {
-            pendingStepCompletion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
-            executeServerHook(step: step, data: data, hookConfig: hook)
+            let completion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
+            pendingStepCompletion = completion
+            executeClientHook(step: step, data: data, ticket: ticket, completion: completion)
+        } else if let hook = step.hook, hook.enabled == true, let ticket {
+            let completion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
+            pendingStepCompletion = completion
+            executeServerHook(step: step, data: data, hookConfig: hook, ticket: ticket, completion: completion)
         } else {
             // No hook — nothing can veto, so the step completes the moment it is submitted. (The
             // auth-action-without-delegate case cannot reach here: it returned at the top, before
@@ -1112,7 +1130,7 @@ struct OnboardingFlowHost: View {
 
     // MARK: - Client-side hook execution
 
-    private func executeClientHook(step: OnboardingStep, data: [String: Any]?) {
+    private func executeClientHook(step: OnboardingStep, data: [String: Any]?, ticket: AdvanceGate.Ticket, completion: PendingStepCompletion) {
         loadingText = step.hook?.loading_text ?? "Processing..."
 
         let startTime = Date()
@@ -1120,6 +1138,7 @@ struct OnboardingFlowHost: View {
 
         // Only show loading after a delay — avoids flash for instant responses
         let showLoadingTimer = DispatchWorkItem { [self] in
+            guard advanceGate.isLive(ticket, currentIndex: currentIndex), advanceGate.isAwaited(ticket) else { return }
             isProcessing = true
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: showLoadingTimer)
@@ -1138,20 +1157,19 @@ struct OnboardingFlowHost: View {
 
             await MainActor.run {
                 showLoadingTimer.cancel()
-                isProcessing = false
                 trackHookEvent("onboarding_hook_completed", step: step, extra: [
                     "hook_type": "client",
                     "result": resultName(result),
                     "duration_ms": durationMs,
                 ])
-                handleHookResult(result, step: step)
+                handleHookResult(result, step: step, ticket: ticket, completion: completion)
             }
         }
     }
 
     // MARK: - Server-side hook execution (P1)
 
-    private func executeServerHook(step: OnboardingStep, data: [String: Any]?, hookConfig: StepHookConfig) {
+    private func executeServerHook(step: OnboardingStep, data: [String: Any]?, hookConfig: StepHookConfig, ticket: AdvanceGate.Ticket, completion: PendingStepCompletion) {
         loadingText = hookConfig.loading_text ?? "Processing..."
         isProcessing = true
 
@@ -1173,13 +1191,12 @@ struct OnboardingFlowHost: View {
             let durationMs = Int(Date().timeIntervalSince(startTime) * 1000)
 
             await MainActor.run {
-                isProcessing = false
                 trackHookEvent("onboarding_hook_completed", step: step, extra: [
                     "hook_type": "server",
                     "result": resultName(result),
                     "duration_ms": durationMs,
                 ])
-                handleHookResult(result, step: step)
+                handleHookResult(result, step: step, ticket: ticket, completion: completion)
             }
         }
     }
@@ -1296,7 +1313,13 @@ struct OnboardingFlowHost: View {
     /// Folds a hook result through the pure `OnboardingAdvance` state machine and executes the
     /// resulting outcome. The decision logic itself is no longer in the view — see
     /// `Onboarding/OnboardingAdvance.swift` (mirrors Android `OnboardingAdvance.kt`).
-    private func handleHookResult(_ result: StepAdvanceResult, step: OnboardingStep) {
+    private func handleHookResult(_ answer: StepAdvanceResult, step: OnboardingStep, ticket: AdvanceGate.Ticket, completion: PendingStepCompletion) {
+        let live = advanceGate.isLive(ticket, currentIndex: currentIndex)
+        let decided = advanceGate.answered(ticket, answer, currentIndex: currentIndex)
+        // A dead ticket leaves the spinner to whichever press is in flight on the step now on screen.
+        if live { isProcessing = advanceGate.isWaiting && isProcessing }
+        guard let result = decided else { return }
+        pendingStepCompletion = completion
         applyOutcome(OnboardingAdvance.apply(
             result: result,
             flow: flow,
@@ -1327,6 +1350,10 @@ struct OnboardingFlowHost: View {
             }
         }
 
+        if outcome.navigation.completesStep {
+            advanceGate.left()
+            isProcessing = false
+        }
         if outcome.responsesChanged {
             responses = outcome.responses
         }
@@ -1354,6 +1381,7 @@ struct OnboardingFlowHost: View {
             navigate(to: index)
         case .completeFlow(let finalResponses):
             interactionStore.setCurrentPresentation(-1)
+            advanceGate.finish()
             onFlowCompleted(finalResponses)
         case .presentPaywallTrigger(let nodeId):
             presentPaywallTrigger(nodeId)
@@ -1637,6 +1665,7 @@ struct OnboardingFlowHost: View {
 
         if target.hasPrefix("end_") || nodeType == "end" {
             interactionStore.setCurrentPresentation(-1)
+            advanceGate.finish()
             onFlowCompleted(responses)
             return
         }
@@ -1664,6 +1693,7 @@ struct OnboardingFlowHost: View {
     private func presentPaywallTrigger(_ target: String) {
         guard let paywallId = resolvePaywallFromTrigger(target) else {
             interactionStore.setCurrentPresentation(-1)
+            advanceGate.finish()
             onFlowCompleted(responses)
             return
         }
@@ -1684,8 +1714,10 @@ struct OnboardingFlowHost: View {
         // The paywall-then-complete path: the presentation ends exactly when completion fires.
         let completeFlow = onFlowCompleted
         let storeForCompletion = interactionStore
+        let gateForCompletion = advanceGate
         let flowCompleted: ([String: Any]) -> Void = { r in
             storeForCompletion.setCurrentPresentation(-1)
+            gateForCompletion.finish()
             completeFlow(r)
         }
         let currentResponses = responses
