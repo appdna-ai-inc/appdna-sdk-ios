@@ -10,7 +10,8 @@ import UIKit
 final class RowDividerFlushRenderTests: G10RenderCase {
     private let blue: Match = { r, g, b in r < 40 && g < 40 && b > 220 }
 
-    private var bar: [String: Any] { ["type": "spacer", "spacer_height": 20, "field_config": ["container_bg_color": "#FF00FF"]] }
+    // a magenta text bar (its own block_style fill): a spacer's container fill draws no box inside a row column
+    private var bar: [String: Any] { ["type": "text", "text": "Bar", "style": ["font_size": 16, "color": "#FF00FF"], "block_style": ["background_color": "#FF00FF"]] }
     private var rule: [String: Any] { ["type": "divider", "divider_color": "#0000FF", "divider_thickness": 2] }
 
     /// (gap above the divider, gap below it), in points.
