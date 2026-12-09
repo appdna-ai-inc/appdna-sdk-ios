@@ -62,8 +62,8 @@ final class TransparentMessageHeroRenderTests: XCTestCase {
     }
 
     private func content(_ url: URL, dark: Bool) throws -> MessageContent {
-        let darkKey = dark ? #","dark":{"background_color":"#3A0A2A"}"# : ""
-        let json = #"{"title":"A synthetic title","body":"A synthetic body","cta_text":"Primary action","image_url":"\#(url.absoluteString)","background_color":"#123456","text_color":"#FFFFFF"\#(darkKey)}"#
+        let darkKey = dark ? ##","dark":{"background_color":"#3A0A2A"}"## : ""
+        let json = ##"{"title":"A synthetic title","body":"A synthetic body","cta_text":"Primary action","image_url":"\##(url.absoluteString)","background_color":"#123456","text_color":"#FFFFFF"\##(darkKey)}"##
         return try JSONDecoder().decode(MessageContent.self, from: Data(json.utf8))
     }
 
