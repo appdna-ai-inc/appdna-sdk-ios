@@ -331,6 +331,22 @@ extension SharedFixtureTests {
         }
     }
 
+    /// Whether a paywall draws its grab handle, through the REAL rule and the REAL lenient decode of `show_grab_handle`.
+    func runGrabHandle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_grab_handle needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            var raw: [String: Any] = [:]
+            if let s = o["style"]?.foundation { raw["style"] = s }
+            if let g = o["show_grab_handle"]?.foundation { raw["show_grab_handle"] = g }
+            let d = (try? JSONSerialization.data(withJSONObject: raw)).flatMap { try? JSONDecoder().decode(PaywallDismiss.self, from: $0) }
+            return PaywallGrabHandle.shows(style: d?.style, show: d?.showGrabHandle?.value)
+        }
+    }
+
     func runDateWheel(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_date_wheel needs action.cases")

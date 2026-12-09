@@ -1,0 +1,44 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+
+/// A `swipe_down` paywall draws its grab handle at the top centre unless `show_grab_handle` is authored `false` (owner
+/// decision: a setting, default on). RENDERED through the real `PaywallRenderer` on a black page; the handle is the only
+/// light ink in the top 40pt of the centre column.
+@MainActor
+final class PaywallGrabHandleRenderTests: XCTestCase {
+    private func lightInkAtTop(_ dismissExtra: String) throws -> Int {
+        let json = """
+        { "id": "pw_grab", "dismiss": { "allowed": true, "style": "swipe_down" \(dismissExtra) },
+          "layout": { "type": "stack", "background": { "type": "color", "value": "#000000" }, "sections": [
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#FF8800", "text_color": "#FFFFFF" } } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .dark))
+        defer { h.close() }
+        h.spin(0.8)
+        _ = h.wait(HostedStep.lookupTimeout) { h.labels().contains { $0.contains("Continue") } }
+        let size = CGSize(width: 393, height: 852)
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
+        let w = cg.width, hgt = cg.height, scale = CGFloat(w) / size.width
+        var buf = [UInt8](repeating: 0, count: w * hgt * 4)
+        let ctx = try XCTUnwrap(CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
+        var n = 0
+        let x0 = Int(176 * scale), x1 = Int(217 * scale), y1 = Int(40 * scale)
+        for y in 0..<y1 { for x in x0..<x1 { let i = (y * w + x) * 4; if buf[i] > 90 && buf[i + 1] > 90 && buf[i + 2] > 90 { n += 1 } } }
+        return n
+    }
+
+    func testTheGrabHandleIsASettingThatDefaultsOn() throws {
+        let unset = try lightInkAtTop("")
+        let off = try lightInkAtTop(#", "show_grab_handle": false"#)
+        NSLog("[g10-grab] unset=\(unset) off=\(off)")
+        XCTAssertGreaterThan(unset, 40, "control: an unset setting draws the handle")
+        XCTAssertEqual(off, 0, "show_grab_handle: false draws no handle")
+    }
+}

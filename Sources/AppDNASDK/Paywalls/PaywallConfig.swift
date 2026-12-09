@@ -1545,6 +1545,9 @@ struct PaywallDismiss: Codable {
     /// translucent default); `PaywallPurchaseElements.dismissCornerRadius` / `dismissFill`.
     let glyphCornerRadius: CGFloat?
     let glyphBgColor: String?
+    /// `show_grab_handle`: a `swipe_down` paywall draws its grab handle unless this is authored `false`
+    /// (`PaywallGrabHandle.shows`); any other value, or none, keeps it on.
+    var showGrabHandle: PaywallLenientFlag? = nil
 
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
@@ -1568,6 +1571,16 @@ struct PaywallDismiss: Codable {
         case _position = "position"
         case _type = "type"
         case delaySeconds = "delay_seconds"
+        case showGrabHandle = "show_grab_handle"
+    }
+}
+
+/// Whether a paywall draws the grab handle at its top centre: only for the `swipe_down` dismiss style (trimmed,
+/// case-insensitive), and unless `show_grab_handle` is authored `false` (owner decision: a setting, default on).
+/// Android `PaywallGrabHandle`; fixture `dto_parsing/paywall_grab_handle`.
+enum PaywallGrabHandle {
+    static func shows(style: String?, show: Bool?) -> Bool {
+        style?.trimmingCharacters(in: .whitespaces).lowercased() == "swipe_down" && show != false
     }
 }
 

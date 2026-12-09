@@ -927,7 +927,8 @@ struct PaywallRenderer: View {
             // reveal is a true hard force-choice. `showDismiss` already flips true after the delay.
             let neverDismissable = !(config.dismiss?.isAllowed ?? true) && (config.dismiss?.delaySeconds ?? 0) <= 0
             if showDismiss && !neverDismissable {
-                let dismissStyle = config.dismiss?.style ?? "x_button"
+                // trimmed and lower-cased, so " Swipe_Down " is the swipe style (as on Android and the console)
+                let dismissStyle = (config.dismiss?.style ?? "x_button").trimmingCharacters(in: .whitespaces).lowercased()
                 switch dismissStyle {
                 case "text_link":
                     // Drawn as the last row of the pinned bottom group (see there), not floated over the CTA zone.
@@ -941,12 +942,14 @@ struct PaywallRenderer: View {
                     // paywalls" — deliberately not built here.
                     backButton
                 case "swipe_down":
+                    if PaywallGrabHandle.shows(style: dismissStyle, show: config.dismiss?.showGrabHandle?.value) {
                     VStack {
                         Capsule()
                             .fill(Color.white.opacity(0.5))
                             .frame(width: 36, height: 5)
                             .padding(.top, 8)
                         Spacer()
+                    }
                     }
                 default: // x_button
                     dismissButton
