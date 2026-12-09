@@ -47,6 +47,7 @@ extension SharedFixtureTests {
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
         case "split_plan_price": runSplitPlanPrice(f, h)
         case "resolve_plan_offer_colours": runPlanOfferColours(f, h)
+        case "resolve_plan_card_tile": runPlanCardTile(f, h)
         case "resolve_unstyled_secondary_ink": runUnstyledSecondaryInk(f, h)
         case "resolve_icon_grid_icon": runIconGridIcon(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
@@ -3101,6 +3102,22 @@ extension SharedFixtureTests {
                                              savingsTextColor: o?["savings_text_color"]?.stringValue,
                                              accent: o?["accent"]?.stringValue ?? "")
             return ["trial": r.trial, "savings": r.savings] as [String: Any]
+        }
+    }
+
+    // MARK: resolve_plan_card_tile
+
+    /// A plan card's selected / unselected fills, through the REAL `PlanCardTile.fills` (`PlanCard.selectedTint`).
+    private func runPlanCardTile(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_plan_card_tile needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue
+            let r = PlanCardTile.fills(selectedBg: o?["selected_bg_color"]?.stringValue, unselectedBg: o?["unselected_bg_color"]?.stringValue,
+                                       accent: o?["accent"]?.stringValue, page: o?["page"]?.stringValue)
+            return ["selected": r.selected, "unselected": r.unselected] as [String: Any]
         }
     }
 
