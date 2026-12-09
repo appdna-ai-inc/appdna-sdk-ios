@@ -76,6 +76,7 @@ extension SharedFixtureTests {
         case "resolve_button_label_weight": runButtonLabelWeight(f, h)
         case "resolve_form_field_label_weight": runFormFieldLabelWeight(f, h)
         case "resolve_step_horizontal_inset": runStepHorizontalInset(f, h)
+        case "resolve_image_loading_look": runImageLoadingLook(f, h)
         case "resolve_row_fill": runRowFill(f, h)
         case "resolve_row_child_width": runRowChildWidth(f, h)
         case "resolve_dropdown_field_ink": runDropdownFieldInk(f, h)
