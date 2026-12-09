@@ -161,6 +161,8 @@ struct PresentedSurface<Content: View>: View {
                         .accessibilityHidden(true)
                 }
                 content().frame(maxWidth: .infinity)
+                    // What a message card may fill: the cap less the grab handle (`MessageRoomProposal`).
+                    .environment(\.messageRoomHeight, maxHeight(size) - (presentation.grabHandle ? 17 : 0))
             }
             .padding(.bottom, bottomInset)
             .frame(maxWidth: SurfaceColumn.maxWidth)
@@ -176,6 +178,7 @@ struct PresentedSurface<Content: View>: View {
             .accessibilityIdentifier("surface.sheet")
         } else {
             content()
+                .environment(\.messageRoomHeight, maxHeight(size))
                 .frame(maxWidth: SurfaceColumn.maxWidth)
                 .frame(height: fixed)
                 .frame(maxHeight: maxHeight(size))

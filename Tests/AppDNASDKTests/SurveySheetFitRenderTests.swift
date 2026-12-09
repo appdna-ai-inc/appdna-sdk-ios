@@ -42,7 +42,7 @@ final class SurveySheetFitRenderTests: XCTestCase {
         }
         func frame(_ label: String) -> CGRect? {
             A11yTree.read([host.view]).first {
-                $0.accessibilityLabel == label || ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == label
+                $0.accessibilityLabel == label || A11yTree.identifier($0) == label
             }?.accessibilityFrame
         }
         func labels() -> [String] { A11yTree.read([host.view]).compactMap(\.accessibilityLabel) }

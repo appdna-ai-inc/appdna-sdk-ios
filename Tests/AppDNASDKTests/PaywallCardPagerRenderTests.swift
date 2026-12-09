@@ -110,4 +110,54 @@ final class PaywallCardPagerRenderTests: XCTestCase {
         let marked = try redPixels(selectedIndex: 2, markSelected: true)
         XCTAssertGreaterThan(marked, 5_000, "the selected (third) plan's red card is on screen: \(marked) red pixels")
     }
+
+    // MARK: - name_row (flows10, merged in from wip/flows10-v10dis 88b712e291)
+
+    private func bottomZonePaywall(defaultIndex: Int, extra: String = "") throws -> HostedStep {
+        let plans = ["One", "Two", "Three"].enumerated().map { i, name in
+            "{ \"id\": \"p\(i)\", \"product_id\": \"app.synthetic.\(i)\", \"label\": \"Plan \(name)\", \"price_display\": \"$\(i + 1).99\", "
+                + "\"use_store_price\": false, \"is_default\": \(i == defaultIndex) }"
+        }.joined(separator: ",")
+        let json = """
+        { "id": "pw_pager", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "zone": "bottom", "config": { "plan_display_style": "carousel_cards", \(extra) "plans": [ \(plans) ] } },
+            { "id": "c", "type": "cta", "config": {} } ] },
+          "cta": { "text": "Continue" } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        h.spin(0.8)
+        return h
+    }
+
+    private func element(_ h: HostedStep, id: String) -> NSObject? {
+        h.elements().first { A11yTree.identifier($0) == id }
+    }
+
+    /// Whether the card naming `plan` is on screen (its frame inside the 393pt window).
+    private func planOnScreen(_ h: HostedStep, _ plan: String) -> Bool {
+        h.elements().contains { e in
+            // The CTA names the selected plan ("Continue — Plan One") and never leaves the screen: it is not a card.
+            guard let l = e.accessibilityLabel, l.contains(plan), !l.hasPrefix("Continue") else { return false }
+            let f = e.accessibilityFrame
+            return f.width > 0 && f.minX >= -1 && f.maxX <= 394
+        }
+    }
+
+
+    /// `carousel_card_layout: name_row` pages through the same pager (it was a `TabView`, which did not page from a
+    /// drag on a device). RED on the TabView version: there is no page control to find. The plans sit in the bottom
+    /// zone: a ScrollView's contents are not published to a package test's accessibility tree.
+    func testANameRowCarouselPagesThroughTheCardPager() throws {
+        let h = try bottomZonePaywall(defaultIndex: 0, extra: #""carousel_card_layout": "name_row","#)
+        defer { h.close() }
+        let pager = try XCTUnwrap(element(h, id: "paywall.plans.card_pager"), "name_row uses the card pager: \(h.labels())")
+        XCTAssertEqual(pager.accessibilityValue, "1 of 3")
+        XCTAssertTrue(planOnScreen(h, "Plan One"))
+        pager.accessibilityIncrement()
+        h.spin(0.6)
+        XCTAssertEqual(try XCTUnwrap(element(h, id: "paywall.plans.card_pager")).accessibilityValue, "2 of 3")
+        XCTAssertTrue(planOnScreen(h, "Plan Two"), "\(h.labels())")
+    }
 }
