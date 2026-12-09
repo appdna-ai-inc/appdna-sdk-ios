@@ -315,6 +315,22 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in PaywallPurchaseElements.planRowAlignment(c.objectValue?["price_layout"]?.stringValue) }
     }
 
+    /// A timeline step subtitle's size and its extra leading, through the REAL rules the step reads.
+    func runTimelinePitch(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_timeline_pitch needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            var raw: [String: Any] = [:]
+            if let v = c.objectValue?["item_subtitle_font_size"]?.foundation { raw["item_subtitle_font_size"] = v }
+            let data = (try? JSONSerialization.data(withJSONObject: raw)).flatMap { try? JSONDecoder().decode(PaywallSectionData.self, from: $0) }
+            let size = PaywallPurchaseElements.timelineSubtitleSize(data)
+            func r(_ v: CGFloat) -> Double { (Double(v) * 10).rounded() / 10 }
+            return [r(size), r(size * PaywallPurchaseElements.timelineSubtitleExtraLeading)]
+        }
+    }
+
     func runDateWheel(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_date_wheel needs action.cases")

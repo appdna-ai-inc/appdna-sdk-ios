@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- An icon-disc paywall timeline sets each step subtitle at the body line height (1.5 x its size), as the console and Android draw it; steps with two-line subtitles were ~10-15pt shorter.
 - A paywall plan card with `price_layout: trailing_stacked` tops its price out with the plan's name, as the console and Android draw it; it was centred against a two-line name.
 - A paywall `carousel_cards` card is 80% of the column (at least 200pt, never wider), so the next plan peeks at the edge, as the console previews it; a `carousel_card_layout: name_row` card rests on the leading edge, any other in the middle. Page dots draw only when the section authors `show_page_dots: true`; they drew under every carousel.
 - A paywall `image` section draws its picture as its `image_fit` says, as the console does: `contain` whole and centred in its `height`, `fill` stretched, `cover` (the default) cropped. Every section was cropped, so a `contain` picture was blown up.

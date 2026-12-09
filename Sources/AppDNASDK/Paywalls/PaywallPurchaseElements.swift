@@ -504,6 +504,10 @@ enum PaywallPurchaseElements {
 
     /// An icon-disc timeline's step gap: `step_gap` clamped 0-48; unset = 18, or 10 with `compact: true`.
     /// Android / console same; pinned by `paywall_purchase_elements` (`timeline_step_gap`).
+    /// The extra leading of a timeline step's subtitle over the system font's natural line (~1.2): the console draws it
+    /// at the body line height 1.5, so each line is 0.3 x its size taller. Fixture `dto_parsing/paywall_timeline_pitch`.
+    static let timelineSubtitleExtraLeading: CGFloat = 0.3
+
     static func timelineStepGap(_ d: PaywallSectionData?) -> CGFloat {
         if let g = d?.stepGap, g.isFinite { return min(max(g, 0), 48) }
         return (d?.compact ?? false) ? 10 : 18
@@ -663,7 +667,14 @@ struct PaywallIconDiscTimeline: View {
                             }
                         } else {
                             if let titleText { titleText }
-                            if let subtitleText { subtitleText }
+                            // The subtitle is set at the console's (and Android's) body line height, 1.5 x its size: the
+                            // system's natural ~1.2 packed each two-line step ~15pt tighter than the console and the source.
+                            if let subtitleText {
+                                let sub = PaywallPurchaseElements.timelineSubtitleSize(data)
+                                subtitleText
+                                    .lineSpacing(sub * PaywallPurchaseElements.timelineSubtitleExtraLeading)
+                                    .padding(.vertical, sub * PaywallPurchaseElements.timelineSubtitleExtraLeading / 2)
+                            }
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
