@@ -73,8 +73,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   it was black.
 - A paywall plan whose product is not in the App Store says "This plan isn't available right now." with no retry
   button, instead of "Payment failed. Please try again.".
-- A purchase made from a paywall sends that paywall's id (and the experiment it was served from) with its server
-  verification, as Android does, so the subscription is attributed to the paywall.
+- A purchase made from a paywall sends that paywall's id, and the experiment the paywall was shown in (either bucket),
+  with its server verification, so the subscription is attributed to the paywall and the experiment.
 
 ### Added
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
