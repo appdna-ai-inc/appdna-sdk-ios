@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A page-sheet step whose background is a `cover` picture starts the sheet `top_inset` below the safe area, over its backdrop colour; the enlarged picture pulled the sheet up under the status bar.
 - A `divider` that is a row's child sits flush under the child before it, as the console draws it, and keeps its bottom margin. A grouped list's rows were 16pt further apart, with a blank band under its header.
 - A `rating` block's stars are drawn as the console draws them: `star_size` squares 4pt apart with the console's star outline. The SF Symbol at a `star_size` font came out about 25% wider. A block's `horizontal_align: leading` / `trailing` (also `start` / `end`) places it like `left` / `right`; those spellings centred it.
 - A stacked select option whose centred title wraps centres every line; the lines after the first started at the left.

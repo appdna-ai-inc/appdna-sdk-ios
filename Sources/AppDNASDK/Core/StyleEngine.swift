@@ -643,14 +643,21 @@ enum StyleEngine {
         case "image":
             ZStack {
                 if let urlString = bg?.image_url, let url = URL(string: urlString) {
-                    BundledAsyncPhaseImage(url: url) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image.resizable().aspectRatio(contentMode: imageFit(bg?.image_fit))
-                        default:
-                            Color.clear
+                    // The picture fills (or fits) the frame it is OFFERED and is cropped to it. Laid out at its own
+                    // aspect, a `cover` picture grew the layer past that frame: full-bleed that is invisible, but on a
+                    // page-sheet step the card was then clipped to the enlarged layer, so the sheet ran up under the
+                    // status bar and covered its backdrop band and the card peeking behind it.
+                    Color.clear.overlay(
+                        BundledAsyncPhaseImage(url: url) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image.resizable().aspectRatio(contentMode: imageFit(bg?.image_fit))
+                            default:
+                                Color.clear
+                            }
                         }
-                    }
+                    )
+                    .clipped()
                 }
                 if let overlay = bg?.overlay, !overlay.isEmpty, overlay.lowercased() != "transparent" {
                     // If overlay_opacity is set explicitly, use it.
