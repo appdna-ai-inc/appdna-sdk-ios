@@ -192,33 +192,6 @@ struct RowPercentScope: ViewModifier {
 }
 
 /// Carries the measured container width up from the renderer's own layout.
-/// A row's own inner width (its percentage children are fractions of it). A key of its own, so a
-/// row never feeds the step column's `ContainerWidthPrefKey` (that one keeps the widest value it sees).
-private struct RowInnerWidthPrefKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-/// Publishes the width a row's percentage children resolve against (`rowPercentContainer`): the row
-/// takes the width it is offered, measures it, and hands its children that width, shrunk so the
-/// percentages, the fixed children and the gaps fit. Used only for a horizontal row holding a percentage.
-struct RowPercentScope: ViewModifier {
-    let budget: (reserved: CGFloat, fractionSum: CGFloat)?
-    let alignment: Alignment
-    @State private var inner: CGFloat = 0
-    @ViewBuilder func body(content: Content) -> some View {
-        if let budget {
-            content
-                .environment(\.appdnaContainerWidth, rowPercentContainer(inner: inner, reserved: budget.reserved, fractionSum: budget.fractionSum))
-                .frame(maxWidth: .infinity, alignment: alignment)
-                .background(GeometryReader { geo in Color.clear.preference(key: RowInnerWidthPrefKey.self, value: geo.size.width) })
-                .onPreferenceChange(RowInnerWidthPrefKey.self) { inner = $0 }
-        } else {
-            content
-        }
-    }
-}
-
 private struct ContainerWidthPrefKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
