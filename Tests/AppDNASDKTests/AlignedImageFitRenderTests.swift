@@ -85,8 +85,31 @@ final class AlignedImageFitRenderTests: XCTestCase {
         h.settle()
         let box = h.colourBox(Self.pictureHex, tolerance: 12)
         func f(_ v: CGFloat) -> String { String(format: "%.1f", Double(v)) }
-        NSLog("%@", "[image-fit] fit=\(fit ?? "(default)") picture=\(box.map { "x=\(f($0.minX))..\(f($0.maxX)) w=\(f($0.width)) h=\(f($0.height))" } ?? "NOT DRAWN") window=\(f(h.window.bounds.width))")
+        let ink = Self.inkBox(h)
+        NSLog("%@", "[image-fit] fit=\(fit ?? "(default)") picture=\(box.map { "x=\(f($0.minX))..\(f($0.maxX)) w=\(f($0.width)) h=\(f($0.height))" } ?? "NOT DRAWN") ink=\(ink) window=\(f(h.window.bounds.width))")
         return (box, h.window.bounds.width)
+    }
+
+    /// Diagnostic: the box of every pixel that is not the white page, and the colour at its centre.
+    private static func inkBox(_ h: Host) -> String {
+        let size = h.window.bounds.size
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in h.host.view.layer.render(in: ctx.cgContext) }
+        guard let cg = image.cgImage else { return "no-render" }
+        let w = cg.width, hgt = cg.height
+        var px = [UInt8](repeating: 0, count: w * hgt * 4)
+        guard let ctx = CGContext(data: &px, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return "no-ctx" }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
+        var minX = Int.max, maxX = -1, minY = Int.max, maxY = -1
+        for y in 0..<hgt { for x in 0..<w {
+            let i = (y * w + x) * 4
+            if px[i] < 235 || px[i + 1] < 235 || px[i + 2] < 235 { minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y) }
+        } }
+        guard maxX >= 0 else { return "none" }
+        let cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, i = (cy * w + cx) * 4
+        return "x=\(minX)..\(maxX) y=\(minY)..\(maxY) centre=rgb(\(px[i]),\(px[i + 1]),\(px[i + 2]))"
     }
 
     private func column(_ width: CGFloat) -> (inset: CGFloat, width: CGFloat) {
@@ -113,7 +136,7 @@ final class AlignedImageFitRenderTests: XCTestCase {
     func testContainFitAndNoneDrawThePictureAtItsOwnSizeCentred() throws {
         for fit in ["contain", "fit", "none"] {
             let r = try pictureBox(url: try Self.cachedPictureURL(), fit: fit)
-            let box = try XCTUnwrap(r.box, "fit=\(fit): the picture is not drawn")
+            guard let box = r.box else { XCTFail("fit=\(fit): the picture is not drawn"); continue }
             XCTAssertEqual(box.width, Self.pictureSize.width, accuracy: 2, "fit=\(fit): the picture is \(box.width) wide, not its own \(Self.pictureSize.width)")
             XCTAssertEqual(box.height, Self.pictureSize.height, accuracy: 2, "fit=\(fit): the picture is \(box.height) tall")
             XCTAssertEqual(box.midX, r.width / 2, accuracy: 2, "fit=\(fit): the picture is not centred (mid x \(box.midX) of \(r.width))")
