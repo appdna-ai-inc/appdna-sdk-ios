@@ -510,6 +510,10 @@ struct PaywallRenderer: View {
                         }
                     }
                 }
+                // The body is the column's width, whatever its sections measure: a VStack is only as wide as its widest
+                // child, so a page of content-sized sections was a narrow, centred column and a section's own
+                // `maxWidth: .infinity` alignment (a `leading` header image, a left title) had no room to move in.
+                .frame(maxWidth: .infinity)
                 .padding(config.layout?.padding ?? 20)
                 // Where the body ends (window coordinates), for the overflow scroll cue. Read INSIDE the scroll
                 // content; nothing is wrapped around the ScrollView itself, which must stay the direct child of

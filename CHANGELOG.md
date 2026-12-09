@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall's scroll body is the column's full width, so a header image authored `image_alignment: leading` (or `trailing`) sits at that edge; on a page of content-sized sections the body was a narrow centred column and the image stayed centred.
 - A `swipe_down` paywall draws its grab handle unless `dismiss.show_grab_handle` is `false`; unset keeps it on. The dismiss style is matched trimmed and case-insensitive.
 - A frosted row (`blur_background`) is drawn once, by the row, with its corner radius and edge bleed, so a bottom sheet reaches the screen edges with a rounded top; it was drawn inset with square corners. A container style without a corner radius no longer clips its content.
 - An icon-disc paywall timeline sets each step subtitle at the body line height (1.5 x its size), as the console and Android draw it; steps with two-line subtitles were ~10-15pt shorter.

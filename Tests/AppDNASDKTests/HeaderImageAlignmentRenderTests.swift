@@ -8,14 +8,14 @@ import UIKit
 /// centred. RENDERED through the real `PaywallRenderer` and read back as pixels.
 @MainActor
 final class HeaderImageAlignmentRenderTests: XCTestCase {
-    private func ink(_ align: String) throws -> CGRect? {
+    private func ink(_ align: String, alt: Bool = false) throws -> CGRect? {
         let pic = CGSize(width: 400, height: 100)
         let png = UIGraphicsImageRenderer(size: pic).image { c in UIColor.magenta.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }.pngData()!
         let u = URL(string: "https://g10-fidelity.invalid/hdr-mark.png")!
         URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
         let json = """
         { "id": "pw_hdr_img", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
-            { "id": "h", "type": "header", "config": { "title": "Plans", "image_url": "\(u.absoluteString)", "image_alignment": "\(align)", "image_max_height": 30 } },
+            { "id": "h", "type": "header", "config": { "title": "Plans", "image_url": "\(u.absoluteString)", "image_alignment": "\(align)", "image_max_height": 30\(alt ? #", "alt": "brand mark""# : "") } },
             { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
           "cta": { "text": "Continue", "style": { "bg_color": "#FF8800", "text_color": "#FFFFFF" } } }
         """
@@ -69,5 +69,8 @@ final class HeaderImageAlignmentRenderTests: XCTestCase {
         XCTAssertEqual(centre.height, 30, accuracy: 2, "control: capped at image_max_height")
         XCTAssertEqual(centre.midX, 393 / 2, accuracy: 3, "control: centre is centred")
         XCTAssertLessThan(leading.minX, 40, "a leading image starts at the column's leading edge, not centred")
+        let withAlt = try XCTUnwrap(try ink("leading", alt: true), "the leading header image with Alt Text is drawn")
+        NSLog("[g10-hdr-img] leadingWithAlt=\(withAlt)")
+        XCTAssertLessThan(withAlt.minX, 40, "Alt Text does not change where the image sits")
     }
 }
