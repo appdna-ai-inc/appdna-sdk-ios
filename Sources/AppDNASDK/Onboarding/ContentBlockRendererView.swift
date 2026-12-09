@@ -1200,8 +1200,10 @@ struct ContentBlockRendererView: View {
                     case .success(let image):
                         styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
                             .clipShape(RoundedRectangle(cornerRadius: isGlow ? cr : max(0, frameRadius - 6)))
+                    case .failure:
+                        imageStandIn(failed: true, aspect: aspectRatioValue, height: imgHeight)
                     default:
-                        imagePlaceholder
+                        imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight)
                             .clipShape(RoundedRectangle(cornerRadius: isGlow ? cr : max(0, frameRadius - 6)))
                     }
                 }
@@ -1233,9 +1235,14 @@ struct ContentBlockRendererView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: cr))
                         }
                     case .failure:
-                        imagePlaceholder
+                        imageStandIn(failed: true, aspect: aspectRatioValue, height: imgHeight)
                     default:
-                        ProgressView().frame(height: CGFloat(block.height ?? 200))
+                        if isCircle {
+                            imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight).clipShape(Circle())
+                        } else {
+                            imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight)
+                                .clipShape(RoundedRectangle(cornerRadius: block.overflow == "visible" ? 0 : cr))
+                        }
                     }
                 }
             } else {
@@ -1283,8 +1290,10 @@ struct ContentBlockRendererView: View {
                         image.resizable()
                             .aspectRatio(contentMode: (fit == "contain" || fit == "fit") ? .fit : .fill)
                     }
-                default:
+                case .failure:
                     Color(hex: "#2A2A2E")
+                default:
+                    ZStack { Color(hex: "#2A2A2E"); ImageLoadingShimmer() }
                 }
             }
             .frame(width: screenW, height: screenH)
@@ -1298,11 +1307,18 @@ struct ContentBlockRendererView: View {
         .background(RoundedRectangle(cornerRadius: outerR).fill(Color(hex: "#101012")))
     }
 
-    private var imagePlaceholder: some View {
-        RoundedRectangle(cornerRadius: 8)
-            .fill(Color.gray.opacity(0.2))
-            .frame(height: 120)
-            .overlay(Image(systemName: "photo").foregroundColor(.gray))
+    /// An image block before its picture arrives (`ImageLoadingLook`): the shimmer while it loads, nothing once it has
+    /// failed, at the block's own size either way — the authored height, or the authored aspect ratio capped by it.
+    @ViewBuilder
+    func imageStandIn(failed: Bool, aspect: CGFloat?, height: CGFloat) -> some View {
+        let fill = Group {
+            if failed { Color.clear.accessibilityIdentifier("image_loading.clear") } else { ImageLoadingShimmer() }
+        }
+        if let aspect {
+            fill.aspectRatio(aspect, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: height)
+        } else {
+            fill.frame(maxWidth: .infinity).frame(height: height)
+        }
     }
 
     // MARK: - Button (with outline variant)
