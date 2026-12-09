@@ -277,6 +277,18 @@ extension SharedFixtureTests {
         }
     }
 
+    /// How a paywall image section draws its picture, through the REAL resolver the section reads (`PaywallImageFit`).
+    /// A non-string `image_fit` arrives as no string at all, as the section's decode leaves it.
+    func runPaywallImageFit(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_image_fit needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            PaywallImageFit.resolve(c.objectValue?["image_fit"]?.stringValue)
+        }
+    }
+
     func runDateWheel(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_date_wheel needs action.cases")

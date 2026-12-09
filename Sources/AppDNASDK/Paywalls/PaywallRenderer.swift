@@ -4037,13 +4037,15 @@ struct PaywallImageSectionView: View {
 /**
  how an image section's picture fills its band (`image_fit`), as the console's `object-fit` draws it: `cover` crops it
  to the band (the default, and any value this build does not know), `contain` draws it whole and centred inside the
- band, `fill` stretches it to the band. Before, every section was cropped, so a `contain` picture was blown up.
+ band, `fill` stretches it to the band, `none` draws it at its natural size, centred. Before, every section was
+ cropped, so a `contain` picture was blown up. Android `PaywallImageFit`; fixture `dto_parsing/paywall_image_fit`.
  */
 enum PaywallImageFit {
     static func resolve(_ raw: String?) -> String {
         switch raw?.trimmingCharacters(in: .whitespaces).lowercased() {
         case "contain": return "contain"
         case "fill": return "fill"
+        case "none": return "none"
         default: return "cover"
         }
     }
@@ -4057,6 +4059,10 @@ enum PaywallImageFit {
         case "fill":
             image.resizable()
                 .frame(maxWidth: .infinity).frame(height: height)
+        case "none":
+            image
+                .frame(maxWidth: .infinity, maxHeight: height)
+                .clipped()
         default:
             image.resizable().aspectRatio(contentMode: .fill)
                 .frame(maxWidth: fullWidth ? .infinity : nil, maxHeight: height)
