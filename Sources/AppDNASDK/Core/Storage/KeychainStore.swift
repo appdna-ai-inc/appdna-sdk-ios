@@ -42,9 +42,38 @@ extension KeychainStoring {
     func setString(key: String, value: String) {}
 }
 
-/// Wrapper around KeychainAccess for identity persistence.
+/// The keychain calls `KeychainStore` makes, so a test can inject one that fails.
+protocol KeychainBackend {
+    func get(_ key: String) throws -> String?
+    func getData(_ key: String) throws -> Data?
+    func set(_ value: String, key: String) throws
+    func set(_ value: Data, key: String) throws
+    func remove(_ key: String) throws
+}
+
+/// The real keychain (KeychainAccess), behind `KeychainBackend`.
+struct KeychainAccessBackend: KeychainBackend {
+    let keychain: Keychain
+    func get(_ key: String) throws -> String? { try keychain.get(key) }
+    func getData(_ key: String) throws -> Data? { try keychain.getData(key) }
+    func set(_ value: String, key: String) throws { try keychain.set(value, key: key) }
+    func set(_ value: Data, key: String) throws { try keychain.set(value, key: key) }
+    func remove(_ key: String) throws { try keychain.remove(key) }
+}
+
+/// Identity persistence: the Keychain first, with a UserDefaults copy so an identity is never dropped silently.
+///
+/// Every read and write used to be `try?` with nothing behind it. When the keychain refused (an unsigned simulator
+/// build, a missing entitlement, a locked device before first unlock), `anon_id` and `user_id` were simply not
+/// stored. The next launch made a new anonymous id and forgot the identified user, so a returning user changed
+/// experiment arm on every launch, silently. Now a keychain error is logged once per key, and the value is kept in
+/// a dedicated UserDefaults suite (`<service>.identity`). `anon_id` and `user_id` are always mirrored there. Reads
+/// try the keychain first, so a keychain value still survives a reinstall as before, and fall back to the copy.
 final class KeychainStore: KeychainStoring {
-    private let keychain: Keychain
+    private let keychain: KeychainBackend
+    private let fallback: UserDefaults
+    private var warned = Set<String>()
+    private let warnedLock = NSLock()
 
     private enum Keys {
         static let anonId = "anon_id"
@@ -53,57 +82,83 @@ final class KeychainStore: KeychainStoring {
     }
 
     init(service: String = "ai.appdna.sdk") {
-        self.keychain = Keychain(service: service)
-            .accessibility(.afterFirstUnlock)
+        self.keychain = KeychainAccessBackend(keychain: Keychain(service: service).accessibility(.afterFirstUnlock))
+        self.fallback = UserDefaults(suiteName: service + ".identity") ?? .standard
+    }
+
+    /// Test seam: inject the keychain and the fallback store.
+    init(keychain: KeychainBackend, fallback: UserDefaults) {
+        self.keychain = keychain
+        self.fallback = fallback
+    }
+
+    private func warnOnce(_ op: String, _ key: String, _ error: Error) {
+        warnedLock.lock(); let first = warned.insert(op + ":" + key).inserted; warnedLock.unlock()
+        if first { Log.warning("Keychain \(op) of '\(key)' failed (\(error)); using the on-device copy instead") }
+    }
+
+    private func readString(_ key: String) -> String? {
+        do {
+            if let v = try keychain.get(key) { return v }
+        } catch { warnOnce("read", key, error) }
+        return fallback.string(forKey: key)
+    }
+
+    /// `mirror`: also keep the UserDefaults copy when the keychain write succeeds (anon_id, user_id).
+    private func writeString(_ value: String, _ key: String, mirror: Bool) {
+        do {
+            try keychain.set(value, key: key)
+            if mirror { fallback.set(value, forKey: key) } else { fallback.removeObject(forKey: key) }
+        } catch {
+            warnOnce("write", key, error)
+            fallback.set(value, forKey: key)
+        }
+    }
+
+    private func remove(_ key: String) {
+        do { try keychain.remove(key) } catch { warnOnce("remove", key, error) }
+        fallback.removeObject(forKey: key)
     }
 
     // MARK: - Anonymous ID
 
-    func getAnonId() -> String? {
-        try? keychain.get(Keys.anonId)
-    }
+    func getAnonId() -> String? { readString(Keys.anonId) }
 
-    func setAnonId(_ id: String) {
-        try? keychain.set(id, key: Keys.anonId)
-    }
+    func setAnonId(_ id: String) { writeString(id, Keys.anonId, mirror: true) }
 
     // MARK: - User ID
 
-    func getUserId() -> String? {
-        try? keychain.get(Keys.userId)
-    }
+    func getUserId() -> String? { readString(Keys.userId) }
 
-    func setUserId(_ id: String) {
-        try? keychain.set(id, key: Keys.userId)
-    }
+    func setUserId(_ id: String) { writeString(id, Keys.userId, mirror: true) }
 
-    func clearUserId() {
-        try? keychain.remove(Keys.userId)
-    }
+    func clearUserId() { remove(Keys.userId) }
 
     // MARK: - User Traits
 
     func getUserTraits() -> [String: Any]? {
-        guard let data = try? keychain.getData(Keys.userTraits) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        var data: Data?
+        do { data = try keychain.getData(Keys.userTraits) } catch { warnOnce("read", Keys.userTraits, error) }
+        guard let d = data ?? fallback.data(forKey: Keys.userTraits) else { return nil }
+        return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
     }
 
     func setUserTraits(_ traits: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: traits) else { return }
-        try? keychain.set(data, key: Keys.userTraits)
+        do {
+            try keychain.set(data, key: Keys.userTraits)
+            fallback.removeObject(forKey: Keys.userTraits)
+        } catch {
+            warnOnce("write", Keys.userTraits, error)
+            fallback.set(data, forKey: Keys.userTraits)
+        }
     }
 
-    func clearUserTraits() {
-        try? keychain.remove(Keys.userTraits)
-    }
+    func clearUserTraits() { remove(Keys.userTraits) }
 
     // MARK: - Generic string storage
 
-    func getString(key: String) -> String? {
-        try? keychain.get(key)
-    }
+    func getString(key: String) -> String? { readString(key) }
 
-    func setString(key: String, value: String) {
-        try? keychain.set(value, key: key)
-    }
+    func setString(key: String, value: String) { writeString(value, key, mirror: false) }
 }

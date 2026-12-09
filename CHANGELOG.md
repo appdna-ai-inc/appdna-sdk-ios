@@ -24,6 +24,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A keychain that refuses a read or write (for example a build without the Keychain entitlement) no longer drops the
+  user's identity. The anonymous id and the identified user id were silently not stored, so each launch made a new
+  anonymous id, forgot the user, and a returning user could change experiment arm on every launch. Both ids are now
+  also kept in the SDK's own UserDefaults suite, read when the keychain fails, and the failure is logged once.
 - A `row`'s `element_height` is a minimum: a row whose content is taller grows instead of clipping it. A generated
   summary row authored at 72 with 16 padding showed only its first line (G11 run 4, the plan screen).
 - A percentage child of a horizontal `row` is a fraction of the row on a real onboarding step. The row measured its own
