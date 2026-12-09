@@ -89,6 +89,7 @@ extension PaywallConfig {
     /// Decode a paywall document, and its dark variant beside it. A variant that fails to decode is
     /// dropped (logged) rather than the paywall: it then draws its light colours in dark appearance, as before.
     /// A value of the wrong type costs that value only (`PaywallDecodeRepair`): the setting takes its default.
+    /// Both are decoded with the rules of the document's `render_revision` applied (`PaywallRenderRevision`).
     static func decodeWithDarkVariant(_ dict: [String: Any], sanitize: ([String: Any]) throws -> Data, decoder: JSONDecoder) throws -> PaywallConfig {
         func repaired(_ doc: [String: Any]) throws -> PaywallConfig {
             let out = try PaywallDecodeRepair.decode(PaywallConfig.self, doc, sanitize: sanitize, decoder: decoder)
@@ -99,10 +100,10 @@ extension PaywallConfig {
             }
             return out.value
         }
-        var config = try repaired(dict)
+        var config = try repaired(PaywallRenderRevision.applied(dict))
         if let darkDoc = PaywallDarkVariant.overlaid(dict) {
             do {
-                config.darkVariant = PaywallDarkVariantBox(try repaired(darkDoc))
+                config.darkVariant = PaywallDarkVariantBox(try repaired(PaywallRenderRevision.applied(darkDoc)))
             } catch {
                 Log.error("Paywall dark variant decode failed, drawing the light colours in dark appearance: \(error)")
             }

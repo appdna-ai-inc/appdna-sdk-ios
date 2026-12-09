@@ -36,6 +36,7 @@ extension SharedFixtureTests {
         case "resolve_header_inset": runHeaderCloseInset(f, h)
         case "resolve_paywall_section_key_fallbacks": runPaywallSectionKeyFallbacks(f, h)
         case "resolve_paywall_cta_button_element": runPaywallCtaButtonElement(f, h)
+        case "resolve_paywall_container_radius": runPaywallContainerRadius(f, h)
         case "resolve_close_first_section": runCloseFirstSection(f, h)
         case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
@@ -3539,6 +3540,47 @@ extension SharedFixtureTests {
             }
             return [Int((r * 255).rounded()), Int((g * 255).rounded()),
                     Int((b * 255).rounded()), Int((a * 255).rounded())]
+        }
+    }
+}
+
+extension SharedFixtureTests {
+    /// A paywall section container's uniform clip radius under the document's `render_revision`, through the REAL
+    /// `PaywallConfig.decodeWithDarkVariant` (what RemoteConfigManager decodes with, `PaywallRenderRevision` applied
+    /// inside it), `resolved(for:)`, the section's `style`, and `ElementStyleConfig.uniformCornerRadius` (what
+    /// `applyContainerStyle` clips to).
+    func runPaywallContainerRadius(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_container_radius needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let obj = c.objectValue ?? [:]
+            let name = obj["name"]?.stringValue ?? "?"
+            guard let doc = obj["doc"]?.foundation as? [String: Any],
+                  let config = try? PaywallConfig.decodeWithDarkVariant(
+                    doc, sanitize: { try JSONSerialization.data(withJSONObject: $0) }, decoder: JSONDecoder()) else {
+                XCTFail("[\(f.id)] case \(name): the paywall did not decode")
+                return NSNull()
+            }
+            let dark = (obj["dark"]?.foundation as? Bool) ?? false
+            if dark && config.darkVariant == nil { XCTFail("[\(f.id)] case \(name): no dark variant was decoded") }
+            let drawn = config.resolved(for: dark ? .dark : .light)
+            guard let style = drawn.sections.first?.style else {
+                XCTFail("[\(f.id)] case \(name): the first section has no style")
+                return NSNull()
+            }
+            let container: ElementStyleConfig?
+            if obj["target"]?.stringValue == "element" {
+                container = obj["element"]?.stringValue.flatMap { style.elements?[$0]?.container }
+            } else {
+                container = style.container
+            }
+            guard let container else {
+                XCTFail("[\(f.id)] case \(name): no container decoded")
+                return NSNull()
+            }
+            return container.uniformCornerRadius
         }
     }
 }
