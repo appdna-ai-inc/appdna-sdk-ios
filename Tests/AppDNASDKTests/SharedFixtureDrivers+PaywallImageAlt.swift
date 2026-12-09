@@ -289,6 +289,23 @@ extension SharedFixtureTests {
         }
     }
 
+    /// A carousel card's width, its snap and whether page dots draw, through the REAL look the pager reads.
+    func runPaywallCarousel(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_carousel needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let width = CGFloat((o["column_width"]?.foundation as? NSNumber)?.doubleValue ?? 0)
+            let look = PaywallCarouselLook.resolve(columnWidth: width, layout: o["carousel_card_layout"]?.stringValue)
+            // the raw value decoded as the section decodes it: only a JSON boolean is a flag
+            let raw = o["show_page_dots"].map { try? JSONSerialization.data(withJSONObject: [$0.foundation], options: [.fragmentsAllowed]) } ?? nil
+            let flag = raw.flatMap { try? JSONDecoder().decode([PaywallLenientFlag].self, from: $0) }?.first?.value
+            return [Int(look.cardWidth.rounded()), look.snap, PaywallCarouselLook.showsDots(flag)] as [Any]
+        }
+    }
+
     func runDateWheel(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_date_wheel needs action.cases")

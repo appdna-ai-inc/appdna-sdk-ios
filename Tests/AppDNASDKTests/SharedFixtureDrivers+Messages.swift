@@ -65,6 +65,7 @@ extension SharedFixtureTests {
         case "resolve_date_wheel": runDateWheel(f, h)
         case "resolve_step_block_gap": runStepBlockGap(f, h)
         case "resolve_paywall_image_fit": runPaywallImageFit(f, h)
+        case "resolve_paywall_carousel": runPaywallCarousel(f, h)
         // A vertical number wheel's authored drum and row pitch (SharedFixtureDrivers+NumberWheelRows.swift).
         case "resolve_number_wheel_rows": runNumberWheelRows(f, h)
         case "resolve_container_children": runContainerChildren(f, h)

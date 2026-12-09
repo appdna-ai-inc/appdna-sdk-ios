@@ -791,6 +791,8 @@ struct PaywallSectionData: Codable {
     let radioSize: CGFloat?
     /// `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name.
     let carouselCardLayout: String?
+    /// `carousel_cards`: page dots under the cards, only when authored exactly `true` (`PaywallCarouselLook.showsDots`).
+    var showPageDots: PaywallLenientFlag? = nil
     let selectedScale: CGFloat?
     /// Color of the struck-through original price (plans[].original_price_display).
     let strikethroughColor: String?
@@ -988,6 +990,7 @@ struct PaywallSectionData: Codable {
         case radioUnselectedStyle = "radio_unselected_style"
         case radioSize = "radio_size"
         case carouselCardLayout = "carousel_card_layout"
+        case showPageDots = "show_page_dots"
         case selectedScale = "selected_scale"
         case strikethroughColor = "strikethrough_color"
         case strikethroughFontSize = "strikethrough_font_size"
@@ -1978,4 +1981,13 @@ enum PaywallTestimonialStyle {
     static func author(elementStyle: TextStyleConfig?, data: PaywallSectionData?) -> TextStyleConfig? {
         elementStyle ?? data?.author_style
     }
+}
+
+/// A boolean that decodes from anything: `true` / `false` as themselves, every other value (a string, a number) as no
+/// value, so one odd key never fails the whole section's decode.
+struct PaywallLenientFlag: Codable, Equatable {
+    let value: Bool?
+    init(_ value: Bool?) { self.value = value }
+    init(from decoder: Decoder) throws { value = try? decoder.singleValueContainer().decode(Bool.self) }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(value) }
 }

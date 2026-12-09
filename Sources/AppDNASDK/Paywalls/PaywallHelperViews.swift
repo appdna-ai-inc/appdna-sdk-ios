@@ -761,6 +761,10 @@ struct PaywallCardPager<Card: View>: View {
     let height: CGFloat
     /// The dots' colour: the page's readable ink, at full strength for the current page and 35% for the others.
     let dotHex: String
+    /// `carousel_card_layout` (`PaywallCarouselLook`): `name_row` cards snap to the leading edge, others to the middle.
+    var layout: String = "stacked"
+    /// Page dots under the cards: only when the section authors `show_page_dots: true`.
+    var showDots: Bool = false
     @ViewBuilder let card: (Int) -> Card
     @State private var page: Int? = nil
 
@@ -771,12 +775,17 @@ struct PaywallCardPager<Card: View>: View {
     var body: some View {
         VStack(spacing: 10) {
             GeometryReader { geo in
+                // Each card is 80% of the column (at least 200, never wider), so the next card peeks at the edge, as
+                // the console previews it; a stacked card is centred, a `name_row` card sits at the leading edge.
+                let look = PaywallCarouselLook.resolve(columnWidth: geo.size.width, layout: layout)
+                let lead = look.snap == "center" ? max(0, (geo.size.width - look.cardWidth) / 2) : 0
                 HStack(spacing: 0) {
                     ForEach(0..<count, id: \.self) { i in
-                        card(i).frame(width: geo.size.width, height: geo.size.height)
+                        card(i).frame(width: look.cardWidth, height: geo.size.height)
                     }
                 }
-                .offset(x: -CGFloat(current) * geo.size.width)
+                .frame(width: geo.size.width, alignment: .leading)
+                .offset(x: lead - CGFloat(current) * look.cardWidth)
                 .animation(.easeInOut(duration: 0.25), value: current)
                 // Horizontal only, and simultaneous with the cards' own taps, so a tap still selects a plan and a
                 // vertical drag still scrolls the page.
@@ -789,7 +798,7 @@ struct PaywallCardPager<Card: View>: View {
             }
             .frame(height: height)
             .clipped()
-            if count > 1 {
+            if showDots && count > 1 {
                 HStack(spacing: 8) {
                     ForEach(0..<count, id: \.self) { i in
                         Circle().fill(Color(hex: dotHex).opacity(i == current ? 1 : 0.35)).frame(width: 7, height: 7)
@@ -810,4 +819,21 @@ struct PaywallCardPager<Card: View>: View {
             }
         }
     }
+}
+
+/**
+ a `carousel_cards` card's width and where a page rests, as the console previews it: 80% of the column, at least 200 and
+ never wider than the column, so the next card peeks; `name_row` (`carouselCardLayout`) snaps to the leading edge
+ (`start`), any other layout to the middle (`center`). Page dots only when `show_page_dots` is exactly `true` (owner
+ decision: the console and the references draw none). Android `PaywallCarouselLook`; fixture `dto_parsing/paywall_carousel_peek`.
+ */
+enum PaywallCarouselLook {
+    struct Resolved: Equatable { let cardWidth: CGFloat; let snap: String }
+
+    static func resolve(columnWidth: CGFloat, layout: String?) -> Resolved {
+        let w = min(max(200, columnWidth * 0.8), columnWidth)
+        return Resolved(cardWidth: w, snap: PaywallPurchaseElements.carouselCardLayout(raw: layout) == "name_row" ? "start" : "center")
+    }
+
+    static func showsDots(_ authored: Bool?) -> Bool { authored == true }
 }

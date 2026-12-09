@@ -857,6 +857,8 @@ struct PlanCardStyle {
     var indicator: PaywallPlanIndicator? = nil
     // `carousel_card_layout`: `stacked` (default) or `name_row`.
     var carouselCardLayout: String? = nil
+    /// `show_page_dots` on a `carousel_cards` section: dots only when exactly `true`.
+    var showPageDots: Bool = false
     // Show flags
     var showIcon: Bool = false
     var showImage: Bool = false
@@ -906,6 +908,7 @@ struct PlanCardStyle {
         self.radioUnselectedColor = PaywallPurchaseElements.radioColors(data).unselected
         self.indicator = PaywallPlanIndicator.resolve(data)
         self.carouselCardLayout = data?.carouselCardLayout
+        self.showPageDots = PaywallCarouselLook.showsDots(data?.showPageDots?.value)
         self.showIcon = data?.showPlanIcons ?? false
         self.showImage = data?.showPlanImages ?? false
         self.showSubtitle = data?.showPlanSubtitles ?? false

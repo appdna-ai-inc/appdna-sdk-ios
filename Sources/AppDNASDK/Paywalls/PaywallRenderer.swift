@@ -3429,7 +3429,8 @@ struct PaywallRenderer: View {
                     PaywallCardPager(count: plans.count,
                                      initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
                                      height: 140,
-                                     dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                                     dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex),
+                                     layout: "name_row", showDots: cardStyle.showPageDots) { index in
                         let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             PaywallNameRowPlanCard(plan: plan, index: index, selected: selectedPlanId == plan.id, cardStyle: cardStyle,
@@ -3447,7 +3448,8 @@ struct PaywallRenderer: View {
                 PaywallCardPager(count: plans.count,
                                  initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
                                  height: 200,
-                                 dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                                 dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex),
+                                 layout: "stacked", showDots: cardStyle.showPageDots) { index in
                         let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             VStack(spacing: 8) {

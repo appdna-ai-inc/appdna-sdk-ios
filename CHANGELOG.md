@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall `carousel_cards` card is 80% of the column (at least 200pt, never wider), so the next plan peeks at the edge, as the console previews it; a `carousel_card_layout: name_row` card rests on the leading edge, any other in the middle. Page dots draw only when the section authors `show_page_dots: true`; they drew under every carousel.
 - A paywall `image` section draws its picture as its `image_fit` says, as the console does: `contain` whole and centred in its `height`, `fill` stretched, `cover` (the default) cropped. Every section was cropped, so a `contain` picture was blown up.
 - A step leaves no gap above a `spacer` or a `divider`, as the console preview draws it; every other block keeps its 12pt. Each spacer and step-level divider stood 12pt lower than in the console. Live flows with spacers move up by 12pt per spacer. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - An onboarding `date_wheel_picker`'s day and month columns loop, as its hour and minute columns do: at 1 January 31 sits above the 1st and December above January. The year column still stops at its ends. While the wheel still shows the date it opened on, it stores `<field_id>_untouched: true` beside the answer, and a button gated on it (`cta_dependencies`) stays inactive until the user moves the wheel. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
