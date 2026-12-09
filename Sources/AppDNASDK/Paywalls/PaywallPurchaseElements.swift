@@ -378,6 +378,11 @@ enum PaywallPurchaseElements {
 
     /// `carousel_cards` `carousel_card_layout: name_row`: the plan's image (else icon) beside a large name, its description
     /// under them, left-aligned; no price and no selection circle. Anything else is the centred `stacked` card.
+    /// How a plan card's row lines its columns up: `top` when the price is `trailing_stacked` (its column tops out with
+    /// the plan's name, as the console's `items-start` row and Android's `Alignment.Top`), else `center`. Fixture
+    /// `dto_parsing/paywall_plan_price_alignment`.
+    static func planRowAlignment(_ priceLayout: String?) -> String { isTrailingStackedPrice(priceLayout) ? "top" : "center" }
+
     static func carouselCardLayout(raw: String?) -> String {
         raw?.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "-", with: "_") == "name_row" ? "name_row" : "stacked"
     }

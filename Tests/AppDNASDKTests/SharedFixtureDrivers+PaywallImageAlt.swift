@@ -306,6 +306,15 @@ extension SharedFixtureTests {
         }
     }
 
+    /// A plan card row's alignment, through the REAL rule the card reads (`PaywallPurchaseElements.planRowAlignment`).
+    func runPlanRowAlignment(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_plan_row_alignment needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in PaywallPurchaseElements.planRowAlignment(c.objectValue?["price_layout"]?.stringValue) }
+    }
+
     func runDateWheel(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_date_wheel needs action.cases")

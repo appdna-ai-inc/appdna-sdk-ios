@@ -265,7 +265,9 @@ struct PlanCard: View {
                     .clipped()
                 }
 
-                HStack {
+                // `price_layout: trailing_stacked`: the price column tops out with the plan's name, as the console's
+                // `items-start` row and Android's `Alignment.Top` draw it; it was centred against a two-line name.
+                HStack(alignment: PaywallPurchaseElements.planRowAlignment(cardStyle.priceLayout) == "top" ? .top : .center) {
                     // `radio_position: leading`: the selection circle before the plan's text (Android / console same).
                     if radioPositionValue == "leading" && plan.packQuantity == nil {
                         selectionCircle
