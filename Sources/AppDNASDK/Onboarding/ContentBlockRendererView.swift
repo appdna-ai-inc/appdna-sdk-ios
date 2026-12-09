@@ -640,6 +640,12 @@ struct ContentBlockRendererView: View {
     /// Check if a block contains `{{...}}` template patterns in its text fields.
     private func containsTemplates(_ block: ContentBlock) -> Bool { blockContainsTemplates(block) }
 
+    /// Whether a spacer's `block_style` draws anything of its own: a fill, a gradient or a border.
+    static func styledSpacerPaints(_ style: BlockStyle?) -> Bool {
+        guard let s = style else { return false }
+        return s.background_color != nil || s.background_gradient != nil || (s.border_width ?? 0) > 0
+    }
+
     /// Uses AnyView type erasure to avoid exponential Swift type-checking
     /// on the 45-case switch statement (was causing 30+ min compile times).
     private func renderBlockContent(_ block: ContentBlock) -> AnyView {
@@ -675,7 +681,15 @@ struct ContentBlockRendererView: View {
         case .button: return AnyView(buttonBlock(block))
         // Device QA (s20/s22) — CTA-style button that plays `audio_url` on tap.
         case .sound_button: return AnyView(soundButtonBlock(block))
-        case .spacer: return AnyView(Spacer().frame(height: CGFloat(block.spacer_height ?? 24))) // Unset default 24 to match editor+preview (was 16)
+        case .spacer:
+            // Unset default 24 to match editor+preview (was 16)
+            let spacerHeight = CGFloat(block.spacer_height ?? 24)
+            // A `Spacer` in a column has no width, so a `block_style` fill or border on it had no box to draw. One that
+            // paints is as wide as its slot, as Android's is; a plain spacer is unchanged.
+            if Self.styledSpacerPaints(block.block_style) {
+                return AnyView(Color.clear.frame(maxWidth: .infinity).frame(height: spacerHeight).accessibilityHidden(true))
+            }
+            return AnyView(Spacer().frame(height: spacerHeight))
         case .list: return AnyView(listBlock(block))
         case .divider: return AnyView(dividerBlock(block))
         case .badge: return AnyView(badgeBlock(block))
