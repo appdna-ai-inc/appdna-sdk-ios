@@ -1,6 +1,6 @@
 // PlanSummaryBottomZoneReachRenderTests.swift
 //
-// #3155 — THE LAST ROW OF A GENERATED PLAN SUMMARY SCROLLS CLEAR OF THE PINNED BOTTOM ZONE.
+// THE LAST ROW OF A GENERATED PLAN SUMMARY SCROLLS CLEAR OF THE PINNED BOTTOM ZONE.
 //
 // Found on a device walk (G11, 8 Dec 2026): a plan-summary step of five rows had its fifth row under the pinned bottom
 // zone (a short text and a full-width CTA), and swiping the list changed nothing. Android scrolls the row into view.

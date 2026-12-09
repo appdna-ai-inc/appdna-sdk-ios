@@ -2,7 +2,7 @@ import XCTest
 @testable import AppDNASDK
 
 extension SharedFixtureTests {
-    // resolve_row_child_width (#3147) REAL: the lenient `[ContentBlock]` decode, then each row child's width through
+    // resolve_row_child_width REAL: the lenient `[ContentBlock]` decode, then each row child's width through
     // `SizeValue.parse`, the parser `rowBlock`'s `applyRelativeSizing(width:)` frames the child with. A px width is a
     // fixed frame ("fixed:<n>"), a % width a fraction ("fraction:<f>").
     // IconTextRowRenderTests proves the rendered row draws the text.

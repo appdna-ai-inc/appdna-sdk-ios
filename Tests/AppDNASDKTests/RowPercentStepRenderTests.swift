@@ -1,11 +1,11 @@
 // RowPercentStepRenderTests.swift
 //
-// #3154 — #2750 REPRODUCED IN THE REAL STEP CONTAINER.
+// The row-widens-the-step defect, REPRODUCED IN THE REAL STEP CONTAINER.
 //
-// #2750: a generated plan-summary row (a 48px padded icon and an 80% rich text, inside a padded 100% row) resolved its
+// A generated plan-summary row (a 48px padded icon and an 80% rich text, inside a padded 100% row) resolved its
 // percentage against the step column, so the row was wider than the step and the whole step went wide: the heading above
-// it started off-screen. `RowPercentFitRenderTests` renders the bare renderer under a fixed frame and cannot see this
-// (#3154). This test renders what the device renders: the REAL `OnboardingFlowHost` → `ThreeZoneStepLayout` in a key
+// it started off-screen. `RowPercentFitRenderTests` renders the bare renderer under a fixed frame and cannot see this.
+// This test renders what the device renders: the REAL `OnboardingFlowHost` → `ThreeZoneStepLayout` in a key
 // window at phone size, settled, and reads the tree.
 //
 //   - CONTROL: the same step with no rows puts the heading at the step's side inset, and the harness sees it.

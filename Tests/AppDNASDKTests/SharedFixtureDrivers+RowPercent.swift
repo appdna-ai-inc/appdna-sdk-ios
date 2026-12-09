@@ -1,7 +1,7 @@
 import XCTest
 @testable import AppDNASDK
 
-/// #2750 — `resolve_row_percent_widths`: the REAL `rowPercentContainer` a row hands its percentage children.
+/// `resolve_row_percent_widths`: the REAL `rowPercentContainer` a row hands its percentage children.
 extension SharedFixtureTests {
     func runRowPercentWidths(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {

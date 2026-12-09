@@ -1145,7 +1145,7 @@ func relativeWidth(_ fraction: CGFloat, container: CGFloat) -> CGFloat {
     return (screen - (max(24, screen * 0.08) * 2)) * fraction
 }
 
-/// #2750 — the width a ROW's percentage children are a fraction of. A percentage child of a row is a
+/// The width a ROW's percentage children are a fraction of. A percentage child of a row is a
 /// fraction of the ROW's inner width (as the console preview's flexbox draws it), not of the step column;
 /// and when the percentages plus the row's fixed children and gaps would not fit (`36%` + `52%` + a 32pt
 /// icon + gaps in a padded card), every percentage shrinks by the same factor, as CSS `flex-shrink` does,

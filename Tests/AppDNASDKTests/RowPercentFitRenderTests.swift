@@ -5,20 +5,20 @@ import UIKit
 import SnapshotTesting
 
 /*
- #2750 — RENDERED, through the real `ContentBlockRendererView`: a padded result row of a 32px icon, a `36%` label
+ RENDERED, through the real `ContentBlockRendererView`: a padded result row of a 32px icon, a `36%` label
  and a `52%` value (the shape a generated summary step writes) stays inside the step. It used to resolve the
  percentages against the step column, so the row was wider than the step and pushed the whole step left: the heading
  above it started off-screen ("lex's plan"). THE CONTROL: the same heading with no row starts at the step's padding,
  so a harness that could not see the heading fails the control, not the assertion.
 */
 /*
- 🔴 KNOWN LIMIT (G11, 8 Dec 2026): this harness does NOT reproduce #2750. Run against the launch tip 8d873f0255 (without
- the fix) both layout tests PASS, because the fixed `.frame(width:)` around the renderer hides the overflow. Two
+ 🔴 KNOWN LIMIT: this harness does NOT reproduce the row-widens-the-step defect. Run against a tree without
+ the fix, both layout tests PASS, because the fixed `.frame(width:)` around the renderer hides the overflow. Two
  replacements were tried on the Mac: the step's ScrollView container (one-pass snapshot and a settled key-window
  render) reads the heading at 0.0 on the launch tip AND on the fix, while the device walk of the same flow shows the
- fix keeps the step inside the screen. The #2750 iOS proof is that device before/after
- (scratch-keep/launch/paid-1207/g11/fix2750/s15-before-after.png); a discriminating render test needs the real step
- container: that is `RowPercentStepRenderTests` (#3154), which renders the real `OnboardingFlowHost` and goes red on the
+ fix keeps the step inside the screen. The iOS proof of that defect is that device before/after;
+ a discriminating render test needs the real step
+ container: that is `RowPercentStepRenderTests`, which renders the real `OnboardingFlowHost` and goes red on the
  launch tip. These tests stay as regression checks of the shared rule and of the fixed-width case.
 */
 @MainActor

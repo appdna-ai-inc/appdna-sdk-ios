@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 
 /// A SwiftUI view laid out in a real key window and drawn once it stops changing (`SettledRender.image`), read back as
-/// RGBA pixels. A one-pass snapshot captures `RowPercentScope`'s (#2750) unsettled first pass, where the row has not yet
+/// RGBA pixels. A one-pass snapshot captures `RowPercentScope`'s unsettled first pass, where the row has not yet
 /// fed its measured width back through `@State`: red and green looked the same there.
 @MainActor
 enum RowSettledPixels {

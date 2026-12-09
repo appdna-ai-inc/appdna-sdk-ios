@@ -165,7 +165,7 @@ private struct MultiButtonsWidthKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-/// #2750 — publishes the width a row's percentage children resolve against (`rowPercentContainer`): the row
+/// Publishes the width a row's percentage children resolve against (`rowPercentContainer`): the row
 /// takes the width it is offered, measures it, and hands its children that width, shrunk so the
 /// percentages, the fixed children and the gaps fit. Used only for a horizontal row holding a percentage.
 struct RowPercentScope: ViewModifier {
@@ -177,7 +177,7 @@ struct RowPercentScope: ViewModifier {
             content
                 .environment(\.appdnaContainerWidth, rowPercentContainer(inner: inner, reserved: budget.reserved, fractionSum: budget.fractionSum))
                 .frame(maxWidth: .infinity, alignment: alignment)
-                // #3154: read the width straight off the geometry. Inside the real step (OnboardingFlowHost), a preference
+                // Read the width straight off the geometry. Inside the real step (OnboardingFlowHost), a preference
                 // carrying it reached `onPreferenceChange` once, as 0, and never again (measured), so `inner` stayed 0, the
                 // percentage fell back to a fraction of the whole column and the row pushed the step about 27 pt wider.
                 .background(GeometryReader { geo in
@@ -482,7 +482,7 @@ struct ContentBlockRendererView: View {
                 // Otherwise the field stays tiny inside a tall empty wrapper.
                 let isInputBlock = resolvedBlock.type.rawValue.hasPrefix("input_")
                 let effectiveHeight = isInputBlock ? nil : resolvedBlock.element_height
-                // #3147: a ROW's element_height is a minimum too (as on Android and in the console preview). A fixed height
+                // A ROW's element_height is a minimum too (as on Android and in the console preview). A fixed height
                 // under the row's own container style clipped a generated plan-summary row (72, 16 padding) to its first line.
                 let isExpandableBlock = resolvedBlock.type == .input_select || resolvedBlock.type == .row
 
@@ -535,7 +535,7 @@ struct ContentBlockRendererView: View {
         .environment(\.appdnaContainerWidth, measuredContainerWidth)
     }
 
-    /// #2750 — what a horizontal row holding a percentage child reserves for everything else (its fixed-width
+    /// What a horizontal row holding a percentage child reserves for everything else (its fixed-width
     /// children, its leading icon, its gaps) and the sum of its fractions; nil when no child is a percentage.
     static func rowPercentBudget(_ children: [ContentBlock], gap: CGFloat, leadingIcon: CGFloat?) -> (reserved: CGFloat, fractionSum: CGFloat)? {
         var fractions: CGFloat = 0, fixed: CGFloat = 0
@@ -3301,7 +3301,7 @@ struct ContentBlockRendererView: View {
                 .if(applyDistribution) { view in
                     view.frame(maxWidth: .infinity, alignment: distAlignment)
                 }
-                // #2750 — a percentage child is a fraction of THIS row (shrunk to fit), not of the step column:
+                // A percentage child is a fraction of THIS row (shrunk to fit), not of the step column:
                 // a result row of a 32pt icon + 36% + 52% in a padded card pushed the whole step off-screen.
                 .modifier(RowPercentScope(budget: Self.rowPercentBudget(childBlocks, gap: useSpacers ? 0 : rowGap,
                                                                         leadingIcon: leadingIcon == nil ? nil : leadingIconBgSize),

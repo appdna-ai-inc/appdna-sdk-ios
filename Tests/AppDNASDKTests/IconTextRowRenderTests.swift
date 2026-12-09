@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- #3147: a `row` of an `icon` with a px `element_width` and a text with a `%` width (the generated "icon + text" info
+ A `row` of an `icon` with a px `element_width` and a text with a `%` width (the generated "icon + text" info
  row). On Android the icon filled the row and the text drew empty. This checks iOS draws the text beside the icon.
 
  RENDERED through the real `ContentBlockRendererView`: black text in a row after a 48 px icon. Measured: the black ink
@@ -45,7 +45,7 @@ final class IconTextRowRenderTests: XCTestCase {
         XCTAssertGreaterThan(inRow.minX, 48, "the text starts right of the icon")
     }
 
-    /// #3147 (iOS half): the generated plan-summary row, element_height 72 with 16 padding, a 48px icon and a two-paragraph
+    /// The iOS half: the generated plan-summary row, element_height 72 with 16 padding, a 48px icon and a two-paragraph
     /// black rich text. Measured: the vertical extent of the black ink. One line is ~15 pt; both paragraphs need > 35.
     /// CONTROL: the same text alone (no row height) spans both paragraphs, so the harness can see the second one.
     func testASummaryRowOfHeight72ShowsBothParagraphs() throws {
