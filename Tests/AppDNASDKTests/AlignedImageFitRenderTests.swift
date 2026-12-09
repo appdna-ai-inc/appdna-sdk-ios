@@ -86,6 +86,7 @@ final class AlignedImageFitRenderTests: XCTestCase {
         let box = h.colourBox(Self.pictureHex, tolerance: 12)
         func f(_ v: CGFloat) -> String { String(format: "%.1f", Double(v)) }
         let ink = Self.inkBox(h)
+        NSLog("%@", "[image-fit] fit=\(fit ?? "(default)") cache-after-render=\(URLCacheImageResolver.resolve(url) != nil)")
         NSLog("%@", "[image-fit] fit=\(fit ?? "(default)") picture=\(box.map { "x=\(f($0.minX))..\(f($0.maxX)) w=\(f($0.width)) h=\(f($0.height))" } ?? "NOT DRAWN") ink=\(ink) window=\(f(h.window.bounds.width))")
         return (box, h.window.bounds.width)
     }
@@ -134,7 +135,7 @@ final class AlignedImageFitRenderTests: XCTestCase {
     }
 
     func testContainFitAndNoneDrawThePictureAtItsOwnSizeCentred() throws {
-        for fit in ["contain", "fit", "none"] {
+        for fit in ["fit", "contain", "none", "contain"] {
             let r = try pictureBox(url: try Self.cachedPictureURL(), fit: fit)
             guard let box = r.box else { XCTFail("fit=\(fit): the picture is not drawn"); continue }
             XCTAssertEqual(box.width, Self.pictureSize.width, accuracy: 2, "fit=\(fit): the picture is \(box.width) wide, not its own \(Self.pictureSize.width)")
