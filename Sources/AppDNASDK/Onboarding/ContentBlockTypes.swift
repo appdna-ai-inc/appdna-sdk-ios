@@ -1277,7 +1277,11 @@ extension View {
     @ViewBuilder
     func applyBlockContainerStyle(_ block: ContentBlock) -> some View {
         // The decision is `BlockContainerStyle.resolve`, shared with Android and the fixture; this only draws it.
-        if let st = BlockContainerStyle.resolve(block.field_config) {
+        // A row draws its own `blur_background` (with its corner radius and edge bleed, `RowContainerChrome`); drawn again
+        // here, square and at the row's slot, the material covered the sheet and its clip cut the bleed off, so a frosted
+        // bottom sheet came out inset with square corners.
+        if let st = BlockContainerStyle.resolve(block.field_config),
+           !(block.type == .row && st.fillHex == nil && st.borderWidth == nil) {
             let r = CGFloat(st.cornerRadius)
             self
                 .background {
@@ -1295,7 +1299,8 @@ extension View {
                         }
                     }
                 }
-                .cornerRadius(r)
+                // no corner, no clip: a square container does not cut what overhangs it (as `block_style`)
+                .if(r > 0) { $0.cornerRadius(r) }
         } else {
             self
         }

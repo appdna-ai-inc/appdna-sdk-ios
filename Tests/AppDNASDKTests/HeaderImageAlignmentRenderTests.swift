@@ -39,6 +39,29 @@ final class HeaderImageAlignmentRenderTests: XCTestCase {
         return CGRect(x: CGFloat(x0) / scale, y: CGFloat(y0) / scale, width: CGFloat(x1 - x0 + 1) / scale, height: CGFloat(y1 - y0 + 1) / scale)
     }
 
+    /// PROBE (bisect): the same header drawn directly in a 393pt column, outside the paywall renderer.
+    func testProbeTheHeaderAloneInAFixedColumn() throws {
+        let pic = CGSize(width: 400, height: 100)
+        let png = UIGraphicsImageRenderer(size: pic).image { c in UIColor.magenta.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }.pngData()!
+        let u = URL(string: "https://g10-fidelity.invalid/hdr-mark2.png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
+        let data = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{"title":"Plans","image_url":"https://g10-fidelity.invalid/hdr-mark2.png","image_alignment":"leading","image_max_height":30}"#.utf8))
+        NSLog("[g10-hdr-img-probe] decoded imageAlignment=\(String(describing: data.imageAlignment)) maxHeight=\(String(describing: data.imageMaxHeight))")
+        let view = VStack { HeaderSection(data: data, loc: nil, sectionStyle: nil); Spacer() }.frame(width: 393, height: 852).background(Color.white)
+        let h = HostedStep(view)
+        defer { h.close() }
+        h.spin(0.5)
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.3, timeout: 4).cgImage)
+        var buf = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        CGContext(data: &buf, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+            .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        var x0 = Int.max
+        for y in 0..<cg.height { for x in 0..<cg.width { let i = (y * cg.width + x) * 4
+            if buf[i] > 220 && buf[i + 1] < 40 && buf[i + 2] > 220 { x0 = min(x0, x) } } }
+        NSLog("[g10-hdr-img-probe] alone minX=\(CGFloat(x0) / (CGFloat(cg.width) / 393))")
+    }
+
     func testALeadingHeaderImageStartsAtTheLeadingEdge() throws {
         let centre = try XCTUnwrap(try ink("center"), "control: the header image is drawn")
         let leading = try XCTUnwrap(try ink("leading"), "the leading header image is drawn")
