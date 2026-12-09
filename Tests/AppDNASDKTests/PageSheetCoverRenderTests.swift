@@ -16,7 +16,7 @@ final class PageSheetCoverRenderTests: G10RenderCase {
         let png = UIGraphicsImageRenderer(size: pic).image { c in UIColor.blue.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }.pngData()!
         let u = URL(string: "https://g10-fidelity.invalid/sheet-cover.png")!
         URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
-        let sheetJSON = sheet ? #","page_sheet":{"backdrop_color":"#FFE000","top_inset":12,"corner_radius":12,"peek":false}"# : ""
+        let sheetJSON = sheet ? ##","page_sheet":{"backdrop_color":"#FFE000","top_inset":12,"corner_radius":12,"peek":false}"## : ""
         let json = """
         {"id":"f","name":"f","version":1,"settings":{"show_progress":false},"steps":[{"id":"s","type":"custom","hide_progress":true,"hide_back":true,
          "layout":{"background":{"type":"image","image_url":"\(u.absoluteString)","image_fit":"cover","color":"#0000FF"}\(sheetJSON),
