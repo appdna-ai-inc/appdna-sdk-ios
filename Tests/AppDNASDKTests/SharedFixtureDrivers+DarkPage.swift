@@ -91,6 +91,10 @@ extension SharedFixtureTests {
                     switch parts.dropFirst().joined(separator: ".") {
                     case "style.color": return SharedFixtureTests.orNull(block.style?.color)
                     case "block_style.background_color": return SharedFixtureTests.orNull(block.block_style?.background_color)
+                    // a button block's own fill, label and radius (the design system's button targets)
+                    case "bg_color": return SharedFixtureTests.orNull(block.bg_color)
+                    case "text_color": return SharedFixtureTests.orNull(block.text_color)
+                    case "button_corner_radius": return SharedFixtureTests.orNull(block.button_corner_radius.map { Int($0) })
                     case let path where parts.count == 4 && parts[1] == "field_options":
                         guard let i = Int(parts[2]), let options = block.field_options, i < options.count else { return NSNull() }
                         if parts[3] == "bg_color" { return SharedFixtureTests.orNull(options[i].bg_color) }
