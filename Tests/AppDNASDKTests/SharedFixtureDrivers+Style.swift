@@ -98,6 +98,7 @@ extension SharedFixtureTests {
         case "resolve_survey_question_image_position": runSurveyQuestionImagePosition(f, h)
         case "resolve_ruler_slider": runRulerSlider(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
+        case "decode_paywall_wrong_types": runPaywallWrongTypes(f, h)
         case "resolve_paywall_plan_text": runPaywallPlanText(f, h)
         case "resolve_paywall_purchase_elements": runPaywallPurchaseElements(f, h)
         case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
@@ -894,6 +895,28 @@ extension SharedFixtureTests {
             let stops = E.connectorStops(d)?.map { "\($0.0)@\(n(CGFloat($0.1)))" }.joined(separator: ",") ?? ""
             let items = (d?.items ?? []).map { "\(E.discFillHex($0, d)):\(E.discIconHex($0))" }.joined(separator: ",")
             return "\(E.isIconDisc(d))|\(n(E.discSize(d)))|\(n(E.connectorWidth(d)))|\(stops)|\(E.connectorHex(d) ?? "")|\(items)"
+        }
+    }
+
+    // MARK: decode_paywall_wrong_types
+
+    /** a paywall document through the REAL `PaywallConfig.decodeWithDarkVariant` the config manager presents with. */
+    private func runPaywallWrongTypes(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] decode_paywall_wrong_types needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let doc = c.objectValue?["paywall"]?.foundation as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no paywall"); return ""
+            }
+            guard let config = try? PaywallConfig.decodeWithDarkVariant(doc, sanitize: { try JSONSerialization.data(withJSONObject: $0) }, decoder: JSONDecoder()) else {
+                return "no"
+            }
+            let cue = config.layout?.scroll_cue.map { String($0) } ?? "-"
+            let consent = config.sections.first?.data?.consentFontSize.map { v -> String in
+                v.rounded() == v ? String(Int(v)) : String(Double(v))
+            } ?? "-"
+            return "yes|sections=\(config.sections.count)|scroll_cue=\(cue)|glyph=\(config.dismiss?.glyph ?? "-")|consent=\(consent)"
         }
     }
 
