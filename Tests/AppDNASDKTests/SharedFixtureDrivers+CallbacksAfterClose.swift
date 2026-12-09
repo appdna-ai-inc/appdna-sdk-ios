@@ -93,7 +93,7 @@ extension SharedFixtureTests {
         }
         var results: [Any] = []
         for c in cases {
-            guard let name = c.stringValue,
+            guard let name = c.objectValue?["name"]?.stringValue,
                   let log = await Self.runCallbacksAfterCloseCase(name, action: f.action.raw, tracker: h.tracker) else {
                 return XCTFail("[\(f.id)] unknown case \(c)")
             }
