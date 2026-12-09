@@ -53,6 +53,8 @@ final class MessageManager {
     private var stopActivation: (() -> Void)?
     /// Closes the message on screen as its dismiss control does — the test seam behind a fixture's `close`.
     private var dismissOnScreen: (() -> Void)?
+    /// Taps the CTA of the message on screen, as a user does — the test seam behind a fixture's CTA tap.
+    private var ctaOnScreen: (() -> Void)?
 
     /// When true, suppresses display of in-app messages. Turning it off draws a held message if the app is active.
     var suppressDisplay = false {
@@ -285,6 +287,7 @@ final class MessageManager {
 
     /// Closes the message on screen through its own dismiss path (tests).
     func dismissOnScreenForTesting() { dismissOnScreen?() }
+    func tapCTAOnScreenForTesting() { ctaOnScreen?() }
 
     // MARK: - Presentation
 
@@ -393,19 +396,19 @@ final class MessageManager {
                     "message_id": messageId,
                     "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",
                 ], contentStamp))
-                // Fire onMessageAction with action type + cta_action data.
+                // onMessageAction carries the action type + cta_action data. It fires once the message is gone
+                // (in `closeOnScreen`), so a host that presents a screen from it presents over its own screen, not
+                // over the message that is about to be dismissed, which would take the host's screen down with it.
                 let ctaActionType = config.content?.cta_action?.type?.rawValue ?? "dismiss"
                 let ctaData: [String: Any]? = {
                     guard let cta = config.content?.cta_action, let url = cta.url else { return nil }
                     return ["url": url]
                 }()
-                DispatchQueue.main.async {
-                    AppDNA.inAppMessages.delegate?.onMessageAction(messageId: messageId, action: ctaActionType, data: ctaData)
-                }
                 self?.handleCTAAction(config.content?.cta_action)
                 // A `share` CTA opens the share sheet once the message is gone, from the
                 // screen underneath; a blank share is a plain dismiss.
-                self?.closeOnScreen(topVC, messageId: messageId, share: MessageCTAShare.payload(config.content?.cta_action))
+                self?.closeOnScreen(topVC, messageId: messageId, share: MessageCTAShare.payload(config.content?.cta_action),
+                                    action: (ctaActionType, ctaData))
             },
             onDismiss: { [weak self] in
                 self?.eventTracker.track(event: "in_app_message_dismissed", properties: ContentStamp.stamped([
@@ -416,16 +419,25 @@ final class MessageManager {
         )
 
         dismissOnScreen = messageView.onDismiss
+        ctaOnScreen = messageView.onCTATap
         let hostingVC = MessageHosting.makeHost(rootView: messageView, config: config)
         surface.show(messageId, topVC, hostingVC)
     }
 
-    private func closeOnScreen(_ host: UIViewController, messageId: String, share: SharePayload? = nil) {
+    private func closeOnScreen(_ host: UIViewController, messageId: String, share: SharePayload? = nil,
+                               action: (type: String, data: [String: Any]?)? = nil) {
         dismissOnScreen = nil
+        ctaOnScreen = nil
         surface.close(host) { [weak self] in
             self?.isPresenting = false
             if let share { ShareAction.present(share) }
-            // Fire onMessageDismissed.
+            // The CTA's onMessageAction, now that the message is off the screen (the host may present from it), then
+            // onMessageDismissed.
+            if let action {
+                DispatchQueue.main.async {
+                    AppDNA.inAppMessages.delegate?.onMessageAction(messageId: messageId, action: action.type, data: action.data)
+                }
+            }
             DispatchQueue.main.async {
                 AppDNA.inAppMessages.delegate?.onMessageDismissed(messageId: messageId)
             }
