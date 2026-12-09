@@ -166,8 +166,9 @@ struct BlockStyleModifier: ViewModifier {
                 .padding(.leading, CGFloat(s.padding_left ?? 0))
                 // Background
                 .background(backgroundView(s))
-                // Border
-                .clipShape(RoundedRectangle(cornerRadius: CGFloat(s.border_radius ?? 0)))
+                // Border. A box with no corner radius does not clip its content (the console's box never does): a
+                // margins-only style around a group of stacks cut the badges that overhang the group's edge.
+                .if((s.border_radius ?? 0) > 0) { $0.clipShape(RoundedRectangle(cornerRadius: CGFloat(s.border_radius ?? 0))) }
                 .overlay(
                     RoundedRectangle(cornerRadius: CGFloat(s.border_radius ?? 0))
                         .stroke(
