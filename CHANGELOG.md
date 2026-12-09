@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A `divider` that is a row's child sits flush under the child before it, as the console draws it, and keeps its bottom margin. A grouped list's rows were 16pt further apart, with a blank band under its header.
 - A `rating` block's stars are drawn as the console draws them: `star_size` squares 4pt apart with the console's star outline. The SF Symbol at a `star_size` font came out about 25% wider. A block's `horizontal_align: leading` / `trailing` (also `start` / `end`) places it like `left` / `right`; those spellings centred it.
 - A stacked select option whose centred title wraps centres every line; the lines after the first started at the left.
 - A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.

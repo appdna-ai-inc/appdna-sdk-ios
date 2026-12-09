@@ -2213,10 +2213,7 @@ struct ContentBlockRendererView: View {
     // MARK: - Divider
 
     private func dividerBlock(_ block: ContentBlock) -> some View {
-        Rectangle()
-            .fill(Color(hex: block.divider_color ?? "#E5E7EB"))
-            .frame(height: CGFloat(block.divider_thickness ?? 1))
-            .padding(.vertical, CGFloat(block.divider_margin_y ?? 16)) // Unset default 16 to match editor+preview (was 8)
+        DividerBlockView(block: block)
     }
 
     // MARK: - Badge
@@ -3436,7 +3433,7 @@ struct ContentBlockRendererView: View {
                         rowLeadingIconView(icon: icon, size: leadingIconSize, color: leadingIconColor, bgColor: leadingIconBgColor, bgSize: leadingIconBgSize)
                     }
                     ForEach(childBlocks) { child in
-                        renderBlock(child).applyBlockContainerStyle(child)
+                        renderBlock(child).environment(\.rowChildFlush, true).applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
                             .zIndex(child.overflow == "visible" ? 1 : 0)
                     }
@@ -3548,7 +3545,7 @@ struct ContentBlockRendererView: View {
                         if useSpacers { Spacer(minLength: 0); if doubleBetweenSpacer { Spacer(minLength: 0) } }
                     }
                     ForEach(Array(childBlocks.enumerated()), id: \.element.id) { idx, child in
-                        renderBlock(child).applyBlockContainerStyle(child)
+                        renderBlock(child).environment(\.rowChildFlush, true).applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
                             .frame(maxWidth: childFill ? .infinity : nil)
                             .zIndex(child.overflow == "visible" ? 1 : 0)
@@ -3573,7 +3570,7 @@ struct ContentBlockRendererView: View {
                     }
                     ProportionalHStack(ratios: ratios, spacing: rowGap, alignment: vAlign) {
                         ForEach(childBlocks) { child in
-                            renderBlock(child).applyBlockContainerStyle(child)
+                            renderBlock(child).environment(\.rowChildFlush, true).applyBlockContainerStyle(child)
                                 .applyRelativeSizing(width: child.element_width, height: child.element_height)
                                 .zIndex(child.overflow == "visible" ? 1 : 0)
                         }
@@ -3594,7 +3591,7 @@ struct ContentBlockRendererView: View {
                         // An `auto` or px child keeps its own width (`RowChildSizing`): it used to share the row
                         // equally under `row_child_fill`, squeezing the text beside a small icon to half the width.
                         let sizing = RowChildSizing.mode(child.element_width, childFill: childFill)
-                        renderBlock(child)
+                        renderBlock(child).environment(\.rowChildFlush, true)
                             // A content-sized text child is as wide as its text (wrapping when the row is too narrow),
                             // as a flex item is in the console: its full-width frame took the row's slack and, with
                             // the text right-aligned, pushed a centred "text + Skip" group to the right edge.
@@ -5096,6 +5093,34 @@ extension BlockFullBleed.Insets {
     }
     var negatedEdgeInsets: EdgeInsets {
         EdgeInsets(top: -CGFloat(top), leading: -CGFloat(left), bottom: -CGFloat(bottom), trailing: -CGFloat(right))
+    }
+}
+
+/// Whether a block is a child of a row: there its top margin is dropped, as the console's `ROW_CHILD_FLUSH` drops it
+/// (`[&>*]:!mt-0`). Only the divider carries its own vertical margin on iOS, so only the divider reads it.
+private struct RowChildFlushKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var rowChildFlush: Bool {
+        get { self[RowChildFlushKey.self] }
+        set { self[RowChildFlushKey.self] = newValue }
+    }
+}
+
+/// A divider: a `divider_thickness` rule with `divider_margin_y` (unset 16, as the editor and preview) above and below,
+/// and none above as a row's child, where the console draws a list row divider flush under the row before it (a
+/// grouped list's rows were ~16pt further apart than on the console and the source, with a blank band under its header).
+struct DividerBlockView: View {
+    let block: ContentBlock
+    @SwiftUI.Environment(\.rowChildFlush) private var rowChildFlush
+
+    var body: some View {
+        let margin = CGFloat(block.divider_margin_y ?? 16)
+        Rectangle()
+            .fill(Color(hex: block.divider_color ?? "#E5E7EB"))
+            .frame(height: CGFloat(block.divider_thickness ?? 1))
+            .padding(.top, rowChildFlush ? 0 : margin)
+            .padding(.bottom, margin)
     }
 }
 
