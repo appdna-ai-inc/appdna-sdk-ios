@@ -26,6 +26,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - A `row`'s `element_height` is a minimum: a row whose content is taller grows instead of clipping it. A generated
   summary row authored at 72 with 16 padding showed only its first line (G11 run 4, the plan screen).
+- A percentage child of a horizontal `row` is a fraction of the row on a real onboarding step. The row measured its own
+  width through a preference that, inside the step, arrived once as 0, so the percentage fell back to a fraction of
+  the whole column. A summary row of a 48px icon and an 80% text made the step about 27 points wider than the phone,
+  and its heading started off the side inset (G11 run 4, the plan screen).
 - A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
   device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
   on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.

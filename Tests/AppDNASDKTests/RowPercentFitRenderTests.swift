@@ -18,7 +18,8 @@ import SnapshotTesting
  render) reads the heading at 0.0 on the launch tip AND on the fix, while the device walk of the same flow shows the
  fix keeps the step inside the screen. The #2750 iOS proof is that device before/after
  (scratch-keep/launch/paid-1207/g11/fix2750/s15-before-after.png); a discriminating render test needs the real step
- container and is tracked in #3154. These tests stay as regression checks of the shared rule and of the fixed-width case.
+ container: that is `RowPercentStepRenderTests` (#3154), which renders the real `OnboardingFlowHost` and goes red on the
+ launch tip. These tests stay as regression checks of the shared rule and of the fixed-width case.
 */
 @MainActor
 final class RowPercentFitRenderTests: XCTestCase {
