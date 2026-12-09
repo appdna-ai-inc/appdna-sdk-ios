@@ -82,4 +82,20 @@ extension SharedFixtureTests {
             return FormFieldLabelWeight.numeric(block.field_style?.label_font_weight)
         }
     }
+
+    // resolve_step_horizontal_inset REAL: `BlockFullBleed.stepHorizontalInset`, the step's side inset for the width
+    // of its column, to two decimals as the fixture states it.
+    func runStepHorizontalInset(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_step_horizontal_inset needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let w = c.objectValue?["width"]?.foundation as? NSNumber else {
+                XCTFail("[\(f.id)] a case has no width")
+                return NSNull()
+            }
+            return (BlockFullBleed.stepHorizontalInset(screenWidth: w.doubleValue) * 100).rounded() / 100
+        }
+    }
 }
