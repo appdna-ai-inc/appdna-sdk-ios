@@ -51,8 +51,20 @@ final class AlignedImageFitRenderTests: XCTestCase {
         return try XCTUnwrap(image.pngData(), "CONTROL: the synthetic picture encodes")
     }
 
+    /// The SDK installs its own image cache as `URLCache.shared` the first time the prefetcher is used, and the
+    /// renderer reads that one. A picture stored before then sits in a cache that is about to be replaced, so the first
+    /// image in a run went to the network and drew the failure placeholder. Install it first, through the prefetcher
+    /// (a `data:` URL needs no network), so the picture is stored where a device's prefetch stores it.
+    private static func installSDKImageCache() {
+        guard let probe = URL(string: "data:,image-cache-install") else { return }
+        let done = XCTestExpectation(description: "prefetcher ready")
+        ImagePreloader.prefetch(urls: [probe], timeout: 1) { done.fulfill() }
+        _ = XCTWaiter.wait(for: [done], timeout: 3)
+    }
+
     /// Puts the picture in the shared URL cache for a fresh URL, as the prefetch does, and returns that URL.
     private static func cachedPictureURL() throws -> URL {
+        installSDKImageCache()
         let url = try XCTUnwrap(URL(string: "https://assets.example.com/synthetic/\(UUID().uuidString).png"))
         let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
                                                      headerFields: ["Content-Type": "image/png", "Cache-Control": "max-age=3600"]))
@@ -78,7 +90,7 @@ final class AlignedImageFitRenderTests: XCTestCase {
     }
 
     /// The picture's painted box for one `image_fit`, settled, or nil when the picture's colour is not drawn.
-    private func pictureBox(url: URL, fit: String?) throws -> (box: CGRect?, width: CGFloat) {
+    private func pictureBox(url: URL, fit: String?, cached: Bool = true) throws -> (box: CGRect?, width: CGFloat) {
         let h = Host(onboarding(try flow(imageURL: url, fit: fit)), TwoScreenLayoutRenderTests.phone)
         defer { h.close() }
         h.spin(0.8)
@@ -86,7 +98,9 @@ final class AlignedImageFitRenderTests: XCTestCase {
         let box = h.colourBox(Self.pictureHex, tolerance: 12)
         func f(_ v: CGFloat) -> String { String(format: "%.1f", Double(v)) }
         let ink = Self.inkBox(h)
-        NSLog("%@", "[image-fit] fit=\(fit ?? "(default)") cache-after-render=\(URLCacheImageResolver.resolve(url) != nil)")
+        let stillCached = URLCacheImageResolver.resolve(url) != nil
+        NSLog("%@", "[image-fit] fit=\(fit ?? "(default)") cache-after-render=\(stillCached)")
+        if cached { XCTAssertTrue(stillCached, "CONTROL fit=\(fit ?? "(default)"): the picture left the cache the renderer reads; the render went to the network") }
         NSLog("%@", "[image-fit] fit=\(fit ?? "(default)") picture=\(box.map { "x=\(f($0.minX))..\(f($0.maxX)) w=\(f($0.width)) h=\(f($0.height))" } ?? "NOT DRAWN") ink=\(ink) window=\(f(h.window.bounds.width))")
         return (box, h.window.bounds.width)
     }
@@ -135,7 +149,7 @@ final class AlignedImageFitRenderTests: XCTestCase {
     }
 
     func testContainFitAndNoneDrawThePictureAtItsOwnSizeCentred() throws {
-        for fit in ["fit", "contain", "none", "contain"] {
+        for fit in ["contain", "fit", "none"] {
             let r = try pictureBox(url: try Self.cachedPictureURL(), fit: fit)
             guard let box = r.box else { XCTFail("fit=\(fit): the picture is not drawn"); continue }
             XCTAssertEqual(box.width, Self.pictureSize.width, accuracy: 2, "fit=\(fit): the picture is \(box.width) wide, not its own \(Self.pictureSize.width)")
@@ -149,7 +163,7 @@ final class AlignedImageFitRenderTests: XCTestCase {
     func testTheCoverAssertionFailsForAPictureThatNeverLoads() throws {
         let never = try XCTUnwrap(URL(string: "https://10.255.255.1/synthetic/\(UUID().uuidString).png"))
         XCTAssertNil(URLCacheImageResolver.resolve(never), "CONTROL: the never-loading URL is not in the cache")
-        let r = try pictureBox(url: never, fit: "cover")
+        let r = try pictureBox(url: never, fit: "cover", cached: false)
         XCTAssertNil(r.box, "the picture's colour was found for an image that cannot have loaded")
         XCTExpectFailure("a picture that never loads cannot fill the column") {
             assertFillsColumn(r, "never-loading cover")
