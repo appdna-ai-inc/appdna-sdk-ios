@@ -36,6 +36,7 @@ extension SharedFixtureTests {
         case "follow_pending_messages": runFollowPendingMessages(f, h)
         // A config-driven message triggered with no foreground scene (SharedFixtureDrivers+HoldConfigMessages.swift).
         case "hold_config_messages": await runHoldConfigMessages(f, h)
+        case "callbacks_after_surface_closed": await runCallbacksAfterSurfaceClosed(f, h)
         case "resolve_message_dismiss": runResolveMessageDismiss(f, h)
         // a flow's and a paywall's dark appearance (SharedFixtureDrivers+DarkVariant.swift).
         case "resolve_dark_variant": runResolveDarkVariant(f, h)
