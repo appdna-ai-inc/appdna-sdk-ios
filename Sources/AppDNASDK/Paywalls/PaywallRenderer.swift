@@ -3102,6 +3102,8 @@ struct PaywallRenderer: View {
                    config.sections.first(where: { $0.type == "plans" })?.data?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
                     HStack(spacing: 4) {
                         Text(loc("plan.\(idx).price", selected.displayPrice)).font(.title3.bold())
+                            // readable on the page, as the period beside it and the console draw it (not the phone's appearance)
+                            .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
                         if let period = selected.displayPeriod {
                             Text("/ \(period)").font(.subheadline).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
                         }
