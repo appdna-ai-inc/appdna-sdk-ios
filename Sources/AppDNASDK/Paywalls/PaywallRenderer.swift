@@ -3059,6 +3059,14 @@ struct PaywallRenderer: View {
                         }
                     }
                 }
+                // `segment_contents: full`: a card per segment with its price, trial and savings (`PaywallSegmentContents`).
+                let segData = config.sections.first(where: { $0.type == "plans" })?.data
+                if PaywallSegmentContents.isFull(segData) {
+                    PaywallSegmentedFullRow(plans: plans, selectedPlanId: selectedPlanId ?? plans.first?.id,
+                                            select: { selectPlan($0) }, data: segData, loc: loc,
+                                            pageBackgroundHex: pageBackgroundHex,
+                                            accentHex: AppDNA.brandAccentHex ?? "#6366F1")
+                } else {
                 // The section's selected / unselected colour keys draw a custom capsule control (Android honours the
                 // same keys); with none set, the native segmented picker exactly as before.
                 let segLook = PaywallSegmentedLook.resolve(config.sections.first(where: { $0.type == "plans" })?.data,
@@ -3087,9 +3095,11 @@ struct PaywallRenderer: View {
                 .pickerStyle(.segmented)
                 .fixedSize(horizontal: segHug, vertical: false)
                 }
+                }
 
                 // Show price for selected plan (`show_selected_price: false` leaves it to the page's own text)
-                if config.sections.first(where: { $0.type == "plans" })?.data?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
+                if !PaywallSegmentContents.isFull(config.sections.first(where: { $0.type == "plans" })?.data),
+                   config.sections.first(where: { $0.type == "plans" })?.data?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
                     HStack(spacing: 4) {
                         Text(loc("plan.\(idx).price", selected.displayPrice)).font(.title3.bold())
                         if let period = selected.displayPeriod {
