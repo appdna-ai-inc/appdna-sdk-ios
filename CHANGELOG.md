@@ -6,6 +6,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A `segmented_toggle` plans section can set `segment_contents: "full"`. Each segment is then a card holding the plan's name, its struck-through original price, its price, its trial and its savings (with `show_savings`) and its subtitle (with `show_plan_subtitles`), as the console preview draws it, and no price line is drawn under the control. Unset keeps the plan names with the selected price under them. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
+
 ### Changed
 - A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.
 - A paywall header drawn right under another header is lowered just enough that its title never draws on the one above: a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. No new key.

@@ -772,6 +772,14 @@ extension SharedFixtureTests {
             if type == "features_look" { return "\(E.featuresTitle(d) ?? "")|\(E.isChipsLayout(d))" }
             if type == "segmented" { return "\(d?.showSelectedPrice != false)" }
             if type == "segmented_width" { return E.segmentedWidth(d) }
+            if type == "segment_contents" {
+                // the price line under the control, then each plan's segment parts (PaywallSegmentContents).
+                let line = !PaywallSegmentContents.isFull(d) && d?.showSelectedPrice != false
+                let segs = (d?.plans ?? []).enumerated().map { i, p in
+                    PaywallSegmentContents.parts(d, plan: p, index: i).map { "\($0.kind)=\($0.text)" }.joined(separator: ",")
+                }
+                return "\(line)|" + segs.joined(separator: ";")
+            }
             if type == "segmented_size" { let z = E.segmentedSize(d); return "\(z.height.map(n) ?? "")|\(z.fontSize.map(n) ?? "")" }
             if type == "timeline_inline" { return "\(E.timelineTitleInline(d))" }
             if type == "strike_position" { return E.strikethroughPosition(d) }
