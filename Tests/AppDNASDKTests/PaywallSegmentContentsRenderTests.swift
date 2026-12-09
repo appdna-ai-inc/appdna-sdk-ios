@@ -63,7 +63,7 @@ final class PaywallSegmentContentsRenderTests: XCTestCase {
     }
 
     func testFullSegmentsHoldPriceTrialAndSavingsAndSelect() throws {
-        let (h, calls) = try paywall(#""segment_contents": "full", "selected_bg_color": "#00C853","#)
+        let (h, calls) = try paywall(##""segment_contents": "full", "selected_bg_color": "#00C853","##)
         defer { h.close() }
         _ = h.wait(HostedStep.lookupTimeout) { self.segments(h).count == 2 }
         let segs = segments(h)
