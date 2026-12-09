@@ -398,6 +398,9 @@ struct PaywallSectionData: Codable {
     var bleedTop: Bool? = nil
     /// `image_frame: "phone"`: the image as a phone's screen in a device frame (`PaywallPhoneFrame`).
     var imageFrame: String? = nil
+    /// how the picture fills its `height` band (`PaywallImageFit`): `cover` (crop, the default), `contain` (whole, centred)
+    /// or `fill` (stretched).
+    var imageFit: String? = nil
     /// the framed device's width, % of the column (40–100, default 80).
     var imageFrameWidth: Double? = nil
     /// the bezel's colour (default #111111).
@@ -830,6 +833,7 @@ struct PaywallSectionData: Codable {
         case fadeBottom = "fade_bottom"
         case bleedTop = "bleed_top"
         case imageFrame = "image_frame"
+        case imageFit = "image_fit"
         case imageFrameWidth = "image_frame_width"
         case imageFrameColor = "image_frame_color"
         case spacerHeight = "spacer_height"

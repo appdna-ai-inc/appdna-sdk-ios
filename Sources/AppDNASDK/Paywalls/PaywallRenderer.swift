@@ -4008,11 +4008,8 @@ struct PaywallImageSectionView: View {
             BundledAsyncPhaseImage(url: url) { phase in
                 switch phase {
                 case .success(let image):
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(maxWidth: b.outdent > 0 ? .infinity : nil, maxHeight: (data?.height ?? 240) + topOutdent)
-                        .clipped()
+                    PaywallImageFit.apply(PaywallImageFit.resolve(data?.imageFit), to: image,
+                                          height: (data?.height ?? 240) + topOutdent, fullWidth: b.outdent > 0)
                         .overlay(alignment: .bottom) {
                             if b.fade {
                                 // into the page colour, so a following header can overlap the photo.
@@ -4033,6 +4030,37 @@ struct PaywallImageSectionView: View {
             // edge to edge: cancel the page's side padding (and, with `bleed_top` first, the top padding and status bar).
             .padding(.horizontal, -CGFloat(b.outdent))
             .padding(.top, -topOutdent)
+        }
+    }
+}
+
+/**
+ how an image section's picture fills its band (`image_fit`), as the console's `object-fit` draws it: `cover` crops it
+ to the band (the default, and any value this build does not know), `contain` draws it whole and centred inside the
+ band, `fill` stretches it to the band. Before, every section was cropped, so a `contain` picture was blown up.
+ */
+enum PaywallImageFit {
+    static func resolve(_ raw: String?) -> String {
+        switch raw?.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "contain": return "contain"
+        case "fill": return "fill"
+        default: return "cover"
+        }
+    }
+
+    @ViewBuilder
+    static func apply(_ fit: String, to image: Image, height: CGFloat, fullWidth: Bool) -> some View {
+        switch fit {
+        case "contain":
+            image.resizable().aspectRatio(contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: height)
+        case "fill":
+            image.resizable()
+                .frame(maxWidth: .infinity).frame(height: height)
+        default:
+            image.resizable().aspectRatio(contentMode: .fill)
+                .frame(maxWidth: fullWidth ? .infinity : nil, maxHeight: height)
+                .clipped()
         }
     }
 }
