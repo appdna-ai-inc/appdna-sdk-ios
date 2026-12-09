@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- An onboarding nav row that shows only a logo (no back control, no ✕, no accessory) is as tall as a row with a control (44 pt), so the step's content starts below it, as on Android and in the console; the row was 0 tall, so the logo straddled the status bar's foot and the content started right under it. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.
 - A paywall header drawn right under another header is lowered just enough that its title never draws on the one above: a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. No new key.
 - An onboarding `input_password`'s show / hide eye is Lucide's `Eye` / `EyeOff` drawn as strokes (stroke 1.75), as the console draws it, instead of SF's `eye` / `eye.slash`; unset `reveal_icon_size` draws it at the console's 22 pt. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).

@@ -647,6 +647,11 @@ struct OnboardingFlowHost: View {
                 .disabled(isProcessing)
             }
         }
+        // A row that shows is at least a control's height (44, `NavBackFace`'s minimum) even when it carries no control:
+        // a row with only a logo (or a title) was 0 tall, because its leading slot is a width-only Spacer and the logo
+        // is an overlay, so the logo straddled the status bar's foot and the step's content started right under it.
+        // Android's row and the console's are a control's height whatever they carry.
+        .frame(minHeight: NavRowMetrics.minHeight)
         // "pushed as far as possible into the top-right corner, which makes it hard to
         // tap". 8 is what shipped; an author can now move it in.
         .padding(.horizontal, dismissStyle?.resolvedInset ?? 8)
@@ -3878,4 +3883,10 @@ enum PaywallTriggerSkipResolver {
         default: return "continue"
         }
     }
+}
+
+/// The onboarding nav row's geometry, shared with its render test.
+enum NavRowMetrics {
+    /// The height of a row that shows: a control's (44), whatever the row carries.
+    static let minHeight: CGFloat = 44
 }
