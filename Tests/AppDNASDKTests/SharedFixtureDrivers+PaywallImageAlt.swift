@@ -265,6 +265,18 @@ extension SharedFixtureTests {
         }
     }
 
+    /// The gap above each block of a step's column, through the REAL rule the renderer pads with (`StepBlockGap`).
+    func runStepBlockGap(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_step_block_gap needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let types = (c.objectValue?["types"]?.arrayValue ?? []).compactMap { $0.stringValue }
+            return types.enumerated().map { Int(StepBlockGap.above(index: $0.offset, type: $0.element)) }
+        }
+    }
+
     func runDateWheel(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_date_wheel needs action.cases")

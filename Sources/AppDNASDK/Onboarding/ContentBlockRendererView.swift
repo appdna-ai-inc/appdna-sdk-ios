@@ -449,8 +449,10 @@ struct ContentBlockRendererView: View {
             return ids
         }()
 
-        VStack(spacing: 12) {
-            ForEach(visibleBlocks) { block in
+        // The gap above each block is `StepBlockGap`: 12, except that a spacer or a divider takes none (as the console
+        // draws them), so their own height or margin is the whole gap.
+        VStack(spacing: 0) {
+            ForEach(Array(visibleBlocks.enumerated()), id: \.element.id) { blockIndex, block in
                 let shouldAnimate = animatedBlockIds.contains(block.id)
                 // Fold any host-pushed field_config overrides onto the resolved block
                 // UNCONDITIONALLY (resolveBlockBindings early-returns raw blocks with no bindings/templates —
@@ -513,6 +515,7 @@ struct ContentBlockRendererView: View {
                             .clipped()
                             .animation(.easeInOut(duration: 0.15), value: collapseProgress >= 1)
                     }
+                    .padding(.top, StepBlockGap.above(index: blockIndex, type: block.type.rawValue))
             }
         }
         // A percentage is a fraction of the width OFFERED to the blocks, so a stack holding one fills
@@ -5093,6 +5096,19 @@ extension BlockFullBleed.Insets {
     }
     var negatedEdgeInsets: EdgeInsets {
         EdgeInsets(top: -CGFloat(top), leading: -CGFloat(left), bottom: -CGFloat(bottom), trailing: -CGFloat(right))
+    }
+}
+
+/// The gap a step's block column leaves above a block: none above the first, none above a `spacer` or a `divider`
+/// (the console gives those no top margin, so their own height or `divider_margin_y` is the whole gap), else 12 (the
+/// console's `mt-3`). Before, every block had 12 above it, so each spacer and step divider stood 12pt lower than in
+/// the console. Twin of Android `StepBlockGap`; shared fixture `dto_parsing/step_block_gap`.
+enum StepBlockGap {
+    static let standard: CGFloat = 12
+
+    static func above(index: Int, type: String) -> CGFloat {
+        guard index > 0 else { return 0 }
+        return type == "spacer" || type == "divider" ? 0 : standard
     }
 }
 

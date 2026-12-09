@@ -63,6 +63,7 @@ extension SharedFixtureTests {
         case "load_served_screen": runLoadServedScreen(f, h)
         case "resolve_option_label_markdown": runOptionLabelMarkdown(f, h)
         case "resolve_date_wheel": runDateWheel(f, h)
+        case "resolve_step_block_gap": runStepBlockGap(f, h)
         // A vertical number wheel's authored drum and row pitch (SharedFixtureDrivers+NumberWheelRows.swift).
         case "resolve_number_wheel_rows": runNumberWheelRows(f, h)
         case "resolve_container_children": runContainerChildren(f, h)

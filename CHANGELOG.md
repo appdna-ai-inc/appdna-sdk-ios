@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A step leaves no gap above a `spacer` or a `divider`, as the console preview draws it; every other block keeps its 12pt. Each spacer and step-level divider stood 12pt lower than in the console. Live flows with spacers move up by 12pt per spacer. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - An onboarding `date_wheel_picker`'s day and month columns loop, as its hour and minute columns do: at 1 January 31 sits above the 1st and December above January. The year column still stops at its ends. While the wheel still shows the date it opened on, it stores `<field_id>_untouched: true` beside the answer, and a button gated on it (`cta_dependencies`) stays inactive until the user moves the wheel. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A `block_style` with no `border_radius` no longer clips its content, as in the console, so a badge that overhangs a group of stacks draws whole. A style with a radius still clips to its corners.
 - A page-sheet step whose background is a `cover` picture starts the sheet `top_inset` below the safe area, over its backdrop colour; the enlarged picture pulled the sheet up under the status bar.
