@@ -148,7 +148,7 @@ struct MeasurementConfig {
     let majorTickInterval: Int
     let valueFontSize: Double
     let unitFontSize: Double
-    /// flows10 (DEFECTS calai-09) — the ruler's numbers under its major ticks: drawn unless
+    /// The ruler's numbers under its major ticks: drawn unless
     /// `field_config.ruler_labels` is `false` (absent = today's look). `measurementRulerLabels`,
     /// fixture `dto_parsing/measurement_ruler_labels`.
     var rulerLabels: Bool = true
@@ -557,7 +557,7 @@ struct MeasurementWheelBlockView: View {
     // MARK: Unit toggle
 
     /// The unit toggle: today's segmented bar, or with `unit_toggle_style: "pill"` a small pill that hugs its labels,
-    /// the active unit a filled capsule inside it (the console's look, DEFECTS calai-09). Android `MeasurementWheel` is
+    /// the active unit a filled capsule inside it (the console's look). Android `MeasurementWheel` is
     /// the same.
     @ViewBuilder
     private var unitToggle: some View {

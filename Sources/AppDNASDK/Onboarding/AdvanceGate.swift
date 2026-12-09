@@ -117,7 +117,7 @@ final class EmailPairPress {
 
 /// Which answer of a press is applied. Any press but the email pair has one answer, its own.
 ///
-/// The email pair (#2927): the LEGACY `social_login` answer drives, as it always has, so a host that handles only the
+/// The email pair: the LEGACY `social_login` answer drives, as it always has, so a host that handles only the
 /// legacy action behaves exactly as before and no host is required to handle `email_login`. `email_login` is additive:
 /// its answer is used only when the legacy answer does not move the flow on (a block, a stay, or a wrapper's
 /// unhandled reply), so a host that handles only `email_login` still signs its users in. Either way the press moves

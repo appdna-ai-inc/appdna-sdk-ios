@@ -270,7 +270,7 @@ final class G10LayoutProbeTests: G10RenderCase {
         if let chips { XCTAssertGreaterThanOrEqual(program.maxY - chips.maxY, 3, "the chips sit inside the card, above its foot") }
     }
 
-    // MARK: centr-13 shape: where each part of a top_leading picture card's content column sits
+    // MARK: where each part of a top_leading picture card's content column sits
 
     /// The C2 walk read the card's button ending ~50pt above the card's foot (console ~26). This logs every part's frame
     /// (tag, heading, chip box, button) against the card, so the device column can be compared with the console's part
@@ -312,7 +312,7 @@ final class G10LayoutProbeTests: G10RenderCase {
         let button = try XCTUnwrap(box(r, red), "the button is drawn")
         NSLog("[g10-probe c13] card=\(card) tag=\(tag) title=\(title) chips=\(chips) button=\(button) "
               + "tagH=\(tag.height) chipH=\(chips.height) footBand=\(card.maxY - button.maxY) column=\(button.maxY - card.minY + 14)")
-        XCTAssertEqual(tag.minY, card.minY, accuracy: 1.5, "the column starts at the card's top edge (#3129)")
+        XCTAssertEqual(tag.minY, card.minY, accuracy: 1.5, "the column starts at the card's top edge")
         XCTAssertEqual(button.height, 36, accuracy: 1.5, "the button is its authored height")
         XCTAssertEqual(button.minY - chips.maxY, 8, accuracy: 2, "the button sits `spacing` under the chips")
     }
