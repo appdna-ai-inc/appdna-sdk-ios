@@ -560,6 +560,8 @@ struct ContentBlockRendererView: View {
         )
         .onPreferenceChange(ContainerWidthPrefKey.self) { measuredContainerWidth = $0 }
         .environment(\.appdnaContainerWidth, measuredContainerWidth)
+        // A Lucide icon in a block draws its outline, as the console does, unless the console fills that name.
+        .environment(\.lucideOutline, true)
     }
 
     /// What a horizontal row holding a percentage child reserves for everything else (its fixed-width
@@ -942,10 +944,10 @@ struct ContentBlockRendererView: View {
                 base
                 AnimatedTrailingDots(font: styleFont, color: authoredColor ?? ink)
             }
-            .frame(maxWidth: .infinity, alignment: frameAlignment)
+            .modifier(TextBlockWidth(alignment: frameAlignment))
         } else {
             base
-                .frame(maxWidth: .infinity, alignment: frameAlignment)
+                .modifier(TextBlockWidth(alignment: frameAlignment))
         }
         }
     }
@@ -1534,7 +1536,9 @@ struct ContentBlockRendererView: View {
             .padding(.vertical, block.button_height == nil ? 14 : 0)
             // An auto-width pill pads its label 20pt each side, as the console does (`px-5`). With none, the pill was
             // exactly as wide as the label and its rounded corners clipped the first and last glyphs.
-            .padding(.horizontal, buttonFillsWidth(block.element_width) ? 0 : 20)
+            // A `text` button is a bare label, as the console draws it (`py-2`, no side padding): the 20pt pill padding put
+            // an auto-width "Skip" ~26pt from the text beside it, where the console and the source sit it right after it.
+            .padding(.horizontal, buttonFillsWidth(block.element_width) || btnVariant == "text" ? 0 : 20)
             // `element_width: "auto"` means "as wide as the label"; this was an
             // unconditional `.infinity`, so an auto-width button still spanned the row. `nil` here
             // means unconstrained, which is exactly the content width SwiftUI would pick anyway.
@@ -1562,6 +1566,10 @@ struct ContentBlockRendererView: View {
         .applyPressedStyle(block.pressed_style)
         // The loading button is not tappable: no pressed-style feedback, no tap.
         .allowsHitTesting(!isLoading)
+        // The faded inactive look fades the button AS ONE PICTURE, as the console's CSS `opacity` does. Without
+        // the group SwiftUI applied 0.4 to the face and the label separately, so the white label was blended over the
+        // already-faded face and drew light grey (~#D2D2D4) where the console and the original keep it white.
+        .compositingGroup()
         .opacity(fadesInactive ? CtaDependencies.inactiveOpacity : 1)
         .opacity(hidesUnmet ? 0 : 1)
         .accessibilityHidden(hidesUnmet)
@@ -2683,9 +2691,12 @@ struct ContentBlockRendererView: View {
 
         switch type {
         case "apple":
+            // The mark takes the label's colour unless a monochrome style forces one. `.foregroundColor(nil)` here
+            // RESET the ink to the Button's tint, so the default style drew a system-blue logo on the black pill while
+            // the console and the original draw it white with the label.
             return AnyView(Image(systemName: "applelogo")
                 .font(size.map { Font.system(size: $0, weight: .medium) } ?? Font.body.weight(.medium))
-                .foregroundColor(monoColor))
+                .foregroundColor(monoColor ?? buttonTextColor))
         case "google":
             if let mono = monoColor {
                 // A monochrome style is an explicit author choice, and Google's guidelines allow a
@@ -3097,7 +3108,7 @@ struct ContentBlockRendererView: View {
                 let textCol: Color? = rtStyle?.color.map { Color(hex: $0) }
                 // field_config.link_underline: false draws the links with no underline.
                 let attributed = MarkdownText.attributed(content, linkColor: linkCol, textColor: textCol, underlineMarkers: true,
-                                                         linkUnderline: LinkUnderline.resolve(block: block))
+                                                         linkUnderline: LinkUnderline.resolve(block: block), baseFont: styleFont)
                 // Unstyled runs take their ink from what is behind the block (light on a dark step or
                 // fill), as text does; an authored colour is on the runs themselves and wins.
                 UnstyledInkReader { ink in
@@ -3320,21 +3331,11 @@ struct ContentBlockRendererView: View {
     @ViewBuilder
     private func stackBlock(_ block: ContentBlock) -> some View {
         let childBlocks = containerChildren(block).sorted { ($0.z_index ?? 0) < ($1.z_index ?? 0) } // stack_children = the editor's key (match rowBlock); was dropped → ZStack rendered empty
-        let align: Alignment = {
-            // Normalize hyphenated editor values (top-left, center-left, bottom-center)
-            // to underscores so they map; also handle the *-center / center-* variants.
-            switch (block.alignment ?? "").replacingOccurrences(of: "-", with: "_") {
-            case "top_left", "topLeading": return .topLeading
-            case "top", "top_center", "topCenter": return .top
-            case "top_right", "topTrailing": return .topTrailing
-            case "left", "leading", "center_left": return .leading
-            case "right", "trailing", "center_right": return .trailing
-            case "bottom_left", "bottomLeading": return .bottomLeading
-            case "bottom", "bottom_center", "bottomCenter": return .bottom
-            case "bottom_right", "bottomTrailing": return .bottomTrailing
-            default: return .center
-            }
-        }()
+        // The stack's own alignment, read the way a child's `stack_align` is (`StackPlace`): the editor writes
+        // `top_leading`, `top-left`, `topLeading` and the rest. `top_leading` was missing from the old switch, so a
+        // stack authored top-leading CENTRED its unplaced children: a corner badge at the top of a padded card row sat
+        // half the card's spare height low. Anything unknown stays centred, as before.
+        let align: Alignment = StackPlace.resolve(["stack_align": block.alignment as Any]).map(StackPlace.alignment) ?? .center
 
         // Placement rules 2: a stack child's `element_width` (a percentage of the stack, px, or a bare number) is honoured,
         // as the console preview draws it (owner: "SDKs honour %"). Rules 1 (a flow published before the stamp) keeps the
@@ -3463,7 +3464,8 @@ struct ContentBlockRendererView: View {
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
             view.modifier(RowContainerChrome(
                 inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
-                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol
+                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol,
+                bleedTop: CGFloat(bleedInsets(block).top), bleedBottom: CGFloat(bleedInsets(block).bottom)
             ))
         }
     }
@@ -3605,7 +3607,12 @@ struct ContentBlockRendererView: View {
                         // An `auto` or px child keeps its own width (`RowChildSizing`): it used to share the row
                         // equally under `row_child_fill`, squeezing the text beside a small icon to half the width.
                         let sizing = RowChildSizing.mode(child.element_width, childFill: childFill)
-                        renderBlock(child).applyBlockContainerStyle(child)
+                        renderBlock(child)
+                            // A content-sized text child is as wide as its text (wrapping when the row is too narrow),
+                            // as a flex item is in the console: its full-width frame took the row's slack and, with
+                            // the text right-aligned, pushed a centred "text + Skip" group to the right edge.
+                            .environment(\.rowHugsText, RowChildSizing.yieldsWidth(child.type.rawValue, mode: sizing))
+                            .applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
                             // An `auto` child is as wide as its content. An icon block lays its glyph out in a
                             // full-width frame (for `icon_alignment`), which made it as flexible as the fill column
@@ -3640,7 +3647,8 @@ struct ContentBlockRendererView: View {
         .if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { view in
             view.modifier(RowContainerChrome(
                 inset: RowPaddingLook.resolve(block.field_config?.mapValues { $0.value }), corner: rowCornerR,
-                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol
+                fill: rowBgCol, fillOpacity: rowBgOpacity, blur: rowUseBlur, borderWidth: rowBorderW, borderColor: rowBorderCol,
+                bleedTop: CGFloat(bleedInsets(block).top), bleedBottom: CGFloat(bleedInsets(block).bottom)
             ))
         }
     }
@@ -5101,5 +5109,31 @@ extension BlockFullBleed.Insets {
     }
     var negatedEdgeInsets: EdgeInsets {
         EdgeInsets(top: -CGFloat(top), leading: -CGFloat(left), bottom: -CGFloat(bottom), trailing: -CGFloat(right))
+    }
+}
+
+/// Whether a `text` block is laid out at its text's own width (a content-sized child of a horizontal row) instead of
+/// the full width it is offered.
+private struct RowHugsTextKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var rowHugsText: Bool {
+        get { self[RowHugsTextKey.self] }
+        set { self[RowHugsTextKey.self] = newValue }
+    }
+}
+
+/// A text block's width: the full width offered (its alignment placing the text), or, as a content-sized row child,
+/// the text's own width.
+struct TextBlockWidth: ViewModifier {
+    let alignment: Alignment
+    @SwiftUI.Environment(\.rowHugsText) private var hugs
+
+    func body(content: Content) -> some View {
+        if hugs {
+            content
+        } else {
+            content.frame(maxWidth: .infinity, alignment: alignment)
+        }
     }
 }

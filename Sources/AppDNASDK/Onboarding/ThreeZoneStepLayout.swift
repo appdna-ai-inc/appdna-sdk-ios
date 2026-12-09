@@ -56,6 +56,8 @@ struct ThreeZoneStepLayout: View {
 
     /// Scroll offset tracked for collapse_on_scroll blocks (Sprint 7).
     @State private var scrollOffset: CGFloat = 0
+    /// The keyboard's cover, given to the scroll content as bottom room so a covered block can be scrolled above it.
+    @StateObject private var keyboard = KeyboardOverlap()
     /// Keeps a Location field holding a Google answer in view with its logo (see the coordinator).
     @State private var stepScroll = AppDNAStepScrollCoordinator()
 
@@ -159,6 +161,10 @@ struct ThreeZoneStepLayout: View {
                         onContentTap()
                     }
                     .appdnaStepScrollContent(stepScroll)
+                    // Room under the content while the keyboard is up: the scroll view ignores the keyboard (so a
+                    // focused field never moves the form), so without it a Continue under the keyboard could not be
+                    // scrolled into view and the user was stuck on the step.
+                    .padding(.bottom, keyboard.height)
                 }
                 .appdnaStepScroll(stepScroll, scrollProxy)
                 }

@@ -9,6 +9,22 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.
 - A paywall header drawn right under another header is lowered just enough that its title never draws on the one above: a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. No new key.
+- An onboarding `input_password`'s show / hide eye is Lucide's `Eye` / `EyeOff` drawn as strokes (stroke 1.75), as the console draws it, instead of SF's `eye` / `eye.slash`; unset `reveal_icon_size` draws it at the console's 22 pt. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A content-sized `text` in a horizontal row is as wide as its text, as in the console, so `row_distribution: center` centres a text + button group; a right-aligned text took the row's slack and pushed the group to the right edge.
+- A `text` button is drawn as a bare label with no side padding, as the console draws it; an auto-width text button in a row sat ~20pt further from the text beside it.
+- A Lucide icon in an onboarding, message or screen content block is drawn from Lucide's own vector paths, as the console draws it (strokes, round caps), instead of the nearest SF Symbol; the toggle, eye and pencil had no faithful SF twin. `bar-chart-2` is an outline too. Names the console draws solid (including `bar-chart`) keep their filled symbol.
+- A `stack` authored `alignment: top_leading` (or `bottom_leading`, `top_trailing`, `bottom_trailing`) places its children there; those spellings fell through to the centre, so a corner badge at the top of a card sat low.
+- While the keyboard is up, a step's scrolling content gains room under it, so a button in the content that the keyboard covers can be scrolled above it; the content still does not move on its own when a field is focused.
+- A styled row whose background bleeds to the top or bottom edge (`background_bleed_top/_bottom`) grows its fill to the edge and keeps its children in place; the row was moved instead, so a bottom-zone sheet dropped its content into the home-indicator area.
+- A measurement ruler is drawn as the console draws it: its band max(56, a major tick (+16 with numbers), the needle) tall, the ticks on its foot, the needle from its top, and the selected tick centred under the needle. The ticks floated mid-band, and with `tick_spacing` set the selected tick drew half a pitch beside the needle.
+- A grid select's `option_height` is the tile's whole height, as the console draws it; tiles drew 20pt taller.
+- A form field label draws an authored `field_style.label_font_weight`; it drew medium whatever was authored. Unset is unchanged (medium).
+- A link written `[**Label**](url)` in rich text or an agreement's consent draws its label bold (and `*italic*` italic), as Android and the console do; it drew regular.
+- A Lucide icon in an onboarding, message or screen content block draws its outline symbol, as the console does, except the names the console draws solid; it drew the filled symbol.
+- A gated button with no inactive colour fades as one picture, so its white label stays white; the label was blended to light grey over the faded face.
+- The Apple mark in a social login button takes the label colour (white on the black button); it drew in the system tint, blue.
+- A select option's `trailing_flush` picture is cropped to its row; a picture taller than the row ran into the next one.
+- The Lucide names `pencil` and `arrow-up-right` draw their icon on iOS instead of a question mark.
 - An image with `bleed_top` as a paywall's first section reaches the top edge through the status bar; it stopped below the status bar.
 - A `stack` with no children and a `block_style` draws its own box (its background, over its `height`), as Android does; it drew nothing.
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.

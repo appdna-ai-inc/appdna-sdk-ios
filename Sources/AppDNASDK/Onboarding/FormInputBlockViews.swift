@@ -27,11 +27,17 @@ struct FormFieldLabelView: View {
             let labelSize = block.field_style?.label_font_size ?? block.label_font_size
             // label_font_family + label_align were missing entirely.
             let family = block.field_style?.label_font_family
+            // An AUTHORED `field_style.label_font_weight` is the label's weight (it was read by the toggle label
+            // only, so a field label drew medium whatever was authored). Unset keeps medium; whether the default
+            // should be regular is an open product decision.
+            let authoredWeight: Font.Weight? = formFontWeight(block.field_style?.label_font_weight).map(swiftUIWeight)
             let baseFont: Font = {
                 if let f = family, !f.isEmpty {
-                    return .custom(f, size: CGFloat(labelSize ?? 15))
+                    let custom = Font.custom(f, size: CGFloat(labelSize ?? 15))
+                    return authoredWeight.map { custom.weight($0) } ?? custom
                 }
-                return labelSize.map { Font.system(size: CGFloat($0), weight: .medium) } ?? .subheadline.weight(.medium)
+                let weight = authoredWeight ?? .medium
+                return labelSize.map { Font.system(size: CGFloat($0), weight: weight) } ?? .subheadline.weight(weight)
             }()
             let alignment: HorizontalAlignment = {
                 switch block.field_style?.label_align {
@@ -149,6 +155,21 @@ func formFontWeight(_ raw: String?) -> UIFont.Weight? {
     case "heavy", "800": return .heavy
     case "black", "900": return .black
     default: return nil
+    }
+}
+
+/// A UIKit weight as SwiftUI's (the nine named weights).
+func swiftUIWeight(_ w: UIFont.Weight) -> Font.Weight {
+    switch w {
+    case .ultraLight: return .ultraLight
+    case .thin: return .thin
+    case .light: return .light
+    case .medium: return .medium
+    case .semibold: return .semibold
+    case .bold: return .bold
+    case .heavy: return .heavy
+    case .black: return .black
+    default: return .regular
     }
 }
 
@@ -483,10 +504,18 @@ struct FormInputPasswordBlock: View {
                     Button {
                         showPassword.toggle()
                     } label: {
-                        // `reveal_icon_color` / `reveal_icon_size` (`PasswordRevealIconLook`); unset as before.
+                        // `reveal_icon_color` / `reveal_icon_size` (`PasswordRevealIconLook`); unset size = 22, the console's.
                         let eye = PasswordRevealIconLook.resolve(block.field_config?.mapValues { $0.value })
+                        // Lucide's own eye, as the console draws it (`Eye`, 22, stroke 1.75). SF's `eye` is a different
+                        // glyph: flatter (1.64 wide-to-tall vs ~1.4) and full-width in its box. SF stays the fallback if the
+                        // glyph data is ever missing.
+                        let revealSize = CGFloat(eye.size ?? 22)
                         Group {
-                            if let size = eye.size {
+                            if let nodes = LucideGlyphs.nodes[showPassword ? "eye-off" : "eye"] {
+                                LucideGlyphShape(nodes: nodes)
+                                    .stroke(style: StrokeStyle(lineWidth: revealSize * 1.75 / 24, lineCap: .round, lineJoin: .round))
+                                    .frame(width: revealSize, height: revealSize)
+                            } else if let size = eye.size {
                                 Image(systemName: showPassword ? "eye.slash" : "eye")
                                     .resizable().scaledToFit().frame(width: CGFloat(size), height: CGFloat(size))
                             } else {
@@ -2006,7 +2035,10 @@ struct FormInputSelectBlock: View {
                                     Color.gray.opacity(0.15)
                                 }
                                 .frame(width: flushW)
-                                .frame(maxHeight: .infinity)
+                                // `minHeight: 0`: with no minimum a flexible frame cannot be shorter than its
+                                // child, so a filled picture taller than the row made this frame, and the clip with
+                                // it, as tall as the picture, and it ran into the neighbouring rows.
+                                .frame(minHeight: 0, maxHeight: .infinity)
                                 .clipped()
                                 .accessibilityIdentifier("option.\(oi).image")
                             }
@@ -2293,6 +2325,9 @@ struct FormInputSelectBlock: View {
 
     // MARK: - Grid (configurable columns with toggle icons, blur, tooltip)
 
+    /// The padding inside a grid tile, each side. `option_height` includes it.
+    static let gridCellPadding: CGFloat = 10
+
     @ViewBuilder
     private func gridSelectView(options: [InputOption], fieldId: String) -> some View {
         let cfg = block.field_config
@@ -2466,8 +2501,11 @@ struct FormInputSelectBlock: View {
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
-                                    .frame(maxWidth: .infinity, minHeight: optionHeight, maxHeight: .infinity, alignment: cellFrameAlign)
-                                    .padding(10)
+                                    // `option_height` is the TILE's height, padding included, as the console's
+                                    // `min-height` on the border-box cell is: the content's minimum is 20 less (the
+                                    // 10pt padding each side). It was the content's, so every tile drew 20pt taller.
+                                    .frame(maxWidth: .infinity, minHeight: optionHeight.map { max(0, $0 - 2 * Self.gridCellPadding) }, maxHeight: .infinity, alignment: cellFrameAlign)
+                                    .padding(Self.gridCellPadding)
 
                                     // Toggle icon badge. Position, size, and
                                     // colors driven by field_config so the
@@ -2860,7 +2898,7 @@ struct ConsentRow: View {
             .accessibilityRepresentation { Toggle(consent.text, isOn: $isChecked) }
             .accessibilityIdentifier("agreement.consent.\(consent.id)")
             Text(MarkdownText.attributed(consent.text, linkColor: linkColor, textColor: textColor, underlineMarkers: false,
-                                         linkUnderline: LinkUnderline.resolve(block: block)))
+                                         linkUnderline: LinkUnderline.resolve(block: block), baseFont: look.font))
                 .font(look.font)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(ConsentLabelTap { isChecked.toggle() })
@@ -2949,7 +2987,7 @@ struct AgreementBlock: View {
         if #available(iOS 15.0, *) {
             // Parsed per line so a `\n` in the consent copy is preserved (as rich_text); no `++underline++`.
             Text(MarkdownText.attributed(text, linkColor: linkColor, textColor: textColor, underlineMarkers: false,
-                                         linkUnderline: LinkUnderline.resolve(block: block)))
+                                         linkUnderline: LinkUnderline.resolve(block: block), baseFont: look.font))
                 .font(look.font)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
