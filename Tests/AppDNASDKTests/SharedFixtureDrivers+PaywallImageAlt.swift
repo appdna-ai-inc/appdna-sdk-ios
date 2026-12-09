@@ -337,6 +337,27 @@ extension SharedFixtureTests {
                 guard let read = DateWheelAnswer.date(from: o["saved"]?.stringValue ?? "", calendar: zoned) else { return NSNull() }
                 let p = zoned.dateComponents([.year, .month, .day], from: read)
                 return String(format: "%04d-%02d-%02d", p.year ?? 0, p.month ?? 0, p.day ?? 0)
+            case "cyclic_column":
+                guard let column = DateWheelModel.Column(rawValue: o["column"]?.stringValue ?? "") else { return NSNull() }
+                return CyclicWheel.isCyclic(column)
+            case "cyclic_date_rows":
+                // The day or month column's cycle (the days of that month; en_US short month names), drawn by the real
+                // CyclicWheel as the column opens on the date.
+                let year = (o["year"]?.foundation as? Int) ?? 2000, month = (o["month"]?.foundation as? Int) ?? 1
+                let isMonth = o["column"]?.stringValue == "month"
+                let m = DateWheelModel(calendar: calendar, minimum: wide.lowerBound, maximum: wide.upperBound)
+                let f = DateFormatter(); f.locale = Locale(identifier: "en_US")
+                let names = f.shortStandaloneMonthSymbols ?? []
+                let items: [WheelItem] = isMonth
+                    ? m.months(inYear: year).map { WheelItem(value: $0, label: names[$0 - 1]) }
+                    : m.days(inYear: year, month: month).map { WheelItem(value: $0, label: String($0)) }
+                guard CyclicWheel.isCyclic(isMonth ? .month : .day) else { return NSNull() }
+                let value = isMonth ? month : ((o["day"]?.foundation as? Int) ?? 1)
+                guard let index = items.firstIndex(where: { $0.value == value }) else { return NSNull() }
+                let rows = CyclicWheel.rows(items)
+                let opening = CyclicWheel.middleRow(forValueIndex: index, count: items.count)
+                let radius = (o["radius"]?.foundation as? Int) ?? 3
+                return (opening - radius...opening + radius).map { rows[$0].label }
             case "cyclic_rows", "cyclic_layout", "cyclic_recentre":
                 // One cycle of the column as ThemedDateWheel builds it, and the rows the looping column draws from it.
                 let column: DateWheelModel.Column = o["column"]?.stringValue == "minute" ? .minute : .hour

@@ -1468,6 +1468,8 @@ struct DateWheelPickerBlockView: View {
     }
     @State private var showPicker = false
     @State private var showDateToast = false
+    /// The date the wheel opened on from its default (or from an answer stored untouched), until the user moves it.
+    @State private var openedOn: Date?
     /// The range calendar's picked days (`selection_mode: "range"`).
     @State private var rangeSelection = DateRangeSelection(start: nil, end: nil)
     /// What the block is drawn on and the phone's own appearance: the ink of an unstyled wheel.
@@ -1722,6 +1724,10 @@ struct DateWheelPickerBlockView: View {
                 showDateValidationToast()
             }
             persistDate()
+            // The value the wheel opened on is stored, but it is not a date the user chose (`untouchedKey`).
+            let untouched = DateWheelAnswer.untouchedKey(fieldId: block.field_id ?? block.id)
+            if let o = openedOn, selectedDate == o, !isRangeMode { inputValues[untouched] = true }
+            else { openedOn = nil; inputValues.removeValue(forKey: untouched) }
         }
         .onAppear {
             // A field, or a calendar the themed wheel does not number, still opens UIKit's wheel.
@@ -1828,7 +1834,10 @@ struct DateWheelPickerBlockView: View {
            let date = isDay ? DateWheelAnswer.day(from: saved, calendar: answerCalendar, phone: environmentCalendar)
                             : DateWheelAnswer.date(from: saved, calendar: answerCalendar) {
             let range = dateRange
-            selectedDate = min(max(date, range.lowerBound), range.upperBound)
+            let restored = min(max(date, range.lowerBound), range.upperBound)
+            // An answer stored while untouched stays untouched when the step is shown again.
+            if (inputValues[DateWheelAnswer.untouchedKey(fieldId: fieldId)] as? Bool) == true { openedOn = restored }
+            selectedDate = restored
             return
         }
         // No prior answer — seed the wheel from the authored `default_date_value`
@@ -1837,7 +1846,9 @@ struct DateWheelPickerBlockView: View {
         // can't open on an invalid day. Parity with Android's default handling.
         if let seeded = Self.parseDate(block.default_date_value, zone: wheelZone) {
             let range = dateRange
-            selectedDate = min(max(seeded, range.lowerBound), range.upperBound)
+            let opened = min(max(seeded, range.lowerBound), range.upperBound)
+            openedOn = opened
+            selectedDate = opened
         }
     }
 
