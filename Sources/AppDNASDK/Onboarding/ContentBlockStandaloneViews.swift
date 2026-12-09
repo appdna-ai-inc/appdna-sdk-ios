@@ -58,8 +58,7 @@ struct RatingBlockView: View {
 
             HStack(spacing: 4) {
                 ForEach(1...maxStars, id: \.self) { index in
-                    starImage(for: Double(index), filled: filledCol, empty: emptyCol, halfEnabled: halfEnabled)
-                        .font(.system(size: starSz))
+                    starImage(for: Double(index), filled: filledCol, empty: emptyCol, halfEnabled: halfEnabled, size: starSz)
                         .onTapGesture {
                             select(RatingAnswer.afterTap(current: selectedRating, tapped: index, allowHalf: halfEnabled))
                         }
@@ -100,18 +99,42 @@ struct RatingBlockView: View {
         }
     }
 
+    /// One star drawn as the console draws it: the 24-unit star polygon, `star_size` square, stroked 2/24 of it (filled
+    /// stars are filled and stroked in `filled_color`, empty ones only stroked in `empty_color`). The SF Symbol drawn at a
+    /// `star_size` font came out ~25% wider than the box, so a five-star row overran a column the console fits it in.
     @ViewBuilder
-    private func starImage(for value: Double, filled: Color, empty: Color, halfEnabled: Bool) -> some View {
-        if selectedRating >= value {
-            Image(systemName: "star.fill")
-                .foregroundColor(filled)
-        } else if halfEnabled && selectedRating >= value - 0.5 {
-            Image(systemName: "star.leadinghalf.filled")
-                .foregroundColor(filled)
-        } else {
-            Image(systemName: "star")
-                .foregroundColor(empty)
+    private func starImage(for value: Double, filled: Color, empty: Color, halfEnabled: Bool, size: CGFloat) -> some View {
+        let full = selectedRating >= value
+        let half = !full && halfEnabled && selectedRating >= value - 0.5
+        let line = StrokeStyle(lineWidth: size * 2 / 24, lineJoin: .miter, miterLimit: 4)
+        ZStack {
+            if full {
+                RatingStarShape().fill(filled)
+            } else if half {
+                RatingStarShape().fill(filled).mask(HStack(spacing: 0) { Rectangle(); Color.clear })
+            }
+            RatingStarShape().stroke(full || half ? filled : empty, style: line)
         }
+        .frame(width: size, height: size)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The console's rating star (`starPts` in the preview): the polygon of a 24 x 24 box, scaled to the frame.
+struct RatingStarShape: Shape {
+    private static let points: [(CGFloat, CGFloat)] = [
+        (12, 2), (15.09, 8.26), (22, 9.27), (17, 14.14), (18.18, 21.02),
+        (12, 17.77), (5.82, 21.02), (7, 14.14), (2, 9.27), (8.91, 8.26),
+    ]
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        for (i, pt) in Self.points.enumerated() {
+            let q = CGPoint(x: rect.minX + pt.0 / 24 * rect.width, y: rect.minY + pt.1 / 24 * rect.height)
+            if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+        }
+        p.closeSubpath()
+        return p
     }
 }
 

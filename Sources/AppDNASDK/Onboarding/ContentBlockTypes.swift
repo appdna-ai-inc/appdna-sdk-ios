@@ -848,9 +848,11 @@ struct BlockPositionModifier: ViewModifier {
 
     private func mapAlignment(horizontal: String?, vertical: String?) -> Alignment {
         let h: HorizontalAlignment = {
-            switch horizontal {
-            case "left": return .leading
-            case "right": return .trailing
+            // `leading`/`start` and `trailing`/`end` are the same sides as `left` / `right` (as `RatingAlignLook` reads
+            // them); before, they fell to centre, so a `leading` rating in a row column sat in the column's middle.
+            switch horizontal?.trimmingCharacters(in: .whitespaces).lowercased() {
+            case "left", "leading", "start": return .leading
+            case "right", "trailing", "end": return .trailing
             default: return .center
             }
         }()
