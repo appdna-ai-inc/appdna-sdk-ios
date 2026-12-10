@@ -79,7 +79,8 @@ enum PaywallSectionBox {
         case "divider":
             return (Box(top: d?.marginTop ?? 8, bottom: d?.marginBottom ?? 8), "divider", zero)
         case "sticky_footer":
-            return (Box(top: 13, bottom: 12), "sticky_footer", zero)
+            // a 1px rule along its top edge (kept under an authored container), then 12
+            return (Box(top: 12, bottom: 12), "sticky_footer", Box(top: 1, bottom: 0))
         case "legal", "chart":
             return (Box(top: 8, bottom: 8), s.type, zero)
         case "promo_input", "toggle":
@@ -107,6 +108,8 @@ enum PaywallSectionBox {
             ? Box(top: b.box.top + (top ?? 0), bottom: b.box.bottom + (bottom ?? 0))
             : Box(top: top ?? b.box.top, bottom: bottom ?? b.box.bottom)
         if b.kind == "features:titled" { outer.top = 0 }
+        // a bleed_top hero runs to the top edge whatever its container says
+        if s.type == "image" && heroTop && s.data?.bleedTop == true && s.data?.bleed != true { outer.top = 0 }
         return (outer, b.inner)
     }
 
