@@ -117,10 +117,45 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         note("step \(stepIndex + 1)/\(totalSteps) \(stepId)")
     }
 
+    /// walk: a dismissed flow is read back, so a walk can tell "closed" from "completed".
+    func onOnboardingDismissed(flowId: String, atStep: Int) {
+        note("onboarding dismissed flow=\(flowId) at_step=\(atStep)")
+    }
+
     func onOnboardingCompleted(flowId: String, responses: [String: Any]) {
         let json = (try? JSONSerialization.data(withJSONObject: responses, options: [.sortedKeys]))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "\(responses)"
         note("onboarding completed responses=" + json)
+    }
+
+    /*
+     a synthetic sign-in handler for the sign-in walk (no real account system). `login` / `register` with
+     the password "correct-pass" signs in (`.complete`: the SDK ends onboarding and opens the button's authored link);
+     any other password is refused with a message, and the user stays. `reset_password` "sends" a reset and stays
+     with "Check your email". `social_login` stands in for the provider's own sign-in and completes with a link the host
+     picks. The log shows WHICH keys the host received and the password's length, never a value.
+     */
+    func onBeforeStepAdvance(flowId: String, fromStepId: String, stepIndex: Int, stepType: String,
+                             responses: [String: Any], stepData: [String: Any]?) async -> StepAdvanceResult {
+        guard let action = stepData?["action"] as? String else { return .proceed }
+        let keys = (stepData ?? [:]).keys.sorted().joined(separator: ",")
+        let pwLen = (stepData?["password"] as? String)?.count ?? 0
+        note("auth hook action=\(action) keys=\(keys) password_len=\(pwLen)")
+        switch action {
+        case "login", "register":
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            return (stepData?["password"] as? String) == "correct-pass"
+                ? .complete
+                : .block(message: "That password is not right.")
+        case "reset_password":
+            return .stay(message: "Check your email")
+        case "social_login":
+            // The email provider opens the app's own form on the next step: both of its actions proceed.
+            if stepData?["provider"] as? String == "email" { return .proceed }
+            return .completeWithDeepLink(url: "appdnasample://home?via=\(stepData?["provider"] as? String ?? "social")")
+        default:
+            return .proceed
+        }
     }
 
     func onElementInteraction(flowId: String, stepId: String, blockId: String, action: String,

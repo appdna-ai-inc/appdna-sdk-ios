@@ -825,7 +825,8 @@ final class SharedFixtureTests: XCTestCase {
         responses: [String: Any],
         result: StepAdvanceResult,
         hookRan: Bool,
-        pressedButtonId: String? = nil
+        pressedButtonId: String? = nil,
+        authAction: String? = nil
     ) {
         let currentStep = (currentIndex >= 0 && currentIndex < flow.steps.count) ? flow.steps[currentIndex] : nil
 
@@ -845,7 +846,8 @@ final class SharedFixtureTests: XCTestCase {
             flow: flow,
             currentIndex: currentIndex,
             responses: responses,
-            pressedButtonId: pressedButtonId
+            pressedButtonId: pressedButtonId,
+            authAction: authAction
         )
 
         // The events the machine says the SDK must emit (e.g. `step_skipped`), through the real tracker.
@@ -870,6 +872,14 @@ final class SharedFixtureTests: XCTestCase {
             h.state["current_step_index"] = currentIndex
             h.state["is_presenting"] = false
             h.state["flow_completed"] = true
+            // exactly as the flow host's `applyOutcome`: the completion link is recorded before
+            // completion, and the REAL completion opener opens it (captured here instead of `UIApplication`).
+            if let link = outcome.completionLink { PendingCompletionRoute.shared.record(link) }
+            let savedOpener = URLSafety.opener
+            let savedSchemes = URLSafety.hostSchemes
+            URLSafety.hostSchemes = savedSchemes.union(["exampleapp"])
+            URLSafety.opener = { url in h.state["opened_url"] = url.absoluteString }
+            defer { URLSafety.opener = savedOpener; URLSafety.hostSchemes = savedSchemes }
             // The SDK owns the completion contract — event name, props, and the delegate call.
             OnboardingCompletion.complete(
                 flowId: flow.id,
@@ -884,6 +894,7 @@ final class SharedFixtureTests: XCTestCase {
             h.state["paywall_trigger_node"] = nodeId
         }
 
+        if h.state["opened_url"] == nil { h.state["opened_url"] = NSNull() }
         h.state["responses"] = outcome.responses
         switch outcome.banner {
         case .success(let message):
@@ -1151,7 +1162,8 @@ final class SharedFixtureTests: XCTestCase {
         if !data.isEmpty, !stepId.isEmpty { responses[stepId] = data }
         applyAdvance(f, h, flow: flow, currentIndex: currentIndex,
                      responses: responses, result: result, hookRan: true,
-                     pressedButtonId: action["pressed_button_id"]?.stringValue)
+                     pressedButtonId: action["pressed_button_id"]?.stringValue,
+                     authAction: data["action"] as? String)
     }
 
     // MARK: - Driver: fire_hook
@@ -1203,6 +1215,10 @@ final class SharedFixtureTests: XCTestCase {
         case "skip_to":
             guard let stepId = hook["step_id"]?.stringValue else { return nil }
             return data.isEmpty ? .skipTo(stepId: stepId) : .skipToWithData(stepId: stepId, data: data)
+        case "complete":
+            return .complete
+        case "complete_with_deep_link":
+            return .completeWithDeepLink(url: hook["url"]?.stringValue ?? "")
         default:
             return nil
         }

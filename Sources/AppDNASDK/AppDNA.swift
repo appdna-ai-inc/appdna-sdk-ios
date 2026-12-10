@@ -334,6 +334,11 @@ public final class AppDNA: @unchecked Sendable {
     /// react_native); tagged on every event's device context. Defaults to "native".
     internal static var framework: String { shared.options.framework }
 
+    /// what `SignInTestMode` is decided by: the environment and key `configure` was called with.
+    internal static var signInTestModeConfiguration: (environment: Environment, apiKey: String?) {
+        (shared.environment, shared.apiKey)
+    }
+
     /// The WRAPPER's own version (e.g. the npm package's `1.0.7`), injected by
     /// the bridge, tagged on every event's device context as `framework_version`.
     ///

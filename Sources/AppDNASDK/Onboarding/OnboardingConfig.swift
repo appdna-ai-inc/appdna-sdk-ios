@@ -418,6 +418,8 @@ public struct OnboardingSettings: Codable {
     public var header_band: HeaderBand? = nil
     /// a hairline under the chrome on every step that does not author its own.
     public var nav_divider: NavDivider? = nil
+    /// skip sign-in while testing. Honoured only with a sandbox key and environment (`SignInTestMode`).
+    public var sign_in_test_mode: Bool? = nil
 
     public init(show_progress: Bool = true, allow_back: Bool = true, skip_to_step: String? = nil,
                 progress_style: String? = nil, progress_color: String? = nil, progress_track_color: String? = nil,
@@ -479,12 +481,13 @@ public struct OnboardingSettings: Codable {
         self.nav_title = try? c.decodeIfPresent(NavTitle.self, forKey: .nav_title)
         self.header_band = try? c.decodeIfPresent(HeaderBand.self, forKey: .header_band)
         self.nav_divider = try? c.decodeIfPresent(NavDivider.self, forKey: .nav_divider)
+        self.sign_in_test_mode = c.lenient(Bool.self, .sign_in_test_mode)
     }
 
     enum CodingKeys: String, CodingKey {
         case show_progress, allow_back, skip_to_step, progress_style
         case progress_color, progress_track_color, progress_height, progress_gradient_colors, progress_skip_label, progress_flash_color, back_button_style, dismiss_allowed, dismiss_button_style
-        case content_padding, block_spacing, haptic, particle_effect, background, placement_rules, dark
+        case content_padding, block_spacing, haptic, particle_effect, background, placement_rules, dark, sign_in_test_mode
         case progress_placement, nav_accessory, nav_logo_url, nav_logo_height, nav_title, header_band, nav_divider
     }
 }
@@ -1252,6 +1255,16 @@ public enum StepAdvanceResult {
     ///   Pass a non-empty string and the SDK renders it in success styling
     ///   (distinct from `.block`'s error styling).
     case stay(message: String? = nil)
+
+    /// the host has finished with this flow (a sign-in or sign-up succeeded): end it now.
+    ///
+    /// The step completes, then the flow (`onboarding_flow_completed`, `onOnboardingCompleted`), whatever steps
+    /// were left. If the pressed button has an authored `auth_success_link`, the app opens it after completion.
+    case complete
+
+    /// as ``complete``, then open `url` (the host's choice wins over the authored
+    /// `auth_success_link`). A blank `url` is ``complete``.
+    case completeWithDeepLink(url: String)
 }
 
 // MARK: - — sign-in hook bridge floor
@@ -1292,6 +1305,8 @@ extension StepAdvanceResult {
     /// (`{type: …}` from Dart / JavaScript).
     static let bridgeDecisionTypes: Set<String> = [
         "proceed", "proceedWithData", "block", "skipTo", "skipToWithData", "stay",
+        // the host signed the user in and the flow ends.
+        "complete", "completeWithDeepLink",
     ]
 
     /// Did the host make an EXPLICIT, RECOGNISED decision? A wrapper bridge's auth gate blocks a
@@ -1313,6 +1328,24 @@ extension StepAdvanceResult {
     /// `stepId` is missing, not a string or blank. A wrapper decodes a nil target as NO skip — the reply
     /// then means what it says without the skip (`proceedWithData` when it carries data, else
     /// `proceed`), and on a sign-in step it is not a decision at all (see `isExplicitBridgeDecision`).
+    /// the result a `complete` / `completeWithDeepLink` bridge reply decodes to, or nil when the
+    /// reply is neither. A `completeWithDeepLink` whose `url` is missing, not a string or blank is ``complete``.
+    /// One decoder for both wrappers, so Flutter and React Native cannot disagree about the wire.
+    public static func bridgeCompletion(reply: Any?) -> StepAdvanceResult? {
+        guard let map = reply as? [String: Any], let type = map["type"] as? String else { return nil }
+        switch type {
+        case "complete":
+            return .complete
+        case "completeWithDeepLink":
+            if let url = (map["url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty {
+                return .completeWithDeepLink(url: url)
+            }
+            return .complete
+        default:
+            return nil
+        }
+    }
+
     public static func bridgeSkipTarget(reply: Any?) -> String? {
         guard let map = reply as? [String: Any],
               let type = map["type"] as? String, type == "skipTo" || type == "skipToWithData",
@@ -1723,7 +1756,7 @@ public extension AppDNAOnboardingDelegate {
         responses: [String: Any],
         stepData: [String: Any]?
     ) async -> StepAdvanceResult {
-        return .proceed
+        return AuthAdvanceGuard.unhandled
     }
 
     func onBeforeStepRender(

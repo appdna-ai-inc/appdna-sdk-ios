@@ -37,7 +37,15 @@ enum StepAutoAdvance {
 
     /// The delay for a step as published.
     static func delaySeconds(for step: OnboardingStep) -> Double? {
-        delaySeconds(autoAdvanceSeconds: step.auto_advance_seconds, waitForHost: step.wait_for_host)
+        AuthSecretRedactor.isAuthStep(step)
+            ? nil
+            : delaySeconds(autoAdvanceSeconds: step.auto_advance_seconds, waitForHost: step.wait_for_host)
+    }
+
+    /// Does a tap anywhere advance this step? never on a step with a sign-in action, nor does its timer
+    /// (`delaySeconds(for:)`): only an answer from the host, or a button the author put there, moves past a sign-in step.
+    static func tapAnywhereAdvances(_ step: OnboardingStep) -> Bool {
+        step.tap_anywhere_advances == true && !AuthSecretRedactor.isAuthStep(step)
     }
 }
 

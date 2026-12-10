@@ -85,6 +85,10 @@ enum OnboardingAdvance {
         var computedData: [String: Any]?
         var events: [TrackedEvent] = []
         var banner: Banner?
+        /// a link to open once the flow has completed (`complete` / `completeWithDeepLink`). The host
+        /// records it into `PendingCompletionRoute` before completing, so it opens through the one completion
+        /// opener, after `onOnboardingCompleted`.
+        var completionLink: String?
     }
 
     /// The event emitted when a `skip_to` / `skip_to_with_data` step advance is APPLIED.
@@ -135,7 +139,8 @@ enum OnboardingAdvance {
         responses: [String: Any],
         configOverrides: [String: StepConfigOverride] = [:],
         previousStepId: String? = nil,
-        pressedButtonId: String? = nil
+        pressedButtonId: String? = nil,
+        authAction: String? = nil
     ) -> Outcome {
         let stepId = step(flow, currentIndex)?.id ?? ""
 
@@ -180,6 +185,24 @@ enum OnboardingAdvance {
             )
             out.responsesChanged = true
             out.computedData = extraData
+            return out
+
+        case .complete, .completeWithDeepLink:
+            // the host finished the flow (a sign-in succeeded). End it now, whatever steps are
+            // left; the step itself completes too (`completesStep`). The host's own link wins over the
+            // authored `auth_success_link` of the pressed button.
+            var link: String?
+            if case .completeWithDeepLink(let url) = result {
+                let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { link = trimmed }
+            }
+            if link == nil {
+                link = AuthSuccessLink.resolve(
+                    step: step(flow, currentIndex), pressedButtonId: pressedButtonId, action: authAction
+                )
+            }
+            var out = Outcome(navigation: .completeFlow(responses: responses), responses: responses)
+            out.completionLink = link
             return out
         }
     }

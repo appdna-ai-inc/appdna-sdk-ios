@@ -1009,10 +1009,25 @@ struct OnboardingFlowHost: View {
         )
     }
 
-    private func handleStepCompleted(step: OnboardingStep, data: [String: Any]?) {
+    private func handleStepCompleted(step: OnboardingStep, data rawData: [String: Any]?) {
         // A completion for a step that is no longer on screen is dropped: one tap can reach both a
         // control and the step's tap-anywhere handler, and the step must move once.
         guard currentIndex < flow.steps.count, flow.steps[currentIndex].id == step.id else { return }
+        // "Forgot password?" that opens a forgot-password step: navigate there and do nothing else.
+        // No host call, no event, nothing stored: the user has not done anything on this step.
+        if let target = ForgotPasswordStep.targetIndex(rawData, flow: flow, currentIndex: currentIndex) {
+            OnboardingPressedButton.shared.clear()
+            // A press still with the host did not complete this step.
+            pendingStepCompletion = nil
+            navigate(to: target)
+            return
+        }
+        var data = rawData
+        if let named = data?[ForgotPasswordStep.key] as? String {
+            // A target that names no other step of this flow: the press is an in-place reset.
+            Log.warning("[Onboarding] reset_password names step '\(named)', which is not another step of this flow; sending the reset from this step instead.")
+            data?.removeValue(forKey: ForgotPasswordStep.key)
+        }
         // Auth-style actions require a delegate to perform the side effect
         // (sign in, register, send OTP, etc.) before the user advances past
         // the credential-collection step. Without a delegate the SDK has
@@ -1020,7 +1035,6 @@ struct OnboardingFlowHost: View {
         // logs a warning rather than silently advancing.
         let actionString = (data?["action"] as? String) ?? ""
         let requiresDelegate = AuthActionPolicy.delegateRequiredActions.contains(actionString)
-        let hasServerHook = (step.hook?.enabled == true)
 
         // 🔴 THE BLOCKED PATH RUNS FIRST, AND RUNS NOTHING ELSE.
         //
@@ -1031,7 +1045,14 @@ struct OnboardingFlowHost: View {
         // iOS's step-completion counts and onboarding funnel conversion were inflated by every
         // misconfigured auth tap, and the credentials the gate exists to contain were written to
         // disk anyway. Nothing is emitted or stored now — the user sees the toast, and that is all.
-        if requiresDelegate && delegate == nil && !hasServerHook {
+        // a step webhook no longer receives credentials (they go to the host's handler only), so a
+        // server hook cannot stand in for the delegate on an auth action any more.
+        // sign-in test mode (sandbox environment and a test key only): the host is not asked.
+        let testMode = SignInTestMode.actions.contains(actionString) && SignInTestMode.isActive(flow)
+        if testMode, SignInTestMode.ignores(action: actionString, provider: data?["provider"] as? String) { return }
+        let hasServerHook = (step.hook?.enabled == true)
+        let refused = AuthActionPolicy.refusedWithoutDelegate(action: actionString, provider: data?["provider"] as? String, stepHasWebhook: hasServerHook)
+        if requiresDelegate && refused && delegate == nil && !testMode {
             Log.warning("[Onboarding] '\(actionString)' action received but no delegate is set. Implement AppDNAOnboardingDelegate to handle the action.")
             showErrorToast("Sign-in isn't available right now. Please try again later.")
             return
@@ -1057,8 +1078,10 @@ struct OnboardingFlowHost: View {
         // actually signs the user in. Nobody else needs them, so nobody else gets them.
         // A double tap whose first tap is still with the host is not sent again, and a step the flow has already
         // left (it stays on screen while the next one's images load) sends nothing.
+        // a test-mode press is answered here, in place of the host, and takes a ticket like a host press does,
+        // so a double tap is not answered twice.
         var ticket: AdvanceGate.Ticket?
-        if delegate != nil || hasServerHook {
+        if delegate != nil || hasServerHook || testMode {
             guard !isPreloadingNextStep, let begun = advanceGate.begin(stepId: step.id, stepIndex: currentIndex, data: data) else { return }
             ticket = begun
         }
@@ -1081,6 +1104,17 @@ struct OnboardingFlowHost: View {
         // The persist stays here even for a hook step: the hook is HANDED `responses`, and if it blocks
         // we stay on the step and the user's typed values must survive the re-render.
         SessionDataStore.shared.setOnboardingResponses(responses)
+
+        if testMode {
+            Log.warning("[Onboarding] \(SignInTestMode.message) ('\(actionString)'). Nobody was signed in.")
+            guard let ticket else { return }
+            let completion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
+            pendingStepCompletion = completion
+            handleHookResult(SignInTestMode.answer(step: step, pressedButtonId: OnboardingPressedButton.shared.peek(), action: actionString), step: step, ticket: ticket, completion: completion)
+            successMessage = SignInTestMode.message
+            withAnimation { showSuccess = true }
+            return
+        }
 
         // Determine hook type — client delegate takes priority over server hook
         if delegate != nil, let ticket {
@@ -1106,7 +1140,9 @@ struct OnboardingFlowHost: View {
         } else if let hook = step.hook, hook.enabled == true, let ticket {
             let completion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
             pendingStepCompletion = completion
-            executeServerHook(step: step, data: data, hookConfig: hook, ticket: ticket, completion: completion)
+            // the WEBHOOK gets the redacted map: no password / OTP, and no email / phone on an auth
+            // step. Credentials go to the host's `onBeforeStepAdvance` and nowhere else.
+            executeServerHook(step: step, data: safeData, hookConfig: hook, ticket: ticket, completion: completion)
         } else {
             // No hook — nothing can veto, so the step completes the moment it is submitted. (The
             // auth-action-without-delegate case cannot reach here: it returned at the top, before
@@ -1144,14 +1180,16 @@ struct OnboardingFlowHost: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: showLoadingTimer)
 
         Task {
-            let result = await delegate?.onBeforeStepAdvance(
+            // a host that never implemented the hook (or whose delegate is gone) has not signed anyone in.
+            let decision = await delegate?.onBeforeStepAdvance(
                 flowId: flow.id,
                 fromStepId: step.id,
                 stepIndex: currentIndex,
                 stepType: step.type.rawValue,
                 responses: responses,
                 stepData: data
-            ) ?? .proceed
+            ) ?? AuthAdvanceGuard.unhandled
+            let result = AuthAdvanceGuard.resolve(decision, action: data?["action"] as? String)
 
             let durationMs = Int(Date().timeIntervalSince(startTime) * 1000)
 
@@ -1217,7 +1255,9 @@ struct OnboardingFlowHost: View {
             "step_id": step.id,
             "step_index": currentIndex,
             "step_type": step.type.rawValue,
-            "step_data": data ?? [:],
+            // redacted HERE too, whatever the caller passed: a webhook never receives a password,
+            // an OTP, or (on an auth step) an email / phone.
+            "step_data": AuthSecretRedactor.redact(data, in: step) ?? [:],
             "responses": responses,
             "user_id": AppDNA.currentUserId ?? "",
             "app_id": AppDNA.currentAppId ?? "",
@@ -1327,7 +1367,8 @@ struct OnboardingFlowHost: View {
             responses: responses,
             configOverrides: configOverrides,
             previousStepId: previousStepId,
-            pressedButtonId: OnboardingPressedButton.shared.take()
+            pressedButtonId: OnboardingPressedButton.shared.take(),
+            authAction: pendingStepCompletion?.data?["action"] as? String
         ))
     }
 
@@ -1382,6 +1423,9 @@ struct OnboardingFlowHost: View {
         case .completeFlow(let finalResponses):
             interactionStore.setCurrentPresentation(-1)
             advanceGate.finish()
+            // `complete` / `completeWithDeepLink`: recorded BEFORE completion, so the one completion
+            // opener (`OnboardingCompletion`) opens it after `onOnboardingCompleted`.
+            if let link = outcome.completionLink { PendingCompletionRoute.shared.record(link) }
             onFlowCompleted(finalResponses)
         case .presentPaywallTrigger(let nodeId):
             presentPaywallTrigger(nodeId)
@@ -1443,7 +1487,7 @@ struct OnboardingFlowHost: View {
      */
     private func tapAnywhereAdvance() {
         guard currentIndex < flow.steps.count,
-              flow.steps[currentIndex].tap_anywhere_advances == true else { return }
+              StepAutoAdvance.tapAnywhereAdvances(flow.steps[currentIndex]) else { return }
         guard !isProcessing else { return }
         /*
          🔴 DEFERRED, AND DROPPED IF THE TAP WAS A CONTROL'S. The simultaneous tap gesture also
@@ -2842,6 +2886,9 @@ struct OnboardingStepRouter: View {
             //   - .proceed to advance immediately
             // The data includes "action": "social_login" so the flow host knows not to
             // auto-advance if no delegate is set.
+            // The email provider is not a redirect: it sends the typed values, so its legacy `social_login` is held
+            // exactly as the `email_login` of the same press is (which shows the toast).
+            if actionValue == "email", !authGatePasses("email_login") { return }
             onNext(SocialLoginStepData.build(provider: actionValue, inputValues: inputValues))
         case permissionActionName:
             // Resolve the type (config → layout → the BUTTON'S OWN value, which
@@ -2913,19 +2960,36 @@ struct OnboardingStepRouter: View {
     /// `channel` is omitted entirely when nil rather than wrapped as `Any`,
     /// since wrapping `Optional.none` breaks JSONSerialization downstream.
     private func emitAuthAction(_ action: String, actionValue: String?, includeChannel: Bool = false) {
+        // "Forgot password?" that opens a forgot-password step: handed up at once, ungated (the flow
+        // host checks the step exists, else treats it as an in-place reset).
+        if action == "reset_password", let target = ForgotPasswordStep.target(actionValue: actionValue) {
+            onNext(["action": action, ForgotPasswordStep.key: target])
+            return
+        }
         // Required-field validation runs first — same gate as `next` — then live validation: a sign-up button
-        // cannot send a value the host refused.
-        guard canAdvance else {
+        // cannot send a value the host refused. A reset ignores the step's secret fields: resetting
+        // a password must not require typing one.
+        guard authGatePasses(action) else {
             // as for `next`: a missing answer in a sheet that opens on the gate opens it.
             if refusalOpensSheet(action, actionValue) { return }
+            OnboardingPressedButton.shared.clear()
             showToast()
             return
         }
         afterRemoteValidation { emitAuthActionValidated(action, actionValue: actionValue, includeChannel: includeChannel) }
     }
 
+    private func authGatePasses(_ action: String) -> Bool {
+        guard action == "reset_password" else { return canAdvance }
+        let r = resolvedStep
+        return RequiredFieldGate.evaluate(
+            blocks: AuthSecretRedactor.withoutSecretBlocks(withSheets(r.blocks)),
+            inputValues: inputValues, rawResolvedIds: r.rawResolvedIds
+        ).canAdvance
+    }
+
     private func emitAuthActionValidated(_ action: String, actionValue: String?, includeChannel: Bool) {
-        guard canAdvance else { showToast(); return }
+        guard authGatePasses(action) else { OnboardingPressedButton.shared.clear(); showToast(); return }
         var data: [String: Any] = [:]
         for (key, value) in inputValues {
             data[key] = value
@@ -3275,6 +3339,22 @@ enum SocialLoginStepData {
 /// without a delegate, `handleStepCompleted` logs a warning and stays on the
 /// step — credentials never silently flow into `responses` without a side
 /// effect (sign in, register, send OTP, etc.) actually being performed.
+/// a sign-in press waits for the host's answer. The default `onBeforeStepAdvance` answers `unhandled`: nobody
+/// looked at the press. On an auth action that is not a success, so the step stays; on any other press it is the plain
+/// advance it always was. An explicit `.proceed` from the host is still the host's decision. Android `AuthAdvanceGuard`.
+enum AuthAdvanceGuard {
+    private static let key = "__appdna_unhandled"
+    static let message = "Sign-in isn't available right now. Please try again later."
+    static var unhandled: StepAdvanceResult { .proceedWithData([key: true]) }
+
+    static func resolve(_ result: StepAdvanceResult, action: String?) -> StepAdvanceResult {
+        guard case .proceedWithData(let data) = result, data[key] as? Bool == true else { return result }
+        guard let action, AuthActionPolicy.bridgeFloorActions.contains(action) else { return .proceed }
+        Log.warning("[Onboarding] '\(action)' was pressed but the onboarding delegate does not implement onBeforeStepAdvance, so nobody signed the user in. The step stays.")
+        return .block(message: message)
+    }
+}
+
 enum AuthActionPolicy {
     static let delegateRequiredActions: Set<String> = [
         // existing
@@ -3293,6 +3373,21 @@ enum AuthActionPolicy {
     /// `StepAdvanceResult.authBridgeTimeout` for. On iOS this is exactly the delegate-required set
     /// (which already includes `social_login`); `check:auth-action-parity` pins this definition.
     static let bridgeFloorActions = delegateRequiredActions
+
+    /// The email provider of a Social Login block (`email_login`, and its legacy `social_login` with provider `email`)
+    /// carries no credential: it only opens the app's own form. A step webhook may answer it when the app has no
+    /// delegate (it receives the redacted map, as every webhook does). Every credential-carrying action still needs the
+    /// host's `onBeforeStepAdvance`. Android `AuthActionPolicy.webhookMayDrive`.
+    static func webhookMayDrive(action: String, provider: String?) -> Bool {
+        action == "email_login" || (action == "social_login" && provider == "email")
+    }
+
+    /// With NO delegate, is this press refused ("Sign-in isn't available")? A sign-in or account action is, unless it
+    /// is the email provider on a step whose webhook may answer it. The flow host's gate, and the shared fixture
+    /// `action_dispatch/webhook_answers_only_the_email_provider`.
+    static func refusedWithoutDelegate(action: String, provider: String?, stepHasWebhook: Bool) -> Bool {
+        delegateRequiredActions.contains(action) && !(stepHasWebhook && webhookMayDrive(action: action, provider: provider))
+    }
 }
 
 // MARK: - Secret redaction
@@ -3338,11 +3433,67 @@ enum AuthSecretRedactor {
     /// layouts only" was not structural. This walks the whole tree.
     static func secretFieldIds(in step: OnboardingStep) -> Set<String> {
         var ids: Set<String> = []
-        collectSecretBlockIds(step.config.content_blocks ?? [], into: &ids)
+        collectSecretBlockIds(allBlocks(step), into: &ids)
         for field in step.config.fields ?? [] where secretFieldTypes.contains(field.type) {
             ids.insert(field.id)
         }
         return ids
+    }
+
+    /// ("Redact on auth steps"): contact fields whose VALUE is redacted on an auth step, and only there.
+    static let contactBlockTypes: Set<ContentBlockType> = [.input_email, .input_phone]
+    static let contactFieldTypes: Set<FormFieldType> = [.email, .phone]
+
+    /// is this a sign-in / sign-up / account step? True when any button, child button or
+    /// `social_login` on it (at any depth, sheets included) carries an action from
+    /// `AuthActionPolicy.delegateRequiredActions`, or the step has a `social_login` block. Structural, like
+    /// the secret scan: decided from the authored config, never from a field id.
+    static func isAuthStep(_ step: OnboardingStep) -> Bool {
+        func walk(_ blocks: [ContentBlock]) -> Bool {
+            for block in blocks {
+                if block.type == .social_login { return true }
+                if let action = block.action, AuthActionPolicy.delegateRequiredActions.contains(action) { return true }
+                if walk(block.children ?? []) || walk(block.stack_children ?? []) { return true }
+            }
+            return false
+        }
+        return walk(allBlocks(step))
+    }
+
+    /// Every field id whose value must not leave the device except to the host's `onBeforeStepAdvance`:
+    /// the secrets on any step, plus email / phone on an auth step.
+    static func redactedFieldIds(in step: OnboardingStep) -> Set<String> {
+        var ids = secretFieldIds(in: step)
+        guard isAuthStep(step) else { return ids }
+        func walk(_ blocks: [ContentBlock]) {
+            for block in blocks {
+                if contactBlockTypes.contains(block.type) { ids.insert(block.field_id ?? block.id) }
+                walk(block.children ?? [])
+                walk(block.stack_children ?? [])
+            }
+        }
+        walk(allBlocks(step))
+        for field in step.config.fields ?? [] where contactFieldTypes.contains(field.type) {
+            ids.insert(field.id)
+        }
+        return ids
+    }
+
+    /// The step's top-level blocks plus its sheets' blocks (a sheet writes into the same `inputValues`).
+    private static func allBlocks(_ step: OnboardingStep) -> [ContentBlock] {
+        (step.config.content_blocks ?? []) + (step.config.sheets ?? []).flatMap { $0.content_blocks }
+    }
+
+    /// `blocks` with every secret-typed block removed, at any depth. For the gate a `reset_password` press runs:
+    /// resetting a password must not require typing one.
+    static func withoutSecretBlocks(_ blocks: [ContentBlock]) -> [ContentBlock] {
+        blocks.compactMap { (block: ContentBlock) -> ContentBlock? in
+            if secretBlockTypes.contains(block.type) { return nil }
+            var copy = block
+            if let c = copy.children { copy.children = withoutSecretBlocks(c) }
+            if let c = copy.stack_children { copy.stack_children = withoutSecretBlocks(c) }
+            return copy
+        }
     }
 
     private static func collectSecretBlockIds(_ blocks: [ContentBlock], into ids: inout Set<String>) {
@@ -3355,13 +3506,63 @@ enum AuthSecretRedactor {
         }
     }
 
-    /// `data` with every secret value removed. The keys are dropped entirely rather than masked: a
-    /// `"password": "••••"` in the template namespace is still a lie a host could render.
+    /// `data` with every redacted value removed: secrets on every step, and email / phone on an auth step.
+    /// The keys are dropped entirely rather than masked: a `"password": "••••"` in the template
+    /// namespace is still a lie a host could render.
     static func redact(_ data: [String: Any]?, in step: OnboardingStep) -> [String: Any]? {
         guard let data else { return nil }
-        let secrets = secretFieldIds(in: step)
-        guard !secrets.isEmpty else { return data }
-        return data.filter { !secrets.contains($0.key) }
+        let redacted = redactedFieldIds(in: step)
+        guard !redacted.isEmpty else { return data }
+        return data.filter { !redacted.contains($0.key) }
+    }
+}
+
+// MARK: - Forgot-password step
+
+/// A `reset_password` button whose `action_value` names a step opens that step at once: no host call, no gate,
+/// nothing collected (the user has not done anything on this step yet). The renderer, which does not know the
+/// flow, hands the target up under ``key``; the flow host resolves it.
+enum ForgotPasswordStep {
+    static let key = "__appdna_open_step"
+
+    /// The target the button names, or nil for an in-place reset (blank `action_value`).
+    static func target(actionValue: String?) -> String? {
+        guard let raw = actionValue?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        return raw
+    }
+
+    /// The index of the step the submission asks to open, or nil when it asks for none, or names no step of
+    /// this flow (then the press is an in-place reset), or names the current step.
+    static func targetIndex(_ data: [String: Any]?, flow: OnboardingFlowConfig, currentIndex: Int) -> Int? {
+        guard let id = data?[key] as? String,
+              let index = flow.steps.firstIndex(where: { $0.id == id }),
+              index != currentIndex else { return nil }
+        return index
+    }
+}
+
+// MARK: - The link opened after a sign-in completes the flow
+
+enum AuthSuccessLink {
+    /// The authored `auth_success_link` for this press: the pressed block's own link; else, for a
+    /// `social_login` press, the step's `social_login` block's link; else the single block on the step with
+    /// this auth action that carries one. Nil when nothing was authored.
+    static func resolve(step: OnboardingStep?, pressedButtonId: String?, action: String?) -> String? {
+        guard let step else { return nil }
+        var all: [ContentBlock] = []
+        func flatten(_ blocks: [ContentBlock]) {
+            for b in blocks { all.append(b); flatten(b.children ?? []); flatten(b.stack_children ?? []) }
+        }
+        flatten((step.config.content_blocks ?? []) + (step.config.sheets ?? []).flatMap { $0.content_blocks })
+        func link(_ block: ContentBlock) -> String? {
+            guard let raw = block.auth_success_link?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+            return raw
+        }
+        if let id = pressedButtonId, let pressed = all.first(where: { $0.id == id }), let l = link(pressed) { return l }
+        guard let action else { return nil }
+        if action == "social_login", let l = all.first(where: { $0.type == .social_login }).flatMap(link) { return l }
+        let candidates = all.filter { $0.action == action }.compactMap(link)
+        return candidates.count == 1 ? candidates[0] : nil
     }
 }
 
@@ -3725,6 +3926,15 @@ enum WebhookResponseParser {
             }
             return .skipTo(stepId: targetStepId)
 
+        case "complete":
+            // the server finished the flow (e.g. it signed the user in). An optional `deep_link`
+            // is opened after completion; blank is a plain `complete`.
+            if let link = (json["deep_link"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !link.isEmpty {
+                return .completeWithDeepLink(url: link)
+            }
+            return .complete
+
         default:
             return .proceed
         }
@@ -3744,6 +3954,8 @@ enum StepAdvanceResultNaming {
         case .stay: return "stay"
         case .skipTo: return "skip_to"
         case .skipToWithData: return "skip_to"
+        case .complete: return "complete"
+        case .completeWithDeepLink: return "complete_with_deep_link"
         }
     }
 }
