@@ -2421,13 +2421,13 @@ struct PaywallRenderer: View {
             let cardRadius = data?.cardBorderRadius ?? radius
             VStack(alignment: .leading, spacing: 12) {
                 if let title = data?.title {
-                    Text(loc("card.title", title)).font(.headline).foregroundColor(cardInk)
+                    Text(loc("card.title", title)).font(.headline).foregroundColor(cardInk).paywallTextPitch("card.title", fontSize: 17, weight: 600)
                 }
                 if let subtitle = data?.subtitle {
                     Text(loc("card.subtitle", subtitle)).font(.subheadline).foregroundColor(cardInk.opacity(0.7))
                 }
                 if let text = data?.text ?? data?.body {
-                    Text(loc("card.body", text)).font(.body).foregroundColor(cardInk.opacity(0.7))
+                    Text(loc("card.body", text)).font(.body).foregroundColor(cardInk.opacity(0.7)).paywallTextPitch("card.body", fontSize: 17)
                 }
             }
             .padding(data?.cardPadding ?? data?.padding ?? 16)
