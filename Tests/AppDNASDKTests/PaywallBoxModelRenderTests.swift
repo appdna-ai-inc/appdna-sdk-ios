@@ -80,4 +80,25 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         guard bands.count == 2 else { return }
         XCTAssertEqual(CGFloat(bands[1] - bands[0]) / r.scale, 20 * 20 / 14, accuracy: 1, "lines 20/14 x 20 = 28.6 apart (the console's text-sm)")
     }
+
+    /// A reviews carousel is as tall as its card, inside the console's 16 / 16 box: the card's frame starts 32pt below
+    /// an image section above it (red before: the card was centred in a fixed 200pt pager, so (200 - card) / 2 more).
+    func testAReviewsCarouselIsItsCardsHeight() throws {
+        let a = png(.magenta, "box-r")
+        let r = try render(##"""
+        { "id": "pw_reviews", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "a", "type": "image", "config": { "image_url": "\##(a)", "height": 60, "image_fit": "fill" } },
+            { "id": "r", "type": "reviews_carousel", "config": { "reviews": [ { "text": "Short.", "author": "A" } ] } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let mag = rows(r) { $0 > 220 && $1 < 40 && $2 > 220 }
+        let magBottom = try XCTUnwrap(mag.last, "harness: the picture is drawn")
+        // the first row under the picture with any non-white ink across the column: the card's stroke / fill
+        let ink = rows(r, minRun: 100) { r, g, b in r < 250 || g < 250 || b < 250 }.filter { $0 > magBottom }
+        let cardTop = try XCTUnwrap(ink.first, "harness: the review card is drawn")
+        let gap = CGFloat(cardTop - magBottom - 1) / r.scale
+        NSLog("[g10-box] review card \(gap)pt under the picture")
+        XCTAssertEqual(gap, 32, accuracy: 2, "image bottom box 16 + reviews top box 16; the card is not centred in a 200pt band")
+    }
 }
