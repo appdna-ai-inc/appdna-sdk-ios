@@ -9,7 +9,7 @@ import UIKit
 @MainActor
 final class PaywallSpacerSpacingRenderTests: XCTestCase {
     private func inkTops(_ middle: String) throws -> [CGFloat] {
-        let line = #"{ "type": "legal", "config": { "text": "H", "alignment": "center", "font_size": 20, "color": "#FF00FF", "text_color": "#FF00FF" } }"#
+        let line = ##"{ "type": "legal", "config": { "text": "H", "alignment": "center", "font_size": 20, "color": "#FF00FF", "text_color": "#FF00FF" } }"##
         let json = """
         { "id": "pw_spacer", "dismiss": { "allowed": false }, "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
             { "id": "a", \(line.dropFirst(2)), \(middle)
