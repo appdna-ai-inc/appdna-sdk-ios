@@ -44,6 +44,39 @@ final class HeaderImageAlignmentRenderTests: XCTestCase {
         return CGRect(x: CGFloat(x0) / scale, y: CGFloat(y0) / scale, width: CGFloat(x1 - x0 + 1) / scale, height: CGFloat(y1 - y0 + 1) / scale)
     }
 
+    /// PROBE (bisect, round E: leading drawn centred inside the renderer, at the leading edge alone): the magenta mark's
+    /// minX in (a) HeaderSection in a ScrollView column like the body's, (b) the same with the close inset the renderer
+    /// passes, (c) the renderer with no dismiss and layout padding 0.
+    func testProbeWhereTheLeadingImageGetsCentred() throws {
+        let pic = CGSize(width: 400, height: 100)
+        let png = UIGraphicsImageRenderer(size: pic).image { c in UIColor.magenta.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }.pngData()!
+        let u = URL(string: "https://g10-fidelity.invalid/hdr-mark3.png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
+        let data = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{"title":"Plans","image_url":"https://g10-fidelity.invalid/hdr-mark3.png","image_alignment":"leading","image_max_height":30}"#.utf8))
+        func minX(_ v: some View) throws -> CGFloat {
+            let h = HostedStep(v.frame(width: 393, height: 852).background(Color.white))
+            defer { h.close() }
+            h.spin(0.8)
+            let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.3, timeout: 4).cgImage)
+            var buf = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+            CGContext(data: &buf, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            var x0 = Int.max
+            for y in 0..<cg.height { for x in 0..<cg.width { let i = (y * cg.width + x) * 4
+                if buf[i] > 220 && buf[i + 1] < 40 && buf[i + 2] > 220 { x0 = min(x0, x) } } }
+            return x0 == Int.max ? -1 : CGFloat(x0) / (CGFloat(cg.width) / 393)
+        }
+        let a = try minX(ScrollView { VStack(spacing: 0) { HeaderSection(data: data, loc: nil, sectionStyle: nil) }.frame(maxWidth: .infinity).padding(20) })
+        let b = try minX(ScrollView { VStack(spacing: 0) { HeaderSection(data: data, loc: nil, sectionStyle: nil, closeInset: 48, topInset: 40) }.frame(maxWidth: .infinity).padding(20) })
+        let json = ##"{ "id": "pw_probe", "dismiss": { "allowed": false }, "layout": { "type": "stack", "padding": 0, "background": { "type": "color", "value": "#FFFFFF" }, "sections": [ { "id": "h", "type": "header", "config": { "title": "Plans", "image_url": "https://g10-fidelity.invalid/hdr-mark3.png", "image_alignment": "leading", "image_max_height": 30 } }, { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] }, "cta": { "text": "Continue" } }"##
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let sec = config.sections.first
+        NSLog("[g10-hdr-probe2] renderer section imageAlignment=\(String(describing: sec?.data?.imageAlignment)) type=\(String(describing: sec?.type))")
+        let c = try minX(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in }).environment(\.colorScheme, .light))
+        NSLog("[g10-hdr-probe2] scrollColumn=\(a) withCloseInset=\(b) rendererNoDismissPad0=\(c)")
+    }
+
     /// PROBE (bisect): the same header drawn directly in a 393pt column, outside the paywall renderer.
     func testProbeTheHeaderAloneInAFixedColumn() throws {
         let pic = CGSize(width: 400, height: 100)
