@@ -2193,6 +2193,12 @@ struct FormInputSelectBlock: View {
         // A symbol is drawn here so it can take the title's colour (`IconView` resets a nil colour); an emoji or an
         // unmapped name goes through `IconView` as everywhere else.
         let glyph: AnyView = {
+            // `option_icon_style: "outline"`: ONE icon set at ONE weight. A Lucide name draws Lucide's own stroke glyph (the
+            // console's lucide-react paths), never an SF Symbol stand-in or a filled silhouette. Android and the console match.
+            if let nodes = OptionIconLook.strokeNodes(look) {
+                return AnyView(LucideGlyphView(nodes: nodes, size: CGFloat(look.size))
+                    .foregroundColor(look.color.map { Color(hex: $0) } ?? titleColor))
+            }
             if let symbol = IconMapping.symbolName(library: look.library, name: look.name) {
                 return AnyView(Image(systemName: symbol)
                     .font(.system(size: CGFloat(look.size)))

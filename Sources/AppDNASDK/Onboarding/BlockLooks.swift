@@ -332,6 +332,9 @@ enum OptionIconLook {
         let color: String?
         let size: Double
         let disc: String?
+        /// `option_icon_style: "outline"`: every Lucide glyph in the list draws as Lucide's own stroke (one weight),
+        /// never a filled silhouette or an SF Symbol stand-in.
+        var outline: Bool = false
     }
 
     static func resolve(_ ref: IconReference?, _ fc: [String: Any]?) -> Resolved? {
@@ -339,7 +342,14 @@ enum OptionIconLook {
               let name = ref.name, !name.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         let size = BlockLooks.number(fc?["option_icon_size"]).map { BlockLooks.clamp($0, 12, 48) } ?? 20
         return Resolved(library: library, name: name, color: BlockLooks.string(ref.color), size: size,
-                        disc: BlockLooks.string(fc?["option_icon_disc_color"]))
+                        disc: BlockLooks.string(fc?["option_icon_disc_color"]),
+                        outline: BlockLooks.string(fc?["option_icon_style"]) == "outline")
+    }
+
+    /// Under `option_icon_style: "outline"` a Lucide name draws Lucide's own stroke glyph: its nodes; else nil (the usual ladder).
+    static func strokeNodes(_ look: Resolved) -> [LucideNode]? {
+        guard look.outline, look.library == "lucide" else { return nil }
+        return LucideGlyphs.nodes[IconMapping.lucideKey(look.name)]
     }
 }
 

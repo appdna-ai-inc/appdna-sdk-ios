@@ -2255,7 +2255,7 @@ extension SharedFixtureTests {
                 let cornerTab = OptionBadgeLook.isCornerTab(option?.badge?.position)
                 guard let r = OptionIconLook.resolve(option?.icon_ref, cfg) else { return ["icon": false, "corner_tab": cornerTab] as [String: Any] }
                 return ["icon": true, "library": r.library, "name": r.name, "color": r.color ?? "title", "size": r.size,
-                        "disc": r.disc ?? "none", "corner_tab": cornerTab] as [String: Any]
+                        "disc": r.disc ?? "none", "outline": r.outline, "corner_tab": cornerTab] as [String: Any]
             case "button_answer":
                 guard let r = ButtonAnswer.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "field": r.field, "value": r.value] as [String: Any]

@@ -672,6 +672,7 @@ enum BlockKeyTypes {
             "option_accessory": "string",
             "option_icon_disc_color": "string",
             "option_icon_size": "number",
+            "option_icon_style": "string",
             "option_image_position": "string",
             "option_image_size": "number",
             "option_indicator_gap": "number",
