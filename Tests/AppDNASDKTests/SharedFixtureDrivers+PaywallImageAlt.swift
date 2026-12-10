@@ -341,6 +341,24 @@ extension SharedFixtureTests {
         }
     }
 
+    /// The gap below the section above a paywall spacer, and below the spacer, through the REAL rule (`PaywallSectionSpacing`).
+    func runPaywallSpacerSpacing(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_spacer_spacing needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let types = (o["types"]?.arrayValue ?? []).compactMap { $0.stringValue }
+            let spacing = CGFloat((o["spacing"]?.foundation as? NSNumber)?.doubleValue ?? 16)
+            guard let i = types.firstIndex(of: "spacer") else { return NSNull() }
+            func bottom(_ j: Int) -> Int {
+                Int(PaywallSectionSpacing.defaultBottom(type: types[j], nextType: j + 1 < types.count ? types[j + 1] : nil, spacing: spacing))
+            }
+            return [i > 0 ? bottom(i - 1) as Any : NSNull(), bottom(i)]
+        }
+    }
+
     /// How a paywall image section draws its picture, through the REAL resolver the section reads (`PaywallImageFit`).
     /// A non-string `image_fit` arrives as no string at all, as the section's decode leaves it.
     func runPaywallImageFit(_ f: Fixture, _ h: Harness) {

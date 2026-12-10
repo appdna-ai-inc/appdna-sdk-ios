@@ -1352,7 +1352,10 @@ struct PaywallRenderer: View {
         let defaultSpacing = config.layout?.spacing ?? 16
         // Sections with explicit margins use those; others get default layout spacing as bottom gap
         let top = CGFloat(margin?.top ?? 0)
-        let bottom = hasExplicitMargin ? CGFloat(margin?.bottom ?? 0) : CGFloat(defaultSpacing)
+        let next: String? = orderedSections.firstIndex { $0.id == section.id && $0.type == section.type }
+            .flatMap { $0 + 1 < orderedSections.count ? orderedSections[$0 + 1].type : nil }
+        let bottom = hasExplicitMargin ? CGFloat(margin?.bottom ?? 0)
+            : PaywallSectionSpacing.defaultBottom(type: section.type, nextType: next, spacing: CGFloat(defaultSpacing))
         let left = CGFloat(margin?.leading ?? margin?.left ?? 0)
         let right = CGFloat(margin?.trailing ?? margin?.right ?? 0)
         return (top, bottom, left, right)
@@ -4182,3 +4185,18 @@ enum PaywallImageBleed {
     }
 }
 
+
+
+/**
+ The gap an unmargined paywall section leaves below itself (`layout.spacing`), except around a SPACER, which carries its
+ own height as the whole gap, as the console draws it: a spacer takes no spacing below it, and a section right above a
+ spacer takes none either, unless it is a header (the console's header pads the spacing below itself whatever follows).
+ Owner, 9 Dec (#3166): spacers and dividers carry their own spacing. Fixture `paywall_spacer_spacing`.
+ */
+enum PaywallSectionSpacing {
+    static func defaultBottom(type: String, nextType: String?, spacing: CGFloat) -> CGFloat {
+        if type == "spacer" { return 0 }
+        if nextType == "spacer", type != "header" { return 0 }
+        return spacing
+    }
+}
