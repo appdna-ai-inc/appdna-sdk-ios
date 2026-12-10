@@ -41,8 +41,8 @@ final class PlanCardHeightProbeTests: XCTestCase {
         let ctx = try XCTUnwrap(CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
                                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
-        // the fill's vertical extent along a column near the card's left edge (inside its corner radius)
-        let x = Int(40 * scale)
+        // the fill along a column 6pt inside the card left edge, clear of the radio (the card starts at the 20pt page inset)
+        let x = Int(26 * scale)
         func extent(_ m: (UInt8, UInt8, UInt8) -> Bool) -> (CGFloat, CGFloat)? {
             var y0 = -1, y1 = -1
             for y in 0..<hgt { let i = (y * w + x) * 4; if m(buf[i], buf[i + 1], buf[i + 2]) { if y0 < 0 { y0 = y }; y1 = y } }
