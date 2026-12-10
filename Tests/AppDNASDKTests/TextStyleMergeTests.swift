@@ -73,16 +73,18 @@ final class TextStyleMergeTests: XCTestCase {
           "text_transform": "uppercase" }
         """#)
         let t = StyleEngine.resolveTypography(full, defaults: titleDefault)
+        // lines 1.5 x 13 = 19.5 apart: the spacing over the font's own natural line (see LineHeightPitch).
+        let spacing = 19.5 - LineHeightPitch.natural(family: "Synthetic Sans", size: 13, weight: 300)
         XCTAssertEqual(t, ResolvedTextTypography(
             family: "Synthetic Sans", size: 13, weight: 300, alignment: "right",
-            lineSpacing: 6.5, keepsDefaultFont: false))
+            lineSpacing: spacing, keepsDefaultFont: false))
     }
 
     /// `line_height` is a multiplier of the RESOLVED size: authored without a size, it scales the
     /// element's own size (Android: `line_height * (config.font_size ?: base.fontSize)`).
     func testALineHeightWithoutASizeScalesTheElementsSize() throws {
         let t = StyleEngine.resolveTypography(try style(##"{ "line_height": 1.5 }"##), defaults: titleDefault)
-        XCTAssertEqual(t.lineSpacing, 14, accuracy: 0.0001)
+        XCTAssertEqual(t.lineSpacing, 42 - LineHeightPitch.natural(family: "Synthetic Serif", size: 28, weight: 700), accuracy: 0.0001)
         XCTAssertTrue(t.keepsDefaultFont)
     }
 
@@ -95,7 +97,10 @@ final class TextStyleMergeTests: XCTestCase {
         XCTAssertNil(TextStyleDefaults.legacy.font,
                      "the legacy default must fall through to FontResolver(nil, 16, 400), not a named Font")
         let lh = StyleEngine.resolveTypography(try style(##"{ "line_height": 2 }"##), defaults: .legacy)
-        XCTAssertEqual(lh.lineSpacing, 16, accuracy: 0.0001, "legacy line spacing is (lh - 1) * 16")
+        // Was "(lh - 1) * 16" (#1800 pinned it): that spacing sat on top of the natural ~1.19 line, so iOS drew every
+        // authored line ~0.19 x size further apart than the console and Android, which draw lh x size exactly.
+        XCTAssertEqual(lh.lineSpacing, 32 - LineHeightPitch.natural(family: nil, size: 16, weight: 400), accuracy: 0.0001,
+                       "line spacing is lh x 16 minus the font's natural line")
     }
 
     func testNoStyleIsTheElementDefault() {

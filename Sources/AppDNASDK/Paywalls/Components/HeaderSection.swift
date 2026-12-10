@@ -63,7 +63,12 @@ struct HeaderSection: View {
     @ViewBuilder
     private var titleBlock: some View {
         Group { if let title = data?.title {
-            if let ts = titleTextStyle {
+            if let ts = titleTextStyle, let tight = exactPitchTitle(ts) {
+                // A display title authored tighter than its font's natural line: SwiftUI's Text cannot draw it.
+                tight
+                    .balancedWrap(balanced)
+                    .paywallBlockAlignment(ts.alignment)
+            } else if let ts = titleTextStyle {
                 // MERGED over the unstyled branch below: a colour-only style — what the
                 // server's contrast pass writes — keeps the large bold centred title.
                 InlineRichText.text(loc?("section-header.title", title) ?? title)
@@ -82,6 +87,40 @@ struct HeaderSection: View {
             }
         } }
         .applyElementStyle(elementStyle("title"))
+    }
+
+    /// The title's typography merged over its default (large, bold, centred).
+    private var titleDefaults: TextStyleDefaults {
+        TextStyleDefaults(font: .title.bold(), size: 28, weight: 700, alignment: "center",
+                          color: PaywallTextDefaults.readable(on: backgroundHex))
+    }
+
+    /**
+     The title drawn at exactly `line_height x size` when that is tighter than the font's natural line
+     (`LineHeightPitch.isBelowNatural`), through `ExactLineHeightText`; nil otherwise, so every other title is the
+     `Text` it always was. The console and Android draw the authored pitch; SwiftUI's `Text` cannot go below natural.
+     */
+    private func exactPitchTitle(_ ts: TextStyleConfig) -> AnyView? {
+        guard let raw = data?.title else { return nil }
+        let t = StyleEngine.resolveTypography(ts, defaults: titleDefaults)
+        guard LineHeightPitch.isBelowNatural(lineHeight: ts.line_height, family: t.family, size: t.size, weight: t.weight),
+              let pitch = LineHeightPitch.pitch(lineHeight: ts.line_height, size: t.size) else { return nil }
+        var shown = loc?("section-header.title", raw) ?? raw
+        switch ts.text_transform {
+        case "uppercase": shown = shown.uppercased()
+        case "lowercase": shown = shown.lowercased()
+        default: break
+        }
+        let font = FontResolver.uiFont(family: t.family, size: t.size, weight: t.weight)
+        let ink: Color = ts.color.map { Color(hex: $0) } ?? titleDefaults.color ?? .primary
+        let attributed: NSAttributedString = InlineRichText.has(shown)
+            ? JustifiedText.nsAttributed(InlineRichText.attributed(shown, linkColor: InlineRichText.defaultLinkColor), base: font)
+            : NSAttributedString(string: shown)
+        return AnyView(
+            ExactLineHeightText(text: attributed, font: font, color: UIColor(ink), pitch: pitch,
+                                alignment: t.alignment, kern: ts.letter_spacing.map { CGFloat($0) })
+                .opacity(ts.opacity ?? 1.0)
+        )
     }
 
     var body: some View {

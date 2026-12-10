@@ -346,7 +346,7 @@ extension View {
     func applyTextStyleDecorations(_ style: TextStyleConfig?) -> some View {
         guard let s = style else { return AnyView(self) }
         let base = self
-            .lineSpacing(lineSpacing(s.line_height, s.font_size))
+            .lineSpacing(lineSpacing(s))
             .opacity(s.opacity ?? 1.0)
         let kerned: AnyView = {
             if #available(iOS 16.0, *), let spacing = s.letter_spacing, spacing != 0 {
@@ -446,10 +446,9 @@ extension View {
         }
     }
 
-    private func lineSpacing(_ lineHeight: Double?, _ fontSize: Double?) -> CGFloat {
-        guard let lh = lineHeight else { return 0 }
-        let size = CGFloat(fontSize ?? 16)
-        return (CGFloat(lh) - 1.0) * size
+    private func lineSpacing(_ s: TextStyleConfig) -> CGFloat {
+        LineHeightPitch.lineSpacing(lineHeight: s.line_height, family: s.font_family,
+                                    size: s.font_size ?? 16, weight: s.font_weight ?? 400)
     }
 
     private func edgeInsets(_ padding: SpacingConfig?) -> EdgeInsets {
@@ -576,7 +575,9 @@ extension StyleEngine {
      */
     static func resolveTypography(_ style: TextStyleConfig?, defaults: TextStyleDefaults) -> ResolvedTextTypography {
         let size = style?.font_size ?? defaults.size
-        let lineSpacing: CGFloat = style?.line_height.map { (CGFloat($0) - 1.0) * CGFloat(size) } ?? 0
+        let lineSpacing: CGFloat = LineHeightPitch.lineSpacing(
+            lineHeight: style?.line_height, family: style?.font_family ?? defaults.family,
+            size: size, weight: style?.font_weight ?? defaults.weight)
         return ResolvedTextTypography(
             family: style?.font_family ?? defaults.family,
             size: size,
@@ -832,5 +833,43 @@ enum LocalizationEngine {
             return value
         }
         return fallback
+    }
+}
+
+
+/**
+ An authored `line_height` is the distance from one line to the next: `line_height x size`, exactly as the console
+ (CSS `line-height`) and Android (Compose `lineHeight`) draw it.
+
+ SwiftUI has no line height, only `.lineSpacing`, which is added ON TOP of the font's own natural line (about 1.19 x
+ the size for the system font). The old `(lh - 1) x size` therefore drew every authored line ~0.19 x size further
+ apart than either other surface. The spacing that gives the authored pitch is `lh x size - natural`.
+
+ SwiftUI cannot draw lines CLOSER than natural (a negative `.lineSpacing` does nothing), so a line height below the
+ font's natural line draws at natural here. Paywall header titles, where tight display lines are authored, draw
+ through `ExactLineHeightText` instead, which can (`HeaderSection`).
+ */
+enum LineHeightPitch {
+    /// The font's natural line, in points: what SwiftUI draws with no extra spacing.
+    static func natural(family: String?, size: Double, weight: Int) -> CGFloat {
+        FontResolver.uiFont(family: family, size: size, weight: weight).lineHeight
+    }
+
+    /// The authored pitch, `line_height x size`; nil when no line height is authored (or it is not positive).
+    static func pitch(lineHeight: Double?, size: Double) -> CGFloat? {
+        guard let lh = lineHeight, lh > 0 else { return nil }
+        return CGFloat(lh * size)
+    }
+
+    /// The `.lineSpacing` that draws the authored pitch: `lh x size - natural`, never below 0.
+    static func lineSpacing(lineHeight: Double?, family: String?, size: Double, weight: Int) -> CGFloat {
+        guard let p = pitch(lineHeight: lineHeight, size: size) else { return 0 }
+        return max(0, p - natural(family: family, size: size, weight: weight))
+    }
+
+    /// True when the authored pitch is tighter than the font's natural line: SwiftUI's `Text` cannot draw it.
+    static func isBelowNatural(lineHeight: Double?, family: String?, size: Double, weight: Int) -> Bool {
+        guard let p = pitch(lineHeight: lineHeight, size: size) else { return false }
+        return p < natural(family: family, size: size, weight: weight) - 0.01
     }
 }

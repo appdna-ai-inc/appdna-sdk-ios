@@ -277,6 +277,33 @@ extension SharedFixtureTests {
         }
     }
 
+    /// The pitch a styled text lays its lines out at, through the REAL resolvers: a paywall header title authored
+    /// below its font's natural line takes `ExactLineHeightText` at `LineHeightPitch.pitch`; everything else is the
+    /// font's natural line plus the `.lineSpacing` `StyleEngine.resolveTypography` gives it.
+    func runLineHeightPitch(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_line_height_pitch needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let size = (o["font_size"]?.foundation as? NSNumber)?.doubleValue ?? 16
+            let lh = (o["line_height"]?.foundation as? NSNumber)?.doubleValue
+            let title = o["element"]?.stringValue == "paywall_header_title"
+            let weight = title ? 700 : 400
+            let pitch: CGFloat
+            if title, LineHeightPitch.isBelowNatural(lineHeight: lh, family: nil, size: size, weight: weight),
+               let exact = LineHeightPitch.pitch(lineHeight: lh, size: size) {
+                pitch = exact
+            } else {
+                let style = try? JSONDecoder().decode(TextStyleConfig.self, from: JSONSerialization.data(withJSONObject: ["font_size": size, "line_height": lh ?? 1, "font_weight": weight]))
+                let t = StyleEngine.resolveTypography(style, defaults: .legacy)
+                pitch = LineHeightPitch.natural(family: nil, size: size, weight: weight) + t.lineSpacing
+            }
+            return (Double(pitch) * 10).rounded() / 10
+        }
+    }
+
     /// How a paywall image section draws its picture, through the REAL resolver the section reads (`PaywallImageFit`).
     /// A non-string `image_fit` arrives as no string at all, as the section's decode leaves it.
     func runPaywallImageFit(_ f: Fixture, _ h: Harness) {
