@@ -60,9 +60,15 @@ final class FloatingBottomZoneRenderTests: XCTestCase {
     }
 
     func testTheContentRunsUnderAFloatingCtaWithItsFade() throws {
+        // The rows under the CTA are counted on a floating zone WITHOUT a fade: the fade is drawn over the content it
+        // runs under (that is what it is for), so with it the rows beside the CTA are tinted towards the fade colour and
+        // no longer read as blue. Settled frames on iPhone 16, 10 Dec: rows drawn to the screen's foot beside the CTA,
+        // magenta-tinted under the fade.
+        let bare = try pixels(layoutExtra: ##","bottom_zone_floats":true"##)
+        let bareBand = try XCTUnwrap(ctaBand(bare), "the CTA is drawn")
+        XCTAssertGreaterThan(blueBeside(bare, bareBand), 50, "rows are drawn in the CTA's band")
         let floating = try pixels(layoutExtra: ##","bottom_zone_floats":true,"bottom_zone_fade":{"color":"#FF00FF","height":80}"##)
         let band = try XCTUnwrap(ctaBand(floating), "the CTA is drawn")
-        XCTAssertGreaterThan(blueBeside(floating, band), 50, "rows are drawn in the CTA's band")
         let y = band.top - Int(6 * floating.scale)
         let i = (y * floating.w + 2) * 4
         XCTAssertTrue(floating.px[i] > 200 && floating.px[i + 2] > 200 && floating.px[i + 1] < 200, "the fade tints the edge above the CTA")
