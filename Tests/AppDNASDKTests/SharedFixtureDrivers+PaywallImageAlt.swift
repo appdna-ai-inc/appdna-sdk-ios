@@ -360,6 +360,23 @@ extension SharedFixtureTests {
         }
     }
 
+    /// A Restore line's size above / below the CTA, through the REAL `PaywallSection` decode and the resolver both
+    /// restore renderers read (`PaywallPurchaseElements.restoreLineFontSize`).
+    func runPaywallRestoreFontSize(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_restore_font_size needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let cfg = (c.foundation as? [String: Any])?["config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "cta", "id": "c", "config": cfg] as [String: Any]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode"); return NSNull()
+            }
+            return Double(PaywallPurchaseElements.restoreLineFontSize(section.data))
+        }
+    }
+
     /// How a paywall image section draws its picture, through the REAL resolver the section reads (`PaywallImageFit`).
     /// A non-string `image_fit` arrives as no string at all, as the section's decode leaves it.
     func runPaywallImageFit(_ f: Fixture, _ h: Harness) {

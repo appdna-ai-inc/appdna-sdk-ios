@@ -206,6 +206,16 @@ enum PaywallPurchaseElements {
         }
     }
 
+    /// The size of a Restore line above / below the CTA when no size is authored (neither `restore_font_size` nor the
+    /// `restore_text` element's `font_size`): 12, the console's `text-xs` (owner decision 10 Dec, "phones adopt
+    /// console"). An authored `restore_font_size` wins. Android same; fixture `dto_parsing/paywall_restore_font_size`.
+    static let restoreLineDefaultSize: CGFloat = 12
+
+    /// The Restore line's size for an above / below placement: the authored `restore_font_size`, else 12.
+    static func restoreLineFontSize(_ d: PaywallSectionData?) -> CGFloat {
+        d?.restoreFontSize.map { CGFloat($0) } ?? restoreLineDefaultSize
+    }
+
     /// The top-corner Restore's distance from the trailing edge: the close button's width beside it when that is
     /// top-right too (its `.padding(16)` + `glyphSize * 2` + an 8pt gap), else the close button's own 16 margin.
     static func topRestoreTrailingInset(closeOnRight: Bool, glyphSize: CGFloat) -> CGFloat {

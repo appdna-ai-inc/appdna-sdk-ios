@@ -580,6 +580,8 @@ struct PaywallRenderer: View {
                             show: showRestore,
                             textColor: ctaSec.data?.restoreTextColor,
                             fontSize: ctaSec.data?.restoreFontSize.map { CGFloat($0) },
+                            // above / below the CTA: 12 unauthored, as the console's line (owner decision 10 Dec).
+                            defaultSize: PaywallPurchaseElements.restoreLineDefaultSize,
                             style: ctaSec.style?.elements?["restore_text"]?.textStyle,
                             // And its container half, so both restore renderers agree.
                             elementStyle: ctaSec.style?.elements?["restore_text"]?.container,
