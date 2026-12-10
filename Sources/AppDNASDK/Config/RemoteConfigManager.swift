@@ -160,7 +160,13 @@ final class RemoteConfigManager {
     }
 
     func decodeOnboardingPayload(_ payload: [String: Any]) -> OnboardingFlowConfig? {
-        Self.decodeTypedConfig(payload)
+        // The same pipeline, so a treatment carries its dark variant as an active flow does.
+        do {
+            return try OnboardingFlowConfig.decodeWithDarkVariant(payload, sanitize: Self.sanitizedJSONData, decoder: Self.snakeCaseDecoder)
+        } catch {
+            Log.error("Failed to decode experiment treatment payload as OnboardingFlowConfig: \(error)")
+            return nil
+        }
     }
 
     func decodeMessagePayload(_ payload: [String: Any]) -> MessageConfig? {
@@ -708,8 +714,7 @@ final class RemoteConfigManager {
             for (key, value) in flowsDict {
                 guard let dict = value as? [String: Any] else { continue }
                 do {
-                    let jsonData = try Self.sanitizedJSONData(dict)
-                    let config = try decoder.decode(OnboardingFlowConfig.self, from: jsonData)
+                    let config = try OnboardingFlowConfig.decodeWithDarkVariant(dict, sanitize: Self.sanitizedJSONData, decoder: decoder)
                     parsed[key] = config
                 } catch let decodingError as DecodingError {
                     switch decodingError {
@@ -747,7 +752,7 @@ final class RemoteConfigManager {
         for (key, value) in messagesDict {
             guard key != "version" else { continue }
             guard let dict = value as? [String: Any],
-                  let jsonData = try? Self.sanitizedJSONData(dict),
+                  let jsonData = try? Self.sanitizedJSONData(MessageDarkBlocks.prepare(dict)),
                   let config = try? Self.snakeCaseDecoder.decode(MessageConfig.self, from: jsonData) else {
                 continue
             }
@@ -1061,8 +1066,7 @@ final class RemoteConfigManager {
 
     private func parseSingleOnboardingFlow(id: String, data: [String: Any]) {
         do {
-            let jsonData = try Self.sanitizedJSONData(data)
-            let config = try Self.snakeCaseDecoder.decode(OnboardingFlowConfig.self, from: jsonData)
+            let config = try OnboardingFlowConfig.decodeWithDarkVariant(data, sanitize: Self.sanitizedJSONData, decoder: Self.snakeCaseDecoder)
             queue.async { self.onboardingFlows[id] = config }
         } catch {
             Log.error("Failed to decode individual onboarding flow '\(id)': \(error)")
@@ -1101,7 +1105,7 @@ final class RemoteConfigManager {
     /// packed per id). Incremental (matches paywall/onboarding/survey per-item parsers).
     private func parseSingleMessage(id: String, data: [String: Any]) {
         do {
-            let jsonData = try Self.sanitizedJSONData(data)
+            let jsonData = try Self.sanitizedJSONData(MessageDarkBlocks.prepare(data))
             let config = try Self.snakeCaseDecoder.decode(MessageConfig.self, from: jsonData)
             queue.async { self.messages[id] = config }
         } catch {
@@ -1154,8 +1158,7 @@ final class RemoteConfigManager {
                 return
             }
             do {
-                let jsonData = try Self.sanitizedJSONData(data)
-                let config = try Self.snakeCaseDecoder.decode(OnboardingFlowConfig.self, from: jsonData)
+                let config = try OnboardingFlowConfig.decodeWithDarkVariant(data, sanitize: Self.sanitizedJSONData, decoder: Self.snakeCaseDecoder)
                 self?.queue.async { self?.onboardingFlows[id] = config }
                 completion(config)
             } catch {

@@ -139,7 +139,11 @@ struct SurveyContainerView: View {
             background: surfaceHex, text: textHex, accent: theme?.accent_color ?? SurfaceChrome.fallbackAccent,
             optionStrokeColor: theme?.option_stroke_color, optionStrokeWidth: theme?.option_stroke_width,
             optionSelectedColor: theme?.option_selected_color, progressTrackColor: theme?.progress_track_color,
-            progressFillColor: theme?.progress_fill_color, ctaHeight: theme?.cta_height)
+            progressFillColor: theme?.progress_fill_color, ctaHeight: theme?.cta_height,
+            inputBackgroundColor: theme?.input_background_color, inputBorderColor: theme?.input_border_color,
+            inputBorderWidth: theme?.input_border_width, inputFocusColor: theme?.input_focus_color,
+            inputTextColor: theme?.input_text_color, inputPlaceholderColor: theme?.input_placeholder_color,
+            inputCornerRadius: theme?.input_corner_radius)
     }
 
     /// What every question view draws its chrome from (`SurveyChrome`). The question title defaults to 22pt

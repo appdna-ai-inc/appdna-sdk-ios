@@ -393,6 +393,8 @@ struct FormInputTextAreaBlock: View {
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $text)
                     .appdnaTextInputName(FieldAccessibility.name(label: block.field_label, placeholder: block.field_placeholder))
+                    // The editor's own system-background layer (white / black) would cover the authored fill below.
+                    .scrollContentBackground(.hidden)
                     .foregroundColor(textColor)
                     .accentColor(onDark ? .white : nil)
                     // The authored field font applies to a textarea as well, which is

@@ -29,7 +29,7 @@ struct FreeTextView: View {
                     .focused($isFocused)
                     .scrollContentBackground(.hidden)
                     .font(.system(size: 15))
-                    .foregroundColor(chrome.text)
+                    .foregroundColor(chrome.tokens.inputInk.map { Color(hex: $0) } ?? chrome.text)
                     // TextEditor insets its text ~5pt horizontally and ~8pt vertically itself.
                     .padding(.horizontal, RenderDefaults.surveyFreeTextPadding - 5)
                     .padding(.vertical, RenderDefaults.surveyFreeTextPadding - 8)
@@ -44,18 +44,18 @@ struct FreeTextView: View {
                 if text.isEmpty {
                     Text(placeholder)
                         .font(.system(size: 15))
-                        .foregroundColor(chrome.tokens.ink2Color)
+                        .foregroundColor(chrome.tokens.inputPlaceholderColor)
                         .padding(RenderDefaults.surveyFreeTextPadding)
                         .allowsHitTesting(false)
                 }
             }
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(chrome.tokens.surfaceColor)
+                RoundedRectangle(cornerRadius: CGFloat(chrome.tokens.inputRadius), style: .continuous).fill(chrome.tokens.inputFillColor)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isFocused ? chrome.tokens.selectedStrokeColor : chrome.tokens.strokeColor,
-                                  lineWidth: isFocused ? CGFloat(chrome.tokens.selectedStrokeWidth) : 1)
+                RoundedRectangle(cornerRadius: CGFloat(chrome.tokens.inputRadius), style: .continuous)
+                    .strokeBorder(isFocused ? chrome.tokens.inputFocusStrokeColor : chrome.tokens.inputStrokeColor,
+                                  lineWidth: isFocused ? CGFloat(chrome.tokens.inputFocusStrokeWidth) : CGFloat(chrome.tokens.inputStrokeWidth))
             )
             .onTapGesture {
                 isFocused = true

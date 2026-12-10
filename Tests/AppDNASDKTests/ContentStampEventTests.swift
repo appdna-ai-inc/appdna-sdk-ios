@@ -136,8 +136,9 @@ final class ContentStampEventTests: XCTestCase {
         keepAlive.append(manager)
         let presenter = CapturingController()
         XCTAssertTrue(manager.present(flowId: "fx_flow_cs", from: presenter, delegate: nil))
-        let hosting = try XCTUnwrap(presenter.captured as? UIHostingController<OnboardingFlowHost>)
-        return hosting.rootView
+        // The flow is hosted inside its appearance resolver (the dark variant); the host is what it builds.
+        let hosting = try XCTUnwrap(presenter.captured as? UIHostingController<OnboardingAppearanceResolved<OnboardingFlowHost>>)
+        return hosting.rootView.content(hosting.rootView.flow)
     }
 
     func testOnboardingEventsCarryTheSwappedContent() throws {

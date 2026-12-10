@@ -1654,7 +1654,14 @@ final class SharedFixtureTests: XCTestCase {
                 optionSelectedColor: o["option_selected_color"]?.stringValue,
                 progressTrackColor: o["progress_track_color"]?.stringValue,
                 progressFillColor: o["progress_fill_color"]?.stringValue,
-                ctaHeight: o["cta_height"]?.doubleValue
+                ctaHeight: o["cta_height"]?.doubleValue,
+                inputBackgroundColor: o["input_background_color"]?.stringValue,
+                inputBorderColor: o["input_border_color"]?.stringValue,
+                inputBorderWidth: o["input_border_width"]?.doubleValue,
+                inputFocusColor: o["input_focus_color"]?.stringValue,
+                inputTextColor: o["input_text_color"]?.stringValue,
+                inputPlaceholderColor: o["input_placeholder_color"]?.stringValue,
+                inputCornerRadius: o["input_corner_radius"]?.doubleValue
             ).dictionary
         }
     }

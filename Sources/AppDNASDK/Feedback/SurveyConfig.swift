@@ -433,6 +433,15 @@ public struct SurveyTheme: Codable, SparseMergeable {
     /// "none" (default) | "label" | "dot". Read through `requiredMarker`.
     public let required_marker: String?
     public let cta_height: Double?
+    /// the free-text field's look (the design system's input tokens). Unset, each derives as before
+    /// (`SurfaceChrome.resolve`'s input tokens); the dark half merges over light like every other key.
+    public let input_background_color: String?
+    public let input_border_color: String?
+    public let input_border_width: Double?
+    public let input_focus_color: String?
+    public let input_text_color: String?
+    public let input_placeholder_color: String?
+    public let input_corner_radius: Double?
 
     /// The question subtitle's point size: the authored size clamped to 10...24, else 15.
     public var resolvedSubtitleFontSize: Double {
@@ -469,7 +478,14 @@ public struct SurveyTheme: Codable, SparseMergeable {
         required_marker: String? = nil,
         cta_height: Double? = nil,
         subtitle_font_size: Double? = nil,
-        subtitle_color: String? = nil
+        subtitle_color: String? = nil,
+        input_background_color: String? = nil,
+        input_border_color: String? = nil,
+        input_border_width: Double? = nil,
+        input_focus_color: String? = nil,
+        input_text_color: String? = nil,
+        input_placeholder_color: String? = nil,
+        input_corner_radius: Double? = nil
     ) {
         self.background_color = background_color
         self.text_color = text_color
@@ -497,6 +513,13 @@ public struct SurveyTheme: Codable, SparseMergeable {
         self.cta_height = cta_height
         self.subtitle_font_size = subtitle_font_size
         self.subtitle_color = subtitle_color
+        self.input_background_color = input_background_color
+        self.input_border_color = input_border_color
+        self.input_border_width = input_border_width
+        self.input_focus_color = input_focus_color
+        self.input_text_color = input_text_color
+        self.input_placeholder_color = input_placeholder_color
+        self.input_corner_radius = input_corner_radius
     }
 
     /// Sparse-merge self (overrides) onto baseline. Any field
@@ -528,7 +551,14 @@ public struct SurveyTheme: Codable, SparseMergeable {
             required_marker: required_marker ?? baseline.required_marker,
             cta_height: cta_height ?? baseline.cta_height,
             subtitle_font_size: subtitle_font_size ?? baseline.subtitle_font_size,
-            subtitle_color: subtitle_color ?? baseline.subtitle_color
+            subtitle_color: subtitle_color ?? baseline.subtitle_color,
+            input_background_color: input_background_color ?? baseline.input_background_color,
+            input_border_color: input_border_color ?? baseline.input_border_color,
+            input_border_width: input_border_width ?? baseline.input_border_width,
+            input_focus_color: input_focus_color ?? baseline.input_focus_color,
+            input_text_color: input_text_color ?? baseline.input_text_color,
+            input_placeholder_color: input_placeholder_color ?? baseline.input_placeholder_color,
+            input_corner_radius: input_corner_radius ?? baseline.input_corner_radius
         )
     }
 }

@@ -363,7 +363,7 @@ final class PendingMessageListener {
         if let name = root["trigger_id"] as? String { configDict["name"] = name }
 
         do {
-            let json = try JSONSerialization.data(withJSONObject: configDict)
+            let json = try JSONSerialization.data(withJSONObject: MessageDarkBlocks.prepare(configDict))
             let decoded = try JSONDecoder().decode(MessageConfig.self, from: json)
             return decoded
         } catch {

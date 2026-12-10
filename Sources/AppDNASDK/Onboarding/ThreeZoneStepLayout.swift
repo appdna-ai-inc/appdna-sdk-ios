@@ -271,7 +271,24 @@ private struct ScrollOffsetPrefKey: PreferenceKey {
 /// The step's side inset, a fraction of the width of the column or pane the content is in.
 struct StepHorizontalInset: ViewModifier {
     @SwiftUI.Environment(\.appdnaSurfaceSize) private var surfaceSize
+    @SwiftUI.Environment(\.appdnaContentPadding) private var contentPadding
     func body(content: Content) -> some View {
-        content.padding(.horizontal, CGFloat(BlockFullBleed.stepHorizontalInset(screenWidth: Double(SurfaceMetrics.width(surfaceSize)))))
+        content.padding(.horizontal, CGFloat(BlockFullBleed.stepHorizontalInset(screenWidth: Double(SurfaceMetrics.width(surfaceSize)), contentPadding: contentPadding)))
+    }
+}
+
+/// the flow's `settings.content_padding` / `settings.block_spacing`, published by the onboarding renderer. Nil
+/// (every other surface, and a flow that sets neither) = the inset and the 12pt gap this always drew.
+private struct AppDNAContentPaddingKey: EnvironmentKey { static let defaultValue: Double? = nil }
+private struct AppDNABlockSpacingKey: EnvironmentKey { static let defaultValue: Double? = nil }
+
+extension EnvironmentValues {
+    var appdnaContentPadding: Double? {
+        get { self[AppDNAContentPaddingKey.self] }
+        set { self[AppDNAContentPaddingKey.self] = newValue }
+    }
+    var appdnaBlockSpacing: Double? {
+        get { self[AppDNABlockSpacingKey.self] }
+        set { self[AppDNABlockSpacingKey.self] = newValue }
     }
 }

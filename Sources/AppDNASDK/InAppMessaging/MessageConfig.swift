@@ -52,6 +52,8 @@ public struct MessageContent: Codable {
     /// Content blocks (the onboarding block system) drawn under the title / body of a modal or fullscreen message:
     /// feature rows with icons, badges, images, side-by-side buttons, a legal line. One bad block costs that block.
     @LenientArray public var content_blocks: [ContentBlock]?
+    /// The same blocks as a dark device draws them (`MessageDarkBlocks.prepare`, added at decode); nil without blocks.
+    @LenientArray public var content_blocks_dark: [ContentBlock]?
     public let title: String?
     public let body: String?
     public let image_url: String?
@@ -120,10 +122,12 @@ public struct MessageContent: Codable {
         dark: MessageContentDark? = nil,
         cta_height: Double? = nil, close_button_style: String? = nil, close_button_position: String? = nil,
         presentation: SurfacePresentationConfig? = nil,
-        content_blocks: [ContentBlock]? = nil
+        content_blocks: [ContentBlock]? = nil,
+        content_blocks_dark: [ContentBlock]? = nil
     ) {
         self.presentation = presentation
         self.content_blocks = content_blocks
+        self.content_blocks_dark = content_blocks_dark
         self.title = title; self.body = body; self.image_url = image_url
         self.cta_text = cta_text; self.cta_action = cta_action; self.dismiss_text = dismiss_text
         self.background_color = background_color; self.banner_position = banner_position
@@ -166,6 +170,16 @@ public struct MessageContentDark: Codable {
     // Rich effects
     public let particle_effect: ParticleEffect?
     public let blur_backdrop: BlurConfig?
+}
+
+extension MessageContentDark {
+    /// No dark values: every field falls back to light, and the four colours to the dark default.
+    init() {
+        self.init(background_color: nil, text_color: nil, button_color: nil, button_text_color: nil,
+                  button_corner_radius: nil, corner_radius: nil, image_url: nil, lottie_url: nil, rive_url: nil,
+                  video_url: nil, video_thumbnail_url: nil, cta_icon: nil, secondary_cta_icon: nil,
+                  particle_effect: nil, blur_backdrop: nil)
+    }
 }
 
 extension MessageContent {
@@ -212,7 +226,13 @@ extension MessageContent {
     /// back to the light (default) value. In light mode or when no
     /// `dark` overrides exist, returns `self` unchanged.
     public func resolved(for scheme: ColorScheme) -> MessageContent {
-        guard scheme == .dark, let d = dark else { return self }
+        guard scheme == .dark else { return self }
+        let d = dark ?? MessageContentDark()
+        // The four colours: the message's own dark value, else the dark default (`MessageDarkDefault`).
+        let colours = MessageDarkDefault.resolve(
+            light: .init(background: background_color, text: text_color, button: button_color, buttonText: button_text_color),
+            dark: .init(background: d.background_color, text: d.text_color, button: d.button_color, buttonText: d.button_text_color)
+        )
         return MessageContent(
             title: title,
             body: body,
@@ -220,12 +240,12 @@ extension MessageContent {
             cta_text: cta_text,
             cta_action: cta_action,
             dismiss_text: dismiss_text,
-            background_color: d.background_color ?? background_color,
+            background_color: colours.background,
             banner_position: banner_position,
             auto_dismiss_seconds: auto_dismiss_seconds,
-            text_color: d.text_color ?? text_color,
-            button_color: d.button_color ?? button_color,
-            button_text_color: d.button_text_color ?? button_text_color,
+            text_color: colours.text,
+            button_color: colours.button,
+            button_text_color: colours.buttonText,
             button_corner_radius: d.button_corner_radius ?? button_corner_radius,
             corner_radius: d.corner_radius ?? corner_radius,
             secondary_cta_text: secondary_cta_text,
@@ -252,7 +272,7 @@ extension MessageContent {
             close_button_style: close_button_style,
             close_button_position: close_button_position,
             presentation: presentation,
-            content_blocks: content_blocks
+            content_blocks: content_blocks_dark ?? content_blocks
         )
     }
 }

@@ -115,7 +115,9 @@ extension SharedFixtureTests {
         let manager = OnboardingFlowManager(remoteConfigManager: rcm, eventTracker: h.tracker)
         let presenter = ContentStampCapturingController()
         guard manager.present(flowId: id, from: presenter, delegate: nil),
-              let host = (presenter.captured as? UIHostingController<OnboardingFlowHost>)?.rootView else {
+              // The flow is hosted inside its appearance resolver (the dark variant); the host is what it builds.
+              let resolver = (presenter.captured as? UIHostingController<OnboardingAppearanceResolved<OnboardingFlowHost>>)?.rootView,
+              case let host = resolver.content(resolver.flow) else {
             return XCTFail("[\(f.id)] flow '\(id)' was not presented")
         }
         let stepId = host.flow.steps.first?.id ?? ""
