@@ -624,6 +624,9 @@ struct ReviewsCarouselView: View {
                                     .italic()
                             }
                         }
+                        // SPEC-569: an unauthored review is on the console's line (review.text, leading-snug 1.375).
+                        .paywallTextPitch("review.text", fontSize: textStyle?.font_size ?? 15, family: textStyle?.font_family,
+                                          weight: textStyle?.font_weight ?? 400, authoredLineHeight: textStyle?.line_height)
                         .applyElementStyle(textElementStyle)
 
                         // Author
