@@ -784,6 +784,7 @@ extension SharedFixtureTests {
                 return "\(g.inline ? "inline" : "stacked")|\(g.symbol)|\(n(g.iconSize))|\(g.iconHex)|\(n(g.fontSize))|\(g.textHex ?? "")"
             }
             if type == "timeline_icon_style" { return E.timelineIconStyle(d) }
+            if type == "timeline_icon_glyph" { return E.timelineIconGlyph(d?.items?.first?.icon, d) }
             if type == "footer_note_icon_style" { return E.footerNoteIconStyle(d) }
             if type == "footer_note_help" {
                 guard let h = E.footerNoteHelp(d) else { return "none" }

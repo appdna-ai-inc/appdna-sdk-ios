@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- An `icon_style: outline` icon-disc paywall timeline draws Lucide's own outline glyph for a Lucide icon name, as the console does; a name Lucide lacks keeps the outlined SF Symbol.
 - A launch with a config cached by an earlier session builds its managers on that cache at `configure()`, as Android does, so `present*` works at once instead of waiting for the bootstrap (up to its 15 s limit offline or on a slow network). `onReady` is unchanged: it fires once, when the bootstrap request completes. See [Quickstart](https://docs.appdna.ai/sdks/ios/quickstart).
 - A paywall's scroll body is the column's full width, so a header image authored `image_alignment: leading` (or `trailing`) sits at that edge; on a page of content-sized sections the body was a narrow centred column and the image stayed centred.
 - A `swipe_down` paywall draws its grab handle unless `dismiss.show_grab_handle` is `false`; unset keeps it on. The dismiss style is matched trimmed and case-insensitive.

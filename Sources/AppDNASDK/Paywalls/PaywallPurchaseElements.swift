@@ -449,6 +449,20 @@ enum PaywallPurchaseElements {
     /// `paywall_purchase_elements` (`timeline_icon_style`).
     static func timelineIconStyle(_ d: PaywallSectionData?) -> String { iconStyle(d?.iconStyle) }
 
+    /// What a timeline disc's icon draws: `lucide` (an `outline` section and a name Lucide has: Lucide's own outline, as
+    /// the console draws it), `outline` (an outline name Lucide lacks: the outlined twin) or `filled` (the default).
+    /// Android same; fixture `dto_parsing/paywall_purchase_elements` (`timeline_icon_glyph`).
+    static func timelineIconGlyph(_ icon: String?, _ d: PaywallSectionData?) -> String {
+        guard timelineIconStyle(d) == "outline" else { return "filled" }
+        return lucideNodes(icon) != nil ? "lucide" : "outline"
+    }
+
+    static func lucideNodes(_ icon: String?) -> [LucideNode]? {
+        guard let name = icon?.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "_", with: "-"),
+              !name.isEmpty else { return nil }
+        return LucideGlyphs.nodes[name]
+    }
+
     /// the cta footer note chip icon, the same choice: `footer_note_icon_style: outline` draws its outline symbol.
     /// Pinned by `paywall_purchase_elements` (`footer_note_icon_style`).
     static func footerNoteIconStyle(_ d: PaywallSectionData?) -> String { iconStyle(d?.footerNoteIconStyle) }
@@ -628,7 +642,12 @@ struct PaywallIconDiscTimeline: View {
                                 Circle().strokeBorder(Color(hex: ring.hex), lineWidth: ring.width)
                                     .accessibilityIdentifier("paywall.timeline.disc_ring")
                             }
-                            if let ref = NamedIcon.reference(item.icon, color: PaywallPurchaseElements.discIconHex(item),
+                            if PaywallPurchaseElements.timelineIconGlyph(item.icon, data) == "lucide",
+                               let nodes = PaywallPurchaseElements.lucideNodes(item.icon) {
+                                LucideGlyphView(nodes: nodes, size: disc * 0.5)
+                                    .foregroundColor(Color(hex: PaywallPurchaseElements.discIconHex(item)))
+                                    .accessibilityIdentifier("paywall.timeline.lucide")
+                            } else if let ref = NamedIcon.reference(item.icon, color: PaywallPurchaseElements.discIconHex(item),
                                                              size: Double(disc * 0.5)) {
                                 IconView(ref: ref, size: disc * 0.5,
                                          outline: PaywallPurchaseElements.timelineIconStyle(data) == "outline")
