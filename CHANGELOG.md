@@ -141,6 +141,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A speech bubble's tail can sit on its leading side (`bubble_tail: "leading"`), with a border (`bubble_border_width`, `bubble_border_color`), text size and weight (`bubble_font_size`, `bubble_font_weight`), and `[word](color:HEX)` colour runs.
 - An image can reach both side edges of the screen (`field_config.bleed_sides`).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
+- `settings.sign_in_test_mode` on an onboarding flow: a sign-in press moves on without signing anyone in, only with the
+  sandbox environment and an `adn_test_` key. Off by default; ignored anywhere else.
+- Sign-in inside onboarding: `onBeforeStepAdvance` can answer `.complete` or `.completeWithDeepLink(url:)`. The flow ends
+  and the link (or the pressed button's "After sign-in, open") opens. "Forgot password?" can open its own step. On a step
+  with a sign-in action, email and phone are removed from responses, events and the step webhook, as passwords already were.
 - Keep RevenueCat or Adapty for purchases and let AppDNA run the paywall: `AppDNA.billing.setPurchaseController(_:)`
   takes an `AppDNAPurchaseController` (a few lines that call your provider). Under `.revenueCat` / `.adapty`, a paywall
   plan tap and the restore button call it, and the paywall routes, dismisses and emits `purchase_*` events as with
@@ -169,6 +174,14 @@ the project uses [Semantic Versioning](https://semver.org/).
   only a small mark (an `icon`, or an `image` / `lottie` at most 64 pt) and text drew the icon centred in the left half
   and its label in the right half, ~140 pt apart. It is now content-sized, as if `row_child_fill: false`; an authored
   `true` / `false` or `column_ratios` keeps its meaning.
+- A sign-in or account press no longer advances when the onboarding delegate does not implement `onBeforeStepAdvance`.
+  The step stays and shows "Sign-in isn't available right now. Please try again later." Other steps advance as before.
+- `tap_anywhere_advances` and `auto_advance_seconds` no longer move the flow past a step with a sign-in action.
+- A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
+  device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
+  on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.
+- An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
+  attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` mode drew them as lists that
   started at 12 (or 00) and 00, so a wheel opening at 12:00 had nothing above the band and could not be scrolled from 12
   to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour wheels; VoiceOver's

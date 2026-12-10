@@ -168,6 +168,19 @@ struct ContentView: View {
                 .accessibilityIdentifier("host.responsesRaw")
                 .opacity(0)
                 .frame(height: 0)
+            // SPEC-564 sign-in walk: the screen a completed sign-in opened (the host "navigates" by showing it), and
+            // what the host's sign-in handler received (keys and the password's LENGTH only, never a value).
+            if let link = events.deepLink {
+                Text("Home screen: \(link.url.host ?? "")\(link.url.path)")
+                    .font(.title3.bold())
+                    .accessibilityIdentifier("host.deepLinkScreen")
+                Text(link.url.absoluteString)
+                    .font(.caption.monospaced())
+                    .accessibilityIdentifier("host.deepLinkUrl")
+            }
+            Text(events.detail.filter { $0.contains("auth hook") || $0.contains("onboarding completed") }.joined(separator: "\n"))
+                .font(.caption2.monospaced())
+                .accessibilityIdentifier("host.authLog")
             Spacer()
         }
         .padding(20)
@@ -181,6 +194,10 @@ struct ContentView: View {
             // is the only report of a CTA tap that could not become a purchase.
             AppDNA.paywall.setDelegate(TrackedEventLog.shared)
             AppDNA.deepLinks.setDelegate(TrackedEventLog.shared)
+            // SPEC-564: `-appdnaSignInHandler 1` installs the synthetic sign-in handler (`onBeforeStepAdvance`).
+            if Launch.arg("appdnaSignInHandler") == "1" { AppDNA.onboarding.setDelegate(TrackedEventLog.shared) }
+            // #2909: `silent` sets a delegate that does NOT implement `onBeforeStepAdvance`.
+            if Launch.arg("appdnaSignInHandler") == "silent" { AppDNA.onboarding.setDelegate(SilentSignInHost.shared) }
             Launch.autoPresentIfAsked()
             refreshLocationReadback()
             probeStoreIfAsked()
@@ -203,4 +220,9 @@ struct ContentView: View {
             }
         }
     }
+}
+
+/// #2909 — a host that set an onboarding delegate and never implemented `onBeforeStepAdvance`.
+final class SilentSignInHost: AppDNAOnboardingDelegate {
+    static let shared = SilentSignInHost()
 }

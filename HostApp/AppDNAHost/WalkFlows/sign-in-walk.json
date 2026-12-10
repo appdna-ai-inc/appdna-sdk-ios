@@ -1,0 +1,450 @@
+{
+ "flows": {
+  "sign_in_walk_flow": {
+   "id": "sign_in_walk_flow",
+   "name": "Sign-in walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "welcome",
+     "name": "Welcome",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "w_head",
+        "type": "heading",
+        "text": "Welcome to the sample app",
+        "level": 1
+       },
+       {
+        "id": "get_started",
+        "type": "button",
+        "text": "Get started",
+        "action": "next"
+       },
+       {
+        "id": "have_account",
+        "type": "button",
+        "variant": "text",
+        "text": "I already have an account",
+        "action": "next"
+       }
+      ],
+      "next_step_rules": [
+       {
+        "logic": "and",
+        "condition": {
+         "type": "answer_equals",
+         "answer_key": "__button_pressed",
+         "value": "get_started"
+        },
+        "conditions": [
+         {
+          "type": "answer_equals",
+          "answer_key": "__button_pressed",
+          "value": "get_started"
+         }
+        ],
+        "target_step_id": "name"
+       }
+      ]
+     }
+    },
+    {
+     "id": "sign_in",
+     "name": "Sign in",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "si_head",
+        "type": "heading",
+        "text": "Welcome back",
+        "level": 1
+       },
+       {
+        "id": "si_email",
+        "type": "input_email",
+        "field_id": "email",
+        "field_label": "Email",
+        "field_placeholder": "you@example.com",
+        "field_required": true
+       },
+       {
+        "id": "si_password",
+        "type": "input_password",
+        "field_id": "password",
+        "field_label": "Password",
+        "field_placeholder": "Password",
+        "field_required": true
+       },
+       {
+        "id": "si_button",
+        "type": "button",
+        "text": "Sign in",
+        "action": "login",
+        "auth_success_link": "appdnasample://home"
+       },
+       {
+        "id": "si_register",
+        "type": "button",
+        "text": "Create account",
+        "action": "register",
+        "auth_success_link": "appdnasample://welcome-new"
+       },
+       {
+        "id": "si_forgot",
+        "type": "button",
+        "variant": "text",
+        "text": "Forgot password?",
+        "action": "reset_password",
+        "action_value": "forgot"
+       },
+       {
+        "id": "si_social",
+        "type": "social_login",
+        "button_style": "outlined",
+        "auth_success_link": "appdnasample://home?via=social-authored",
+        "providers": [
+         {
+          "type": "google",
+          "label": "Continue with Google"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "forgot",
+     "name": "Forgot password",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "fp_head",
+        "type": "heading",
+        "text": "Reset your password",
+        "level": 1
+       },
+       {
+        "id": "fp_email",
+        "type": "input_email",
+        "field_id": "reset_email",
+        "field_label": "Email",
+        "field_placeholder": "you@example.com",
+        "field_required": true
+       },
+       {
+        "id": "fp_send",
+        "type": "button",
+        "text": "Send reset link",
+        "action": "reset_password"
+       }
+      ]
+     }
+    },
+    {
+     "id": "name",
+     "name": "Name",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "n_head",
+        "type": "heading",
+        "text": "What should we call you?",
+        "level": 1
+       },
+       {
+        "id": "n_name",
+        "type": "input_text",
+        "field_id": "nickname",
+        "field_label": "Name"
+       },
+       {
+        "id": "n_next",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "social_gate_flow": {
+   "id": "social_gate_flow",
+   "name": "Social gate",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "account",
+     "name": "Account",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "a_h",
+        "type": "heading",
+        "text": "Create your profile",
+        "level": 1
+       },
+       {
+        "id": "a_n",
+        "type": "input_text",
+        "field_id": "nickname",
+        "field_label": "Nickname",
+        "field_required": true
+       },
+       {
+        "id": "a_e",
+        "type": "input_email",
+        "field_id": "email",
+        "field_label": "Email",
+        "field_required": true
+       },
+       {
+        "id": "a_b",
+        "type": "button",
+        "text": "Sign up",
+        "action": "register"
+       },
+       {
+        "id": "a_s",
+        "type": "social_login",
+        "button_style": "outlined",
+        "auth_success_link": "appdnasample://home?via=social-authored",
+        "providers": [
+         {
+          "type": "google",
+          "label": "Continue with Google"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "after",
+     "name": "After",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "z_h",
+        "type": "heading",
+        "text": "You should not be here",
+        "level": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "email_double_flow": {
+   "id": "email_double_flow",
+   "name": "Email double",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "choose",
+     "name": "Choose",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "c_h",
+        "type": "heading",
+        "text": "Choose how to sign up",
+        "level": 1
+       },
+       {
+        "id": "c_s",
+        "type": "social_login",
+        "button_style": "outlined",
+        "providers": [
+         {
+          "type": "google",
+          "label": "Continue with Google"
+         },
+         {
+          "type": "email",
+          "label": "Continue with Email"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "form",
+     "name": "Form",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "f_h",
+        "type": "heading",
+        "text": "Your account form",
+        "level": 1
+       },
+       {
+        "id": "f_b",
+        "type": "button",
+        "text": "Save",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "goals",
+     "name": "Goals",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "g_h",
+        "type": "heading",
+        "text": "Your goals",
+        "level": 1
+       },
+       {
+        "id": "g_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "test_mode_flow": {
+   "id": "test_mode_flow",
+   "name": "Test mode",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "sign_in_test_mode": true
+   },
+   "steps": [
+    {
+     "id": "tm",
+     "name": "TM",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "t_h",
+        "type": "heading",
+        "text": "Test mode step",
+        "level": 1
+       },
+       {
+        "id": "t_s",
+        "type": "social_login",
+        "button_style": "outlined",
+        "providers": [
+         {
+          "type": "google",
+          "label": "Continue with Google"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "tm2",
+     "name": "TM2",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "t2_h",
+        "type": "heading",
+        "text": "Past the sign-in",
+        "level": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "plain_answer_flow": {
+   "id": "plain_answer_flow",
+   "name": "Plain",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "pa",
+     "name": "PA",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "p_h",
+        "type": "heading",
+        "text": "Plain answer step",
+        "level": 1
+       },
+       {
+        "id": "p_n",
+        "type": "input_text",
+        "field_id": "nickname",
+        "field_label": "Nickname",
+        "field_required": true
+       },
+       {
+        "id": "p_b",
+        "type": "button",
+        "text": "Save",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "pb",
+     "name": "PB",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "q_h",
+        "type": "heading",
+        "text": "Plain done",
+        "level": 1
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
