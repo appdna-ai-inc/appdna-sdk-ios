@@ -181,6 +181,9 @@ struct HeaderSection: View {
                         .balancedWrap(balanced)
                 }
             } }
+            // SPEC-569: an unauthored subtitle line is the console's (header.subtitle, 1.3).
+            .paywallTextPitch("header.subtitle", fontSize: subtitleTextStyle?.font_size ?? 17, family: subtitleTextStyle?.font_family,
+                              weight: subtitleTextStyle?.font_weight ?? 400, authoredLineHeight: subtitleTextStyle?.line_height)
             .applyElementStyle(elementStyle("subtitle"))
         }
         .padding(.top, topInset)

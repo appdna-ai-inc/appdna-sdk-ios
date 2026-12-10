@@ -175,6 +175,9 @@ struct FeatureList: View {
                 InlineRichText.text(text).font(.body).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
             }
         }
+        // SPEC-569: an unauthored row line is the console's (features.item, text-sm 20/14).
+        .paywallTextPitch("features.item", fontSize: itemTextStyle?.font_size ?? 17, family: itemTextStyle?.font_family,
+                          weight: itemTextStyle?.font_weight ?? 400, authoredLineHeight: itemTextStyle?.line_height)
         .applyElementStyle(itemElementStyle)
     }
 

@@ -377,6 +377,45 @@ extension SharedFixtureTests {
         }
     }
 
+    /// SPEC-569 a section's box, through the REAL `PaywallSection` decode and `PaywallSectionBox` (the renderer's own).
+    func runPaywallSectionBox(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_section_box needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let sec = o["section"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: sec),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode"); return NSNull()
+            }
+            let ctx = o["context"] as? [String: Any]
+            let spacing = (ctx?["layout_spacing"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 16
+            guard let b = PaywallSectionBox.box(section, layoutSpacing: spacing, heroTop: (ctx?["hero_top"] as? Bool) ?? false) else { return NSNull() }
+            return [Double(b.top), Double(b.bottom)] as [Any]
+        }
+    }
+
+    /// SPEC-569 an unauthored paywall text's line height by role, through `PaywallTextPitch`.
+    func runPaywallTextPitch(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_text_pitch needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.foundation as? [String: Any] ?? [:]
+            return PaywallTextPitch.lineHeight(o["role"] as? String ?? "", fontSize: (o["font_size"] as? NSNumber)?.doubleValue) ?? NSNull()
+        }
+    }
+
+    /// #2963 the progress indicator's side inset by style, through `ProgressBarInset` (the renderer's own).
+    func runProgressBarInset(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_progress_bar_inset needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            Double(ProgressBarInset.inset((c.foundation as? [String: Any])?["progress_style"] as? String))
+        }
+    }
+
     /// How a paywall image section draws its picture, through the REAL resolver the section reads (`PaywallImageFit`).
     /// A non-string `image_fit` arrives as no string at all, as the section's decode leaves it.
     func runPaywallImageFit(_ f: Fixture, _ h: Harness) {

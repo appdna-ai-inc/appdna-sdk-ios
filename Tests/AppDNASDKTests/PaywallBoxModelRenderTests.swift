@@ -1,0 +1,83 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+
+/// SPEC-569 ("phones adopt console"), RENDERED through the real `PaywallRenderer` and read back as pixels:
+/// (1) two image sections stack edge to edge, each with the console's 16 / 16 box, so 32pt separates them (red before:
+///     the old model put `layout.spacing` 16 between them and no box);
+/// (2) an unauthored features row draws its lines 20/14 x size apart (red before: the font's natural line, ~1.19).
+/// CONTROLS in each: the harness sees both pictures / both lines. Synthetic data only. Fixtures `paywall_section_box`,
+/// `paywall_text_pitch`.
+@MainActor
+final class PaywallBoxModelRenderTests: XCTestCase {
+    private func render(_ json: String) throws -> (buf: [UInt8], w: Int, h: Int, scale: CGFloat) {
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        defer { h.close() }
+        h.spin(0.8)
+        _ = h.wait(HostedStep.lookupTimeout) { h.labels().contains { $0.contains("Continue") } }
+        let size = CGSize(width: 393, height: 852)
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
+        var buf = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        let ctx = try XCTUnwrap(CGContext(data: &buf, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        return (buf, cg.width, cg.height, CGFloat(cg.width) / size.width)
+    }
+
+    /// Rows (pt) holding at least `minRun` pixels matching `match`.
+    private func rows(_ r: (buf: [UInt8], w: Int, h: Int, scale: CGFloat), minRun: Int = 20, _ match: (UInt8, UInt8, UInt8) -> Bool) -> [Int] {
+        var out: [Int] = []
+        for y in 0..<r.h {
+            var n = 0
+            for x in 0..<r.w { let i = (y * r.w + x) * 4; if match(r.buf[i], r.buf[i + 1], r.buf[i + 2]) { n += 1 } }
+            if n >= minRun { out.append(y) }
+        }
+        return out
+    }
+
+    private func png(_ color: UIColor, _ name: String) -> String {
+        let pic = CGSize(width: 400, height: 100)
+        let data = UIGraphicsImageRenderer(size: pic).image { c in color.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }.pngData()!
+        let u = URL(string: "https://g10-fidelity.invalid/\(name).png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1",
+                                                                                        headerFields: ["Content-Type": "image/png"])!, data: data), for: URLRequest(url: u))
+        return u.absoluteString
+    }
+
+    func testTwoImageSectionsAreTheirBoxesApart() throws {
+        let a = png(.magenta, "box-a"), b = png(.cyan, "box-b")
+        let r = try render(##"""
+        { "id": "pw_box", "layout": { "type": "stack", "spacing": 16, "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "a", "type": "image", "config": { "image_url": "\##(a)", "height": 80, "image_fit": "fill" } },
+            { "id": "b", "type": "image", "config": { "image_url": "\##(b)", "height": 80, "image_fit": "fill" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let mag = rows(r) { $0 > 220 && $1 < 40 && $2 > 220 }, cy = rows(r) { $0 < 40 && $1 > 220 && $2 > 220 }
+        let magBottom = try XCTUnwrap(mag.last, "harness: the first picture is drawn"), cyTop = try XCTUnwrap(cy.first, "harness: the second picture is drawn")
+        let gap = CGFloat(cyTop - magBottom - 1) / r.scale
+        NSLog("[g10-box] image gap \(gap) (magenta \(CGFloat(mag.count) / r.scale)pt tall)")
+        XCTAssertEqual(CGFloat(mag.count) / r.scale, 80, accuracy: 2, "CONTROL: the picture is its authored height")
+        XCTAssertEqual(gap, 32, accuracy: 1, "two image sections: bottom box 16 + top box 16, no gap between sections")
+    }
+
+    func testAnUnauthoredFeaturesRowIsDrawnOnTheConsoleLine() throws {
+        let r = try render(##"""
+        { "id": "pw_pitch", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "f", "type": "features", "config": { "items": [{ "text": "HHHH\nHHHH" }], "item_text_color": "#FF0000", "item_font_size": 20 } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let red = rows(r, minRun: 6) { $0 > 200 && $1 < 70 && $2 < 70 }
+        // two bands of ink: the first row of each is a cap top
+        var bands: [Int] = []
+        for y in red where bands.isEmpty || y > (red[red.firstIndex(of: y)! - 1]) + 1 { bands.append(y) }
+        NSLog("[g10-pitch] red bands at \(bands.map { CGFloat($0) / r.scale })")
+        XCTAssertEqual(bands.count, 2, "CONTROL: two lines of red caps are drawn")
+        guard bands.count == 2 else { return }
+        XCTAssertEqual(CGFloat(bands[1] - bands[0]) / r.scale, 20 * 20 / 14, accuracy: 1, "lines 20/14 x 20 = 28.6 apart (the console's text-sm)")
+    }
+}

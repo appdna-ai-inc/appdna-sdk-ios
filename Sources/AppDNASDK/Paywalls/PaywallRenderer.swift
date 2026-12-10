@@ -554,9 +554,9 @@ struct PaywallRenderer: View {
                     // user actually loses body height to.
                     // The authored bottom-zone sections, above the CTA, in authored order.
                     ForEach(Array(bottomZoneSections.enumerated()), id: \.offset) { n, pinned in
-                        sectionView(for: pinned, after: n > 0 ? bottomZoneSections[n - 1] : nil, gapAbove: config.layout?.spacing ?? 16)
+                        // SPEC-569: the pinned group stacks edge to edge too; each section's own box is the space.
+                        sectionView(for: pinned, after: n > 0 ? bottomZoneSections[n - 1] : nil)
                             .padding(.horizontal, config.layout?.padding ?? 20)
-                            .padding(.bottom, config.layout?.spacing ?? 16)
                     }
                     // CTA section from layout — pinned to bottom, outside scroll
                     if let ctaSec = ctaSection {
@@ -1330,18 +1330,47 @@ struct PaywallRenderer: View {
     private func sectionView(for section: PaywallSection, after previous: PaywallSection? = nil, gapAbove: CGFloat = 0) -> some View {
         let staggerDelay = config.animation?.section_stagger_delay_ms ?? 0
         let m = sectionMargins(section)
-        var top = m.top
+        let box = boxPadding(section)
+        var top = m.top + box.top
         if let previous {
-            top += PaywallHeaderInset.stackLift(previousType: previous.type, type: section.type, previousBottom: sectionMargins(previous).bottom,
+            top += PaywallHeaderInset.stackLift(previousType: previous.type, type: section.type,
+                                                previousBottom: sectionMargins(previous).bottom + boxPadding(previous).bottom,
                                                 gapBetween: gapAbove, top: m.top,
                                                 inset: section.type == "header" ? PaywallHeaderInset.topInset(authored: section.data?.topInset) : 0)
         }
         return sectionContent(for: section)
-            .padding(EdgeInsets(top: top, leading: m.left, bottom: m.bottom, trailing: m.right))
+            .padding(EdgeInsets(top: top, leading: m.left, bottom: m.bottom + box.bottom, trailing: m.right))
             .sectionStagger(config.animation?.section_stagger, delayMs: staggerDelay)
     }
 
-    /// A section's outer padding: its authored margin, or (with none authored) `layout.spacing` below it.
+    /**
+     SPEC-569: the part of a section's console box (`PaywallSectionBox`) this renderer adds around the section's view.
+     The view already draws some of it itself, so that part is left out: a header's `top_inset` (HeaderSection), a
+     divider's margins, a chart's 8 / 8 and a spacer's height. An authored `style.container.padding` side is drawn
+     inside the container by `applyContainerStyle`, so where the console REPLACES the box side with it, nothing more
+     is added on that side; where it ADDS (chips, banner / boxed countdown, guarantee), the box is added outside.
+     */
+    private func boxPadding(_ section: PaywallSection) -> (top: CGFloat, bottom: CGFloat) {
+        let heroTop = section.type == "image" && section.data?.bleedTop == true && isFirstBodySection(section)
+        guard let p = PaywallSectionBox.parts(section, layoutSpacing: CGFloat(config.layout?.spacing ?? 16), heroTop: heroTop) else { return (0, 0) }
+        switch section.type {
+        case "divider", "chart", "spacer": return (0, 0)
+        default: break
+        }
+        let pad = section.style?.container?.padding
+        let adds = ["guarantee"].contains(section.type)
+            || (section.type == "features" && section.data?.layoutType == "chips")
+            || (section.type == "countdown" && (section.data?.layout == "banner" || section.data?.layout == "boxed"))
+        // the outer side without the container (adds) or nothing (replaces), plus the layout's inner room.
+        var top = (pad?.top != nil && !adds) ? 0 : (adds ? p.outer.top - CGFloat(pad?.top ?? 0) : p.outer.top)
+        var bottom = (pad?.bottom != nil && !adds) ? 0 : (adds ? p.outer.bottom - CGFloat(pad?.bottom ?? 0) : p.outer.bottom)
+        top += p.inner.top; bottom += p.inner.bottom
+        if section.type == "header" { top = 0 }   // HeaderSection draws its top_inset itself
+        return (max(0, top), max(0, bottom))
+    }
+
+    /// A section's outer margin: its authored `style.margin` only. SPEC-569: sections stack edge to edge, so there is
+    /// no default gap below a section any more; the space between two sections is their boxes (`boxPadding`).
     private func sectionMargins(_ section: PaywallSection) -> (top: CGFloat, bottom: CGFloat, left: CGFloat, right: CGFloat) {
         let margin = section.style?.margin
         let hasExplicitMargin = margin != nil && (
@@ -1352,13 +1381,9 @@ struct PaywallRenderer: View {
             (margin?.leading != nil && margin?.leading != 0) ||
             (margin?.trailing != nil && margin?.trailing != 0)
         )
-        let defaultSpacing = config.layout?.spacing ?? 16
-        // Sections with explicit margins use those; others get default layout spacing as bottom gap
+        // Sections with an explicit margin keep it; others take none (SPEC-569: no gap between sections).
         let top = CGFloat(margin?.top ?? 0)
-        let next: String? = orderedSections.firstIndex { $0.id == section.id && $0.type == section.type }
-            .flatMap { $0 + 1 < orderedSections.count ? orderedSections[$0 + 1].type : nil }
-        let bottom = hasExplicitMargin ? CGFloat(margin?.bottom ?? 0)
-            : PaywallSectionSpacing.defaultBottom(type: section.type, nextType: next, spacing: CGFloat(defaultSpacing))
+        let bottom = hasExplicitMargin ? CGFloat(margin?.bottom ?? 0) : PaywallSectionBox.sectionGap
         let left = CGFloat(margin?.leading ?? margin?.left ?? 0)
         let right = CGFloat(margin?.trailing ?? margin?.right ?? 0)
         return (top, bottom, left, right)

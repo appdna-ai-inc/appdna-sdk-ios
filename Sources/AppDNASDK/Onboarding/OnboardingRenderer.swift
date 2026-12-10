@@ -474,7 +474,7 @@ struct OnboardingFlowHost: View {
                 }
             }
             .frame(height: 12)
-            .padding(.horizontal)
+            .padding(.horizontal, ProgressBarInset.inset(style))
 
         case "segmented_bar":
             HStack(spacing: 4) {
@@ -486,7 +486,7 @@ struct OnboardingFlowHost: View {
                 }
             }
             .frame(height: barHeight)
-            .padding(.horizontal)
+            .padding(.horizontal, ProgressBarInset.inset(style))
 
         case "fraction":
             Text("\(current + 1)/\(total)")
@@ -508,7 +508,7 @@ struct OnboardingFlowHost: View {
                 gradientColors: gradCols.count >= 2 ? gradCols : nil
             )
             .animation(.easeInOut(duration: 0.3), value: currentIndex)
-            .padding(.horizontal)
+            .padding(.horizontal, ProgressBarInset.inset(style))
         }
             }
             .frame(maxWidth: .infinity)

@@ -294,6 +294,10 @@ struct PlanCard: View {
                                         .foregroundColor(effectiveTextColor)
                                 }
                             }
+                            // SPEC-569: an unauthored line height is the console's (plan.name, text-sm 20/14).
+                            .paywallTextPitch("plan.name", fontSize: planNameStyleWithPlanLook?.font_size ?? 17,
+                                              family: planNameStyleWithPlanLook?.font_family, weight: planNameStyleWithPlanLook?.font_weight ?? 600,
+                                              authoredLineHeight: planNameStyleWithPlanLook?.line_height)
                             // `plan_name` falls back to `label`, exactly as its text style does.
                             .applyElementStyle(elementStyle("plan_name") ?? elementStyle("label"))
                             }
@@ -345,6 +349,8 @@ struct PlanCard: View {
                                         .foregroundColor(trialLineColor)
                                 }
                             }
+                            .paywallTextPitch("plan.trial", fontSize: trialTextStyle?.font_size ?? 12, family: trialTextStyle?.font_family,
+                                              weight: trialTextStyle?.font_weight ?? 400, authoredLineHeight: trialTextStyle?.line_height)
                             // The trial label's authored container.
                             .applyElementStyle(elementStyle("trial_label"))
                         }
@@ -568,6 +574,8 @@ struct PlanCard: View {
                             ? effectiveTextColor.opacity(0.7) : PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
                 }
             }
+            .paywallTextPitch("plan.period", fontSize: periodTextStyle?.font_size ?? 12, family: periodTextStyle?.font_family,
+                              weight: periodTextStyle?.font_weight ?? 400, authoredLineHeight: periodTextStyle?.line_height)
             .applyElementStyle(elementStyle("period"))
         }
     }
@@ -587,6 +595,8 @@ struct PlanCard: View {
                     .foregroundColor(planPriceColor ?? effectiveTextColor)
             }
         }
+        .paywallTextPitch("plan.price", fontSize: priceTextStyle?.font_size ?? 15, family: priceTextStyle?.font_family,
+                          weight: priceTextStyle?.font_weight ?? 700, authoredLineHeight: priceTextStyle?.line_height)
         .applyElementStyle(elementStyle("price"))
     }
 
@@ -681,6 +691,10 @@ struct PlanCard: View {
                                            selectedInk: isSelected && selectedTextColor != nil ? effectiveTextColor.opacity(0.8) : nil,
                                            ink: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)))
                 .multilineTextAlignment(subtitleAlignment)
+                .paywallTextPitch("plan.subtitle", fontSize: plan.subtitle_font_size.map { Double($0) } ?? sectionStyle?.elements?["description"]?.textStyle?.font_size ?? 12,
+                                  family: sectionStyle?.elements?["description"]?.textStyle?.font_family,
+                                  weight: sectionStyle?.elements?["description"]?.textStyle?.font_weight ?? 400,
+                                  authoredLineHeight: sectionStyle?.elements?["description"]?.textStyle?.line_height)
                 .frame(maxWidth: .infinity, alignment: subtitleFrameAlignment)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
