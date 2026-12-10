@@ -21,12 +21,13 @@ final class NavDividerRenderTests: XCTestCase {
         let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
                                       onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
             .frame(width: size.width, height: size.height).background(Color.white)
-        var image: UIImage?
-        let done = expectation(description: "snapshot")
-        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(userInterfaceStyle: .light))
-            .snapshot(AnyView(view)).run { image = $0; done.fulfill() }
-        wait(for: [done], timeout: 10)
-        let cg = try XCTUnwrap(image?.cgImage)
+        // Hosted in a real window and read once the step has SETTLED: a single synchronous snapshot raced the flow
+        // host's first frames, and on a slower simulator (CI's iPhone 16) the step content was not drawn yet while the
+        // chrome already was.
+        let h = HostedStep(view.environment(\.colorScheme, .light))
+        defer { h.close() }
+        h.spin(0.8)
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
         var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
         _ = px.withUnsafeMutableBytes { buf in
             CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,

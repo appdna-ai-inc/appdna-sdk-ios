@@ -600,10 +600,11 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
             if let centreWeight {
                 // an authored weight for the band's row; every other row is regular.
                 label.font = Self.font(size: size, weight: i == centre ? DateWheelWeightLook.uiWeight(centreWeight) : .regular)
-            } else if centreFontSize != nil {
-                label.font = Self.font(size: size, weight: i == centre ? .bold : .regular)
             } else {
-                label.font = label.font.withTraits(bold: i == centre)
+                // unset: the band's row bold (700), as the console and Android draw it. It used to add the bold TRAIT to
+                // the label's font, which the system resolves per device: CI's iPhone 16 drew it ~13% lighter than an
+                // authored 700, so the same unset wheel had two different band weights.
+                label.font = Self.font(size: size, weight: i == centre ? .bold : .regular)
             }
         }
         accessibilityValue = rows.indices.contains(centre) ? rows[centre].label : nil
@@ -705,11 +706,3 @@ private final class SimultaneousTap: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
-private extension UIFont {
-    func withTraits(bold: Bool) -> UIFont {
-        var traits = fontDescriptor.symbolicTraits
-        if bold { traits.insert(.traitBold) } else { traits.remove(.traitBold) }
-        guard let descriptor = fontDescriptor.withSymbolicTraits(traits) else { return self }
-        return UIFont(descriptor: descriptor, size: pointSize)
-    }
-}
