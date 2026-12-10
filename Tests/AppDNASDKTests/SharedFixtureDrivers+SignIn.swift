@@ -36,6 +36,21 @@ extension SharedFixtureTests {
     }
 
     /// REAL `SignInTestMode`: the refusals and the answers, plus the real settings decode.
+    /// REAL `AuthActionPolicy.refusedWithoutDelegate`, the flow host's no-delegate gate.
+    func runNoDelegateRefusal(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            return XCTFail("[\(f.id)] no_delegate_refusal needs action.cases")
+        }
+        h.state["refused"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            return AuthActionPolicy.refusedWithoutDelegate(
+                action: o["action"]?.foundation as? String ?? "",
+                provider: o["provider"]?.foundation as? String,
+                stepHasWebhook: o["step_has_webhook"]?.foundation as? Bool ?? false
+            )
+        }
+    }
+
     func runSignInTestMode(_ f: Fixture, _ h: Harness) {
         guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue,
               let presses = f.action.raw["presses"]?.arrayValue else {

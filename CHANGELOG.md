@@ -143,6 +143,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 - `settings.sign_in_test_mode` on an onboarding flow: a sign-in press moves on without signing anyone in, only with the
   sandbox environment and an `adn_test_` key. Off by default; ignored anywhere else.
+- With no onboarding delegate, a step webhook may still answer the Social Login element's email provider (`email_login`): it carries no credential and only opens your app's own form. Every other sign-in or account action still needs `onBeforeStepAdvance`.
 - Sign-in inside onboarding: `onBeforeStepAdvance` can answer `.complete` or `.completeWithDeepLink(url:)`. The flow ends
   and the link (or the pressed button's "After sign-in, open") opens. "Forgot password?" can open its own step. On a step
   with a sign-in action, email and phone are removed from responses, events and the step webhook, as passwords already were.

@@ -1050,7 +1050,9 @@ struct OnboardingFlowHost: View {
         // sign-in test mode (sandbox environment and a test key only): the host is not asked.
         let testMode = SignInTestMode.actions.contains(actionString) && SignInTestMode.isActive(flow)
         if testMode, SignInTestMode.ignores(action: actionString, provider: data?["provider"] as? String) { return }
-        if requiresDelegate && delegate == nil && !testMode {
+        let hasServerHook = (step.hook?.enabled == true)
+        let refused = AuthActionPolicy.refusedWithoutDelegate(action: actionString, provider: data?["provider"] as? String, stepHasWebhook: hasServerHook)
+        if requiresDelegate && refused && delegate == nil && !testMode {
             Log.warning("[Onboarding] '\(actionString)' action received but no delegate is set. Implement AppDNAOnboardingDelegate to handle the action.")
             showErrorToast("Sign-in isn't available right now. Please try again later.")
             return
@@ -1078,7 +1080,6 @@ struct OnboardingFlowHost: View {
         // left (it stays on screen while the next one's images load) sends nothing.
         // a test-mode press is answered here, in place of the host, and takes a ticket like a host press does,
         // so a double tap is not answered twice.
-        let hasServerHook = (step.hook?.enabled == true)
         var ticket: AdvanceGate.Ticket?
         if delegate != nil || hasServerHook || testMode {
             guard !isPreloadingNextStep, let begun = advanceGate.begin(stepId: step.id, stepIndex: currentIndex, data: data) else { return }
@@ -3372,6 +3373,21 @@ enum AuthActionPolicy {
     /// `StepAdvanceResult.authBridgeTimeout` for. On iOS this is exactly the delegate-required set
     /// (which already includes `social_login`); `check:auth-action-parity` pins this definition.
     static let bridgeFloorActions = delegateRequiredActions
+
+    /// The email provider of a Social Login block (`email_login`, and its legacy `social_login` with provider `email`)
+    /// carries no credential: it only opens the app's own form. A step webhook may answer it when the app has no
+    /// delegate (it receives the redacted map, as every webhook does). Every credential-carrying action still needs the
+    /// host's `onBeforeStepAdvance`. Android `AuthActionPolicy.webhookMayDrive`.
+    static func webhookMayDrive(action: String, provider: String?) -> Bool {
+        action == "email_login" || (action == "social_login" && provider == "email")
+    }
+
+    /// With NO delegate, is this press refused ("Sign-in isn't available")? A sign-in or account action is, unless it
+    /// is the email provider on a step whose webhook may answer it. The flow host's gate, and the shared fixture
+    /// `action_dispatch/webhook_answers_only_the_email_provider`.
+    static func refusedWithoutDelegate(action: String, provider: String?, stepHasWebhook: Bool) -> Bool {
+        delegateRequiredActions.contains(action) && !(stepHasWebhook && webhookMayDrive(action: action, provider: provider))
+    }
 }
 
 // MARK: - Secret redaction
