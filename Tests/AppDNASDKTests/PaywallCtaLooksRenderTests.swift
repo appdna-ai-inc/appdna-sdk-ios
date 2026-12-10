@@ -333,6 +333,32 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
     func testControlUnsetHasNoFade() throws {
         XCTAssertNil(PaywallPurchaseElements.pinnedFade(try XCTUnwrap(PaywallSectionData.decodeForTest("{}"))))
     }
+
+    // MARK: - pinned fade, RENDERED (#2776): the whole paywall through the real `PaywallRenderer`, read as pixels
+
+    /// The fade colour is one nothing else on the page uses: pure green on a white page.
+    let fadeGreen = (0, 255, 0)
+
+    func testAPinnedFadeIsDrawnAboveTheGroupFadingIntoItsColour() throws {
+        let px = try PaywallPagePixels.render(PaywallPagePixels.pinnedPaywall(
+            ctaConfig: #""pinned_fade_color": "#00FF00", "pinned_fade_height": 120"#))
+        // Behind the group: the fade colour, solid, edge to edge.
+        guard let solid = px.rows(fadeGreen, minRun: px.w / 2) else {
+            return XCTFail("no solid fade-colour backdrop behind the pinned group: the fade was not drawn")
+        }
+        // Above it, over the body: rows tinted towards the fade colour (white under green at alpha a reads G - R = 255a),
+        // walked up the page's left edge until the tint is gone. That run is the fade's height.
+        var y = solid.0 - 1, tinted = 0
+        while y >= 0 { let p = px.rgb(2, y); if p.1 - p.0 > 6 { tinted += 1; y -= 1 } else { break } }
+        XCTAssertEqual(Double(tinted) / px.scale, 120, accuracy: 24,
+                       "a ~120pt fade above the group's top edge (row \(solid.0)): \(tinted) tinted px at \(px.scale)x")
+    }
+
+    func testControlAnUnsetFadeDrawsNoFadeColour() throws {
+        let px = try PaywallPagePixels.render(PaywallPagePixels.pinnedPaywall(ctaConfig: ""))
+        XCTAssertNotNil(px.rows(black, minRun: px.w / 2), "CONTROL: the harness sees the CTA's black face")
+        XCTAssertEqual(px.count { $0.1 - $0.0 > 40 && $0.1 - $0.2 > 40 }, 0, "no green anywhere without a fade")
+    }
 }
 
 
