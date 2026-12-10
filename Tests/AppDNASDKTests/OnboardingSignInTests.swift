@@ -1,6 +1,6 @@
 // OnboardingSignInTests.swift
 //
-// SPEC-564 — sign-in inside onboarding: `complete` / `completeWithDeepLink`, the authored `auth_success_link`,
+// sign-in inside onboarding: `complete` / `completeWithDeepLink`, the authored `auth_success_link`,
 // "Redact on auth steps", and the forgot-password step. The shared fixtures under
 // `sdk-shared-fixtures/{step_advance,action_dispatch,delegate_contracts,webhook_bridge}` pin the same contract on
 // both platforms; this file adds the iOS-only seams (the opener, the webhook parser) and the red controls.
@@ -55,7 +55,7 @@ final class OnboardingSignInTests: XCTestCase {
 
     /// The whole completion path the flow host runs: the machine's outcome → `PendingCompletionRoute` →
     /// `OnboardingCompletion.complete` → `URLSafety.open` → the system opener (`UIApplication.open`, swapped here).
-    /// A custom scheme therefore never reaches `InAppBrowser` (SFSafariViewController crashes on one, #2758).
+    /// A custom scheme therefore never reaches `InAppBrowser` (SFSafariViewController crashes on one).
     private func completeAndOpen(_ result: StepAdvanceResult, pressed: String?, action: String?) throws -> OnboardingAdvance.Outcome {
         let flow = try flow()
         let outcome = OnboardingAdvance.apply(

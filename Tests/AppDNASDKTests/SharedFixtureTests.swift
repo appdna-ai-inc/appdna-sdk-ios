@@ -872,7 +872,7 @@ final class SharedFixtureTests: XCTestCase {
             h.state["current_step_index"] = currentIndex
             h.state["is_presenting"] = false
             h.state["flow_completed"] = true
-            // SPEC-564 — exactly as the flow host's `applyOutcome`: the completion link is recorded before
+            // exactly as the flow host's `applyOutcome`: the completion link is recorded before
             // completion, and the REAL completion opener opens it (captured here instead of `UIApplication`).
             if let link = outcome.completionLink { PendingCompletionRoute.shared.record(link) }
             let savedOpener = URLSafety.opener

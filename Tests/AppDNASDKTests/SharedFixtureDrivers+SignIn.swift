@@ -1,6 +1,6 @@
 // SharedFixtureDrivers+SignIn.swift
 //
-// iOS drivers for the SPEC-564 sign-in fixture kinds. Dispatched from `driveMapFixtures`.
+// iOS drivers for the sign-in fixture kinds. Dispatched from `driveMapFixtures`.
 //
 //   auth_step_redaction     REAL: `AuthSecretRedactor.isAuthStep` / `redact(_:in:)`, the one map every sink but the
 //                           host's `onBeforeStepAdvance` receives (responses, selection_data, the step webhook).
@@ -35,7 +35,7 @@ extension SharedFixtureTests {
         h.state["redacted"] = redacted
     }
 
-    /// #2909 — REAL `SignInTestMode`: the refusals and the answers, plus the real settings decode.
+    /// REAL `SignInTestMode`: the refusals and the answers, plus the real settings decode.
     func runSignInTestMode(_ f: Fixture, _ h: Harness) {
         guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue,
               let presses = f.action.raw["presses"]?.arrayValue else {
@@ -57,7 +57,7 @@ extension SharedFixtureTests {
         }
     }
 
-    /// #2909 — REAL `StepAutoAdvance.delaySeconds(for:)` / `tapAnywhereAdvances`, the flow host's two questions.
+    /// REAL `StepAutoAdvance.delaySeconds(for:)` / `tapAnywhereAdvances`, the flow host's two questions.
     func runStepSelfAdvance(_ f: Fixture, _ h: Harness) {
         guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue else {
             return XCTFail("[\(f.id)] step_self_advance needs setup.config steps and action.cases")
@@ -73,7 +73,7 @@ extension SharedFixtureTests {
         h.state["taps"] = taps
     }
 
-    /// #2909 — REAL `AuthAdvanceGuard`: the delegate protocol's own default answer is the `unhandled` case.
+    /// REAL `AuthAdvanceGuard`: the delegate protocol's own default answer is the `unhandled` case.
     func runAuthUnhandledDecision(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             return XCTFail("[\(f.id)] auth_unhandled_decision needs action.cases")

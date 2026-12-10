@@ -117,7 +117,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         note("step \(stepIndex + 1)/\(totalSteps) \(stepId)")
     }
 
-    /// SPEC-564 walk: a dismissed flow is read back, so a walk can tell "closed" from "completed".
+    /// walk: a dismissed flow is read back, so a walk can tell "closed" from "completed".
     func onOnboardingDismissed(flowId: String, atStep: Int) {
         note("onboarding dismissed flow=\(flowId) at_step=\(atStep)")
     }
@@ -129,7 +129,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
     }
 
     /*
-     SPEC-564 — a synthetic sign-in handler for the sign-in walk (no real account system). `login` / `register` with
+     a synthetic sign-in handler for the sign-in walk (no real account system). `login` / `register` with
      the password "correct-pass" signs in (`.complete`: the SDK ends onboarding and opens the button's authored link);
      any other password is refused with a message, and the user stays. `reset_password` "sends" a reset and stays
      with "Check your email". `social_login` stands in for the provider's own sign-in and completes with a link the host
@@ -150,7 +150,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         case "reset_password":
             return .stay(message: "Check your email")
         case "social_login":
-            // The email provider opens the app's own form on the next step (#2927): both of its actions proceed.
+            // The email provider opens the app's own form on the next step: both of its actions proceed.
             if stepData?["provider"] as? String == "email" { return .proceed }
             return .completeWithDeepLink(url: "appdnasample://home?via=\(stepData?["provider"] as? String ?? "social")")
         default:

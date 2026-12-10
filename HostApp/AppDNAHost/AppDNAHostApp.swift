@@ -109,7 +109,7 @@ enum Launch {
             UserDefaults.standard.removeObject(forKey: "ai.appdna.sdk.ddl_failed_attempts")
         }
         #endif
-        // `-appdnaEnvironment production`: what a setting refused outside sandbox does (#2909 test mode).
+        // `-appdnaEnvironment production`: what a setting refused outside sandbox does (sign-in test mode).
         AppDNA.configure(apiKey: key, environment: arg("appdnaEnvironment") == "production" ? .production : .sandbox)
         deferredLinkCheckIfAsked()
         /*

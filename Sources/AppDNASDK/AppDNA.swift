@@ -334,7 +334,7 @@ public final class AppDNA: @unchecked Sendable {
     /// react_native); tagged on every event's device context. Defaults to "native".
     internal static var framework: String { shared.options.framework }
 
-    /// #2909 — what `SignInTestMode` is decided by: the environment and key `configure` was called with.
+    /// what `SignInTestMode` is decided by: the environment and key `configure` was called with.
     internal static var signInTestModeConfiguration: (environment: Environment, apiKey: String?) {
         (shared.environment, shared.apiKey)
     }

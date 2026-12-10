@@ -1423,7 +1423,7 @@ public struct ContentBlock: Codable, Identifiable {
     public let variant: String?
     public let action: String?     // next, skip, link, permission
     public let action_value: String?  // URL for link, permission type for permission
-    /// SPEC-564 — on a sign-in / sign-up button (or a `social_login` block): the link the app opens when the
+    /// on a sign-in / sign-up button (or a `social_login` block): the link the app opens when the
     /// host's `onBeforeStepAdvance` answers `.complete`. The host's own `.completeWithDeepLink(url)` wins over it.
     public let auth_success_link: String?
     /// `action: "share"`: the text and optional link the share sheet carries. Both are

@@ -1,6 +1,6 @@
 import Foundation
 
-/// #2909 — `settings.sign_in_test_mode`: a tester can walk past a sign-in step without an account. Honoured ONLY when the
+/// `settings.sign_in_test_mode`: a tester can walk past a sign-in step without an account. Honoured ONLY when the
 /// SDK was configured with the sandbox environment AND an `adn_test_` key; anywhere else the setting is ignored. Nobody
 /// is signed in: no identify, no token, and the host's handler is not called. Android `SignInTestMode.kt`; pinned by the
 /// shared fixture `action_dispatch/sign_in_test_mode_only_in_sandbox`.

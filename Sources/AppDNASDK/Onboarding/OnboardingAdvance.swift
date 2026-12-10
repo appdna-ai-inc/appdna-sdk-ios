@@ -85,7 +85,7 @@ enum OnboardingAdvance {
         var computedData: [String: Any]?
         var events: [TrackedEvent] = []
         var banner: Banner?
-        /// SPEC-564 — a link to open once the flow has completed (`complete` / `completeWithDeepLink`). The host
+        /// a link to open once the flow has completed (`complete` / `completeWithDeepLink`). The host
         /// records it into `PendingCompletionRoute` before completing, so it opens through the one completion
         /// opener, after `onOnboardingCompleted`.
         var completionLink: String?
@@ -188,7 +188,7 @@ enum OnboardingAdvance {
             return out
 
         case .complete, .completeWithDeepLink:
-            // SPEC-564 — the host finished the flow (a sign-in succeeded). End it now, whatever steps are
+            // the host finished the flow (a sign-in succeeded). End it now, whatever steps are
             // left; the step itself completes too (`completesStep`). The host's own link wins over the
             // authored `auth_success_link` of the pressed button.
             var link: String?

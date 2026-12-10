@@ -1013,7 +1013,7 @@ struct OnboardingFlowHost: View {
         // A completion for a step that is no longer on screen is dropped: one tap can reach both a
         // control and the step's tap-anywhere handler, and the step must move once.
         guard currentIndex < flow.steps.count, flow.steps[currentIndex].id == step.id else { return }
-        // SPEC-564 — "Forgot password?" that opens a forgot-password step: navigate there and do nothing else.
+        // "Forgot password?" that opens a forgot-password step: navigate there and do nothing else.
         // No host call, no event, nothing stored: the user has not done anything on this step.
         if let target = ForgotPasswordStep.targetIndex(rawData, flow: flow, currentIndex: currentIndex) {
             OnboardingPressedButton.shared.clear()
@@ -1045,9 +1045,9 @@ struct OnboardingFlowHost: View {
         // iOS's step-completion counts and onboarding funnel conversion were inflated by every
         // misconfigured auth tap, and the credentials the gate exists to contain were written to
         // disk anyway. Nothing is emitted or stored now — the user sees the toast, and that is all.
-        // SPEC-564: a step webhook no longer receives credentials (they go to the host's handler only), so a
+        // a step webhook no longer receives credentials (they go to the host's handler only), so a
         // server hook cannot stand in for the delegate on an auth action any more.
-        // #2909 — sign-in test mode (sandbox environment and a test key only): the host is not asked.
+        // sign-in test mode (sandbox environment and a test key only): the host is not asked.
         let testMode = SignInTestMode.actions.contains(actionString) && SignInTestMode.isActive(flow)
         if testMode, SignInTestMode.ignores(action: actionString, provider: data?["provider"] as? String) { return }
         if requiresDelegate && delegate == nil && !testMode {
@@ -1076,7 +1076,7 @@ struct OnboardingFlowHost: View {
         // actually signs the user in. Nobody else needs them, so nobody else gets them.
         // A double tap whose first tap is still with the host is not sent again, and a step the flow has already
         // left (it stays on screen while the next one's images load) sends nothing.
-        // #2909 — a test-mode press is answered here, in place of the host, and takes a ticket like a host press does,
+        // a test-mode press is answered here, in place of the host, and takes a ticket like a host press does,
         // so a double tap is not answered twice.
         var ticket: AdvanceGate.Ticket?
         if delegate != nil || hasServerHook || testMode {
@@ -1138,7 +1138,7 @@ struct OnboardingFlowHost: View {
         } else if let hook = step.hook, hook.enabled == true, let ticket {
             let completion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
             pendingStepCompletion = completion
-            // SPEC-564 — the WEBHOOK gets the redacted map: no password / OTP, and no email / phone on an auth
+            // the WEBHOOK gets the redacted map: no password / OTP, and no email / phone on an auth
             // step. Credentials go to the host's `onBeforeStepAdvance` and nowhere else.
             executeServerHook(step: step, data: safeData, hookConfig: hook, ticket: ticket, completion: completion)
         } else {
@@ -1178,7 +1178,7 @@ struct OnboardingFlowHost: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: showLoadingTimer)
 
         Task {
-            // #2909 — a host that never implemented the hook (or whose delegate is gone) has not signed anyone in.
+            // a host that never implemented the hook (or whose delegate is gone) has not signed anyone in.
             let decision = await delegate?.onBeforeStepAdvance(
                 flowId: flow.id,
                 fromStepId: step.id,
@@ -1253,7 +1253,7 @@ struct OnboardingFlowHost: View {
             "step_id": step.id,
             "step_index": currentIndex,
             "step_type": step.type.rawValue,
-            // SPEC-564 — redacted HERE too, whatever the caller passed: a webhook never receives a password,
+            // redacted HERE too, whatever the caller passed: a webhook never receives a password,
             // an OTP, or (on an auth step) an email / phone.
             "step_data": AuthSecretRedactor.redact(data, in: step) ?? [:],
             "responses": responses,
@@ -1421,7 +1421,7 @@ struct OnboardingFlowHost: View {
         case .completeFlow(let finalResponses):
             interactionStore.setCurrentPresentation(-1)
             advanceGate.finish()
-            // SPEC-564 — `complete` / `completeWithDeepLink`: recorded BEFORE completion, so the one completion
+            // `complete` / `completeWithDeepLink`: recorded BEFORE completion, so the one completion
             // opener (`OnboardingCompletion`) opens it after `onOnboardingCompleted`.
             if let link = outcome.completionLink { PendingCompletionRoute.shared.record(link) }
             onFlowCompleted(finalResponses)
@@ -2958,14 +2958,14 @@ struct OnboardingStepRouter: View {
     /// `channel` is omitted entirely when nil rather than wrapped as `Any`,
     /// since wrapping `Optional.none` breaks JSONSerialization downstream.
     private func emitAuthAction(_ action: String, actionValue: String?, includeChannel: Bool = false) {
-        // SPEC-564 — "Forgot password?" that opens a forgot-password step: handed up at once, ungated (the flow
+        // "Forgot password?" that opens a forgot-password step: handed up at once, ungated (the flow
         // host checks the step exists, else treats it as an in-place reset).
         if action == "reset_password", let target = ForgotPasswordStep.target(actionValue: actionValue) {
             onNext(["action": action, ForgotPasswordStep.key: target])
             return
         }
         // Required-field validation runs first — same gate as `next` — then live validation: a sign-up button
-        // cannot send a value the host refused. A reset ignores the step's secret fields (SPEC-564): resetting
+        // cannot send a value the host refused. A reset ignores the step's secret fields: resetting
         // a password must not require typing one.
         guard authGatePasses(action) else {
             // as for `next`: a missing answer in a sheet that opens on the gate opens it.
@@ -3337,7 +3337,7 @@ enum SocialLoginStepData {
 /// without a delegate, `handleStepCompleted` logs a warning and stays on the
 /// step — credentials never silently flow into `responses` without a side
 /// effect (sign in, register, send OTP, etc.) actually being performed.
-/// #2909 — a sign-in press waits for the host's answer. The default `onBeforeStepAdvance` answers `unhandled`: nobody
+/// a sign-in press waits for the host's answer. The default `onBeforeStepAdvance` answers `unhandled`: nobody
 /// looked at the press. On an auth action that is not a success, so the step stays; on any other press it is the plain
 /// advance it always was. An explicit `.proceed` from the host is still the host's decision. Android `AuthAdvanceGuard`.
 enum AuthAdvanceGuard {
@@ -3423,11 +3423,11 @@ enum AuthSecretRedactor {
         return ids
     }
 
-    /// SPEC-564 ("Redact on auth steps"): contact fields whose VALUE is redacted on an auth step, and only there.
+    /// ("Redact on auth steps"): contact fields whose VALUE is redacted on an auth step, and only there.
     static let contactBlockTypes: Set<ContentBlockType> = [.input_email, .input_phone]
     static let contactFieldTypes: Set<FormFieldType> = [.email, .phone]
 
-    /// SPEC-564 — is this a sign-in / sign-up / account step? True when any button, child button or
+    /// is this a sign-in / sign-up / account step? True when any button, child button or
     /// `social_login` on it (at any depth, sheets included) carries an action from
     /// `AuthActionPolicy.delegateRequiredActions`, or the step has a `social_login` block. Structural, like
     /// the secret scan: decided from the authored config, never from a field id.
@@ -3489,8 +3489,8 @@ enum AuthSecretRedactor {
         }
     }
 
-    /// `data` with every redacted value removed: secrets on every step, and email / phone on an auth step
-    /// (SPEC-564). The keys are dropped entirely rather than masked: a `"password": "••••"` in the template
+    /// `data` with every redacted value removed: secrets on every step, and email / phone on an auth step.
+    /// The keys are dropped entirely rather than masked: a `"password": "••••"` in the template
     /// namespace is still a lie a host could render.
     static func redact(_ data: [String: Any]?, in step: OnboardingStep) -> [String: Any]? {
         guard let data else { return nil }
@@ -3500,7 +3500,7 @@ enum AuthSecretRedactor {
     }
 }
 
-// MARK: - SPEC-564 forgot-password step
+// MARK: - Forgot-password step
 
 /// A `reset_password` button whose `action_value` names a step opens that step at once: no host call, no gate,
 /// nothing collected (the user has not done anything on this step yet). The renderer, which does not know the
@@ -3524,7 +3524,7 @@ enum ForgotPasswordStep {
     }
 }
 
-// MARK: - SPEC-564 the link opened after a sign-in completes the flow
+// MARK: - The link opened after a sign-in completes the flow
 
 enum AuthSuccessLink {
     /// The authored `auth_success_link` for this press: the pressed block's own link; else, for a
@@ -3910,7 +3910,7 @@ enum WebhookResponseParser {
             return .skipTo(stepId: targetStepId)
 
         case "complete":
-            // SPEC-564 — the server finished the flow (e.g. it signed the user in). An optional `deep_link`
+            // the server finished the flow (e.g. it signed the user in). An optional `deep_link`
             // is opened after completion; blank is a plain `complete`.
             if let link = (json["deep_link"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
                !link.isEmpty {

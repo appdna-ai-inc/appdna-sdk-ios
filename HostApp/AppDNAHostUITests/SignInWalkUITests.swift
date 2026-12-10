@@ -1,4 +1,4 @@
-// SignInWalkUITests.swift — SPEC-564: sign-in, sign-up and forgot password inside onboarding, OPERATED on a simulator.
+// SignInWalkUITests.swift — sign-in, sign-up and forgot password inside onboarding, OPERATED on a simulator.
 //
 // Synthetic and serverless: the flow (`WalkFlows/sign-in-walk.json`) is seeded into the SDK's cache before `configure`,
 // and `-appdnaSignInHandler 1` installs the host's synthetic `onBeforeStepAdvance` (TrackedEventLog.swift): the
@@ -185,7 +185,7 @@ final class SignInWalkUITests: XCTestCase {
         XCTAssertTrue(presented, "the social gate flow never presented")
     }
 
-    /// #2909: a required Nickname and Email, both empty, hold "Sign up" but never the social press.
+    /// a required Nickname and Email, both empty, hold "Sign up" but never the social press.
     func testASocialPressIsNotHeldByRequiredFieldsButSignUpIs() {
         let app = launch(flow: "social_gate_flow")
         openSocialGate(app)
@@ -198,7 +198,7 @@ final class SignInWalkUITests: XCTestCase {
         shot(app, self, "11-social-with-empty-fields")
     }
 
-    /// #2909 test mode: the published setting works with sandbox + a test key, and is ignored with a live key or in
+    /// test mode: the published setting works with sandbox + a test key, and is ignored with a live key or in
     /// production, where the host is asked (its own link opens).
     private func testModePress(_ extra: [String], _ name: String) -> XCUIApplication {
         let app = launch(flow: "test_mode_flow", extra: extra)
@@ -249,7 +249,7 @@ final class SignInWalkUITests: XCTestCase {
         sleep(2)
     }
 
-    /// #2927: the email provider emits two actions; one tap must leave one step.
+    /// the email provider emits two actions; one tap must leave one step.
     func testTheEmailProviderLeavesExactlyOneStep() {
         let app = launch(flow: "email_double_flow")
         var presented = false
@@ -265,7 +265,7 @@ final class SignInWalkUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Your goals"].exists)
     }
 
-    /// #2909: nobody signed the user in, so the step stays.
+    /// nobody signed the user in, so the step stays.
     func testAHostWithoutTheHookNeverAdvancesASocialPress() {
         let app = launch(flow: "social_gate_flow", handler: "silent")
         openSocialGate(app)
