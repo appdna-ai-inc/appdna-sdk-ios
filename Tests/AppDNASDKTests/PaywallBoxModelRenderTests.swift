@@ -123,4 +123,23 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         NSLog("[g10-3224] last step ink ends \(gap)pt above the next section's picture")
         XCTAssertGreaterThan(gap, 40, "the last step ends inside its section: 32 bottom box + 16 image top, less the text's descent")
     }
+
+    /// #3226: a section's container background covers its whole box, as the console draws it: a legal section with a
+    /// magenta container under an image section starts its magenta right at the image's 16pt bottom box (red before: the
+    /// legal section's own 8pt top box sat outside its background, so 24).
+    func testASectionsContainerCoversItsBox() throws {
+        let a = png(.cyan, "box-c")
+        let r = try render(##"""
+        { "id": "pw_cont", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "a", "type": "image", "config": { "image_url": "\##(a)", "height": 60, "image_fit": "fill" } },
+            { "id": "l", "type": "legal", "config": { "text": "Terms apply." }, "style": { "container": { "background": { "type": "color", "color": "#FF00FF" } } } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let cy = rows(r) { $0 < 40 && $1 > 220 && $2 > 220 }, mag = rows(r) { $0 > 220 && $1 < 40 && $2 > 220 }
+        let cyBottom = try XCTUnwrap(cy.last, "harness: the picture is drawn"), magTop = try XCTUnwrap(mag.first, "harness: the container is drawn")
+        let gap = CGFloat(magTop - cyBottom - 1) / r.scale
+        NSLog("[g10-3226] container starts \(gap)pt under the picture; magenta band \(CGFloat(mag.count) / r.scale)pt")
+        XCTAssertEqual(gap, 16, accuracy: 1, "only the image's bottom box; the legal box is inside its container")
+    }
 }

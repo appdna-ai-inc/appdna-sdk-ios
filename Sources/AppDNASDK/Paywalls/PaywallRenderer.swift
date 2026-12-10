@@ -1338,8 +1338,14 @@ struct PaywallRenderer: View {
                                                 gapBetween: gapAbove, top: m.top,
                                                 inset: section.type == "header" ? PaywallHeaderInset.topInset(authored: section.data?.topInset) : 0)
         }
+        // #3226 / SPEC-569: the section's container (background, border, shadow, padding) covers its whole box, as the
+        // console draws box padding and container on one element; the margin stays outside. Types whose view applies
+        // its container itself (image, testimonial, card, guarantee, media) keep it on their content.
+        let wrapsBox = PaywallSectionBox.containerWrapsBox(section.type)
         return sectionContent(for: section)
-            .padding(EdgeInsets(top: top, leading: m.left, bottom: m.bottom + box.bottom, trailing: m.right))
+            .padding(EdgeInsets(top: wrapsBox ? box.top : 0, leading: 0, bottom: wrapsBox ? box.bottom : 0, trailing: 0))
+            .applyContainerStyle(wrapsBox ? section.style?.container : nil)
+            .padding(EdgeInsets(top: top - (wrapsBox ? box.top : 0), leading: m.left, bottom: m.bottom + (wrapsBox ? 0 : box.bottom), trailing: m.right))
             .sectionStagger(config.animation?.section_stagger, delayMs: staggerDelay)
     }
 
@@ -1356,6 +1362,13 @@ struct PaywallRenderer: View {
         switch section.type {
         case "divider", "chart", "spacer": return (0, 0)
         default: break
+        }
+        // A plan-bound features list the selected plan leaves empty draws nothing, so it keeps no box either (the console
+        // returns null for it: no wrapper at all).
+        if section.type == "features", section.data?.planFilter != nil {
+            let rows = PaywallPurchaseElements.planFeatureRows(features: section.data?.features ?? [], items: section.data?.items,
+                                                               filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
+            if rows.features.isEmpty && (rows.items ?? []).isEmpty { return (0, 0) }
         }
         let pad = section.style?.container?.padding
         let adds = ["guarantee"].contains(section.type)
@@ -1499,8 +1512,7 @@ struct PaywallRenderer: View {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
                                          closeInset: headerCloseInset(for: section),
-                                         topInset: PaywallHeaderInset.topInset(authored: section.data?.topInset))
-                .applyContainerStyle(section.style?.container))
+                                         topInset: PaywallHeaderInset.topInset(authored: section.data?.topInset)))
         case "features":
             // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
             let planBound = PaywallPurchaseElements.planFeatureRows(
@@ -1515,8 +1527,7 @@ struct PaywallRenderer: View {
             if PaywallPurchaseElements.isChipsLayout(section.data) {
                 let chipTexts = (planBound.features + (planBound.items ?? []).compactMap(\.displayText)).enumerated().map { i, f in loc("feature.\(i)", f) }
                 return AnyView(PaywallFeatureChips(title: featureTitle, chips: chipTexts, data: section.data, titleStyle: section.data?.title_style,
-                                                   pageBackgroundHex: pageBackgroundHex)
-                    .applyContainerStyle(section.style?.container))
+                                                   pageBackgroundHex: pageBackgroundHex))
             }
             // `layout_type: centered`: every row centred in the section, its text centre-aligned.
             let featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
@@ -1545,8 +1556,7 @@ struct PaywallRenderer: View {
                 iconBgSize: section.data?.iconBgSize ?? 32,
                 centered: featuresCentered)
             }
-                .frame(maxWidth: featuresCentered ? .infinity : nil)
-                .applyContainerStyle(section.style?.container))
+                .frame(maxWidth: featuresCentered ? .infinity : nil))
         case "plans":
             // Plans can be in section.data.plans OR top-level config.plans
             let sectionPlans = section.data?.plans ?? []
@@ -1567,8 +1577,7 @@ struct PaywallRenderer: View {
              * could not see that no renderer did.
              */
             let effectivePlans = PaywallPlanOrder.sorted(sectionPlans.isEmpty ? (config.plans ?? []) : sectionPlans)
-            return AnyView(plansSection(plans: effectivePlans, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(plansSection(plans: effectivePlans, style: section.style))
         case "cta":
             /*
              * CTA section: top-level cta.text takes priority, then section config text.
@@ -1632,8 +1641,7 @@ struct PaywallRenderer: View {
               }
             })
         case "social_proof":
-            return AnyView(socialProofSection(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(socialProofSection(data: section.data, style: section.style))
         case "guarantee":
             return AnyView(guaranteeSectionView(data: section.data, style: section.style))
         case "image":
@@ -1652,11 +1660,9 @@ struct PaywallRenderer: View {
         case "rive":
             return AnyView(riveSectionView(data: section.data, style: section.style))
         case "countdown":
-            return AnyView(countdownSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(countdownSectionView(data: section.data, style: section.style))
         case "legal":
-            return AnyView(legalSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(legalSectionView(data: section.data, style: section.style))
         case "divider":
             return AnyView(dividerSectionView(data: section.data, style: section.style))
         case "sticky_footer":
@@ -1664,26 +1670,19 @@ struct PaywallRenderer: View {
         case "card":
             return AnyView(cardSectionView(data: section.data, style: section.style))
         case "carousel":
-            return AnyView(carouselSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(carouselSectionView(data: section.data, style: section.style))
         case "timeline":
-            return AnyView(timelineSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(timelineSectionView(data: section.data, style: section.style))
         case "icon_grid":
-            return AnyView(iconGridSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(iconGridSectionView(data: section.data, style: section.style))
         case "comparison_table":
-            return AnyView(comparisonTableSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(comparisonTableSectionView(data: section.data, style: section.style))
         case "promo_input":
-            return AnyView(promoInputSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(promoInputSectionView(data: section.data, style: section.style))
         case "toggle":
-            return AnyView(toggleSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(toggleSectionView(data: section.data, style: section.style))
         case "reviews_carousel":
-            return AnyView(reviewsCarouselSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(reviewsCarouselSectionView(data: section.data, style: section.style))
         case "faq":
             // question rows that expand to their answer (PaywallFaqSection.swift).
             return AnyView(PaywallFaqSection(
@@ -1702,14 +1701,12 @@ struct PaywallRenderer: View {
             if let pair = StackedPairModel.from(section.chartConfig) {
                 return AnyView(StackedPairView(model: pair)
                     .padding(.horizontal, 24)
-                    .padding(.vertical, 8)
-                    .applyContainerStyle(section.style?.container))
+                    .padding(.vertical, 8))
             }
             if let model = ChartModel.from(section.chartConfig) {
                 return AnyView(ChartView(model: model)
                     .padding(.horizontal, 24)
-                    .padding(.vertical, 8)
-                    .applyContainerStyle(section.style?.container))
+                    .padding(.vertical, 8))
             }
             return AnyView(EmptyView())
         default:

@@ -95,6 +95,12 @@ enum PaywallSectionBox {
         }
     }
 
+    /// The types whose section container the renderer applies around the whole box (#3226), not inside their own view.
+    static func containerWrapsBox(_ type: String) -> Bool {
+        ["header", "features", "plans", "social_proof", "countdown", "legal", "carousel", "timeline", "icon_grid",
+         "comparison_table", "promo_input", "toggle", "reviews_carousel", "chart"].contains(type)
+    }
+
     private static let addsContainer: Set<String> = ["features:chips", "countdown:banner", "countdown:boxed", "spacer", "divider", "guarantee"]
 
     /// The box in two parts: `outer` is the section wrapper's padding (an authored container already applied), `inner`
