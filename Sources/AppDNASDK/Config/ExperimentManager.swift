@@ -24,6 +24,8 @@ final class ExperimentManager {
 
     /// Map of experiment IDs to variant IDs for which exposure has been tracked since the last `reset()` / launch.
     private var exposedExperiments: [String: String] = [:]
+    /// `"<surfaceType>:<entityId>"` → the experiment that governed its last presentation (either bucket). On `queue`.
+    private var surfaceExperiments: [String: String] = [:]
 
     init(
         remoteConfigManager: RemoteConfigManager,
@@ -120,6 +122,8 @@ final class ExperimentManager {
     /// experiment doc payload, so a non-bucketed / control / old-SDK user can
     /// never resolve to it — they always fall to `.renderActive`.
     func resolveSurfacePresentation(surfaceType: String, entityId: String) -> SurfaceResolution {
+        // A presentation no experiment governs any more must not keep the previous one's attribution.
+        queue.sync { _ = surfaceExperiments.removeValue(forKey: "\(surfaceType):\(entityId)") }
         let allExperiments = remoteConfigManager.getAllExperiments()
 
         // A fixed order, the same on Android: when several served experiments name this entity (a served doc
@@ -157,6 +161,7 @@ final class ExperimentManager {
             // Track the exposure once, regardless of bucket — the user WAS exposed to the experiment by virtue of
             // seeing this surface.
             trackExposure(experimentId: experimentId, variant: variantId)
+            queue.sync { surfaceExperiments["\(surfaceType):\(entityId)"] = experimentId }
 
             guard let variant = variants.first(where: { $0.id == variantId }) else {
                 return .renderActive
@@ -203,6 +208,13 @@ final class ExperimentManager {
             if sa != sb { return sa > sb }
             return a.key.utf16.lexicographicallyPrecedes(b.key.utf16)
         }
+    }
+
+    /// The experiment that governed the last presentation of `entityId` on `surfaceType`, in EITHER bucket, or nil.
+    /// A purchase from a control-bucket paywall belongs to the experiment as much as one from the treatment, so
+    /// `/billing/verify` is sent its `experiment_id` (the subscription row's attribution). Mirrors Android.
+    func surfaceExperimentId(surfaceType: String, entityId: String) -> String? {
+        queue.sync { surfaceExperiments["\(surfaceType):\(entityId)"] }
     }
 
     /// Get all active experiment exposures as (experimentId, variant) tuples.

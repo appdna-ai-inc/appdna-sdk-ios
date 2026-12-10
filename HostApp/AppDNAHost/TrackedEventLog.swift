@@ -212,7 +212,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
 extension TrackedEventLog {
     /// The properties a walk reads, compactly: ids, products, errors and a completed flow's responses.
     static func summary(_ properties: [String: Any]) -> String {
-        let keys = ["flow_id", "paywall_id", "survey_id", "product_id", "placement", "step_id", "error", "reason", "url", "responses"]
+        let keys = ["flow_id", "paywall_id", "survey_id", "product_id", "placement", "step_id", "experiment_id", "variant", "error", "reason", "url", "responses"]
         let parts = keys.compactMap { k -> String? in
             guard let v = properties[k] else { return nil }
             if JSONSerialization.isValidJSONObject(v),

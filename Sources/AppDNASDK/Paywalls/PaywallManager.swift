@@ -125,7 +125,7 @@ final class PaywallManager {
     /// Consulted at present-time for a running paywall
     /// experiment targeting the entity being shown.
     private let experimentManager: ExperimentManager?
-    /// paywall id → the experiment its on-screen config was served from (a treatment), read by a purchase.
+    /// paywall id → the experiment that governed its on-screen presentation (either bucket), read by a purchase.
     private var servedExperiments: [String: String] = [:]
     private let servedExperimentsLock = NSLock()
     private func recordServedExperiment(_ paywallId: String, _ experimentId: String?) {
@@ -231,17 +231,16 @@ final class PaywallManager {
         // carry the same keys, so a conversion is credited to the content that sold it (D4).
         let contentStamp = ContentStamp.props(for: activeConfig)
         var config = activeConfig
-        // ONE decision (it may record an exposure): the treatment to render, and the experiment it came from,
-        // which the purchase's verification carries.
+        // ONE decision (it may record an exposure): the treatment to render. The purchase's verification carries the
+        // experiment that governed this presentation in EITHER bucket: a control-bucket purchase belongs to the
+        // experiment as much as a treatment one, or the experiment's revenue would count one arm only.
         let presentation = experimentManager?.resolveSurfacePresentation(surfaceType: "paywall", entityId: id)
-        var servedExperimentId: String?
-        if case let .renderTreatment(experimentId, _, payload)? = presentation,
+        if case let .renderTreatment(_, _, payload)? = presentation,
            let treatment = remoteConfigManager.decodePaywallPayload(payload) {
             Log.info("Paywall \(id) rendering experiment treatment variant")
             config = treatment
-            servedExperimentId = experimentId
         }
-        recordServedExperiment(id, servedExperimentId)
+        recordServedExperiment(id, experimentManager?.surfaceExperimentId(surfaceType: "paywall", entityId: id))
 
         // Track view event. `customData` is merged in here — this is its
         // only consumer, and a parameter with no consumer is a parameter that does nothing.
