@@ -777,6 +777,9 @@ struct PaywallFeaturesTitle: View {
         Text(text)
             .applyTextStyle(style, defaults: TextStyleDefaults(font: .system(size: 15, weight: .semibold), size: 15, weight: 600,
                                                                alignment: "left", color: ink.opacity(0.7)))
+            // SPEC-569: an unauthored heading is on the console's line (features.title, inherited 1.5).
+            .paywallTextPitch("features.title", fontSize: style?.font_size ?? 15, family: style?.font_family,
+                              weight: style?.font_weight ?? 600, authoredLineHeight: style?.line_height)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)
             .accessibilityAddTraits(.isHeader)
