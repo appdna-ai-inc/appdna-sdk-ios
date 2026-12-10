@@ -46,7 +46,7 @@ extension SharedFixtureTests {
                     }
                     let parts = key.split(separator: ".", maxSplits: 1).map(String.init)
                     guard parts.count == 2 else { return NSNull() }
-                    // #3206 — the first root plan's own colour.
+                    // System page in dark: the first root plan's own colour.
                     if parts[0] == "plan0" {
                         switch parts[1] {
                         case "price_color": return SharedFixtureTests.orNull(p.plans?.first?.price_color)
