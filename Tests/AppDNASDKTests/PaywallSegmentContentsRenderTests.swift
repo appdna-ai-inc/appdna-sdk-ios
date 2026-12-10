@@ -79,7 +79,12 @@ final class PaywallSegmentContentsRenderTests: XCTestCase {
         h.spin(0.5)
         XCTAssertTrue(segments(h).contains { $0.accessibilityTraits.contains(.selected) && ($0.accessibilityLabel ?? "").contains("Monthly") },
                       "the tapped segment is selected")
-        let cta = h.elements().first { ($0.accessibilityLabel ?? "") == "Continue" && $0.accessibilityTraits.contains(.button) }
+        // The CTA found as `PaywallPurchaseElementsRenderTests` finds it: by its label, a button first, else any element
+        // carrying it (an exact label + button trait found nothing on the first iOS hold, so the tap never ran).
+        let isCTA: (NSObject) -> Bool = { ($0.accessibilityLabel ?? "").contains("Continue") }
+        _ = h.wait(HostedStep.lookupTimeout) { h.elements().contains(where: isCTA) }
+        let cta = h.elements().first { isCTA($0) && $0.accessibilityTraits.contains(.button) } ?? h.elements().first(where: isCTA)
+        print("[segment-contents] cta found=\(cta != nil) label=\(cta?.accessibilityLabel ?? "-")")
         _ = cta?.accessibilityActivate(); h.spin(0.5)
         _ = h.wait(2) { !calls.bought.isEmpty }
         XCTAssertEqual(calls.bought.last, "m", "the CTA buys the tapped segment's plan")
