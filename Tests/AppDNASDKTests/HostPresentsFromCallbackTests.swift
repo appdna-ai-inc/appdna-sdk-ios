@@ -29,10 +29,15 @@ final class HostPresentsFromCallbackTests: XCTestCase {
         window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         window.rootViewController = root
         window.makeKeyAndVisible()
+        // A window with no scene (the package test host has none) runs no transition animation, so an ANIMATED present
+        // or dismiss never completes and its completion never runs: the SDK's `dismiss(animated: true, completion:)`
+        // then never told the delegate (green hold 4ab4702301: actions 0, completions 0). With animations off UIKit
+        // completes them at once, as `ConfigMessageBackgroundLaunchTests` does. The ORDER under test is unchanged.
+        UIView.setAnimationsEnabled(false)
         spin(0.3)
     }
 
-    override func tearDownWithError() throws { window.isHidden = true; window = nil }
+    override func tearDownWithError() throws { window.isHidden = true; window = nil; UIView.setAnimationsEnabled(true) }
 
     private func spin(_ s: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
     private func top() -> UIViewController { var t: UIViewController = root; while let p = t.presentedViewController { t = p }; return t }
