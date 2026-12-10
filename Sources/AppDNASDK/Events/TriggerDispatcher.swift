@@ -25,6 +25,9 @@ import Foundation
     `survey_completed` is a deliberate follow-up). Internal `_`-prefixed events reach neither.
  3. **No re-entry.** An event tracked WHILE an event is being evaluated (a presentation tracking its
     `*_shown`) is queued behind it and evaluated after, never recursively. One drain loop at a time.
+
+ While a submitted survey shows its thank-you (`holdForThankYou`) events are held as in rule 1 and evaluated once it has
+ closed: a message authored on `survey_completed` would otherwise be drawn on a survey about to leave.
  */
 final class TriggerDispatcher {
     enum Surface: String {
@@ -75,6 +78,7 @@ final class TriggerDispatcher {
     private let executor: (@escaping () -> Void) -> Void
     private var evaluator: Evaluator?
     private var configReady = false
+    private var thankYouUp = false
     private var pending: [Item] = []
     private var inbox: [Item] = []
     private var draining = false
@@ -102,7 +106,7 @@ final class TriggerDispatcher {
     func record(event: String, properties: [String: Any]?) {
         guard !Self.surfaces(for: event).isEmpty else { return }
         lock.lock()
-        guard evaluator != nil, configReady else {
+        guard evaluator != nil, configReady, !thankYouUp else {
             if pending.count >= Self.pendingCap {
                 pending.removeFirst()
                 _droppedWhileHeld += 1
@@ -137,18 +141,28 @@ final class TriggerDispatcher {
         if start { executor { [self] in drain() } }
     }
 
+    /// A survey's thank-you is up (true) or has closed (false, which evaluates what was held, in order).
+    func holdForThankYou(_ up: Bool) {
+        lock.lock()
+        thankYouUp = up
+        let start = releaseHeldLocked()
+        lock.unlock()
+        if start { executor { [self] in drain() } }
+    }
+
     /// `shutdown()`: forget the managers and everything held or queued.
     func detach() {
         lock.lock()
         evaluator = nil
         configReady = false
+        thankYouUp = false
         pending.removeAll()
         inbox.removeAll()
         lock.unlock()
     }
 
     private func releaseHeldLocked() -> Bool {
-        guard evaluator != nil, configReady, !pending.isEmpty else { return false }
+        guard evaluator != nil, configReady, !thankYouUp, !pending.isEmpty else { return false }
         inbox.append(contentsOf: pending)
         pending.removeAll()
         guard !draining else { return false }

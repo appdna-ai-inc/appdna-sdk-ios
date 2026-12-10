@@ -317,6 +317,7 @@ final class ContentStampEventTests: XCTestCase {
         }
         manager.present(surveyId: "fx_srv_cs")
         try XCTUnwrap(finish)(.completed(answers: [SurveyAnswer(question_id: "q1", answer: 2)]))
+        manager.lifecycleForTesting?.close()
         manager.present(surveyId: "fx_srv_cs")
         try XCTUnwrap(finish)(.dismissed(answeredCount: 0))
 

@@ -193,6 +193,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A sign-in or account press no longer advances when the onboarding delegate does not implement `onBeforeStepAdvance`.
   The step stays and shows "Sign-in isn't available right now. Please try again later." Other steps advance as before.
 - `tap_anywhere_advances` and `auto_advance_seconds` no longer move the flow past a step with a sign-in action.
+- A survey's response is sent, `survey_completed` is tracked and `onSurveyCompleted` is called at Submit, while the
+  thank-you is on screen, once. With a thank-you animation the released SDKs did this 2.5 s later, and leaving in between
+  could lose the response when the app was killed. Closing the thank-you early is never reported as a dismissal. A review
+  prompt or a feedback form waits until the thank-you has closed, and so do in-app message triggers.
+- A survey swiped away before Submit is reported (`survey_dismissed`, `onSurveyDismissed`) and no longer stops every
+  later survey from showing until the app is relaunched.
 - A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a
   device did not page from a drag inside the paywall's scroll body, so only the first plan could be reached. It now opens
   on the selected plan, as on Android, and its dots are an adjustable page control for VoiceOver.

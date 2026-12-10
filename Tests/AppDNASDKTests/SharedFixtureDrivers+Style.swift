@@ -142,6 +142,7 @@ extension SharedFixtureTests {
         case "resolve_segmented_presentation": runSegmentedPresentation(f, h)
         case "resolve_segmented_default": runSegmentedDefault(f, h)
         case "resolve_select_default": runSelectDefault(f, h)
+        case "survey_lifecycle": runSurveyLifecycle(f, h)
         case "resolve_survey_answer_events": runSurveyAnswerEvents(f, h)
         case "resolve_rive_input_kind": runRiveInputKind(f, h)
         case "track_events_with_observer": runEventObserver(f, h)
@@ -1714,6 +1715,26 @@ extension SharedFixtureTests {
     }
 
     /// The production gate the survey renderer calls on every answer change and on Next / Submit.
+    private func runSurveyLifecycle(_ f: Fixture, _ h: Harness) {
+        guard let script = f.action.raw["script"]?.arrayValue else { return XCTFail("[\(f.id)] survey_lifecycle needs action.script") }
+        var out: [String] = []
+        let lifecycle = SurveyLifecycle(onResult: { result in
+            switch result {
+            case .completed(let answers): out.append("completed:\(answers.count)")
+            case .dismissed(let count): out.append("dismissed:\(count)")
+            }
+        }, onClosed: { out.append("closed") })
+        for step in script {
+            switch step.stringValue {
+            case "submit": lifecycle.submit([SurveyAnswer(question_id: "q1", answer: 8)])
+            case "dismiss": lifecycle.dismiss(answeredCount: 1)
+            case "close": lifecycle.close()
+            default: return XCTFail("[\(f.id)] unknown op")
+            }
+        }
+        h.state["results"] = out
+    }
+
     private func runSurveyAnswerEvents(_ f: Fixture, _ h: Harness) {
         guard let script = f.action.raw["script"]?.arrayValue else { return XCTFail("[\(f.id)] survey_answer_events needs action.script") }
         let gate = SurveyAnswerEvents()
