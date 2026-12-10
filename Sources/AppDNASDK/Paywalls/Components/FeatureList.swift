@@ -227,6 +227,14 @@ struct FeatureList: View {
         let icon: some View = Group {
             if let emoji = item?.emoji, !emoji.isEmpty {
                 Text(emoji).font(.body)
+            } else if let imageUrl = item?.image_url, !imageUrl.isEmpty, let url = URL(string: imageUrl) {
+                BundledAsyncImage(url: url) { img in
+                    img.resizable().scaledToFit()
+                } placeholder: {
+                    Color.clear
+                }
+                .frame(width: 20, height: 20)
+                .clipShape(imageClipShape)
             } else if let ref = NamedIcon.reference(item?.icon) {
                 /*
                  THROUGH THE RESOLVER, not `Image(systemName:)`. The console writes
@@ -239,14 +247,6 @@ struct FeatureList: View {
                     .foregroundColor(iconColor ?? (isIncluded
                         ? Color(hex: (AppDNA.brandAccentHex ?? "#6366F1"))
                         : Color(hex: itemExcludedColor ?? "#EF4444")))
-            } else if let imageUrl = item?.image_url, let url = URL(string: imageUrl) {
-                BundledAsyncImage(url: url) { img in
-                    img.resizable().scaledToFit()
-                } placeholder: {
-                    Color.clear
-                }
-                .frame(width: 20, height: 20)
-                .clipShape(imageClipShape)
             } else {
                 Image(systemName: isIncluded ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .foregroundColor(isIncluded
