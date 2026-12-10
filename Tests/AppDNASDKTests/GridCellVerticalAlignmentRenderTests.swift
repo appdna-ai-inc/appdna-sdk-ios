@@ -54,4 +54,10 @@ final class GridCellVerticalAlignmentRenderTests: XCTestCase {
         XCTAssertGreaterThan(bottom, 0.7, "bottom puts it near the tile's bottom")
         XCTAssertEqual(GridCellVerticalAlignment.resolve(nil), "center")
     }
+
+    /// CONTROL, standalone: unset, and an unknown value, centre the label in its tile, so the pixel read is sound.
+    func testControlUnsetAndUnknownAlignmentCentreTheLabel() throws {
+        XCTAssertEqual(try inkCentre([:]), 0.5, accuracy: 0.1, "unset centres the label in its tile")
+        XCTAssertEqual(try inkCentre(["grid_cell_vertical_alignment": "sideways"]), 0.5, accuracy: 0.1, "an unknown value centres it")
+    }
 }
