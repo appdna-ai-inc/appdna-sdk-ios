@@ -296,7 +296,7 @@ extension SharedFixtureTests {
                let exact = LineHeightPitch.pitch(lineHeight: lh, size: size) {
                 pitch = exact
             } else {
-                let style = try? JSONDecoder().decode(TextStyleConfig.self, from: JSONSerialization.data(withJSONObject: ["font_size": size, "line_height": lh ?? 1, "font_weight": weight]))
+                let style = try? JSONDecoder().decode(TextStyleConfig.self, from: JSONSerialization.data(withJSONObject: ["font_size": size, "line_height": lh ?? 1, "font_weight": weight] as [String: Any]))
                 let t = StyleEngine.resolveTypography(style, defaults: .legacy)
                 pitch = LineHeightPitch.natural(family: nil, size: size, weight: weight) + t.lineSpacing
             }
@@ -336,7 +336,7 @@ extension SharedFixtureTests {
         }
         h.state["results"] = cases.map { c -> Any in
             let o = c.objectValue ?? [:]
-            ImageBlockBox.resolve(elementWidth: o["element_width"]?.stringValue,
+            return ImageBlockBox.resolve(elementWidth: o["element_width"]?.stringValue,
                                   height: (o["height"]?.foundation as? NSNumber)?.doubleValue)
         }
     }
@@ -355,7 +355,8 @@ extension SharedFixtureTests {
             func bottom(_ j: Int) -> Int {
                 Int(PaywallSectionSpacing.defaultBottom(type: types[j], nextType: j + 1 < types.count ? types[j + 1] : nil, spacing: spacing))
             }
-            return [i > 0 ? bottom(i - 1) as Any : NSNull(), bottom(i)]
+            let above: Any = i > 0 ? bottom(i - 1) : NSNull()
+            return [above, bottom(i)] as [Any]
         }
     }
 
