@@ -35,6 +35,23 @@ final class HostPresentsFromCallbackTests: XCTestCase {
         // completes them at once, as `ConfigMessageBackgroundLaunchTests` does. The ORDER under test is unchanged.
         UIView.setAnimationsEnabled(false)
         spin(0.3)
+        // CONTROL: can this host complete a UIKit present / dismiss at all? The package test host has no connected scene,
+        // and on the integration hold even the negative control's plain dismiss never completed, so every assertion below
+        // would only measure the harness. `ConfigMessageBackgroundLaunchTests` skips on the same control. Where it cannot,
+        // the order is proven by the fixture `host_callbacks_after_surface_closed` (the SDK's real completion path, red on
+        // the old order) and by the device walk of a host that presents from both callbacks. A skip here is not a pass.
+        var presented = false, dismissed = false
+        root.present(UIViewController(), animated: false) { presented = true }
+        spin(0.3)
+        root.dismiss(animated: false) { dismissed = true }
+        spin(0.5)
+        harnessCompletesPresentAndDismiss = presented && dismissed && root.presentedViewController == nil
+    }
+
+    private var harnessCompletesPresentAndDismiss = false
+    private func requireHarness() throws {
+        try XCTSkipUnless(harnessCompletesPresentAndDismiss,
+            "this host cannot complete a UIKit present/dismiss; the fixture host_callbacks_after_surface_closed and the device walk cover the order")
     }
 
     override func tearDownWithError() throws { window.isHidden = true; window = nil; UIView.setAnimationsEnabled(true) }
@@ -59,6 +76,7 @@ final class HostPresentsFromCallbackTests: XCTestCase {
     }
 
     func testAHostScreenPresentedFromOnMessageActionStaysUp() throws {
+        try requireHarness()
         let id = "fx_cb_present_msg"
         UserDefaults.standard.removeObject(forKey: "ai.appdna.sdk.msg_freq.\(id).shown")
         UserDefaults.standard.removeObject(forKey: "ai.appdna.sdk.msg_freq.\(id).count")
@@ -89,6 +107,7 @@ final class HostPresentsFromCallbackTests: XCTestCase {
     }
 
     func testAHostScreenPresentedFromOnOnboardingCompletedStaysUp() throws {
+        try requireHarness()
         root.present(UIViewController(), animated: false)   // the flow's screen
         spin(0.3)
         let d = PresentingDelegate { [unowned self] in self.top().present(HostScreen(), animated: false) }
@@ -101,6 +120,7 @@ final class HostPresentsFromCallbackTests: XCTestCase {
     }
 
     func testTheOldOrderLosesTheHostScreen_negativeControl() throws {
+        try requireHarness()
         root.present(UIViewController(), animated: false)   // the flow's screen
         spin(0.3)
         // The old order: tell the host while the flow is up, then dismiss the flow from the screen underneath.
