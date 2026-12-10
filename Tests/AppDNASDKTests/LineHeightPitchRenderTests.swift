@@ -41,7 +41,7 @@ final class LineHeightPitchRenderTests: XCTestCase {
     }
 
     private func text(_ size: Double, _ lh: Double) throws -> some View {
-        let style = try JSONDecoder().decode(TextStyleConfig.self, from: Data(#"{"font_size":\#(size),"color":"#FF0000","line_height":\#(lh)}"#.utf8))
+        let style = try JSONDecoder().decode(TextStyleConfig.self, from: Data(##"{"font_size":\##(size),"color":"#FF0000","line_height":\##(lh)}"##.utf8))
         return Text("H\nH").applyTextStyle(style)
     }
 
