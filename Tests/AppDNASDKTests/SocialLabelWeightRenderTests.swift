@@ -57,4 +57,11 @@ final class SocialLabelWeightRenderTests: XCTestCase {
         XCTAssertLessThan(Double(light), Double(unset) * 0.92, "300 lays down less ink than the default")
         XCTAssertGreaterThan(Double(heavy), Double(unset) * 1.08, "800 (a numeric string) lays down more ink than the default")
     }
+
+    /// CONTROL, standalone: unset draws the semibold an explicit 600 draws, and the harness sees the label.
+    func testControlUnsetDrawsTheSemiboldAnExplicit600Draws() throws {
+        let unset = try ink(nil)
+        XCTAssertGreaterThan(unset, 200, "harness: the magenta label is visible")
+        XCTAssertEqual(try ink(600), unset, "unset is the semibold label")
+    }
 }
