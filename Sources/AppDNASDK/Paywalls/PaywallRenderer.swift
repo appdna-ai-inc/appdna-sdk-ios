@@ -3443,7 +3443,8 @@ struct PaywallRenderer: View {
                                      initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
                                      height: 140,
                                      dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex),
-                                     layout: "name_row", showDots: cardStyle.showPageDots) { index in
+                                     layout: "name_row", showDots: cardStyle.showPageDots,
+                                     spacing: max(0, cardStyle.cardGap ?? 0)) { index in
                         let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             PaywallNameRowPlanCard(plan: plan, index: index, selected: selectedPlanId == plan.id, cardStyle: cardStyle,

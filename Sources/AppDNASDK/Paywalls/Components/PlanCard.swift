@@ -676,11 +676,10 @@ struct PlanCard: View {
             // height, and in a tight card the second line was being clipped away.
             // the struck original price leads the line, in the strikethrough colour (its own colour wins).
             ((struckInline.map { Text($0).strikethrough().foregroundColor(strikeColor) + Text(" ") } ?? Text("")) + Text(text))
-                .font(plan.subtitle_font_size.map { Font.system(size: $0) } ?? .caption)
-                .foregroundColor(
-                    plan.subtitle_color.flatMap { $0.isEmpty ? nil : Color(hex: $0) }
-                        ?? (isSelected && selectedTextColor != nil ? effectiveTextColor.opacity(0.8) : PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                )
+                .modifier(PlanSubtitleType(element: sectionStyle?.elements?["description"]?.textStyle, ownSize: plan.subtitle_font_size.map { Double($0) },
+                                           ownColor: plan.subtitle_color.flatMap { $0.isEmpty ? nil : Color(hex: $0) },
+                                           selectedInk: isSelected && selectedTextColor != nil ? effectiveTextColor.opacity(0.8) : nil,
+                                           ink: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)))
                 .multilineTextAlignment(subtitleAlignment)
                 .frame(maxWidth: .infinity, alignment: subtitleFrameAlignment)
                 .lineLimit(2)
@@ -959,5 +958,25 @@ struct PlanSelectionCircle: View {
             .foregroundColor(isSelected ? selected : unselected)
             .padding(8)
             .accessibilityHidden(true)
+    }
+}
+
+/// A plan subtitle's type: the plans section's `description` element under the plan's own size and colour (Android
+/// `PlanSubtitleText`, the console's `renderSubtitle`). With no element it is the caption it always was.
+struct PlanSubtitleType: ViewModifier {
+    let element: TextStyleConfig?
+    let ownSize: Double?
+    let ownColor: Color?
+    let selectedInk: Color?
+    let ink: Color
+
+    func body(content: Content) -> some View {
+        if let element {
+            var style = element
+            if let ownSize { style.font_size = ownSize }
+            return AnyView(content.applyTextStyle(style, defaults: TextStyleDefaults(font: .caption, size: 12, weight: 400, color: ink),
+                                                  colorOverride: ownColor ?? selectedInk))
+        }
+        return AnyView(content.font(ownSize.map { Font.system(size: $0) } ?? .caption).foregroundColor(ownColor ?? selectedInk ?? ink))
     }
 }

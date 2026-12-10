@@ -765,6 +765,8 @@ struct PaywallCardPager<Card: View>: View {
     var layout: String = "stacked"
     /// Page dots under the cards: only when the section authors `show_page_dots: true`.
     var showDots: Bool = false
+    /// The space between two pages (`card_gap`); 0 as shipped.
+    var spacing: CGFloat = 0
     @ViewBuilder let card: (Int) -> Card
     @State private var page: Int? = nil
 
@@ -779,13 +781,13 @@ struct PaywallCardPager<Card: View>: View {
                 // the console previews it; a stacked card is centred, a `name_row` card sits at the leading edge.
                 let look = PaywallCarouselLook.resolve(columnWidth: geo.size.width, layout: layout)
                 let lead = look.snap == "center" ? max(0, (geo.size.width - look.cardWidth) / 2) : 0
-                HStack(spacing: 0) {
+                HStack(spacing: spacing) {
                     ForEach(0..<count, id: \.self) { i in
                         card(i).frame(width: look.cardWidth, height: geo.size.height)
                     }
                 }
                 .frame(width: geo.size.width, alignment: .leading)
-                .offset(x: lead - CGFloat(current) * look.cardWidth)
+                .offset(x: lead - CGFloat(current) * (look.cardWidth + spacing))
                 .animation(.easeInOut(duration: 0.25), value: current)
                 // Horizontal only, and simultaneous with the cards' own taps, so a tap still selects a plan and a
                 // vertical drag still scrolls the page.
