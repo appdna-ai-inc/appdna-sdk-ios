@@ -1902,6 +1902,10 @@ struct PaywallRenderer: View {
                         .font(layout == "minimal" ? .caption : .body)
                 }
             }
+            // SPEC-569: an unauthored quote is on the console's line (testimonial.quote, per layout).
+            .paywallTextPitch("testimonial.quote@" + layout, fontSize: quoteTextStyle?.font_size ?? (layout == "minimal" ? 12 : 17),
+                              family: quoteTextStyle?.font_family, weight: quoteTextStyle?.font_weight ?? 400,
+                              authoredLineHeight: quoteTextStyle?.line_height)
             .applyElementStyle(quoteElementStyle)
 
             if layout != "minimal" {
