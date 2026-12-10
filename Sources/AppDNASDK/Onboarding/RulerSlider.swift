@@ -33,13 +33,21 @@ enum RulerSlider {
     /// The major-tick values within `halfWidth` points either side of `value`, in order.
     static func majorTicks(value: Double, min lo: Double, max hi: Double, step: Double, halfWidth: Double) -> [Double] {
         let s = step > 0 ? step : 1
-        let first = Int(((value - halfWidth / pointsPerStep * s - lo) / s).rounded(.up))
-        let last = Int(((value + halfWidth / pointsPerStep * s - lo) / s).rounded(.down))
+        // Typed sub-expressions and a plain loop: the chained filter/map/filter form exceeded Xcode 16.4's
+        // type-checker time limit ("unable to type-check this expression in reasonable time").
+        let reach: Double = halfWidth / pointsPerStep * s
+        let firstK: Double = ((value - reach - lo) / s).rounded(.up)
+        let lastK: Double = ((value + reach - lo) / s).rounded(.down)
+        let first = Int(firstK)
+        let last = Int(lastK)
         guard first <= last else { return [] }
-        return (first...last)
-            .filter { $0 >= 0 && $0 % majorEvery == 0 }
-            .map { lo + Double($0) * s }
-            .filter { $0 <= hi + s / 1000 }
+        let ceiling: Double = hi + s / 1000
+        var ticks: [Double] = []
+        for k in first...last where k >= 0 && k % majorEvery == 0 {
+            let v: Double = lo + Double(k) * s
+            if v <= ceiling { ticks.append(v) }
+        }
+        return ticks
     }
 
     /// A tick label: whole numbers without a decimal point, else one decimal (as the slider's value label).
