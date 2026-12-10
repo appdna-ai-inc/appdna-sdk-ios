@@ -110,7 +110,7 @@ import Foundation
         "list": "list.bullet",
         "filter": "line.3.horizontal.decrease",
         "sliders": "slider.horizontal.3",
-            // #3198: option-list subjects (transport, household, money, life), so a generated option list uses ONE
+            // Option-list subjects (transport, household, money, life), so a generated option list uses ONE
         // Lucide set instead of colour emoji. iOS draws the Lucide glyph (LucideGlyphs); the SF Symbol is the fallback.
         "car": "car.fill",
         "bike": "bicycle",
