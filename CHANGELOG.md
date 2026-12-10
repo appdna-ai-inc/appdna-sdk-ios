@@ -175,6 +175,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- `AppDNA.shutdown()` releases the session's remote config: a survey-update callback held the survey manager, which held the remote config, so the ended session's config stayed alive (and could be served until a new configure's bootstrap answered).
 - A paywall Restore line above or below the CTA with no size authored draws at 12, as the console does (it was 15). An authored `restore_font_size` wins; the top corner and the footer row are unchanged.
 - A `row`'s `element_height` is a minimum: a row whose content is taller grows instead of clipping it. A generated
   summary row authored at 72 with 16 padding showed only its first line (G11 run 4, the plan screen).

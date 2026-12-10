@@ -2541,8 +2541,10 @@ public final class AppDNA: @unchecked Sendable {
         }
         self.surveyManager = surveyMgr
         if let surveyMgr {
-            remoteCfg.onSurveyConfigsUpdated { configs in
-                surveyMgr.updateConfigs(configs)
+            // Weak: the survey manager holds the remote config strongly, so a strong capture here was a cycle and
+            // kept the whole session's config alive after `shutdown()` (#3222).
+            remoteCfg.onSurveyConfigsUpdated { [weak surveyMgr] configs in
+                surveyMgr?.updateConfigs(configs)
             }
         }
 
