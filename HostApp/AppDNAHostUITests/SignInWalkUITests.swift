@@ -100,6 +100,67 @@ final class SignInWalkUITests: XCTestCase {
         shot(app, self, "07-home-screen")
     }
 
+    /// The welcome step's other exit: "Get started" goes on with onboarding and never reaches the sign-in path.
+    func testGetStartedSkipsTheSignInPath() {
+        let app = launch()
+        openFlow(app)
+        app.buttons["Get started"].tap()
+        XCTAssertTrue(app.staticTexts["What should we call you?"].waitForExistence(timeout: 10), "Get started goes on with onboarding")
+        XCTAssertFalse(app.staticTexts["Welcome back"].exists)
+        type(app.textFields.firstMatch, "walknick")
+        shot(app, self, "22-get-started-name")
+        app.staticTexts["What should we call you?"].tap()
+        app.buttons["Finish"].tap()
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 10))
+        let log = app.staticTexts["host.authLog"].label
+        XCTAssertTrue(log.contains("onboarding completed"), "the onboarding path completes: \(log)")
+        XCTAssertFalse(log.contains("auth hook"), "no sign-in was asked for: \(log)")
+        XCTAssertFalse(app.staticTexts["host.deepLinkScreen"].exists, "no sign-in link opens")
+    }
+
+    /// The password eye shows what was typed and hides it again.
+    func testThePasswordEyeShowsAndHidesWhatWasTyped() {
+        let app = launch()
+        toSignIn(app)
+        type(app.secureTextFields.firstMatch, "wrong-pass")
+        XCTAssertEqual(app.secureTextFields.count, 1)
+        let eye = app.buttons["onboarding.password.reveal"]
+        XCTAssertTrue(eye.waitForExistence(timeout: 5), "the password field draws its eye")
+        eye.tap()
+        let shown = app.textFields.matching(NSPredicate(format: "value == %@", "wrong-pass"))
+        XCTAssertTrue(shown.firstMatch.waitForExistence(timeout: 5), "the eye shows the typed password")
+        XCTAssertEqual(app.secureTextFields.count, 0)
+        shot(app, self, "23-password-shown")
+        eye.tap()
+        XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 5), "a second tap hides it again")
+        XCTAssertFalse(shown.firstMatch.exists)
+        shot(app, self, "24-password-hidden")
+    }
+
+    /// Dismiss: credentials typed, then the flow's close control. The flow closes without asking the host, nothing is
+    /// completed, and no screen opens.
+    func testDismissFromSignInClosesTheFlowWithoutSigningIn() {
+        let app = launch()
+        toSignIn(app)
+        type(app.textFields.firstMatch, "user@example.com")
+        type(app.secureTextFields.firstMatch, "correct-pass")
+        shot(app, self, "20-typed-before-dismiss")
+        let close = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "xmark", "close"))
+            .allElementsBoundByIndex.filter { $0.isHittable }.last
+        XCTAssertNotNil(close, "the sign-in step draws a close control")
+        close?.tap()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.staticTexts["Welcome back"])
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 10), "back on the host")
+        XCTAssertFalse(app.staticTexts["host.deepLinkScreen"].exists, "a dismissed flow opens no screen")
+        let log = app.staticTexts["host.authLog"].label
+        XCTAssertTrue(log.contains("onboarding dismissed"), "the host was told the flow closed: \(log)")
+        XCTAssertFalse(log.contains("auth hook"), "a dismiss never asks the host to sign in: \(log)")
+        XCTAssertFalse(log.contains("onboarding completed"), "a dismiss completes nothing: \(log)")
+        shot(app, self, "21-dismissed")
+    }
+
     /// Password sign-up: "Create account" (`register`) with the password the host accepts completes the flow and opens
     /// ITS authored link, not the Sign in button's.
     func testCreateAccountCompletesAndOpensItsOwnLink() {

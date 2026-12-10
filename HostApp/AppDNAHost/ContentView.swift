@@ -178,7 +178,7 @@ struct ContentView: View {
                     .font(.caption.monospaced())
                     .accessibilityIdentifier("host.deepLinkUrl")
             }
-            Text(events.detail.filter { $0.contains("auth hook") || $0.contains("onboarding completed") }.joined(separator: "\n"))
+            Text(events.detail.filter { $0.contains("auth hook") || $0.contains("onboarding completed") || $0.contains("onboarding dismissed") }.joined(separator: "\n"))
                 .font(.caption2.monospaced())
                 .accessibilityIdentifier("host.authLog")
             Spacer()

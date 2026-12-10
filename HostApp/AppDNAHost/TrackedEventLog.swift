@@ -117,6 +117,11 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         note("step \(stepIndex + 1)/\(totalSteps) \(stepId)")
     }
 
+    /// SPEC-564 walk: a dismissed flow is read back, so a walk can tell "closed" from "completed".
+    func onOnboardingDismissed(flowId: String, atStep: Int) {
+        note("onboarding dismissed flow=\(flowId) at_step=\(atStep)")
+    }
+
     func onOnboardingCompleted(flowId: String, responses: [String: Any]) {
         let json = (try? JSONSerialization.data(withJSONObject: responses, options: [.sortedKeys]))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "\(responses)"
