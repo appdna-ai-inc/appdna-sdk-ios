@@ -101,4 +101,26 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         NSLog("[g10-box] review card \(gap)pt under the picture")
         XCTAssertEqual(gap, 32, accuracy: 2, "image bottom box 16 + reviews top box 16; the card is not centred in a 200pt band")
     }
+
+    /// #3224: a default vertical timeline's last step is inside its section: its red text ends above the picture of the
+    /// section below, at least the timeline's 32pt bottom box + the image's 16 top box away (red before: the last row
+    /// was framed at 8pt, so the subtitle drew down over the next section).
+    func testAVerticalTimelinesLastStepStaysInsideItsSection() throws {
+        let b = png(.magenta, "box-t")
+        let r = try render(##"""
+        { "id": "pw_tl", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "t", "type": "timeline", "config": { "items": [
+                { "title": "HHHH", "subtitle": "HHHH HHHH", "color": "#FF0000" },
+                { "title": "HHHH", "subtitle": "HHHH HHHH", "color": "#FF0000" } ] } },
+            { "id": "b", "type": "image", "config": { "image_url": "\##(b)", "height": 60, "image_fit": "fill" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let red = rows(r, minRun: 3) { $0 > 200 && $1 < 90 && $2 < 90 }
+        let mag = rows(r) { $0 > 220 && $1 < 40 && $2 > 220 }
+        let redBottom = try XCTUnwrap(red.last, "harness: the timeline text is drawn"), magTop = try XCTUnwrap(mag.first, "harness: the picture is drawn")
+        let gap = CGFloat(magTop - redBottom) / r.scale
+        NSLog("[g10-3224] last step ink ends \(gap)pt above the next section's picture")
+        XCTAssertGreaterThan(gap, 40, "the last step ends inside its section: 32 bottom box + 16 image top, less the text's descent")
+    }
 }

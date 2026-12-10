@@ -175,6 +175,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- A paywall `timeline` (default vertical markers) draws each step at its own height; a step with a subtitle used to overflow its fixed row and the last one drew over the next section.
 - `AppDNA.shutdown()` releases the session's remote config: a survey-update callback held the survey manager, which held the remote config, so the ended session's config stayed alive (and could be served until a new configure's bootstrap answered).
 - A paywall Restore line above or below the CTA with no size authored draws at 12, as the console does (it was 15). An authored `restore_font_size` wins; the top corner and the footer row are unchanged.
 - A `row`'s `element_height` is a minimum: a row whose content is taller grows instead of clipping it. A generated

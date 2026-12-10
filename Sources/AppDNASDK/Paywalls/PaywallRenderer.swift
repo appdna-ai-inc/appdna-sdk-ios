@@ -2554,40 +2554,33 @@ struct PaywallRenderer: View {
         let titleFontSize = CGFloat(data?.fontSize ?? 14)
         let itemSpacing: CGFloat = isCompact ? 12 : 20
 
-        HStack(alignment: .top, spacing: 12) {
-            // Left column: continuous line with dots
-            VStack(spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    let itemColor = item.color.map { Color(hex: $0) } ?? timelineStatusColor(
-                        status: item.status ?? "upcoming",
-                        completedColor: data?.completedColor ?? "#22C55E",
-                        currentColor: data?.currentColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
-                        upcomingColor: data?.upcomingColor ?? "#666666"
-                    )
-
-                    Circle()
-                        .fill(itemColor.opacity(0.6))
-                        .frame(width: 8, height: 8)
-
-                    if showLine && index < items.count - 1 {
-                        Rectangle()
-                            .fill(connectorColor.opacity(0.25))
-                            .frame(width: 1, height: itemSpacing)
+        // #3224: one row per item, as tall as its own text (the console's list: each item then `pb-4`, the last one's
+        // inside the section box). The dot sits beside the title; the connector runs from the dot to the row's foot.
+        // It was two columns of fixed 8 + spacing rows, so a title + subtitle overflowed its row and the last one
+        // drew below the section.
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                let itemColor = item.color.map { Color(hex: $0) } ?? timelineStatusColor(
+                    status: item.status ?? "upcoming",
+                    completedColor: data?.completedColor ?? "#22C55E",
+                    currentColor: data?.currentColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
+                    upcomingColor: data?.upcomingColor ?? "#666666"
+                )
+                let last = index == items.count - 1
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 0) {
+                        Circle()
+                            .fill(itemColor.opacity(0.6))
+                            .frame(width: 8, height: 8)
+                            .padding(.top, 5) // align the dot with the title's centre
+                        if showLine && !last {
+                            Rectangle()
+                                .fill(connectorColor.opacity(0.25))
+                                .frame(width: 1)
+                                .frame(maxHeight: .infinity)
+                        }
                     }
-                }
-            }
-            .padding(.top, 5) // Align dots with text center
-
-            // Right column: text labels
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    let itemColor = item.color.map { Color(hex: $0) } ?? timelineStatusColor(
-                        status: item.status ?? "upcoming",
-                        completedColor: data?.completedColor ?? "#22C55E",
-                        currentColor: data?.currentColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
-                        upcomingColor: data?.upcomingColor ?? "#666666"
-                    )
-
+                    .frame(width: 8)
                     VStack(alignment: .leading, spacing: 2) {
                         if let title = item.title {
                             Text(title)
@@ -2600,8 +2593,11 @@ struct PaywallRenderer: View {
                                 .foregroundColor(itemColor.opacity(0.7))
                         }
                     }
-                    .frame(height: 8 + (index < items.count - 1 ? itemSpacing : 0), alignment: .top)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, last ? 0 : itemSpacing)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         } // close else (vertical)
