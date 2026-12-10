@@ -309,6 +309,8 @@ struct FormStepView: View {
         )
         return TextEditor(text: binding)
             .appdnaTextInputName(FieldAccessibility.name(label: field.label.interpolated(), placeholder: field.placeholder?.interpolated()))
+            // The editor's own system-background layer would cover the field chrome's fill.
+            .scrollContentBackground(.hidden)
             .frame(minHeight: 80, maxHeight: 150)
             .appdnaFieldChrome(
                 field,
