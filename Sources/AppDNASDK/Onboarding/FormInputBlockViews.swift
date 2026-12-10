@@ -2641,6 +2641,9 @@ struct FormInputSliderBlock: View {
                         .font(.system(size: CGFloat(SliderHeadline.valueFontSize(fc)), weight: .bold))
                         .monospacedDigit()
                         .foregroundColor((fc?["value_color"] as? String).map { Color(hex: $0) } ?? .primary)
+                        // `leading-none`, as the console draws the value: one line exactly the font size, the glyphs
+                        // centred in it (the natural line is ~1.19 x the size).
+                        .frame(height: CGFloat(SliderHeadline.valueLineHeight(fc)))
                         .accessibilityIdentifier("slider.headline_value")
                     if !stops.isEmpty {
                         HStack(spacing: 0) {

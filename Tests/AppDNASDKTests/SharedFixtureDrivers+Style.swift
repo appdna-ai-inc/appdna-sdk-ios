@@ -68,6 +68,7 @@ extension SharedFixtureTests {
         case "resolve_slider_headline": runSliderHeadline(f, h)
         case "resolve_slider_headline_geometry": runSliderHeadlineGeometry(f, h)
         case "resolve_slider_headline_thumb": runSliderHeadlineThumb(f, h)
+        case "resolve_slider_headline_value_line": runSliderHeadlineValueLine(f, h)
         case "resolve_input_trailing_button": runInputTrailingButton(f, h)
         case "resolve_text_gradient": runTextGradient(f, h)
         case "resolve_overlay_gradient": runOverlayGradient(f, h)
@@ -2735,6 +2736,27 @@ extension SharedFixtureTests {
             }
             let fc = block.field_config?.mapValues { $0.value }
             return "\(n(SliderHeadline.stopSize(fc)))|\(n(SliderHeadline.trackInset(fc)))"
+        }
+    }
+
+    // MARK: resolve_slider_headline_value_line
+
+    /// the headline slider value's line height (the font size, `leading-none`) through the REAL `ContentBlock` decode.
+    private func runSliderHeadlineValueLine(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_slider_headline_value_line needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return NSNull()
+            }
+            let json: [String: Any] = ["id": "sl", "type": "input_slider", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return NSNull()
+            }
+            return SliderHeadline.valueLineHeight(block.field_config?.mapValues { $0.value })
         }
     }
 
