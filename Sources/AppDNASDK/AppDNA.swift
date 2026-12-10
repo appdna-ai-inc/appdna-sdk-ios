@@ -643,9 +643,8 @@ public final class AppDNA: @unchecked Sendable {
     private var screenManager: ScreenManager?
 
     private var bootstrapData: BootstrapData?
-    /// This configure became ready on its cached config before the bootstrap answered (`startOnCacheIfAny`): the
-    /// bootstrap's answer then UPGRADES the running managers (Firestore path, listeners) instead of building them, and
-    /// `onReady` is not fired a second time.
+    /// This configure built its managers on its cached config before the bootstrap answered: the bootstrap's answer
+    /// then UPGRADES them (Firestore path, listeners) instead of building them again, and marks the SDK ready (once).
     private var startedOnCache = false
     /// The runtime settings in force (`RuntimeSettings`): resolved at configure, re-resolved when a bootstrap
     /// answer is applied. On `queue`.
@@ -2183,15 +2182,17 @@ public final class AppDNA: @unchecked Sendable {
             PushActionCategories.registerFromDeliveredNotifications()
         }
 
-        // 6. A config cached by an earlier session starts the SDK NOW, as Android's synchronous RemoteConfigManager
+        // 6. A config cached by an earlier session builds the managers NOW, as Android's synchronous RemoteConfigManager
         // does: an offline or slow launch can present onboarding and paywalls from the cache instead of waiting up to
-        // the bootstrap's 15 s limit. Queued before the bootstrap, so it always runs first on `queue`.
+        // the bootstrap's 15 s limit. `onReady` keeps its contract: it fires once, when the bootstrap completes (success,
+        // failure or timeout). Queued before the bootstrap, so it always runs first on `queue`.
         if configCache.loadFetchedAt() != nil {
             queue.async { [weak self] in
-                guard let self, self.isCurrentConfigure(epoch), !self.isReady else { return }
+                guard let self, self.isCurrentConfigure(epoch), !self.isReady, self.remoteConfigManager == nil else { return }
                 self.startedOnCache = true
-                Log.info("Starting on the cached config; the bootstrap refreshes it when it answers")
-                self.initializeManagers(firestorePath: nil, configCache: configCache, identityMgr: identityMgr, tracker: tracker)
+                Log.info("Managers built on the cached config; ready when the bootstrap answers")
+                self.initializeManagers(firestorePath: nil, configCache: configCache, identityMgr: identityMgr, tracker: tracker,
+                                        markReady: false)
             }
         }
 
@@ -2272,7 +2273,10 @@ public final class AppDNA: @unchecked Sendable {
                 guard let self else { return }
                 guard self.isCurrentConfigure(epoch) else { return self.dropStaleBootstrapOnQueue(epoch) }
                 // Already ready on the cache: upgrade the running managers; onReady has fired once and does not again.
-                if self.startedOnCache { return self.applyLateBootstrap(data, tracker: tracker) }
+                if self.startedOnCache {
+                    self.applyLateBootstrap(data, tracker: tracker)
+                    return self.markReady(tracker: tracker)
+                }
                 self.bootstrapData = data
                 self.applyRuntimeSettings(data.settings)
                 self.initializeManagers(
@@ -2308,7 +2312,7 @@ public final class AppDNA: @unchecked Sendable {
                     configCache: configCache,
                     identityMgr: identityMgr,
                     tracker: tracker
-                ) }
+                ) } else { self.markReady(tracker: tracker) }
                 // Ready now (on cached and bundled config); the bootstrap is retried for the rest of the
                 // session and applied when it answers — unless the server refused the key (401 / 403):
                 // retrying that cannot help.
@@ -2468,7 +2472,8 @@ public final class AppDNA: @unchecked Sendable {
         firestorePath: String?,
         configCache: ConfigCache,
         identityMgr: IdentityManager,
-        tracker: EventTracker
+        tracker: EventTracker,
+        markReady: Bool = true
     ) {
         let remoteCfg = RemoteConfigManager(
             firestorePath: firestorePath,
@@ -2613,7 +2618,13 @@ public final class AppDNA: @unchecked Sendable {
 
         // Mark ready. Reached from BOTH performBootstrap exits — success and failure — so an offline
         // launch still becomes ready (with cached/bundled config) rather than hanging every host that
-        // awaits it.
+        // awaits it. A start on the cache builds the managers early and leaves this to the bootstrap.
+        if markReady { self.markReady(tracker: tracker) }
+    }
+
+    /// On `queue`. The SDK is ready: `isReady`, `sdk_initialized` and the `onReady` callbacks, once per configure.
+    private func markReady(tracker: EventTracker) {
+        guard !isReady else { return }
         self.isReady = true
         Self.recordBootstrapOutcome(applied: true)
         tracker.track(event: "sdk_initialized", properties: BillingSetupReport.properties())

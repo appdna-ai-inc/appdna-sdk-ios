@@ -2,10 +2,11 @@ import XCTest
 import UIKit
 @testable import AppDNASDK
 
-/// A launch with a config cached by an earlier session is ready on that cache AT ONCE, as Android's synchronous
-/// RemoteConfigManager is, instead of waiting for the bootstrap (up to its 15 s limit offline or on a slow network).
-/// When the bootstrap answers, the running SDK is upgraded (its Firestore path is attached) and `onReady` does not fire
-/// again. THE CONTROL: without a cache the SDK still waits for the bootstrap, as before.
+/// A launch with a config cached by an earlier session builds its managers on that cache AT ONCE, as Android's
+/// synchronous RemoteConfigManager does, so present* works before the bootstrap answers (up to its 15 s limit offline or
+/// on a slow network). `onReady` keeps Android's contract: it fires once, when the bootstrap completes, and the answer
+/// upgrades the running managers (its Firestore path is attached). THE CONTROL: without a cache nothing is built before
+/// the bootstrap, as before.
 final class CachedConfigColdStartTests: XCTestCase {
     final class Gate: @unchecked Sendable {
         private let lock = NSLock(); private var delay: TimeInterval = 4
@@ -53,25 +54,26 @@ final class CachedConfigColdStartTests: XCTestCase {
         while Date() < end && !cond() { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
     }
 
-    func testACachedConfigIsReadyAtOnceAndTheBootstrapUpgradesItWithoutASecondReady() throws {
+    func testACachedConfigBuildsTheManagersAtOnceAndOnReadyStillWaitsForTheBootstrap() throws {
         _ = try XCTUnwrap(server, "could not open a local socket")
         ConfigCache(ttl: 300).markFetched()   // an earlier session's fetch
         var ready = 0
         let start = Date()
         AppDNA.configure(apiKey: "adn_test_placeholder", environment: .sandbox)
         AppDNA.onReady { ready += 1 }
-        run(1.5) { ready == 1 }
-        let readyAfter = Date().timeIntervalSince(start)
-        NSLog("[cold-start] ready=\(ready) after \(readyAfter)s, bootstrap delayed \(gate.seconds)s")
-        XCTAssertEqual(ready, 1, "a cached config makes the SDK ready before the slow bootstrap answers")
-        XCTAssertLessThan(readyAfter, 1.5)
-        XCTAssertTrue(AppDNA.isReadyForTesting)
-        run(10) { AppDNA.bootstrapOrgIdForTesting == "org_cold" }
+        run(1.5) { AppDNA.remoteConfig.manager != nil }
+        let builtAfter = Date().timeIntervalSince(start)
+        NSLog("[cold-start] managers after \(builtAfter)s, ready=\(ready), bootstrap delayed \(gate.seconds)s")
+        XCTAssertNotNil(AppDNA.remoteConfig.manager, "a cached config builds the managers before the slow bootstrap answers")
+        XCTAssertLessThan(builtAfter, 1.5)
+        XCTAssertEqual(ready, 0, "onReady still waits for the bootstrap (Android's contract)")
+        run(10) { ready > 0 }
         AppDNA.drainSDKQueueForTesting()
         run(0.3)
+        XCTAssertEqual(ready, 1, "onReady fired once, when the bootstrap completed")
+        XCTAssertEqual(AppDNA.bootstrapOrgIdForTesting, "org_cold")
         XCTAssertEqual(AppDNA.remoteConfig.manager?.firestorePathForTesting, "orgs/org_cold/apps/app_recovery",
-                       "the late bootstrap upgraded the running SDK")
-        XCTAssertEqual(ready, 1, "onReady did not fire a second time")
+                       "the bootstrap upgraded the managers built on the cache")
     }
 
     func testTheControlWithoutACacheTheSDKWaitsForTheBootstrap() throws {
@@ -81,6 +83,7 @@ final class CachedConfigColdStartTests: XCTestCase {
         AppDNA.configure(apiKey: "adn_test_placeholder", environment: .sandbox)
         AppDNA.onReady { ready += 1 }
         run(1.0) { ready > 0 }
+        XCTAssertNil(AppDNA.remoteConfig.manager, "control: with nothing cached no manager is built before the bootstrap")
         XCTAssertEqual(ready, 0, "control: with nothing cached the SDK is not ready before the bootstrap answers")
         run(10) { ready > 0 }
         XCTAssertEqual(ready, 1)

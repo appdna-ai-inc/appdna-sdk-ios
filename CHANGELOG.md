@@ -7,7 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
-- A launch with a config cached by an earlier session is ready on that cache at `configure()`, as Android is, instead of waiting for the bootstrap (up to its 15 s limit offline or on a slow network), so onboarding and paywalls can be presented at once. A bootstrap that answers later upgrades the running SDK; `onReady` fires once. See [Quickstart](https://docs.appdna.ai/sdks/ios/quickstart).
+- A launch with a config cached by an earlier session builds its managers on that cache at `configure()`, as Android does, so `present*` works at once instead of waiting for the bootstrap (up to its 15 s limit offline or on a slow network). `onReady` is unchanged: it fires once, when the bootstrap request completes. See [Quickstart](https://docs.appdna.ai/sdks/ios/quickstart).
 - A paywall's scroll body is the column's full width, so a header image authored `image_alignment: leading` (or `trailing`) sits at that edge; on a page of content-sized sections the body was a narrow centred column and the image stayed centred.
 - A `swipe_down` paywall draws its grab handle unless `dismiss.show_grab_handle` is `false`; unset keeps it on. The dismiss style is matched trimmed and case-insensitive.
 - A frosted row (`blur_background`) is drawn once, by the row, with its corner radius and edge bleed, so a bottom sheet reaches the screen edges with a rounded top; it was drawn inset with square corners. A container style without a corner radius no longer clips its content.
