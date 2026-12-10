@@ -22,7 +22,9 @@ final class HostPresentsFromCallbackTests: XCTestCase {
     private var window: UIWindow!
     private var root: UIViewController!
 
-    override func setUp() async throws {
+    // SYNCHRONOUS on purpose: an async test runs inside a main-queue job, and a nested run loop cannot drain the main
+    // queue from there, so the message's present hop and UIKit's dismissal completions never ran (first iOS hold).
+    override func setUpWithError() throws {
         root = UIViewController()
         window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         window.rootViewController = root
@@ -30,7 +32,7 @@ final class HostPresentsFromCallbackTests: XCTestCase {
         spin(0.3)
     }
 
-    override func tearDown() async throws { window.isHidden = true; window = nil }
+    override func tearDownWithError() throws { window.isHidden = true; window = nil }
 
     private func spin(_ s: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
     private func top() -> UIViewController { var t: UIViewController = root; while let p = t.presentedViewController { t = p }; return t }
@@ -51,7 +53,7 @@ final class HostPresentsFromCallbackTests: XCTestCase {
         func onOnboardingDismissed(flowId: String, atStep: Int) {}
     }
 
-    func testAHostScreenPresentedFromOnMessageActionStaysUp() async throws {
+    func testAHostScreenPresentedFromOnMessageActionStaysUp() throws {
         let id = "fx_cb_present_msg"
         UserDefaults.standard.removeObject(forKey: "ai.appdna.sdk.msg_freq.\(id).shown")
         UserDefaults.standard.removeObject(forKey: "ai.appdna.sdk.msg_freq.\(id).count")
