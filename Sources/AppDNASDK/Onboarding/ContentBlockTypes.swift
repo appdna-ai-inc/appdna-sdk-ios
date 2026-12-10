@@ -677,6 +677,51 @@ public struct InputOption: Codable, Identifiable {
 // MARK: - Relative Sizing Helper
 
 /// Parses a size string and returns a frame modifier.
+/**
+ A block with an authored size in points (`element_width` / `element_height` "160" or "160px") keeps its `block_style`
+ margin OUTSIDE that size, as the console's box model draws it (the styled element's top margin collapses through the
+ size wrapper): a block 160 high with a 48 top margin starts 48 below the block above, its styled box the whole 160.
+ Drawn inside, the margin ate the box (a 112 tile) and the padding ate the rest. Percent / fill / auto sizes keep the
+ margin where it was. Android `BlockMarginPlacement`; fixture `resolve_block_margin_placement`.
+ */
+enum BlockMarginPlacement {
+    static func outsideSize(width: String?, height: String?, style: BlockStyle?) -> Bool {
+        guard let style else { return false }
+        let hasMargin = (style.margin_top ?? 0) != 0 || (style.margin_bottom ?? 0) != 0
+        return hasMargin && (isPx(width) || isPx(height))
+    }
+
+    /// The (top, bottom) drawn outside the size: the top always; the bottom only when the height is not fixed (a
+    /// fixed-height wrapper keeps it inside, where it moves nothing). The side margins stay inside the width.
+    static func outside(height: String?, style: BlockStyle?) -> (top: CGFloat, bottom: CGFloat) {
+        (CGFloat(style?.margin_top ?? 0), isPx(height) ? 0 : CGFloat(style?.margin_bottom ?? 0))
+    }
+
+    /// The block's own style with its vertical margins taken out (they are drawn outside the size).
+    static func withoutVerticalMargin(_ style: BlockStyle?) -> BlockStyle? {
+        guard var s = style else { return nil }
+        s.margin_top = nil
+        s.margin_bottom = nil
+        return s
+    }
+
+    static func isPx(_ size: String?) -> Bool {
+        if case .px? = SizeValue.parse(size) { return true }
+        return false
+    }
+}
+
+/// An image block's box: `fixed` (a px width above 40 with an authored height: exactly width x height, object-fit
+/// `image_fit` else cover, as the console draws it), `icon` (a px width of 40 or less), or `max` (the height is a
+/// maximum). Android `ImageBlockBox`; fixture `resolve_image_block_box`.
+enum ImageBlockBox {
+    static func resolve(elementWidth: String?, height: Double?) -> String {
+        guard case .px(let w)? = SizeValue.parse(elementWidth) else { return "max" }
+        if w <= 40 { return "icon" }
+        return height != nil ? "fixed" : "max"
+    }
+}
+
 enum SizeValue {
     case fill
     case auto_

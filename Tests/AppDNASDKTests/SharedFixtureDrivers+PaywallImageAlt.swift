@@ -304,6 +304,43 @@ extension SharedFixtureTests {
         }
     }
 
+    /// Where a sized block draws its vertical margins, through the REAL rule the step column reads (`BlockMarginPlacement`):
+    /// [top, bottom] drawn outside the size, or "inside".
+    func runBlockMarginPlacement(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_block_margin_placement needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            func size(_ k: String) -> String? {
+                if let s = o[k]?.stringValue { return s }
+                if let n = o[k]?.foundation as? NSNumber { return n.stringValue }
+                return nil
+            }
+            func num(_ k: String) -> Double? { (o[k]?.foundation as? NSNumber)?.doubleValue }
+            var style = try! JSONDecoder().decode(BlockStyle.self, from: Data("{}".utf8))
+            style.margin_top = num("margin_top")
+            style.margin_bottom = num("margin_bottom")
+            guard BlockMarginPlacement.outsideSize(width: size("element_width"), height: size("element_height"), style: style) else { return "inside" }
+            let m = BlockMarginPlacement.outside(height: size("element_height"), style: style)
+            return [Int(m.top), Int(m.bottom)]
+        }
+    }
+
+    /// How an image block sizes its picture, through the REAL resolver the image block reads (`ImageBlockBox`).
+    func runImageBlockBox(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_image_block_box needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            ImageBlockBox.resolve(elementWidth: o["element_width"]?.stringValue,
+                                  height: (o["height"]?.foundation as? NSNumber)?.doubleValue)
+        }
+    }
+
     /// How a paywall image section draws its picture, through the REAL resolver the section reads (`PaywallImageFit`).
     /// A non-string `image_fit` arrives as no string at all, as the section's decode leaves it.
     func runPaywallImageFit(_ f: Fixture, _ h: Harness) {

@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A block sized in points keeps its `block_style` top margin outside that size (and its bottom margin too, unless the height is fixed), as the console draws it; an `image` with a px width above 40 and a `height` is a fixed box of that size, cropped to fill unless `image_fit` says otherwise. No API change.
 - `answer_contains` on a multi-select answer is true when the chosen list holds the value (or the option id that names it), as Android does; the list read as text was empty, so every such rule fell through. No API change.
 - An authored `line_height` puts lines exactly `line_height x size` apart, as the console and Android draw them; iOS used to add `(line_height - 1) x size` on top of the font's natural line, about 0.19 x size too much per line. A paywall header title authored tighter than its font's natural line is drawn at the authored pitch; other text below natural draws at natural. No API change.
 - An `icon_style: outline` icon-disc paywall timeline draws Lucide's own outline glyph for a Lucide icon name, as the console does; a name Lucide lacks keeps the outlined SF Symbol.

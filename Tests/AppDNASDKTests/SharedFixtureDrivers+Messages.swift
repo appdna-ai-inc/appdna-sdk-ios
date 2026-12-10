@@ -65,6 +65,8 @@ extension SharedFixtureTests {
         case "resolve_date_wheel": runDateWheel(f, h)
         case "resolve_step_block_gap": runStepBlockGap(f, h)
         case "resolve_line_height_pitch": runLineHeightPitch(f, h)
+        case "resolve_block_margin_placement": runBlockMarginPlacement(f, h)
+        case "resolve_image_block_box": runImageBlockBox(f, h)
         case "resolve_paywall_image_fit": runPaywallImageFit(f, h)
         case "resolve_paywall_carousel": runPaywallCarousel(f, h)
         case "resolve_paywall_plan_row_alignment": runPlanRowAlignment(f, h)

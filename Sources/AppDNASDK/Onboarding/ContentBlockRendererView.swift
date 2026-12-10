@@ -491,10 +491,19 @@ struct ContentBlockRendererView: View {
                 // A nested block gets its container style where its container draws it
                 // (`renderBlock(child).applyBlockContainerStyle(child)`), as on Android, where every block,
                 // nested or not, goes through the one wrapper. A top-level block gets it here.
-                renderBlock(resolvedBlock, animate: shouldAnimate)
+                // A block sized in points keeps its vertical margin OUTSIDE that size, as the console's box model draws it.
+                let marginOutside = resolvedBlock.type != .warning_banner
+                    && BlockMarginPlacement.outsideSize(width: resolvedBlock.element_width, height: resolvedBlock.element_height,
+                                                        style: resolvedBlock.block_style)
+                let outsideMargin = marginOutside
+                    ? BlockMarginPlacement.outside(height: resolvedBlock.element_height, style: resolvedBlock.block_style)
+                    : (top: CGFloat(0), bottom: CGFloat(0))
+                renderBlock(resolvedBlock, animate: shouldAnimate, marginOutsideSize: marginOutside)
                     .environment(\.appdnaRawResolved, isRaw)
                     .applyRelativeSizing(width: resolvedBlock.element_width, height: effectiveHeight, useMinHeight: isExpandableBlock)
                     .applyBlockContainerStyle(resolvedBlock)
+                    .padding(.top, outsideMargin.top)
+                    .padding(.bottom, outsideMargin.bottom)
                     // A width-constrained block needs a full-width box OUTSIDE its
                     // sizing frame to align within; the inner `BlockPositionModifier` is resolving
                     // inside the constrained width and has nowhere to move. Same fix, same shape as
@@ -565,11 +574,14 @@ struct ContentBlockRendererView: View {
     }
 
     @ViewBuilder
-    private func renderBlock(_ block: ContentBlock, animate: Bool = false) -> some View {
+    private func renderBlock(_ block: ContentBlock, animate: Bool = false, marginOutsideSize: Bool = false) -> some View {
         let content = renderBlockContent(block)
             // What the block draws behind its own content, for a Google logo inside it.
             .modifier(GoogleAttributionBlockBackdrop(block: block))
-            .applyBlockStyle(block.type == .warning_banner ? WarningBannerChrome.resolve(block: block).wrapper : block.block_style)
+            // A sized block's vertical margins are drawn OUTSIDE its size by the step column (`BlockMarginPlacement`);
+            // its own style keeps only the side margins.
+            .applyBlockStyle(block.type == .warning_banner ? WarningBannerChrome.resolve(block: block).wrapper
+                             : marginOutsideSize ? BlockMarginPlacement.withoutVerticalMargin(block.block_style) : block.block_style)
             // AFTER the background, so the background is what widens. Negative padding is
             // SwiftUI's "extend outward"; Compose has to measure for it instead
             // (`Modifier.fullBleed`), which is why the resolver lives in one shared place
@@ -1157,6 +1169,27 @@ struct ContentBlockRendererView: View {
         }
     }
 
+    /// A plain image: exactly `fixed` (width x height, cropped to fill unless `fit` says otherwise) when the block is a
+    /// fixed box, else `styledImage` with the height as a maximum.
+    @ViewBuilder
+    private func plainImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, fixed: CGSize?) -> some View {
+        if let fixed {
+            Group {
+                if fit == "none" {
+                    image
+                } else if fit == "fill" {
+                    image.resizable()
+                } else {
+                    image.resizable().aspectRatio(contentMode: (fit == "contain" || fit == "fit") ? .fit : .fill)
+                }
+            }
+            .frame(width: fixed.width, height: fixed.height, alignment: alignment)
+            .clipped()
+        } else {
+            styledImage(image, fit: fit, aspect: aspect, maxHeight: maxHeight, alignment: alignment)
+        }
+    }
+
     private func imageBlock(_ block: ContentBlock) -> some View {
         // An image bled to both side edges (`ImageBleed`) has square corners: a radius there would cut the screen edge.
         let bledSides = ImageBleed.sides(block.field_config?.mapValues { $0.value })
@@ -1186,6 +1219,13 @@ struct ContentBlockRendererView: View {
             }
         }()
 
+        // A px width above an icon's with an authored height is a FIXED box of that size (`ImageBlockBox`), as the console
+        // draws it; drawn with the height as a maximum, a landscape photo in a 120 x 120 tile shrank to a strip.
+        let fixedBox: CGSize? = {
+            guard ImageBlockBox.resolve(elementWidth: block.element_width, height: block.height) == "fixed",
+                  case .px(let w)? = SizeValue.parse(block.element_width) else { return nil }
+            return CGSize(width: w, height: imgHeight)
+        }()
         return Group {
             if block.image_frame == "phone" || block.image_frame == "phone_thin",
                let urlString = block.image_url, let url = URL(string: urlString) {
@@ -1238,14 +1278,14 @@ struct ContentBlockRendererView: View {
                         // `field_config.overlay_gradient`: a scrim over the photo, clipped with it.
                         let scrim = OverlayGradientScrim(raw: block.field_config?["overlay_gradient"]?.value)
                         if block.overflow == "visible" {
-                            styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
                                 .overlay(scrim)
                         } else if isCircle {
-                            styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
                                 .overlay(scrim)
                                 .clipShape(Circle())
                         } else {
-                            styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
                                 .overlay(scrim)
                                 .clipShape(RoundedRectangle(cornerRadius: cr))
                         }
