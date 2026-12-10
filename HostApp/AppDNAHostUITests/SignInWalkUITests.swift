@@ -214,6 +214,23 @@ final class SignInWalkUITests: XCTestCase {
         return app
     }
 
+    /// Test mode answers a press in place of the host, through the same one-press-one-decision gate: a double tap moves
+    /// the two-step flow on ONCE (a second advance would complete it).
+    func testTestModeDoubleTapMovesOnce() {
+        let app = launch(flow: "test_mode_flow", extra: ["-appdnaApiKey", "adn_test_0123456789abcdef0123"])
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = app.staticTexts["Test mode step"].waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented)
+        app.buttons["Continue with Google"].doubleTap()
+        sleep(3)
+        shot(app, self, "25-test-mode-double-tap")
+        XCTAssertTrue(app.staticTexts["Past the sign-in"].exists, "the flow moved on")
+        XCTAssertFalse(app.staticTexts["host.authLog"].label.contains("onboarding completed"), "it moved once, not twice")
+    }
+
     func testTestModeSkipsSignInInSandboxWithATestKey() {
         let app = testModePress(["-appdnaApiKey", "adn_test_0123456789abcdef0123"], "14-test-mode-sandbox")
         XCTAssertTrue(app.staticTexts["Past the sign-in"].exists)
