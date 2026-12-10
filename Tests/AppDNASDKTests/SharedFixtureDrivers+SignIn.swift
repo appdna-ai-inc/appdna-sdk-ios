@@ -41,7 +41,12 @@ extension SharedFixtureTests {
               let presses = f.action.raw["presses"]?.arrayValue else {
             return XCTFail("[\(f.id)] sign_in_test_mode needs setup.config, action.cases and action.presses")
         }
-        h.state["parsed"] = flow.settings.sign_in_test_mode ?? NSNull()
+        // The setting lives in the flow's `settings`, which `onboardingFlow` does not carry: decode it with the SDK's own
+        // `OnboardingSettings` decoder.
+        let settings = (f.setup.config?.objectValue?["settings"]?.foundation)
+            .flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+            .flatMap { try? JSONDecoder().decode(OnboardingSettings.self, from: $0) }
+        h.state["parsed"] = settings?.sign_in_test_mode ?? NSNull()
         h.state["active"] = cases.map { c -> Any in
             let o = c.objectValue ?? [:]
             return SignInTestMode.isActive(setting: o["setting"]?.foundation as? Bool,
