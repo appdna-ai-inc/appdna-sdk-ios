@@ -1506,6 +1506,8 @@ struct PaywallRenderer: View {
                 sectionStyle: section.style,
                 iconColorOverride: section.data?.iconColor,
                 itemTextColorOverride: section.data?.itemTextColor,
+                itemFontSizeOverride: section.data?.itemFontSize.map { Double($0) },
+                itemFontWeightOverride: section.data?.itemFontWeight,
                 subtitleColorOverride: section.data?.itemSubtitleColor,
                 subtitleFontSize: section.data?.itemSubtitleFontSize,
                 itemImageShape: section.data?.itemImageShape,

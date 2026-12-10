@@ -86,6 +86,7 @@ extension SharedFixtureTests {
         case "resolve_image_phone_frame": runImagePhoneFrame(f, h)
         case "resolve_header_badge": runHeaderBadge(f, h)
         case "resolve_image_top_bleed": runImageTopBleed(f, h)
+        case "resolve_feature_row_style": runFeatureRowStyle(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "resolve_plan_pack": runPlanPack(f, h)
@@ -2966,6 +2967,28 @@ extension SharedFixtureTests {
             }
             return PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: first,
                                                 layoutPadding: padding, statusInset: inset)
+        }
+    }
+
+    // MARK: resolve_feature_row_style
+
+    /// a features row's text style, through the REAL `PaywallSection` decode and the resolver.
+    private func runFeatureRowStyle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_feature_row_style needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any], let cfg = v["config"] as? [String: Any], let style = v["style"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "features", "id": "f", "config": cfg, "style": style]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let base = section.style?.elements?["item_text"]?.textStyle ?? section.style?.elements?["item"]?.textStyle
+            guard let s = PaywallFeatureRow.merge(base, size: section.data?.itemFontSize.map { Double($0) }, color: section.data?.itemTextColor,
+                                                  weight: section.data?.itemFontWeight) else { return NSNull() }
+            return [s.font_size as Any? ?? NSNull(), s.color as Any? ?? NSNull(), s.font_weight as Any? ?? NSNull()] as [Any]
         }
     }
 

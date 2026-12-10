@@ -52,6 +52,9 @@ struct FeatureList: View {
     /// icon_color / iconColorOverride pattern so a Content-tab value always
     /// wins when both are set.
     var itemTextColorOverride: String? = nil
+    /// The section's `item_font_size` / `item_font_weight`, over the element style like the colour.
+    var itemFontSizeOverride: Double? = nil
+    var itemFontWeightOverride: String? = nil
     /// A feature item's optional second line, and its own type.
     ///
     /// Section-level rather than per-item, exactly like `item_text_color` and `item_font_size`
@@ -80,16 +83,7 @@ struct FeatureList: View {
         // Console saves under "item_text" key; fall back to legacy "item" key for older configs
         let base = sectionStyle?.elements?["item_text"]?.textStyle
             ?? sectionStyle?.elements?["item"]?.textStyle
-        if let hex = itemTextColorOverride, !hex.isEmpty {
-            var merged = base ?? TextStyleConfig(
-                font_family: nil, font_size: nil, font_weight: nil, color: nil,
-                alignment: nil, line_height: nil, letter_spacing: nil,
-                opacity: nil, text_transform: nil
-            )
-            merged.color = hex
-            return merged
-        }
-        return base
+        return PaywallFeatureRow.merge(base, size: itemFontSizeOverride, color: itemTextColorOverride, weight: itemFontWeightOverride)
     }
     private var iconColor: Color? {
         // Priority: section.data.icon_color (Content tab) > style.elements.icon.textStyle.color (Style tab)

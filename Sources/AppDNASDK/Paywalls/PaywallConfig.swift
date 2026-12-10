@@ -684,6 +684,8 @@ struct PaywallSectionData: Codable {
     let cardBorderRadius: CGFloat?
     let body: String?
     let itemFontSize: CGFloat?
+    /// a features row's weight: normal, medium, semibold, bold (`PaywallFeatureRow`).
+    var itemFontWeight: String? = nil
     let footerNoteText: String?
     let footerNoteIcon: String?
     /// `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
@@ -1036,6 +1038,7 @@ struct PaywallSectionData: Codable {
         case cardBorderRadius = "card_border_radius"
         case body
         case itemFontSize = "item_font_size"
+        case itemFontWeight = "item_font_weight"
         case footerNoteText = "footer_note_text"
         case footerNoteIcon = "footer_note_icon"
         case footerNoteIconStyle = "footer_note_icon_style"

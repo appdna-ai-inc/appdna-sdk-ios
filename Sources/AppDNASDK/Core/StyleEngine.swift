@@ -6,8 +6,8 @@ import UIKit
 /// Text styling properties from Firestore config.
 public struct TextStyleConfig: Codable {
     public let font_family: String?
-    public let font_size: Double?
-    public let font_weight: Int?
+    public var font_size: Double?
+    public var font_weight: Int?
     /// var (not let) so callers can build a copy with a different color when
     /// a higher-priority override needs to replace the decoded value.
     /// `SwiftUI.Text.foregroundColor` is baked in at view construction, so
