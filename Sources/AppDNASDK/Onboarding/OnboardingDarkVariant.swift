@@ -21,7 +21,8 @@ enum OnboardingDarkVariant {
     /// The document with every `dark` map merged over its owner, or nil when it has none.
     static func overlaid(_ doc: [String: Any]) -> [String: Any]? {
         var changed = false
-        let out = walk(doc, &changed)
+        // A step drawn on the system page first takes a dark entry beside each colour that fails on it (`SystemPageDark`).
+        let out = walk(SystemPageDark.flow(doc), &changed)
         return changed ? out as? [String: Any] : nil
     }
 

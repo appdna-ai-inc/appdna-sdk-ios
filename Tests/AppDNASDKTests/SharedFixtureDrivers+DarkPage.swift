@@ -46,6 +46,13 @@ extension SharedFixtureTests {
                     }
                     let parts = key.split(separator: ".", maxSplits: 1).map(String.init)
                     guard parts.count == 2 else { return NSNull() }
+                    // #3206 — the first root plan's own colour.
+                    if parts[0] == "plan0" {
+                        switch parts[1] {
+                        case "price_color": return SharedFixtureTests.orNull(p.plans?.first?.price_color)
+                        default: return NSNull()
+                        }
+                    }
                     if parts[0] == "root" {
                         switch parts[1] {
                         case "bg_color": return SharedFixtureTests.orNull(p.cta?.styleObj?.bg_color ?? p.cta?.bg_color)
@@ -63,6 +70,7 @@ extension SharedFixtureTests {
                     case "item_subtitle_color": return SharedFixtureTests.orNull(d.itemSubtitleColor)
                     case "icon_color": return SharedFixtureTests.orNull(d.iconColor)
                     case "text_color": return SharedFixtureTests.orNull(d.textColor)
+                    case "selected_text_color": return SharedFixtureTests.orNull(d.selectedTextColor)
                     default:
                         XCTFail("[\(f.id)] case \(name): the driver cannot read \(key)")
                         return NSNull()

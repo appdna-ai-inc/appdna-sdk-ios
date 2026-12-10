@@ -26,9 +26,11 @@ enum PaywallDarkVariant {
     /// The document with every `dark` map inside its drawn parts merged over its owner, or nil when it has none.
     static func overlaid(_ doc: [String: Any]) -> [String: Any]? {
         var changed = false
-        var out = doc
+        // A paywall drawn on the system page first takes a dark entry beside each colour that fails on it (`SystemPageDark`).
+        let base = SystemPageDark.paywall(doc)
+        var out = base
         for key in drawnKeys {
-            guard let value = doc[key] else { continue }
+            guard let value = base[key] else { continue }
             out[key] = OnboardingDarkVariant.walk(value, &changed)
         }
         return changed ? out : nil
