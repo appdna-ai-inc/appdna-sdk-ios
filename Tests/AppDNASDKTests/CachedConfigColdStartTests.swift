@@ -76,6 +76,25 @@ final class CachedConfigColdStartTests: XCTestCase {
                        "the bootstrap upgraded the managers built on the cache")
     }
 
+    /// #3222: after `shutdown()` has run, no manager of the ended session is still alive. Every module reference is weak,
+    /// so a manager that survives is held by something else (a cycle, a closure, a listener). PROBE: logs which ones.
+    func testShutdownReleasesTheSessionsManagers() throws {
+        _ = try XCTUnwrap(server, "could not open a local socket")
+        ConfigCache(ttl: 300).markFetched()
+        AppDNA.configure(apiKey: "adn_test_placeholder", environment: .sandbox)
+        run(1.5) { AppDNA.remoteConfig.manager != nil }
+        XCTAssertNotNil(AppDNA.remoteConfig.manager, "CONTROL: the cached config built the managers")
+        AppDNA.shutdown()
+        AppDNA.drainSDKQueueForTesting()
+        run(2.0) { AppDNA.remoteConfig.manager == nil }
+        let alive = [("remoteConfig", AppDNA.remoteConfig.manager != nil), ("features", AppDNA.features.manager != nil),
+                     ("experiments", AppDNA.experiments.manager != nil), ("paywall", AppDNA.paywall.paywallManager != nil),
+                     ("onboarding", AppDNA.onboarding.manager != nil), ("messages", AppDNA.inAppMessages.manager != nil),
+                     ("surveys", AppDNA.surveys.manager != nil)].filter { $0.1 }.map { $0.0 }
+        NSLog("[g10-3222] alive after shutdown: \(alive)")
+        XCTAssertNil(AppDNA.remoteConfig.manager, "shutdown releases the session's RemoteConfigManager (alive: \(alive))")
+    }
+
     func testTheControlWithoutACacheTheSDKWaitsForTheBootstrap() throws {
         _ = try XCTUnwrap(server, "could not open a local socket")
         gate.seconds = 2
