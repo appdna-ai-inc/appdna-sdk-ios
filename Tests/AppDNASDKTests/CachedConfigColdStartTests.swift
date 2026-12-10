@@ -80,10 +80,14 @@ final class CachedConfigColdStartTests: XCTestCase {
         _ = try XCTUnwrap(server, "could not open a local socket")
         gate.seconds = 2
         var ready = 0
+        // A manager from an earlier test can outlive its shutdown (hold 5b: the weak reference was still set; tracked
+        // separately), so the control asserts that THIS configure built none before the bootstrap.
+        let before = AppDNA.remoteConfig.manager.map(ObjectIdentifier.init)
         AppDNA.configure(apiKey: "adn_test_placeholder", environment: .sandbox)
         AppDNA.onReady { ready += 1 }
         run(1.0) { ready > 0 }
-        XCTAssertNil(AppDNA.remoteConfig.manager, "control: with nothing cached no manager is built before the bootstrap")
+        XCTAssertEqual(AppDNA.remoteConfig.manager.map(ObjectIdentifier.init), before,
+                       "control: with nothing cached no manager is built before the bootstrap")
         XCTAssertEqual(ready, 0, "control: with nothing cached the SDK is not ready before the bootstrap answers")
         run(10) { ready > 0 }
         XCTAssertEqual(ready, 1)

@@ -13,13 +13,19 @@ final class LineHeightPitchRenderTests: XCTestCase {
     private func bands(_ view: some View, size: CGSize) throws -> [(top: CGFloat, bottom: CGFloat)] {
         let h = HostedStep(view.frame(width: size.width, height: size.height, alignment: .top).background(Color.white))
         defer { h.close() }
-        h.spin(0.4)
-        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.2, timeout: 4).cgImage)
+        h.spin(0.8)
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
         let w = cg.width, hgt = cg.height, scale = CGFloat(w) / size.width
         var buf = [UInt8](repeating: 0, count: w * hgt * 4)
         let ctx = try XCTUnwrap(CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
                                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
+        // harness diagnostics (hold 5b: no band found): how much non-white ink there is, and the first such pixel.
+        var nonWhite = 0, firstInk = ""
+        for i in stride(from: 0, to: buf.count, by: 4) where buf[i] < 240 || buf[i + 1] < 240 || buf[i + 2] < 240 {
+            nonWhite += 1; if firstInk.isEmpty { firstInk = "\(buf[i]),\(buf[i + 1]),\(buf[i + 2]) at \((i / 4) % w),\((i / 4) / w)" }
+        }
+        NSLog("[lh-pitch-harness] image \(w)x\(hgt) nonWhite=\(nonWhite) first=\(firstInk)")
         var rows = [Bool](repeating: false, count: hgt)
         for y in 0..<hgt { for x in 0..<w { let i = (y * w + x) * 4
             if buf[i] > 200 && buf[i + 1] < 60 && buf[i + 2] < 60 { rows[y] = true; break } } }

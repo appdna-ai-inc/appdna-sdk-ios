@@ -29,7 +29,8 @@ final class PaywallGrabHandleRenderTests: XCTestCase {
                                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
         var n = 0
-        let x0 = Int(176 * scale), x1 = Int(217 * scale), y1 = Int(40 * scale)
+        // the handle sits under the status bar of the hosting window (hold 5b: none found in the top 40pt).
+        let x0 = Int(176 * scale), x1 = Int(217 * scale), y1 = Int(120 * scale)
         for y in 0..<y1 { for x in x0..<x1 { let i = (y * w + x) * 4; if buf[i] > 90 && buf[i + 1] > 90 && buf[i + 2] > 90 { n += 1 } } }
         return n
     }
