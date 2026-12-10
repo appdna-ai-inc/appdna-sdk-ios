@@ -293,7 +293,15 @@ struct CTAButton: View {
                 // 3. Default: .secondary gray at .subheadline size
                 let directColor: Color? = restoreTextColor.map { Color(hex: $0) }
                 let directFont: Font = restoreFontSize.map { .system(size: $0) } ?? .subheadline
-                if let directColor = directColor {
+                if let directColor = directColor, let ts = restoreTextStyle {
+                    // The element's style under the direct colour and size, as Android and the console merge them.
+                    Text(text)
+                        .applyTextStyle({ var m = ts; if let s = restoreFontSize { m.font_size = Double(s) }; return m }(), defaults: TextStyleDefaults(
+                            font: directFont, size: Double(restoreFontSize ?? 15), weight: 400, color: directColor), colorOverride: directColor)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                } else if let directColor = directColor {
                     Text(text)
                         .font(directFont)
                         .foregroundColor(directColor)
@@ -393,7 +401,15 @@ struct RestoreLinkView: View {
               restoreFill(Group {
                 let directColor: Color? = textColor.map { Color(hex: $0) }
                 let directFont: Font = fontSize.map { .system(size: $0) } ?? .subheadline
-                if let directColor = directColor {
+                if let directColor = directColor, let ts = style {
+                    // The element's style under the direct colour and size, as Android and the console merge them.
+                    Text(text)
+                        .applyTextStyle({ var m = ts; if let s = fontSize { m.font_size = Double(s) }; return m }(), defaults: TextStyleDefaults(
+                            font: directFont, size: Double(fontSize ?? 15), weight: 400, color: directColor), colorOverride: directColor)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                } else if let directColor = directColor {
                     Text(text)
                         .font(directFont)
                         .foregroundColor(directColor)

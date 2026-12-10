@@ -22,6 +22,8 @@ public struct TextStyleConfig: Codable {
     public let text_transform: String?  // "none", "uppercase", "lowercase"
     /// flows10 — `{ type, angle, stops: [{ color, position }] }`, read by `TextGradient.resolve` (heading / text blocks).
     public var text_gradient: AnyCodable? = nil
+    /// `underline` or `line-through`; anything else draws none. Drawn on paywalls only (`PaywallTextDecoration`).
+    public var text_decoration: String? = nil
 }
 
 /// Background style (color, gradient, image, or animation).
@@ -294,11 +296,18 @@ extension View {
             .opacity(style?.opacity ?? 1.0)
         guard let s = style else { return AnyView(base) }
 
-        let kerned: AnyView = {
+        let tracked: AnyView = {
             if #available(iOS 16.0, *), let spacing = s.letter_spacing, spacing != 0 {
                 return AnyView(base.kerning(CGFloat(spacing)))
             }
             return AnyView(base)
+        }()
+        let kerned: AnyView = {
+            switch s.text_decoration?.trimmingCharacters(in: .whitespaces).lowercased() {
+            case "underline": return AnyView(tracked.modifier(PaywallTextDecoration(strikes: false)))
+            case "line-through": return AnyView(tracked.modifier(PaywallTextDecoration(strikes: true)))
+            default: return tracked
+            }
         }()
         // Apply text_transform (uppercase/lowercase)
         switch s.text_transform {
