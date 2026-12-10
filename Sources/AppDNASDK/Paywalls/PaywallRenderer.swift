@@ -2158,6 +2158,9 @@ struct PaywallRenderer: View {
                             .tint(linkColor)
                     }
                 }
+                // SPEC-569: an unauthored legal paragraph is on the console's line (legal.text, leading-tight 1.25).
+                .paywallTextPitch("legal.text", fontSize: textElementStyle?.font_size ?? Double(size), family: textElementStyle?.font_family,
+                                  weight: textElementStyle?.font_weight ?? 400, authoredLineHeight: textElementStyle?.line_height)
                 .applyElementStyle(textElementContainer)
             }
 
@@ -4225,9 +4228,9 @@ enum PaywallImageBleed {
  Owner, 9 Dec (#3166): spacers and dividers carry their own spacing. Fixture `paywall_spacer_spacing`.
  */
 enum PaywallSectionSpacing {
+    /// SPEC-569: no gap below any section (a header's spacing is part of its box, `PaywallSectionBox`). Kept as the
+    /// seam `paywall_spacer_spacing` drives; Android `PaywallSectionSpacing.below` returns the same.
     static func defaultBottom(type: String, nextType: String?, spacing: CGFloat) -> CGFloat {
-        if type == "spacer" { return 0 }
-        if nextType == "spacer", type != "header" { return 0 }
-        return spacing
+        PaywallSectionBox.sectionGap
     }
 }
