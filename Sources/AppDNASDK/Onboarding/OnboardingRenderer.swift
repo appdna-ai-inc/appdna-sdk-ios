@@ -1078,6 +1078,7 @@ struct OnboardingFlowHost: View {
         // left (it stays on screen while the next one's images load) sends nothing.
         // a test-mode press is answered here, in place of the host, and takes a ticket like a host press does,
         // so a double tap is not answered twice.
+        let hasServerHook = (step.hook?.enabled == true)
         var ticket: AdvanceGate.Ticket?
         if delegate != nil || hasServerHook || testMode {
             guard !isPreloadingNextStep, let begun = advanceGate.begin(stepId: step.id, stepIndex: currentIndex, data: data) else { return }
