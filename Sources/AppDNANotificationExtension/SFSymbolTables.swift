@@ -144,6 +144,11 @@ import Foundation
         "tv": "tv.fill",
         "gamepad-2": "gamecontroller.fill",
         "bed": "bed.double.fill",
+            // compass and two-wheelers for option lists: the Lucide glyph draws; the SF Symbol is only the fallback (iOS 16 has no
+        // motorcycle symbol, so a bicycle stands in there).
+        "compass": "safari.fill",
+        "motorbike": "bicycle",
+        "scooter": "bicycle",
     ]
 
     public static let material: [String: String] = [
