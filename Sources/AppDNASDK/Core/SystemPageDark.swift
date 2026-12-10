@@ -83,11 +83,12 @@ enum SystemPageDark {
             switch kind(k, inButton: inButton) {
             case "text":
                 if let pair = pairedFill(o, k) {
-                    if kind(pair, inButton: inButton) == "button", let fill = current(pair), MessageDarkDefault.contrast(hex, fill) < 3 {
+                    // Re-derived only when THIS walk moved that fill; an author's own fill keeps the author's label.
+                    if kind(pair, inButton: inButton) == "button", add[pair] != nil, let fill = current(pair), MessageDarkDefault.contrast(hex, fill) < 3 {
                         add[k] = MessageDarkDefault.readableInk(on: fill)
                     }
                 } else if let fill = buttonFill, matches(k.lowercased(), "^(cta_|button_)?(text|label)_colou?r$") {
-                    if MessageDarkDefault.contrast(hex, fill) < 3 { add[k] = MessageDarkDefault.readableInk(on: fill) }
+                    if let bk = buttonFillKey, add[bk] != nil, MessageDarkDefault.contrast(hex, fill) < 3 { add[k] = MessageDarkDefault.readableInk(on: fill) }
                 } else if MessageDarkDefault.contrast(hex, ref) < 4.5 {
                     add[k] = MessageDarkBlocks.darkText(hex, ref)
                 }
