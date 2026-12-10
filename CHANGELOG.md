@@ -162,6 +162,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- An onboarding text area (`input_textarea`, and a form step's textarea field) draws its authored `field_style.background_color`, and its dark value, instead of the system white or black.
 - A `row`'s `element_height` is a minimum: a row whose content is taller grows instead of clipping it. A generated
   summary row authored at 72 with 16 padding showed only its first line (G11 run 4, the plan screen).
 - A percentage child of a horizontal `row` is a fraction of the row on a real onboarding step. The row measured its own
