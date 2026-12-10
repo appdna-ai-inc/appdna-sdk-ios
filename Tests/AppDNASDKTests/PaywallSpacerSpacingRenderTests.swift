@@ -50,7 +50,8 @@ final class PaywallSpacerSpacingRenderTests: XCTestCase {
         XCTAssertEqual(spaced.count, 2, "two magenta lines around the spacer are drawn")
         guard control.count == 2, spaced.count == 2 else { return }
         let extra = (spaced[1] - spaced[0]) - (control[1] - control[0])
-        // control gap: the first line's spacing (16). With the spacer: only the spacer's 30, so 14 more, not 30 + 16 more.
-        XCTAssertEqual(extra, 14, accuracy: 1.5, "a 30 spacer replaces the spacing around it (old: 16 + 30 + 16)")
+        // SPEC-569: sections stack edge to edge; a spacer's box is its height (30 / 0), and the two legal lines keep their
+        // own 8 / 8 boxes either way, so the spacer adds exactly 30 (#3212's 14 was the old layout.spacing model).
+        XCTAssertEqual(extra, 30, accuracy: 1.5, "a 30 spacer adds its height and nothing else between two sections")
     }
 }
