@@ -643,6 +643,10 @@ public final class AppDNA: @unchecked Sendable {
     private var screenManager: ScreenManager?
 
     private var bootstrapData: BootstrapData?
+    /// This configure became ready on its cached config before the bootstrap answered (`startOnCacheIfAny`): the
+    /// bootstrap's answer then UPGRADES the running managers (Firestore path, listeners) instead of building them, and
+    /// `onReady` is not fired a second time.
+    private var startedOnCache = false
     /// The runtime settings in force (`RuntimeSettings`): resolved at configure, re-resolved when a bootstrap
     /// answer is applied. On `queue`.
     private var runtimeSettings: RuntimeSettings.Resolved?
@@ -2179,7 +2183,19 @@ public final class AppDNA: @unchecked Sendable {
             PushActionCategories.registerFromDeliveredNotifications()
         }
 
-        // 6. Bootstrap async (fetch orgId/appId, then Firestore configs)
+        // 6. A config cached by an earlier session starts the SDK NOW, as Android's synchronous RemoteConfigManager
+        // does: an offline or slow launch can present onboarding and paywalls from the cache instead of waiting up to
+        // the bootstrap's 15 s limit. Queued before the bootstrap, so it always runs first on `queue`.
+        if configCache.loadFetchedAt() != nil {
+            queue.async { [weak self] in
+                guard let self, self.isCurrentConfigure(epoch), !self.isReady else { return }
+                self.startedOnCache = true
+                Log.info("Starting on the cached config; the bootstrap refreshes it when it answers")
+                self.initializeManagers(firestorePath: nil, configCache: configCache, identityMgr: identityMgr, tracker: tracker)
+            }
+        }
+
+        // 7. Bootstrap async (fetch orgId/appId, then Firestore configs)
         Task { [weak self] in
             await self?.performBootstrap(client: client, configCache: configCache, identityMgr: identityMgr, tracker: tracker, epoch: epoch)
         }
@@ -2255,6 +2271,8 @@ public final class AppDNA: @unchecked Sendable {
             queue.async { [weak self] in
                 guard let self else { return }
                 guard self.isCurrentConfigure(epoch) else { return self.dropStaleBootstrapOnQueue(epoch) }
+                // Already ready on the cache: upgrade the running managers; onReady has fired once and does not again.
+                if self.startedOnCache { return self.applyLateBootstrap(data, tracker: tracker) }
                 self.bootstrapData = data
                 self.applyRuntimeSettings(data.settings)
                 self.initializeManagers(
@@ -2284,12 +2302,13 @@ public final class AppDNA: @unchecked Sendable {
             queue.async { [weak self] in
                 guard let self else { return }
                 guard self.isCurrentConfigure(epoch) else { return self.dropStaleBootstrapOnQueue(epoch) }
-                self.initializeManagers(
+                // Already running on the cache: nothing to build; the retry below upgrades it when it answers.
+                if !self.startedOnCache { self.initializeManagers(
                     firestorePath: nil,
                     configCache: configCache,
                     identityMgr: identityMgr,
                     tracker: tracker
-                )
+                ) }
                 // Ready now (on cached and bundled config); the bootstrap is retried for the rest of the
                 // session and applied when it answers — unless the server refused the key (401 / 403):
                 // retrying that cannot help.
@@ -2376,6 +2395,17 @@ public final class AppDNA: @unchecked Sendable {
     /// On `queue`. The `queue` half of a recovered bootstrap — what `initializeManagers` does with
     /// `bootstrapData` on a first success, applied to the managers that already run.
     private func applyRecoveredBootstrap(_ data: BootstrapData, tracker: EventTracker, recovery: BootstrapRecovery) {
+        applyLateBootstrap(data, tracker: tracker)
+        initLock.lock()
+        if bootstrapRecovery === recovery { bootstrapRecovery = nil }
+        initLock.unlock()
+        Self.recoveredLock.lock(); Self._bootstrapsRecovered += 1; Self.recoveredLock.unlock()
+        Log.info("Bootstrap recovered — Firestore config and listeners are live")
+    }
+
+    /// On `queue`. A bootstrap answer reaching an SDK that is already ready (on its cache, or after a failed first
+    /// bootstrap): the Firestore path and its fetch, listeners, deep links and runtime settings. No `onReady`.
+    private func applyLateBootstrap(_ data: BootstrapData, tracker: EventTracker) {
         bootstrapData = data
         applyRuntimeSettings(data.settings)
         if deferredDeepLinkManager == nil {
@@ -2391,11 +2421,6 @@ public final class AppDNA: @unchecked Sendable {
         Self.initErrorLock.lock()
         if let e = Self._lastInitError as? AppDNAInitError, case .bootstrapFailed = e { Self._lastInitError = nil }
         Self.initErrorLock.unlock()
-        initLock.lock()
-        if bootstrapRecovery === recovery { bootstrapRecovery = nil }
-        initLock.unlock()
-        Self.recoveredLock.lock(); Self._bootstrapsRecovered += 1; Self.recoveredLock.unlock()
-        Log.info("Bootstrap recovered — Firestore config and listeners are live")
     }
 
     /// On `queue`. Resolve the runtime settings against a bootstrap answer (`RuntimeSettings`: host option >
@@ -2750,6 +2775,7 @@ public final class AppDNA: @unchecked Sendable {
             // `isConfigured` was already cleared synchronously at the top (under initLock) so a
             // concurrent `configure()` is not lost. Only `isReady` is cleared here.
             shared.isReady = false
+            shared.startedOnCache = false
             // (iOS half): a static that outlives the instance must be reset, or a
             // re-configure()d SDK attributes its first events to the previous run's last screen.
             lastScreenName = nil
