@@ -1646,13 +1646,13 @@ struct PaywallRenderer: View {
             return AnyView(guaranteeSectionView(data: section.data, style: section.style))
         case "image":
             // `bleed_top` on the first body section: up through the page's top padding and the status bar.
-            return AnyView(imageSectionView(data: section.data, style: section.style,
+            return AnyView(imageSectionView(data: section.data, style: section.style?.withoutContainer,
                                             topOutdent: PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: isFirstBodySection(section),
                                                                                      layoutPadding: Double(pagePadding), statusInset: Double(paywallSafeTop))))
         case "spacer":
             return AnyView(Spacer().frame(height: PaywallSpacerHeight.resolve(section.data)))
         case "testimonial":
-            return AnyView(testimonialSectionView(data: section.data, style: section.style))
+            return AnyView(testimonialSectionView(data: section.data, style: section.style?.withoutContainer))
         case "lottie":
             return AnyView(lottieSectionView(data: section.data, style: section.style))
         case "video", "video_background":
@@ -1668,7 +1668,7 @@ struct PaywallRenderer: View {
         case "sticky_footer":
             return AnyView(EmptyView()) // Rendered outside ScrollView
         case "card":
-            return AnyView(cardSectionView(data: section.data, style: section.style))
+            return AnyView(cardSectionView(data: section.data, style: section.style?.withoutContainer))
         case "carousel":
             return AnyView(carouselSectionView(data: section.data, style: section.style))
         case "timeline":

@@ -98,7 +98,7 @@ enum PaywallSectionBox {
     /// The types whose section container the renderer applies around the whole box (#3226), not inside their own view.
     static func containerWrapsBox(_ type: String) -> Bool {
         ["header", "features", "plans", "social_proof", "countdown", "legal", "carousel", "timeline", "icon_grid",
-         "comparison_table", "promo_input", "toggle", "reviews_carousel", "chart"].contains(type)
+         "comparison_table", "promo_input", "toggle", "reviews_carousel", "chart", "image", "testimonial", "card"].contains(type)
     }
 
     private static let addsContainer: Set<String> = ["features:chips", "countdown:banner", "countdown:boxed", "spacer", "divider", "guarantee"]
@@ -123,5 +123,12 @@ enum PaywallSectionBox {
     static func box(_ s: PaywallSection, layoutSpacing: CGFloat = 16, heroTop: Bool = false) -> Box? {
         guard let p = parts(s, layoutSpacing: layoutSpacing, heroTop: heroTop) else { return nil }
         return Box(top: p.outer.top + p.inner.top, bottom: p.outer.bottom + p.inner.bottom)
+    }
+}
+
+extension SectionStyleConfig {
+    /// The same style with no container: for a section whose container the renderer draws around its whole box (#3226).
+    var withoutContainer: SectionStyleConfig {
+        SectionStyleConfig(container: nil, elements: elements, margin: margin, position: position)
     }
 }
