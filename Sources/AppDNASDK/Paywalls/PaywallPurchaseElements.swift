@@ -1173,6 +1173,9 @@ struct PaywallSegmentedFullRow: View {
         .padding(3)
         .background(RoundedRectangle(cornerRadius: 12).fill(nonBlank(data?.unselectedBgColor).map { Color(hex: $0) } ?? Color(hex: inkHex).opacity(0.08)))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: inkHex).opacity(0.12), lineWidth: 1))
+        // A CONTAINER of the segment buttons (as `PaywallSegmentedControl`): an identifier on a plain container is pushed
+        // down onto every child and replaces each card's own `paywall.plans.segment.<i>`, so no segment could be found.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("paywall.plans.segmented_full")
     }
 
