@@ -8,14 +8,19 @@ import UIKit
 /// centred. RENDERED through the real `PaywallRenderer` and read back as pixels.
 @MainActor
 final class HeaderImageAlignmentRenderTests: XCTestCase {
-    private func ink(_ align: String, alt: Bool = false) throws -> CGRect? {
+    private func ink(_ align: String, alt: Bool = false, authoredShape: Bool = false) throws -> CGRect? {
         let pic = CGSize(width: 400, height: 100)
         let png = UIGraphicsImageRenderer(size: pic).image { c in UIColor.magenta.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }.pngData()!
         let u = URL(string: "https://g10-fidelity.invalid/hdr-mark.png")!
         URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: png), for: URLRequest(url: u))
+        // `authoredShape`: the header as a real walk authors it: a spacer above, a two-line left title tighter than its
+        // natural line, a left subtitle, top_inset 0 and Alt Text (synthetic copy).
+        let header = authoredShape
+            ? ##"{ "id": "sp", "type": "spacer", "config": { "height": 93 } }, { "id": "h", "type": "header", "config": { "title": "First line\nSecond line", "subtitle": "A short synthetic subtitle under the title", "title_style": { "font_size": 40, "font_weight": 700, "color": "#222222", "alignment": "left", "line_height": 1.12 }, "subtitle_style": { "font_size": 14, "font_weight": 600, "color": "#222222", "alignment": "left" }, "image_url": "\##(u.absoluteString)", "image_alignment": "\##(align)", "image_max_height": 30, "alt": "brand mark", "top_inset": 0 } }, { "id": "g", "type": "spacer", "config": { "height": 11 } },"##
+            : ##"{ "id": "h", "type": "header", "config": { "title": "Plans", "image_url": "\##(u.absoluteString)", "image_alignment": "\##(align)", "image_max_height": 30\##(alt ? #", "alt": "brand mark""# : "") } },"##
         let json = """
         { "id": "pw_hdr_img", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
-            { "id": "h", "type": "header", "config": { "title": "Plans", "image_url": "\(u.absoluteString)", "image_alignment": "\(align)", "image_max_height": 30\(alt ? #", "alt": "brand mark""# : "") } },
+            \(header)
             { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
           "cta": { "text": "Continue", "style": { "bg_color": "#FF8800", "text_color": "#FFFFFF" } } }
         """
@@ -72,5 +77,14 @@ final class HeaderImageAlignmentRenderTests: XCTestCase {
         let withAlt = try XCTUnwrap(try ink("leading", alt: true), "the leading header image with Alt Text is drawn")
         NSLog("[g10-hdr-img] leadingWithAlt=\(withAlt)")
         XCTAssertLessThan(withAlt.minX, 40, "Alt Text does not change where the image sits")
+    }
+
+    /// The header as a walk authors it (spacer above, tight left title, subtitle, top_inset 0): still at the leading edge.
+    func testALeadingHeaderImageInAnAuthoredHeaderStartsAtTheLeadingEdge() throws {
+        let leading = try XCTUnwrap(try ink("leading", authoredShape: true), "the leading header image is drawn")
+        let centre = try XCTUnwrap(try ink("center", authoredShape: true), "control: the centred header image is drawn")
+        NSLog("[g10-hdr-img] authored centre=\(centre) leading=\(leading)")
+        XCTAssertEqual(centre.midX, 393 / 2, accuracy: 3, "control: centre is centred")
+        XCTAssertLessThan(leading.minX, 40, "a leading image in an authored header starts at the column's leading edge")
     }
 }
