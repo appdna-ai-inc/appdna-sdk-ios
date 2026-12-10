@@ -61,4 +61,12 @@ final class SocialIconSpacingRenderTests: XCTestCase {
         // 20pt more space at the snapshot's scale (1x or more): at least 18 more pixels of span.
         XCTAssertGreaterThanOrEqual(wide.width - unset.width, 18, "a 30pt space (a numeric string) widens the glyph-to-label run")
     }
+
+    /// CONTROL, standalone: an unreadable or negative `icon_spacing` draws exactly the default run, and the harness sees it.
+    func testControlUnreadableIconSpacingKeepsTheDefaultRun() throws {
+        let unset = try span(nil)
+        XCTAssertGreaterThan(unset.count, 200, "harness: the magenta label and envelope are visible")
+        XCTAssertEqual(try span("roomy").width, unset.width, "an unreadable icon_spacing is the unset look")
+        XCTAssertEqual(try span(-5).width, unset.width, "a negative icon_spacing is the unset look")
+    }
 }
