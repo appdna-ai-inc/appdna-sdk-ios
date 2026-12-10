@@ -47,8 +47,11 @@ extension SharedFixtureTests {
                 remote._parseMessageDocForTesting(id: id, data: data)
             }
             let host = UIViewController()
+            // Its own tracker: this fixture pins the ORDER of host callbacks, not the analytics (its `events` is empty;
+            // `in_app_message_shown` / `_clicked` are pinned by the message fixtures).
+            let ownTracker = EventTracker(identityManager: IdentityManager(keychainStore: KeychainStore(service: "ai.appdna.sdk.test.\(UUID().uuidString)")))
             let manager = MessageManager(
-                remoteConfigManager: remote, eventTracker: tracker,
+                remoteConfigManager: remote, eventTracker: ownTracker,
                 surface: MessageSurface(
                     host: { host },
                     show: { _, _, _ in },
