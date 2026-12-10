@@ -228,7 +228,11 @@ final class SignInWalkUITests: XCTestCase {
         sleep(3)
         shot(app, self, "25-test-mode-double-tap")
         XCTAssertTrue(app.staticTexts["Past the sign-in"].exists, "the flow moved on")
-        XCTAssertFalse(app.staticTexts["host.authLog"].label.contains("onboarding completed"), "it moved once, not twice")
+        // Test mode never asks the host, so the host's log may be empty, and an empty Text is not in the accessibility
+        // tree: read it only when it exists. A second advance would complete the two-step flow and log it there.
+        let log = app.staticTexts["host.authLog"]
+        XCTAssertFalse(log.exists && log.label.contains("onboarding completed"), "it moved once, not twice")
+        XCTAssertTrue(app.staticTexts["Past the sign-in"].exists, "still on the second step")
     }
 
     func testTestModeSkipsSignInInSandboxWithATestKey() {
