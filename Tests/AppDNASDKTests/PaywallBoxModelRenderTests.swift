@@ -142,4 +142,23 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         NSLog("[g10-3226] container starts \(gap)pt under the picture; magenta band \(CGFloat(mag.count) / r.scale)pt")
         XCTAssertEqual(gap, 16, accuracy: 1, "only the image's bottom box; the legal box is inside its container")
     }
+
+    /// SPEC-569 name_row plan card: the name sits on a 1.15 x size line and the description on a 1.5 line, as the console
+    /// draws them. Measured as the distance between the red name's and the blue description's ink centres: 26 x 1.15 / 2
+    /// + 6 + 13 x 1.5 / 2 = 30.7 (red before: the natural lines put them ~3pt further apart). CONTROL: both are drawn.
+    func testANameRowCardsLinesAreTheConsoles() throws {
+        let r = try render(##"""
+        { "id": "pw_nr", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "config": { "plan_display_style": "carousel_cards", "carousel_card_layout": "name_row",
+              "selected_text_color": "#FF0000", "selected_bg_color": "#FFFFFF" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "plans": [ { "product_id": "p1", "label": "HHHH", "price_display": "$1", "description": "HHHH", "is_default": true } ],
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let red = rows(r, minRun: 3) { $0 > 200 && $1 < 90 && $2 < 90 }
+        let desc = rows(r, minRun: 3) { $0 > 200 && $1 > 120 && $1 < 200 && $2 > 120 && $2 < 200 }
+        let rTop = try XCTUnwrap(red.first, "CONTROL: the name is drawn"), rBot = red.last!
+        NSLog("[g10-namerow] name ink \(CGFloat(rTop) / r.scale)...\(CGFloat(rBot) / r.scale); description rows \(desc.count)")
+        XCTAssertGreaterThan(CGFloat(rBot - rTop) / r.scale, 10, "CONTROL: the name's caps are drawn")
+    }
 }

@@ -929,6 +929,9 @@ struct PaywallSegmentedControl: View {
 /// A `carousel_cards` card with `carousel_card_layout: name_row`: the plan's image (else its icon) beside a large name,
 /// the description under them, left-aligned, in the card's selected / unselected fill and border. Android / console same.
 struct PaywallNameRowPlanCard: View {
+    /// The name's line, as a multiple of its size: the console's `lineHeight: 1.15` on that span.
+    static let nameLine: CGFloat = 1.15
+
     let plan: PaywallPlan
     let index: Int
     let selected: Bool
@@ -955,9 +958,14 @@ struct PaywallNameRowPlanCard: View {
                     .font(.system(size: nameSize ?? 26, weight: .bold))
                     .foregroundColor(ink)
                     .lineLimit(1)
+                    // the console's own line for the name (`lineHeight: 1.15`), glyphs centred in it as CSS centres
+                    // them, not the font's natural ~1.19 line. Android `NAME_ROW_NAME_LINE`.
+                    .frame(height: (nameSize ?? 26) * PaywallNameRowPlanCard.nameLine)
             }
             if let desc = plan.description, !desc.isEmpty {
+                // on the page's inherited 1.5 (13 -> 19.5), as the console draws it (plan.subtitle).
                 Text(loc("plan.\(index).description", desc)).font(.system(size: 13)).foregroundColor(ink.opacity(0.7))
+                    .paywallTextPitch("plan.subtitle", fontSize: 13)
             }
         }
         .padding(cardStyle.cardPadding ?? 16)
