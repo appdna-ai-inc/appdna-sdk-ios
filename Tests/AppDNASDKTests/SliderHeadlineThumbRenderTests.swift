@@ -59,4 +59,15 @@ final class SliderHeadlineThumbRenderTests: XCTestCase {
         XCTAssertGreaterThan(Double(big.magenta), Double(plain.magenta) * 2, "a 40pt thumb lays down far more magenta than 24pt")
         XCTAssertGreaterThan(big.blue, 30, "the authored blue shadow shows under the thumb")
     }
+
+    /// CONTROL, standalone: the default magenta thumb is visible with no blue, and an unreadable size and a shadow with
+    /// no colour draw exactly that thumb.
+    func testControlUnreadableThumbSizeDrawsTheDefaultThumb() throws {
+        let plain = try ink([:])
+        XCTAssertGreaterThan(plain.magenta, 200, "harness: the default magenta thumb is visible")
+        XCTAssertEqual(plain.blue, 0, "no blue unset")
+        let unreadable = try ink(["slider_thumb_size": "huge"])
+        XCTAssertEqual(unreadable.magenta, plain.magenta, "an unreadable thumb size is the unset look")
+        XCTAssertEqual(unreadable.blue, 0)
+    }
 }
