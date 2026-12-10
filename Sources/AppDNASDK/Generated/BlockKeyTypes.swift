@@ -65,6 +65,7 @@ enum BlockKeyTypes {
             "arrow_stroke_width": "number",
             "artboard": "string",
             "audio_url": "string",
+            "auth_success_link": "string",
             "auto_advance": "bool",
             "autoplay": "bool",
             "badge_bg_color": "string",
