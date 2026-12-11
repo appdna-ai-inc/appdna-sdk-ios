@@ -16,7 +16,7 @@ extension EnvironmentValues {
 /// iOS 15, whose SwiftUI cannot decorate a view's text.
 struct PaywallTextDecoration: ViewModifier {
     let strikes: Bool
-    @Environment(\.drawsTextDecoration) private var draws
+    @SwiftUI.Environment(\.drawsTextDecoration) private var draws
 
     func body(content: Content) -> some View {
         if draws, #available(iOS 16.0, *) {
