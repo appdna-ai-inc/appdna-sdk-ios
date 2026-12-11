@@ -1138,37 +1138,35 @@ struct ContentBlockRendererView: View {
 
     /// Shared image styling: image_fit (cover/contain/fill/none), aspect_ratio,
     /// and image_position alignment. Mirrors the console preview + Android ImageBlock.
+    /// With an aspect ratio the box is exactly that ratio and the height is a maximum (`ImageRatioBox`): width =
+    /// min(available, maxHeight x ratio), height = width / ratio; the picture is drawn inside it by `fit`.
     @ViewBuilder
     private func styledImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment) -> some View {
         let fitMode: ContentMode = (fit == "contain" || fit == "fit") ? .fit : .fill
-        if fit == "none" {
-            // No resize — intrinsic pixels; objectFit: none. aspect_ratio (when set) still
-            // constrains the FRAME ratio independently of fit — Android/preview apply the ratio
-            // frame regardless of image_fit, so a 1:1 ratio is honored even with fit=none.
-            if let aspect {
-                image
-                    .aspectRatio(aspect, contentMode: .fit)
-                    .frame(maxHeight: maxHeight, alignment: alignment)
-            } else {
-                image
-                    .frame(maxHeight: maxHeight, alignment: alignment)
-            }
+        if let aspect {
+            ratioBox(aspect: aspect, maxHeight: maxHeight)
+                .overlay(
+                    Group {
+                        if fit == "none" {
+                            image
+                        } else if fit == "fill" {
+                            image.resizable()
+                        } else {
+                            image.resizable().aspectRatio(contentMode: fitMode)
+                        }
+                    },
+                    alignment: alignment
+                )
+                .clipped()
+        } else if fit == "none" {
+            // No resize — intrinsic pixels; objectFit: none.
+            image
+                .frame(maxHeight: maxHeight, alignment: alignment)
         } else if fit == "fill" {
             // True stretch — fill BOTH dimensions ignoring the image's own ratio (objectFit: fill /
-            // Android ContentScale.FillBounds). When aspect_ratio is set the FRAME takes that ratio
-            // and the resizable image stretches to fill it; otherwise stretch to width × maxHeight.
-            if let aspect {
-                image.resizable()
-                    .aspectRatio(aspect, contentMode: fitMode)
-                    .frame(maxHeight: maxHeight, alignment: alignment)
-            } else {
-                image.resizable()
-                    .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: alignment)
-            }
-        } else if let aspect {
+            // Android ContentScale.FillBounds): stretch to width × maxHeight.
             image.resizable()
-                .aspectRatio(aspect, contentMode: fitMode)
-                .frame(maxHeight: maxHeight, alignment: alignment)
+                .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: alignment)
         } else {
             image.resizable()
                 .aspectRatio(contentMode: fitMode)
@@ -1176,11 +1174,24 @@ struct ContentBlockRendererView: View {
         }
     }
 
+    /// The empty box of an image with an aspect ratio (`ImageRatioBox`): the ratio wins and the height is a maximum.
+    /// Capping the width at maxHeight x ratio and fitting the ratio inside it gives min(available, maxHeight x ratio)
+    /// wide, width / ratio tall, whatever height the parent proposes (a scroll column proposes none).
+    func ratioBox(aspect: CGFloat, maxHeight: CGFloat) -> some View {
+        Color.clear
+            .aspectRatio(aspect, contentMode: .fit)
+            .frame(maxWidth: maxHeight * aspect)
+    }
+
     /// A plain image: exactly `fixed` (width x height, cropped to fill unless `fit` says otherwise) when the block is a
     /// fixed box, else `styledImage` with the height as a maximum.
     @ViewBuilder
     private func plainImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, fixed: CGSize?) -> some View {
-        if let fixed {
+        if let fixed, let aspect {
+            // A px width with a ratio: the ratio still wins inside that width (`ImageRatioBox`), centred in it.
+            styledImage(image, fit: fit, aspect: aspect, maxHeight: maxHeight, alignment: alignment)
+                .frame(width: fixed.width)
+        } else if let fixed {
             Group {
                 if fit == "none" {
                     image
@@ -1207,15 +1218,10 @@ struct ContentBlockRendererView: View {
         // contain/fit → .fit; fill → .fill (stretch-fill); none → no resize (intrinsic); else cover → .fill.
         let imageFit = block.image_fit ?? "cover"
         // aspect_ratio routed through field_config (JVM-255 budget); preview applies it too.
+        // A px width of 40 or less is an icon square, never a ratio box (`ImageRatioBox`).
         let aspectRatioValue: CGFloat? = {
-            switch block.field_config?["aspect_ratio"]?.value as? String {
-            case "16:9": return 16.0 / 9.0
-            case "4:3": return 4.0 / 3.0
-            case "1:1": return 1.0
-            case "3:4": return 3.0 / 4.0
-            case "9:16": return 9.0 / 16.0
-            default: return nil
-            }
+            if case .px(let w)? = SizeValue.parse(block.element_width), w <= 40 { return nil }
+            return ImageRatioBox.ratio(block.field_config?["aspect_ratio"]?.value as? String)
         }()
         // image_position top/bottom routed through field_config; preview uses objectPosition.
         let positionAlignment: Alignment = {
@@ -1379,7 +1385,7 @@ struct ContentBlockRendererView: View {
             if failed { Color.clear.accessibilityIdentifier("image_loading.clear") } else { ImageLoadingShimmer() }
         }
         if let aspect {
-            fill.aspectRatio(aspect, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: height)
+            ratioBox(aspect: aspect, maxHeight: height).overlay(fill)
         } else {
             fill.frame(maxWidth: .infinity).frame(height: height)
         }

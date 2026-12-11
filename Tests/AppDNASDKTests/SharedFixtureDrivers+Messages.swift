@@ -78,6 +78,7 @@ extension SharedFixtureTests {
         case "resolve_progress_bar_inset": runProgressBarInset(f, h)
         case "resolve_block_margin_placement": runBlockMarginPlacement(f, h)
         case "resolve_image_block_box": runImageBlockBox(f, h)
+        case "resolve_image_ratio_box": runImageRatioBox(f, h)
         case "resolve_paywall_carousel": runPaywallCarousel(f, h)
         case "resolve_paywall_plan_row_alignment": runPlanRowAlignment(f, h)
         case "resolve_paywall_timeline_pitch": runTimelinePitch(f, h)

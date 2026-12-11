@@ -789,6 +789,38 @@ enum ImageBlockBox {
     }
 }
 
+/// An image block with an aspect ratio draws a box of exactly that ratio, and its height is a MAXIMUM (the authored
+/// height, else 200): width = min(available, height x ratio), height = width / ratio, centred in the column. The available
+/// width is a px `element_width` above the icon size (40), else the column. No ratio (or an unknown one) is not a ratio
+/// box (nil); a px width of 40 or less is an icon square (nil). Android `ImageRatioHeightBox`; fixture
+/// `resolve_image_ratio_box`.
+enum ImageRatioBox {
+    static let defaultMaxHeight: Double = 200
+
+    /// `field_config.aspect_ratio` as width / height.
+    static func ratio(_ raw: String?) -> CGFloat? {
+        switch raw {
+        case "16:9": return 16.0 / 9.0
+        case "4:3": return 4.0 / 3.0
+        case "1:1": return 1.0
+        case "3:4": return 3.0 / 4.0
+        case "9:16": return 9.0 / 16.0
+        default: return nil
+        }
+    }
+
+    static func resolve(availableWidth: CGFloat, height: Double?, aspectRatio: String?, elementWidth: String?) -> CGSize? {
+        guard let r = ratio(aspectRatio) else { return nil }
+        var available = availableWidth
+        if case .px(let w)? = SizeValue.parse(elementWidth) {
+            if w <= 40 { return nil }
+            available = w
+        }
+        let width = min(available, CGFloat(height ?? defaultMaxHeight) * r)
+        return CGSize(width: width, height: width / r)
+    }
+}
+
 enum SizeValue {
     case fill
     case auto_
