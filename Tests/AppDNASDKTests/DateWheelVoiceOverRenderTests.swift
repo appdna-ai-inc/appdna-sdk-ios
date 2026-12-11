@@ -72,12 +72,14 @@ final class DateWheelVoiceOverRenderTests: XCTestCase {
         XCTAssertEqual(store.inputs["born"] as? String, "2024-01-27")
     }
 
-    func testDecrementStopsAtTheFirstRow() throws {
+    /// The day column loops (fixture `date_wheel_day_month_loop`), so a swipe down on day 1 wraps to the month's last
+    /// day and keeps the month, as a turn of the wheel past its top does.
+    func testDecrementOnTheFirstDayWrapsToTheMonthsLastDay() throws {
         let store = DateWheelTestHost.Store()
         let window = host.showWheel(try DateWheelTestHost.block(["default_date_value": "2024-01-01"]), store: store).view.window!
         let day = try XCTUnwrap(column("Day", in: voiceOverElements(under: window)))
         day.accessibilityDecrement(); host.settle(0.5)
-        XCTAssertEqual(day.accessibilityValue, "1", "a swipe down on the first row stays there")
-        XCTAssertEqual(store.inputs["born"] as? String, "2024-01-01")
+        XCTAssertEqual(day.accessibilityValue, "31", "a swipe down on day 1 wraps to the month's last day")
+        XCTAssertEqual(store.inputs["born"] as? String, "2024-01-31")
     }
 }
