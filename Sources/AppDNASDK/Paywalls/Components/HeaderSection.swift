@@ -127,10 +127,13 @@ struct HeaderSection: View {
         VStack(spacing: 8) {
             if let imageUrl = data?.imageUrl, let url = URL(string: imageUrl) {
                 BundledAsyncImage(url: url) { image in
+                    // ONE frame for the cap and the edge. With `.frame(maxHeight:)` and then a separate
+                    // `.frame(maxWidth: .infinity, alignment:)`, a scroll column (height unproposed) drew a `leading` image
+                    // centred (render probe: 136.7 in the scroll column, 20 = the leading edge with one frame).
                     image
                         .resizable()
                         .scaledToFit()
-                        .frame(maxHeight: imageMaxHeight)
+                        .frame(maxWidth: .infinity, maxHeight: imageMaxHeight, alignment: imageAlignment)
                 } placeholder: {
                     Color.clear.frame(height: imageMaxHeight)
                 }

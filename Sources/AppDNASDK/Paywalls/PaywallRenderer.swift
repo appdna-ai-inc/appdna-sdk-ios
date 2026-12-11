@@ -960,6 +960,9 @@ struct PaywallRenderer: View {
                             .padding(.top, 8)
                         Spacer()
                     }
+                    // Top CENTRE, as Android (`Alignment.TopCenter`) and the console draw it: this overlay sits in the
+                    // renderer's `.topTrailing` ZStack, so a content-sized VStack put the handle in the top-right corner.
+                    .frame(maxWidth: .infinity)
                     }
                 default: // x_button
                     dismissButton
