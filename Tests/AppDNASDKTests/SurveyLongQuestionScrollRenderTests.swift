@@ -40,13 +40,13 @@ final class SurveyLongQuestionScrollRenderTests: XCTestCase {
 
     private let longTitle = "Which parts of the weekly lesson plan should we change for you next? (Select all that apply)"
 
-    private func surveyJSON(title: String, optionCount: Int) -> String {
+    private func surveyJSON(title: String, optionCount: Int, showProgress: Bool = true) -> String {
         let options = (1...optionCount).map { #"{ "id": "o\#($0)", "text": "Option number \#($0)" }"# }.joined(separator: ", ")
         return ##"""
         { "id": "s", "name": "s", "survey_type": "custom",
           "questions": [ { "id": "q1", "type": "multi_choice", "required": false, "text": "\##(title)",
                            "options": [ \##(options) ] } ],
-          "appearance": { "presentation": "bottom_sheet", "show_progress": true,
+          "appearance": { "presentation": "bottom_sheet", "show_progress": \##(showProgress),
                           "question_text_style": { "color": "#FF0000" },
                           "theme": { "background_color": "#FFFFFF", "text_color": "#111111",
                                      "accent_color": "#00C000", "button_color": "#0000FF",
@@ -58,9 +58,9 @@ final class SurveyLongQuestionScrollRenderTests: XCTestCase {
     private struct Ink { let red: Int; let green: Int; let blue: Int; let redRows: Int; let redLines: Int }
 
     /// Renders the survey in `width × height` and counts each part's colour in the top `band` points.
-    private func ink(title: String, optionCount: Int, height: CGFloat, band: CGFloat? = nil) throws -> Ink {
+    private func ink(title: String, optionCount: Int, height: CGFloat, band: CGFloat? = nil, showProgress: Bool = true) throws -> Ink {
         let size = CGSize(width: width, height: height)
-        let config = try JSONDecoder().decode(SurveyConfig.self, from: Data(surveyJSON(title: title, optionCount: optionCount).utf8))
+        let config = try JSONDecoder().decode(SurveyConfig.self, from: Data(surveyJSON(title: title, optionCount: optionCount, showProgress: showProgress).utf8))
         let host = UIHostingController(rootView: SurveyContainerView(config: config, completion: { _ in })
             .frame(width: size.width, height: size.height).background(Color.white).environment(\.colorScheme, .light))
         host.view.bounds = CGRect(origin: .zero, size: size)
@@ -133,12 +133,22 @@ final class SurveyLongQuestionScrollRenderTests: XCTestCase {
         XCTAssertLessThan(Double(oneLine.red), Double(twoLines.red) * 0.8, "harness control: a shorter title draws less red")
     }
 
+    /// Where a question that FITS sits is `survey_question_alignment` (shared fixture): vertically centred with no header
+    /// and no progress bar, at the TOP under a progress bar or header (the console's rule, #2574). Two options in a tall
+    /// frame; the title's red ink in the top third of the frame tells which.
     func testAShortQuestionStillSitsInTheMiddle() throws {
-        // Two options in a tall frame: the question is centred between the progress bar and the navigation, as before.
         let height: CGFloat = 900
-        let top = try ink(title: "Short question", optionCount: 2, height: height, band: height / 3)
-        let all = try ink(title: "Short question", optionCount: 2, height: height)
+        let top = try ink(title: "Short question", optionCount: 2, height: height, band: height / 3, showProgress: false)
+        let all = try ink(title: "Short question", optionCount: 2, height: height, showProgress: false)
         XCTAssertGreaterThan(all.red, 100, "harness control: the title is drawn")
-        XCTAssertEqual(top.red, 0, "a short question is not pushed to the top of the sheet")
+        XCTAssertEqual(top.red, 0, "with no progress bar or header, a short question is centred, not pushed to the top")
+    }
+
+    func testAShortQuestionUnderAProgressBarStartsAtTheTop() throws {
+        let height: CGFloat = 900
+        let top = try ink(title: "Short question", optionCount: 2, height: height, band: height / 3, showProgress: true)
+        let all = try ink(title: "Short question", optionCount: 2, height: height, showProgress: true)
+        XCTAssertGreaterThan(all.red, 100, "harness control: the title is drawn")
+        XCTAssertGreaterThanOrEqual(Double(top.red), Double(all.red) * 0.9, "under a progress bar the question starts at the top")
     }
 }
