@@ -2494,8 +2494,10 @@ public final class AppDNA: @unchecked Sendable {
         // Attach the active experiment exposures to EVERY event envelope (context.experiment_exposures),
         // matching Android's setExperimentExposureProvider (AppDNA.kt). Previously iOS shipped nil on
         // every event because the only method that passed exposures had zero callers.
-        tracker.setExperimentExposureProvider {
-            experimentMgr.getExposures().map { ExperimentExposure(exp: $0.experimentId, variant: $0.variant) }
+        // Weak: the experiment manager holds the tracker strongly (so does the remote config it holds), so a strong
+        // capture here was a cycle that kept both managers alive after `shutdown()` (#3222).
+        tracker.setExperimentExposureProvider { [weak experimentMgr] in
+            experimentMgr?.getExposures().map { ExperimentExposure(exp: $0.experimentId, variant: $0.variant) }
         }
 
         // Surface managers receive the ExperimentManager so
