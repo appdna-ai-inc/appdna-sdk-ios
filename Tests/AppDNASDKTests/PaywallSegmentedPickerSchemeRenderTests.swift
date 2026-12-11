@@ -34,55 +34,46 @@ final class PaywallSegmentedPickerSchemeRenderTests: XCTestCase {
         return h
     }
 
-    /// The union of the segments' frames (window points), found by their names.
-    private func controlFrame(_ h: HostedStep) -> CGRect? {
-        let frames = h.elements().filter { o in ["Weekly", "Monthly", "Annual"].contains { ($0 == (o.accessibilityLabel ?? "")) } }
-            .map { $0.accessibilityFrame }.filter { $0.width > 0 && $0.height > 0 }
-        guard var u = frames.first else { return nil }
-        for f in frames.dropFirst() { u = u.union(f) }
-        return u
-    }
-
-    /// Pixels inside `frame` darker than 30% luminance: the ink of readable names on a pale track.
-    private func darkInk(in h: HostedStep, frame: CGRect) -> Int {
+    /// The control's track found by its pixels: the longest run of rows in which most pixels are a pale grey (not the
+    /// page's white, not ink). Accessibility frames are zero in this scene-less test host (first hold), so the rows are
+    /// read off the same render the ink is counted in. Returns (rows, dark-ink pixels inside them).
+    private func trackInk(in h: HostedStep) -> (rows: Int, ink: Int) {
         let img = SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.6, timeout: 6)
-        guard let cg = img.cgImage else { return -1 }
-        let scale = CGFloat(cg.width) / 393
+        guard let cg = img.cgImage else { return (0, -1) }
         let w = cg.width, hgt = cg.height
         var buf = [UInt8](repeating: 0, count: w * hgt * 4)
         guard let ctx = CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return -1 }
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (0, -1) }
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
-        let origin = h.host.view.window.map { h.host.view.convert(CGPoint.zero, to: $0) } ?? .zero
-        let x0 = max(0, Int((frame.minX - origin.x) * scale)), x1 = min(w, Int((frame.maxX - origin.x) * scale))
-        let y0 = max(0, Int((frame.minY - origin.y) * scale)), y1 = min(hgt, Int((frame.maxY - origin.y) * scale))
-        var n = 0
-        if x0 < x1, y0 < y1 {
-            for y in y0..<y1 { for x in x0..<x1 {
-                let i = (y * w + x) * 4
-                let l = 0.2126 * Double(buf[i]) + 0.7152 * Double(buf[i + 1]) + 0.0722 * Double(buf[i + 2])
-                if l < 77 { n += 1 }
-            } }
+        func lum(_ i: Int) -> Double { 0.2126 * Double(buf[i]) + 0.7152 * Double(buf[i + 1]) + 0.0722 * Double(buf[i + 2]) }
+        var best = (start: 0, len: 0), cur = (start: 0, len: 0)
+        for y in 0..<hgt {
+            var pale = 0
+            for x in stride(from: 0, to: w, by: 2) { let l = lum((y * w + x) * 4); if l > 190 && l < 248 { pale += 1 } }
+            if Double(pale) > Double(w / 2) * 0.45 { if cur.len == 0 { cur.start = y }; cur.len += 1; if cur.len > best.len { best = cur } }
+            else { cur = (0, 0) }
         }
-        return n
+        var ink = 0
+        if best.len > 0 { for y in best.start..<(best.start + best.len) { for x in 0..<w where lum((y * w + x) * 4) < 77 { ink += 1 } } }
+        return (best.len, ink)
     }
 
     func testOnAWhitePageInDarkAppearanceTheNamesAreDarkInk() throws {
         let h = try hosted(scheme: .dark)
         defer { h.close() }
-        let frame = try XCTUnwrap(controlFrame(h), "the native control's segments are found by name: \(h.labels())")
-        let ink = darkInk(in: h, frame: frame)
-        print("[segmented-scheme] dark appearance, white page: control \(frame), dark ink px \(ink)")
-        XCTAssertGreaterThan(ink, 200, "the segment names are drawn in dark ink on the white page's control")
+        let t = trackInk(in: h)
+        print("[segmented-scheme] dark appearance, white page: track rows \(t.rows), dark ink px \(t.ink)")
+        XCTAssertGreaterThan(t.rows, 40, "the control's pale track is found: \(h.labels())")
+        XCTAssertGreaterThan(t.ink, 200, "the segment names are drawn in dark ink on the white page's control")
     }
 
     func testControlLightAppearanceDrawsTheSameDarkNames() throws {
         let h = try hosted(scheme: .light)
         defer { h.close() }
-        let frame = try XCTUnwrap(controlFrame(h), "\(h.labels())")
-        let ink = darkInk(in: h, frame: frame)
-        print("[segmented-scheme] light appearance, white page: control \(frame), dark ink px \(ink)")
-        XCTAssertGreaterThan(ink, 200, "control: the harness sees the names' ink")
+        let t = trackInk(in: h)
+        print("[segmented-scheme] light appearance, white page: track rows \(t.rows), dark ink px \(t.ink)")
+        XCTAssertGreaterThan(t.rows, 40, "control: the harness finds the track: \(h.labels())")
+        XCTAssertGreaterThan(t.ink, 200, "control: the harness sees the names' ink")
     }
 
     func testTheRuleFollowsTheFlatPageAndLeavesOtherPagesToTheSystem() {
