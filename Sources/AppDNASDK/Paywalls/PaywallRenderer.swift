@@ -3149,6 +3149,9 @@ struct PaywallRenderer: View {
                 }
                 .pickerStyle(.segmented)
                 .fixedSize(horizontal: segHug, vertical: false)
+                // The native control takes the PAGE's appearance, not the phone's: on a light page in dark
+                // appearance it drew white names on its pale track (1.34:1). Gradient / image pages keep the system's.
+                .modifier(PaywallSegmentedPickerScheme(pageBackgroundHex: pageBackgroundHex))
                 }
                 }
 

@@ -95,7 +95,7 @@ enum PaywallTextDefaults {
         return (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
     }
 
-    private static func luminance(_ hex: String) -> Double? {
+    static func luminance(_ hex: String) -> Double? {
         guard let (r, g, b) = channels(hex) else { return nil }
         let lin = { (c: Double) in c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
         return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
@@ -104,5 +104,31 @@ enum PaywallTextDefaults {
     private static func contrast(_ a: Double, _ b: Double) -> Double {
         let hi = max(a, b), lo = min(a, b)
         return (hi + 0.05) / (lo + 0.05)
+    }
+}
+
+
+/**
+ The colour scheme the native names-only segmented picker draws in: the one whose ink is readable on the paywall's
+ flat page (`PaywallTextDefaults.readableHex`: dark ink -> light scheme, light ink -> dark scheme), so its segment names
+ stay readable whatever the phone's appearance. With no flat page colour (a gradient, image or video page) it keeps the
+ system's. Before, a light page in dark appearance drew white names on the control's pale track.
+ */
+enum PaywallSegmentedPickerSchemeRule {
+    static func scheme(pageBackgroundHex: String?) -> ColorScheme? {
+        guard let hex = pageBackgroundHex, PaywallTextDefaults.luminance(hex) != nil else { return nil }
+        return PaywallTextDefaults.readableHex(on: hex) == PaywallTextDefaults.dark ? .light : .dark
+    }
+}
+
+struct PaywallSegmentedPickerScheme: ViewModifier {
+    let pageBackgroundHex: String?
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let scheme = PaywallSegmentedPickerSchemeRule.scheme(pageBackgroundHex: pageBackgroundHex) {
+            content.environment(\.colorScheme, scheme)
+        } else {
+            content
+        }
     }
 }
