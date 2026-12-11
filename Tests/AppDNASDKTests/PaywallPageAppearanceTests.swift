@@ -207,13 +207,17 @@ final class PaywallPageAppearanceTests: XCTestCase {
         let json = #"{ "type": "cta", "id": "s", "config": { "cta_text": "Continue", "show_restore": true, "restore_text": "Restore" } }"#
         let bytes = try pixels(try render(try paywall(page: "#FFFFFF", sections: json, closeButton: false), appearance: .light))
         var nonWhite = 0, neutral = 0, coloured = 0
+        let w = Int(size.width * 3), total = bytes.count / 4
+        var nY0 = Int.max, nY1 = -1, cY0 = Int.max, cY1 = -1
         for i in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[i + 3]) != 0 {
             let r = Int(bytes[i]), g = Int(bytes[i + 1]), b = Int(bytes[i + 2])
             if r > 245 && g > 245 && b > 245 { continue }
             nonWhite += 1
-            if abs(r - g) <= 10 && abs(g - b) <= 12 && abs(r - b) <= 14 { neutral += 1 } else { coloured += 1 }
+            let y = (i / 4) / max(1, w)
+            if abs(r - g) <= 10 && abs(g - b) <= 12 && abs(r - b) <= 14 { neutral += 1; nY0 = min(nY0, y); nY1 = max(nY1, y) }
+            else { coloured += 1; cY0 = min(cY0, y); cY1 = max(cY1, y) }
         }
-        NSLog("[g10-cta-ink] nonWhite=\(nonWhite) neutral=\(neutral) coloured=\(coloured)")
+        NSLog("[g10-cta-ink] nonWhite=\(nonWhite) neutral=\(neutral) rows \(nY0)...\(nY1) coloured=\(coloured) rows \(cY0)...\(cY1) of \(total / max(1, w)) image rows")
         XCTAssertGreaterThan(nonWhite, 2000, "the CTA section draws a button on a white page")
     }
 
