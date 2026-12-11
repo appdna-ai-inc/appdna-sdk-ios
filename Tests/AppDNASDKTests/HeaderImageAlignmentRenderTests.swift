@@ -150,10 +150,13 @@ final class HeaderImageAlignmentRenderTests: XCTestCase {
         NSLog("[g10-hdr-img] centre=\(centre) leading=\(leading)")
         XCTAssertEqual(centre.height, 30, accuracy: 2, "control: capped at image_max_height")
         XCTAssertEqual(centre.midX, 393 / 2, accuracy: 3, "control: centre is centred")
-        XCTAssertLessThan(leading.minX, 40, "a leading image starts at the column's leading edge, not centred")
+        // The header's column: the page padding (20) plus, for a first-section header under the default close control,
+        // that control's footprint (the inset Android draws too), so 68 here; centred would be 136.7.
+        let column = 20 + PaywallHeaderInset.resolve(nil, isFirstSection: true)
+        XCTAssertEqual(leading.minX, column, accuracy: 2, "a leading image starts at the column's leading edge, not centred")
         let withAlt = try XCTUnwrap(try ink("leading", alt: true), "the leading header image with Alt Text is drawn")
         NSLog("[g10-hdr-img] leadingWithAlt=\(withAlt)")
-        XCTAssertLessThan(withAlt.minX, 40, "Alt Text does not change where the image sits")
+        XCTAssertEqual(withAlt.minX, column, accuracy: 2, "Alt Text does not change where the image sits")
     }
 
     /// The header as a walk authors it (spacer above, tight left title, subtitle, top_inset 0): still at the leading edge.
