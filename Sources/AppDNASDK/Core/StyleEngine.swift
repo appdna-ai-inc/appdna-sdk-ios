@@ -298,7 +298,7 @@ extension View {
             .foregroundColor(ink)
             .multilineTextAlignment(textAlignment(t.alignment))
             // Only an AUTHORED line height sets the spacing. An unauthored one leaves the environment alone, so the
-            // line an enclosing `paywallTextPitch` set (SPEC-569, the console's line for that role) reaches the text:
+            // line an enclosing `paywallTextPitch` set (the console's line for that role) reaches the text:
             // a `.lineSpacing(0)` here was nearer the text and silently won, so a styled two-line features row drew
             // at the font's natural ~1.19 instead of 20/14.
             .authoredLineSpacing(style?.line_height.map { $0 > 0 } == true ? t.lineSpacing : nil)

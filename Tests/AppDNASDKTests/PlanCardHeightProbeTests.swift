@@ -3,10 +3,10 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// PROBE, asserting Android's MEASURED heights for the same synthetic plan list after SPEC-569 (Robolectric, 390dp
+/// PROBE, asserting Android's MEASURED heights for the same synthetic plan list after the console box model (Robolectric, 390dp
 /// column, b1058b1d56, 11 Dec): a leading 20pt dot radio, a trailing-stacked price, a 20pt bold name and a 14pt subtitle,
 /// default padding. Monthly (selected) 16 + 29 + 6 + 21 + 16 = 88.0 (name on plan.name's 20/14 line, subtitle 14 x 1.5);
-/// Annual (a struck price inline before the subtitle and a bottom banner) 128.0. Before SPEC-569 Android measured
+/// Annual (a struck price inline before the subtitle and a bottom banner) 128.0. Before the console box model Android measured
 /// 75.5 / 115.5 and iOS drew 77 / 117.7, which this misses (the red). RENDERED through the real `PaywallRenderer`; the
 /// selected card is magenta, the other blue, and their fills are measured.
 @MainActor

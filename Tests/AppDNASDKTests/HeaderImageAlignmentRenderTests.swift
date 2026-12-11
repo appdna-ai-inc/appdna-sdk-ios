@@ -77,7 +77,7 @@ final class HeaderImageAlignmentRenderTests: XCTestCase {
         NSLog("[g10-hdr-probe2] scrollColumn=\(a) withCloseInset=\(b) rendererNoDismissPad0=\(c)")
     }
 
-    /// PROBE (hold 8, #3194): which layout centres a leading image in a scroll column. Each variant is drawn in the
+    /// PROBE: which layout centres a leading image in a scroll column. Each variant is drawn in the
     /// probe's ScrollView column (padding 20); logs the magenta ink's minX and width (leading = 20).
     func testProbeLeadingImageVariantsInAScrollColumn() throws {
         let pic = CGSize(width: 400, height: 100)
