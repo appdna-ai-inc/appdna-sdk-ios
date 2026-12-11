@@ -186,7 +186,9 @@ final class PaywallBoxModelRenderTests: XCTestCase {
                 NSLog("[cta-box] frame \(url.path)")
             }
         }
-        let green = rows(r) { $0 < 40 && $1 > 220 && $2 < 40 }, dark = rows(r, minRun: 60) { $0 < 60 && $1 < 60 && $2 < 60 }
+        let green = rows(r) { $0 < 40 && $1 > 220 && $2 < 40 }, dark = rows(r, minRun: 60) { $0 < 100 && $1 < 170 && $2 < 100 }
+        // The face is the dark #222222 at the disabled CTA's opacity over the green panel (hold 31: 17,144,17 down the
+        // centre column, 16pt under the panel top), so "dark" is any row that is no longer the panel's pure green.
         // harness diagnostics (hold 7: no dark row under the panel top): the colour down the centre column under it.
         if let top = green.first {
             let probe = stride(from: top, to: min(r.h, top + Int(120 * r.scale)), by: Int(4 * r.scale)).map { y -> String in
