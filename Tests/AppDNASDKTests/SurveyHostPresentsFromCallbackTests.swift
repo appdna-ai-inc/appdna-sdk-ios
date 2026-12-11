@@ -29,7 +29,8 @@ final class SurveyHostPresentsFromCallbackTests: XCTestCase {
         spin(0.3)
     }
 
-    func testControlAnAnimatedPresentationAndDismissalComplete() {
+    func testControlAnAnimatedPresentationAndDismissalComplete() throws {
+        try PackageHostPresentation.skipWithoutAppScene(provedBy: "SurveyHostPresentsFromCallbackTestsHosted.testControlAnAnimatedPresentationAndDismissalComplete")
         freshRoot()
         defer { window.isHidden = true }
         let child = Child()
@@ -49,6 +50,7 @@ final class SurveyHostPresentsFromCallbackTests: XCTestCase {
     }
 
     func testWhatAHostGets() throws {
+        try PackageHostPresentation.skipWithoutAppScene(provedBy: "SurveyHostPresentsFromCallbackTestsHosted.testWhatAHostGets")
         for how in How.allCases {
             freshRoot()
             let host = Host()
