@@ -334,7 +334,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertNil(PaywallPurchaseElements.pinnedFade(try XCTUnwrap(PaywallSectionData.decodeForTest("{}"))))
     }
 
-    // MARK: - pinned fade, RENDERED (#2776): the whole paywall through the real `PaywallRenderer`, read as pixels
+    // MARK: - pinned fade, RENDERED: the whole paywall through the real `PaywallRenderer`, read as pixels
 
     /// The fade colour is one nothing else on the page uses: pure green on a white page.
     let fadeGreen = (0, 255, 0)

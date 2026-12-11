@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2885 — a cta section's `consent_gap` (the space between the consent row and the button, 0-40; unset keeps the group's
+ A cta section's `consent_gap` (the space between the consent row and the button, 0-40; unset keeps the group's
  own spacing, 8), RENDERED through the real `PaywallRenderer` and read back as pixels: the consent box's ring is drawn
  magenta and the CTA's face pure blue (both colours nothing else on the page uses), so the rows between the ring's last
  row and the face's first row are the gap. Every check is measured against the unset render in the same test, and the

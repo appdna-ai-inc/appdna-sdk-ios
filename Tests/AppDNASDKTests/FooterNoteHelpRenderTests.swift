@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2794 — the help glyph after the footer note chip (`footer_note_help_icon`, `footer_note_help_color`), RENDERED through
+ The help glyph after the footer note chip (`footer_note_help_icon`, `footer_note_help_color`), RENDERED through
  the real `PaywallRenderer` and read back as pixels: the glyph is authored magenta, a colour nothing else on the page
  uses, and the note's own text cyan. The CONTROL, in the same class, renders the same note with no icon: the note's ink
  is seen and no magenta is. Android `FooterNoteHelpRenderTest` lays it out and taps it; iOS `FooterNoteHelpTests` pins
