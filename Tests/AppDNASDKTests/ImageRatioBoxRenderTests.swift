@@ -62,7 +62,13 @@ final class ImageRatioBoxRenderTests: G10RenderCase {
         NSLog("[g10-ratio-box] sized=\(sized)")
         XCTAssertEqual(sized.width, 200, accuracy: 1.5, "a set element_width caps the width")
         XCTAssertEqual(sized.height, 112.5, accuracy: 1.5, "a set element_width keeps the ratio: 200 / (16/9)")
-        for (name, r) in [("circle", circle), ("square", square), ("wide", wide), ("unset", unset)] {
+        // A set element_width wider than the column is capped by the column: 1:1 + 500px + height 400 is column-wide.
+        let wideSized = try XCTUnwrap(try drawn(image(u, height: 400, ratio: "1:1", width: "500px")), "the 500px 1:1 image is drawn")
+        NSLog("[g10-ratio-box] wideSized=\(wideSized)")
+        XCTAssertEqual(wideSized.width, column.width, accuracy: 1.5, "a width wider than the column is capped by the column")
+        XCTAssertEqual(wideSized.height, column.width, accuracy: 1.5, "and the ratio holds")
+        XCTAssertGreaterThanOrEqual(wideSized.minX, column.minX - 1, "it does not overflow the column")
+        for (name, r) in [("sized", sized), ("circle", circle), ("square", square), ("wide", wide), ("unset", unset)] {
             XCTAssertEqual(r.midX, column.midX, accuracy: 1.5, "\(name): the box is centred in the column")
         }
     }
