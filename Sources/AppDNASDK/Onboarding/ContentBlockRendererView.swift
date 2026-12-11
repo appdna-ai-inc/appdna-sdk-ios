@@ -503,9 +503,14 @@ struct ContentBlockRendererView: View {
                 let outsideMargin = marginOutside
                     ? BlockMarginPlacement.outside(height: resolvedBlock.element_height, style: resolvedBlock.block_style)
                     : (top: CGFloat(0), bottom: CGFloat(0))
+                // A ratio-box image (`ImageRatioBox`) sizes itself: its element_width is a cap inside the column, so the
+                // generic fixed-width frame would let a width wider than the column overflow it.
+                let ratioImage = resolvedBlock.type == .image
+                    && ImageRatioBox.ratio(resolvedBlock.field_config?["aspect_ratio"]?.value as? String) != nil
+                    && ImageRatioBox.applies(elementWidth: resolvedBlock.element_width, imageFrame: resolvedBlock.image_frame)
                 renderBlock(resolvedBlock, animate: shouldAnimate, marginOutsideSize: marginOutside)
                     .environment(\.appdnaRawResolved, isRaw)
-                    .applyRelativeSizing(width: resolvedBlock.element_width, height: effectiveHeight, useMinHeight: isExpandableBlock)
+                    .applyRelativeSizing(width: ratioImage ? nil : resolvedBlock.element_width, height: effectiveHeight, useMinHeight: isExpandableBlock)
                     .applyBlockContainerStyle(resolvedBlock)
                     .padding(.top, outsideMargin.top)
                     .padding(.bottom, outsideMargin.bottom)
