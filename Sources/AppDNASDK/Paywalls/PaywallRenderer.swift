@@ -4128,7 +4128,9 @@ struct PaywallImageSectionView: View {
                         }
                         .clipShape(RoundedRectangle(cornerRadius: CGFloat(b.cornerRadius)))
                 default:
-                    ProgressView().frame(height: (data?.height ?? 240) + topOutdent)
+                    // the section's whole box while the picture loads (or if it fails), as a loaded cover image fills it:
+                    // the container the section wrapper draws around it is the authored box, full-bleed under a bleed.
+                    ProgressView().frame(maxWidth: .infinity).frame(height: (data?.height ?? 240) + topOutdent)
                 }
             }
             .authoredImageAccessibility(PaywallImageAccessibility.label(data))
