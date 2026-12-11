@@ -77,6 +77,50 @@ final class HeaderImageAlignmentRenderTests: XCTestCase {
         NSLog("[g10-hdr-probe2] scrollColumn=\(a) withCloseInset=\(b) rendererNoDismissPad0=\(c)")
     }
 
+    /// PROBE (hold 8, #3194): which layout centres a leading image in a scroll column. Each variant is drawn in the
+    /// probe's ScrollView column (padding 20); logs the magenta ink's minX and width (leading = 20).
+    func testProbeLeadingImageVariantsInAScrollColumn() throws {
+        let pic = CGSize(width: 400, height: 100)
+        let ui = UIGraphicsImageRenderer(size: pic).image { c in UIColor.magenta.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }
+        let u = URL(string: "https://g10-fidelity.invalid/hdr-mark4.png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!, data: ui.pngData()!), for: URLRequest(url: u))
+        let img = Image(uiImage: ui)
+        func ink(_ v: some View, scroll: Bool = true) throws -> String {
+            let body: AnyView = scroll
+                ? AnyView(ScrollView { VStack(spacing: 0) { v }.frame(maxWidth: .infinity).padding(20) })
+                : AnyView(VStack(spacing: 0) { v; Spacer() }.padding(20))
+            let h = HostedStep(body.frame(width: 393, height: 852).background(Color.white))
+            defer { h.close() }
+            h.spin(0.6)
+            let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: CGSize(width: 393, height: 852), minimum: 0.3, timeout: 4).cgImage)
+            var buf = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+            CGContext(data: &buf, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            var x0 = Int.max, x1 = -1, y0 = Int.max, y1 = -1
+            for y in 0..<cg.height { for x in 0..<cg.width { let i = (y * cg.width + x) * 4
+                if buf[i] > 220 && buf[i + 1] < 40 && buf[i + 2] > 220 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } } }
+            let sc = CGFloat(cg.width) / 393
+            return x1 < 0 ? "none" : String(format: "minX=%.1f w=%.1f h=%.1f", CGFloat(x0) / sc, CGFloat(x1 - x0 + 1) / sc, CGFloat(y1 - y0 + 1) / sc)
+        }
+        let data = try JSONDecoder().decode(PaywallSectionData.self, from: Data(#"{"title":"Plans","image_url":"https://g10-fidelity.invalid/hdr-mark4.png","image_alignment":"leading","image_max_height":30}"#.utf8))
+        var out: [String] = []
+        out.append(try "P1 header " + ink(HeaderSection(data: data, loc: nil, sectionStyle: nil)))
+        out.append(try "P1b header noScroll " + ink(HeaderSection(data: data, loc: nil, sectionStyle: nil), scroll: false))
+        let row = img.resizable().scaledToFit().frame(maxHeight: 30).frame(maxWidth: .infinity, alignment: .leading)
+        out.append(try "P2 row+title " + ink(VStack(spacing: 8) { row; Text("Plans") }))
+        out.append(try "P3 row " + ink(row))
+        out.append(try "P4 bundled row " + ink(BundledAsyncImage(url: u) { $0.resizable().scaledToFit().frame(maxHeight: 30) } placeholder: { Color.clear.frame(height: 30) }
+            .frame(maxWidth: .infinity, alignment: .leading)))
+        out.append(try "P5 oneFrame " + ink(img.resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 30, alignment: .leading)))
+        out.append(try "P6 hstack " + ink(HStack(spacing: 0) { img.resizable().scaledToFit().frame(maxHeight: 30); Spacer(minLength: 0) }))
+        out.append(try "P7 fixedH " + ink(img.resizable().scaledToFit().frame(height: 30).frame(maxWidth: .infinity, alignment: .leading)))
+        out.append(try "P8 vstackLeading " + ink(VStack(alignment: .leading, spacing: 8) { row; Text("Plans") }))
+        out.append(try "P9 row fixedV " + ink(img.resizable().scaledToFit().frame(maxHeight: 30).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)))
+        for line in out { NSLog("[g10-hdr-variants] \(line)") }
+    }
+
     /// PROBE (bisect): the same header drawn directly in a 393pt column, outside the paywall renderer.
     func testProbeTheHeaderAloneInAFixedColumn() throws {
         let pic = CGSize(width: 400, height: 100)
