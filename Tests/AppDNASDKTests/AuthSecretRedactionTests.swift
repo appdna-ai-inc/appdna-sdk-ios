@@ -59,7 +59,7 @@ final class AuthSecretRedactionTests: XCTestCase {
         return try JSONDecoder().decode(OnboardingStep.self, from: json)
     }
 
-    func testPasswordBlockValueIsStrippedAndEverythingElseSurvives() throws {
+    func testASignInStepDropsThePasswordAndTheEmailAndKeepsTheAction() throws {
         let step = try loginStep()
         let typed: [String: Any] = [
             "email": "alice@example.com",
@@ -74,7 +74,9 @@ final class AuthSecretRedactionTests: XCTestCase {
             "the user's password survived redaction — it would be persisted to UserDefaults, folded " +
             "into the {{…}} template namespace, AND uploaded to raw.sdk_events in selection_data"
         )
-        XCTAssertEqual(safe?["email"] as? String, "alice@example.com", "redaction ate a non-secret field")
+        // On a step with a sign-in action the contact fields (email, phone) are dropped with the password: a sign-in step
+        // keeps no credential of any kind (fixture `auth_step_redacts_credentials_and_contacts`).
+        XCTAssertNil(safe?["email"], "a sign-in step's email survived redaction")
         XCTAssertEqual(safe?["action"] as? String, "login", "redaction ate the action")
     }
 
@@ -163,7 +165,8 @@ final class AuthSecretRedactionTests: XCTestCase {
         XCTAssertEqual(try AuthSecretRedactor.secretFieldIds(in: step), ["password"])
         let safe = AuthSecretRedactor.redact(["email": "a@b.com", "password": "hunter2"], in: step)
         XCTAssertNil(safe?["password"], "a password nested inside a row block leaked to the warehouse")
-        XCTAssertEqual(safe?["email"] as? String, "a@b.com")
+        // the step has a sign-in action, so its email is a credential too and is dropped
+        XCTAssertNil(safe?["email"], "a sign-in step's email nested in a row survived redaction")
     }
 
     /// ...and one nested two levels deep, in `stack_children` — the other nesting key.
