@@ -577,7 +577,9 @@ struct ContentBlockRendererView: View {
             // size back — so the measurement cannot feed on its own result.
             .background(bleedEdgeReader(block))
             // `field_config.rotation` turns the block about its centre; its layout space does not change.
-            .rotationEffect(.degrees(BlockTransform.resolve(block.field_config?.mapValues { $0.value }).rotation))
+            // Only a turned block takes the rotation: the effect layer re-rasterised every unrotated block (antialiasing,
+            // hairlines, glyph edges moved), where "unset keeps today's look" and Android / the console skip it at 0.
+            .modifier(BlockRotation(degrees: BlockTransform.resolve(block.field_config?.mapValues { $0.value }).rotation))
             .applyBlockPosition(
                 verticalAlign: block.vertical_align,
                 horizontalAlign: block.horizontal_align,
@@ -1542,7 +1544,8 @@ struct ContentBlockRendererView: View {
         // The faded inactive look fades the button AS ONE PICTURE, as the console's CSS `opacity` does. Without
         // the group SwiftUI applied 0.4 to the face and the label separately, so the white label was blended over the
         // already-faded face and drew light grey (~#D2D2D4) where the console and the original keep it white.
-        .compositingGroup()
+        // Only the faded button is grouped: an active one draws exactly as before.
+        .if(fadesInactive) { $0.compositingGroup() }
         .opacity(fadesInactive ? CtaDependencies.inactiveOpacity : 1)
         .opacity(hidesUnmet ? 0 : 1)
         .accessibilityHidden(hidesUnmet)
@@ -5108,5 +5111,13 @@ struct TextBlockWidth: ViewModifier {
         } else {
             content.frame(maxWidth: .infinity, alignment: alignment)
         }
+    }
+}
+
+/// A block's authored turn (`BlockTransform.rotation`). 0 (unset) applies no effect at all, as Android and the console do.
+struct BlockRotation: ViewModifier {
+    let degrees: Double
+    @ViewBuilder func body(content: Content) -> some View {
+        if degrees != 0 { content.rotationEffect(.degrees(degrees)) } else { content }
     }
 }
