@@ -32,6 +32,15 @@ final class PaywallGrabHandleRenderTests: XCTestCase {
         // the handle sits under the status bar of the hosting window (hold 5b: none found in the top 40pt).
         let x0 = Int(176 * scale), x1 = Int(217 * scale), y1 = Int(120 * scale)
         for y in 0..<y1 { for x in x0..<x1 { let i = (y * w + x) * 4; if buf[i] > 90 && buf[i + 1] > 90 && buf[i + 2] > 90 { n += 1 } } }
+        // harness diagnostics (hold 7: 0 with the setting unset): where ANY light ink is in the upper half, and the
+        // colour at the window's top centre.
+        var bx0 = Int.max, by0 = Int.max, bx1 = -1, by1 = -1
+        for y in 0..<(hgt / 2) { for x in 0..<w { let i = (y * w + x) * 4
+            if buf[i] > 90 && buf[i + 1] > 90 && buf[i + 2] > 90 { bx0 = min(bx0, x); by0 = min(by0, y); bx1 = max(bx1, x); by1 = max(by1, y) } } }
+        let c = (Int(20 * scale) * w + w / 2) * 4
+        NSLog("[g10-grab-harness] \(dismissExtra.isEmpty ? "unset" : "off") image \(w)x\(hgt) light bbox upper half (pt) "
+              + (bx1 < 0 ? "none" : "\(CGFloat(bx0) / scale),\(CGFloat(by0) / scale) - \(CGFloat(bx1) / scale),\(CGFloat(by1) / scale)")
+              + " topCentre rgb \(buf[c]),\(buf[c + 1]),\(buf[c + 2]) safeTop \(h.host.view.safeAreaInsets.top)")
         return n
     }
 

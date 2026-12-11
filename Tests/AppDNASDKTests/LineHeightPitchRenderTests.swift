@@ -14,8 +14,12 @@ final class LineHeightPitchRenderTests: XCTestCase {
         let h = HostedStep(view.frame(width: size.width, height: size.height, alignment: .top).background(Color.white))
         defer { h.close() }
         h.spin(0.8)
-        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
-        let w = cg.width, hgt = cg.height, scale = CGFloat(w) / size.width
+        // The WHOLE hosted window: `HostedStep` centres this `size` frame in its 393 x 852 host, so a capture of only
+        // `size` from the origin saw the top of the window and none of the text (hold 7: nonWhite=0). Only the distance
+        // between bands is asserted, so where in the window they sit does not matter.
+        let window = h.host.view.bounds.size
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: window, minimum: 0.6, timeout: 6).cgImage)
+        let w = cg.width, hgt = cg.height, scale = CGFloat(w) / window.width
         var buf = [UInt8](repeating: 0, count: w * hgt * 4)
         let ctx = try XCTUnwrap(CGContext(data: &buf, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: w * 4,
                                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

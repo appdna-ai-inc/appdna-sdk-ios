@@ -297,7 +297,11 @@ extension View {
             .font(font)
             .foregroundColor(ink)
             .multilineTextAlignment(textAlignment(t.alignment))
-            .lineSpacing(t.lineSpacing)
+            // Only an AUTHORED line height sets the spacing. An unauthored one leaves the environment alone, so the
+            // line an enclosing `paywallTextPitch` set (SPEC-569, the console's line for that role) reaches the text:
+            // a `.lineSpacing(0)` here was nearer the text and silently won, so a styled two-line features row drew
+            // at the font's natural ~1.19 instead of 20/14.
+            .authoredLineSpacing(style?.line_height.map { $0 > 0 } == true ? t.lineSpacing : nil)
             .opacity(style?.opacity ?? 1.0)
         guard let s = style else { return AnyView(base) }
 
@@ -565,6 +569,18 @@ struct TextStyleDefaults {
     /// What the plain `applyTextStyle(_:)` has always resolved an unset field to: system 16pt
     /// regular, leading, `.primary`. Callers that name no element default keep exactly that.
     static var legacy: TextStyleDefaults { TextStyleDefaults(size: 16, weight: 400) }
+}
+
+private struct AuthoredLineSpacing: ViewModifier {
+    let spacing: CGFloat?
+    func body(content: Content) -> some View {
+        if let spacing { content.lineSpacing(spacing) } else { content }
+    }
+}
+
+extension View {
+    /// `.lineSpacing(spacing)` when there is one; nil leaves the inherited line spacing untouched.
+    func authoredLineSpacing(_ spacing: CGFloat?) -> some View { modifier(AuthoredLineSpacing(spacing: spacing)) }
 }
 
 /// The per-field result of merging a `text_style` over an element default. Font-free so a

@@ -3,10 +3,13 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// PROBE, asserting Android's measured heights for the same synthetic plan list (Robolectric, 390dp column): a leading
-/// 20pt dot radio, a trailing-stacked price, a 20pt bold name and a 14pt subtitle, default padding. Monthly (selected) is
-/// 16 + 23.5 + 5.5 + 14 + 16 = 75.5; Annual (a struck price before the subtitle and a bottom banner) is 115.5. RENDERED
-/// through the real `PaywallRenderer`; the selected card is magenta, the other blue, and their fills are measured.
+/// PROBE, asserting Android's measured heights for the same synthetic plan list (Robolectric, 390dp column, 9 Dec): a
+/// leading 20pt dot radio, a trailing-stacked price, a 20pt bold name and a 14pt subtitle, default padding. Monthly
+/// (selected) measured 16 + 23.5 + 5.5 + 14 + 16 = 75.5; Annual (a struck price inline before the subtitle and a bottom
+/// banner) 115.5. SPEC-569 (owner, 10 Dec: "phones adopt console") then put both texts on the console's lines, on both
+/// platforms (Android PaywallActivity `plan.name@...` / `plan.subtitle`): the name 20 x 20/14 = 28.6 (was 23.5) and the
+/// subtitle 14 x 1.5 = 21 (was 14), so Monthly is 87.6 and Annual 127.6. RED before SPEC-569: iOS drew 77 / 117.7.
+/// RENDERED through the real `PaywallRenderer`; the selected card is magenta, the other blue, and their fills are measured.
 @MainActor
 final class PlanCardHeightProbeTests: XCTestCase {
     func testPlanCardHeightsMatchTheMeasuredAndroidCards() throws {
@@ -51,7 +54,9 @@ final class PlanCardHeightProbeTests: XCTestCase {
         let monthly = try XCTUnwrap(extent { r, g, b in r > 220 && g < 40 && b > 220 }, "the selected card is drawn")
         let annual = try XCTUnwrap(extent { r, g, b in r < 40 && g < 40 && b > 220 }, "the other card is drawn")
         NSLog("[g10-plan-card] monthly=\(monthly) annual=\(annual)")
-        XCTAssertEqual(monthly.1, 75.5, accuracy: 3, "the monthly card is as tall as Android's measured card")
-        XCTAssertEqual(annual.1, 115.5, accuracy: 4, "the annual card (struck price + banner) is as tall as Android's")
+        XCTAssertEqual(monthly.1, 75.5 + (20 * 20 / 14 - 23.5) + (14 * 1.5 - 14), accuracy: 3,
+                       "the monthly card is Android's measured card with its name and subtitle on SPEC-569's lines")
+        XCTAssertEqual(annual.1, 115.5 + (20 * 20 / 14 - 23.5) + (14 * 1.5 - 14), accuracy: 4,
+                       "the annual card (struck price + banner) is Android's with its name and subtitle on SPEC-569's lines")
     }
 }
