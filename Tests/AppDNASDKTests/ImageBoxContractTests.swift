@@ -12,14 +12,14 @@ final class ImageBoxContractTests: XCTestCase {
         let data = try Data(contentsOf: root.appendingPathComponent("render-contract/image_box.contract.json"))
         let contract = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let cases = try XCTUnwrap(contract["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 10, "the contract's cases are read")
+        XCTAssertGreaterThanOrEqual(cases.count, 14, "the contract's cases are read")
         for c in cases {
             let id = c["id"] as? String ?? "?"
             let expect = try XCTUnwrap(c["expect"] as? [String: Any], id)
             let box = try XCTUnwrap(ImageRatioBox.resolve(columnWidth: CGFloat((c["column_width"] as? NSNumber)?.doubleValue ?? 0),
                                                           height: (c["height"] as? NSNumber)?.doubleValue,
                                                           aspectRatio: c["aspect_ratio"] as? String,
-                                                          elementWidth: c["element_width"] as? String,
+                                                          elementWidth: (c["element_width"] as? String) ?? (c["element_width"] as? NSNumber).map { "\($0)" },
                                                           imageFrame: c["image_frame"] as? String), "\(id): a ratio box")
             XCTAssertEqual(Double(box.width), (expect["width"] as? NSNumber)?.doubleValue ?? -1, accuracy: 1, "\(id) width")
             XCTAssertEqual(Double(box.height), (expect["height"] as? NSNumber)?.doubleValue ?? -1, accuracy: 1, "\(id) height")

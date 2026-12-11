@@ -833,7 +833,10 @@ enum ImageRatioBox {
     static func resolve(columnWidth: CGFloat, height: Double?, aspectRatio: String?,
                         elementWidth: String? = nil, imageFrame: String? = nil) -> CGRect? {
         guard let r = ratio(aspectRatio), applies(elementWidth: elementWidth, imageFrame: imageFrame) else { return nil }
-        let width = min(columnWidth, maxHeight(height: height, ratio: r, elementWidth: elementWidth) * r)
+        // A percentage element_width resolves against the column (the renderer gets it as the proposed width).
+        var column = columnWidth
+        if case .percent(let p)? = SizeValue.parse(elementWidth) { column = min(columnWidth, columnWidth * p) }
+        let width = min(column, maxHeight(height: height, ratio: r, elementWidth: elementWidth) * r)
         return CGRect(x: (columnWidth - width) / 2, y: 0, width: width, height: width / r)
     }
 }
