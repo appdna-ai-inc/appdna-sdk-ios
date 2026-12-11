@@ -4089,7 +4089,7 @@ struct PaywallImageSectionView: View {
 }
 
 /**
- #2932 / #3252 — a paywall image section's `image_fit`, as the console previews it (`objectFit: image_fit ?? 'cover'`):
+ A paywall image section's `image_fit`, as the console previews it (`objectFit: image_fit ?? 'cover'`):
  `cover` fills the box and crops (unset, an unknown value or a non-string; how every image section drew before),
  `contain` draws the whole picture, `fill` stretches it, `none` draws it at its own size. Case and surrounding spaces
  are ignored. A short strip authored `contain` (a row of rating stars 16 high) was cropped to the full width, so the

@@ -8,7 +8,7 @@
 //                              `ContentBlock.imageAccessibilityLabel`, the label every image branch of
 //                              `ContentBlockRendererView` uses.
 //   resolve_screen_image_alt   REAL: `ScreenConfig` decoding → `ScreenImageAccessibility.label(_:)`.
-//   resolve_paywall_image_fit  REAL: `PaywallConfig` decoding → `PaywallImageFit.resolve(_:)` (#2932 / #3252).
+//   resolve_paywall_image_fit  REAL: `PaywallConfig` decoding → `PaywallImageFit.resolve(_:)`.
 //
 // © 2026 AppDNA AI, Inc.
 

@@ -402,7 +402,7 @@ struct PaywallSectionData: Codable {
     var imageFrameWidth: Double? = nil
     /// the bezel's colour (default #111111).
     var imageFrameColor: String? = nil
-    /// #2932 / #3252: how the picture fills its box (`PaywallImageFit`): `cover` (unset), `contain`, `fill`, `none`.
+    /// How the picture fills its box (`PaywallImageFit`): `cover` (unset), `contain`, `fill`, `none`.
     /// Lenient: a value that is not a string reads as unset, so it never drops the section.
     @LenientScalar var imageFit: String? = nil
 

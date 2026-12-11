@@ -45,7 +45,7 @@ extension SharedFixtureTests {
         case "resolve_design_system_layout": runResolveDesignSystemLayout(f, h)
         // Paywall image alt text (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
         case "resolve_paywall_image_alt": runPaywallImageAlt(f, h)
-        // #2932 / #3252: a paywall image section's image_fit (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
+        // A paywall image section's image_fit (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
         case "resolve_paywall_image_fit": runPaywallImageFit(f, h)
         // The trial badge and plan accent colours (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
         case "resolve_paywall_trial_badge_color": runPaywallTrialBadgeColor(f, h)

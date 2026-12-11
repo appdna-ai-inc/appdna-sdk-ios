@@ -1,6 +1,6 @@
 // PaywallImageFitRenderTests.swift
 //
-// #2932 / #3252 — a paywall `image` section authored `image_fit: "contain"` draws the WHOLE picture inside its box, as
+// A paywall `image` section authored `image_fit: "contain"` draws the WHOLE picture inside its box, as
 // the console previews it. iOS always drew it `.aspectRatio(contentMode: .fill)` and clipped, so a short strip (a row
 // of rating stars, 16 high) was blown up to the column width and only the middle slice of each star showed: a row of
 // wide trapezoids.
