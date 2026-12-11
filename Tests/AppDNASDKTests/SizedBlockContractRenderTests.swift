@@ -37,6 +37,11 @@ final class SizedBlockContractRenderTests: G10RenderCase {
             XCTAssertEqual(Double(painted.width), (expect["width"] as? NSNumber)?.doubleValue ?? -1, accuracy: 1.5, "\(id) width")
             XCTAssertEqual(Double(painted.height), (expect["height"] as? NSNumber)?.doubleValue ?? -1, accuracy: 1.5, "\(id) height")
             XCTAssertEqual(Double(painted.minY - b0.maxY), (expect["gap_above"] as? NSNumber)?.doubleValue ?? -1, accuracy: 1.5, "\(id) gap above")
+            if let xIn = (expect["x_in"] as? NSNumber)?.doubleValue, let ew = (block["element_width"] as? String).flatMap({ Double($0.replacingOccurrences(of: "px", with: "")) }) {
+                // the sized box is centred in the column (the bar's span), so its left edge is the column's centre - width / 2
+                let sizedLeft = Double(b0.midX) - ew / 2
+                XCTAssertEqual(Double(painted.minX) - sizedLeft, xIn, accuracy: 1.5, "\(id) x_in")
+            }
         }
     }
 }
