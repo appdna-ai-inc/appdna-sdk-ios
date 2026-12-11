@@ -537,12 +537,21 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         if contentInset.top != inset { contentInset = UIEdgeInsets(top: inset, left: 0, bottom: inset, right: 0) }
         contentSize = CGSize(width: bounds.width, height: rowHeight * CGFloat(rows.count))
         for (i, label) in labels.enumerated() {
-            // A frame is only defined for an identity transform; the curve is put back on below.
-            label.transform = .identity
-            label.frame = CGRect(x: 2, y: CGFloat(i) * rowHeight, width: bounds.width - 4, height: rowHeight)
+            place(label, at: i)
         }
         if !isDragging && !isDecelerating { scroll(toValue: selected, animated: false) }
         styleRows()
+    }
+
+    /// Row `i`'s label: centred on its row, and at least as tall as its font's line. A row shorter than the line (a large
+    /// `wheel_selected_font_size` in the band, or a tight `wheel_row_height`) used to make the label shrink its text to fit
+    /// the row's height (`adjustsFontSizeToFitWidth`), so an authored 30 drew at about 27; the console draws the band row at
+    /// its size and lets it overflow the row, as Android does. Width still shrinks a too-long label as before.
+    private func place(_ label: UILabel, at i: Int) {
+        // A frame is only defined for an identity transform; the curve is put back on by `applyCurve`.
+        label.transform = .identity
+        let h = max(rowHeight, ceil(label.font.lineHeight))
+        label.frame = CGRect(x: 2, y: CGFloat(i) * rowHeight - (h - rowHeight) / 2, width: bounds.width - 4, height: h)
     }
 
     private var centredIndex: Int {
@@ -600,6 +609,7 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
                 // authored 700, so the same unset wheel had two different band weights.
                 label.font = Self.font(size: size, weight: i == centre ? .bold : .regular)
             }
+            place(label, at: i)
         }
         accessibilityValue = rows.indices.contains(centre) ? rows[centre].label : nil
         applyCurve()
