@@ -71,16 +71,29 @@ final class WheelRowsRenderTests: XCTestCase {
         XCTAssertEqual(big / control, 30.0 / 19.0, accuracy: 0.15)
     }
 
+    /// Each row's ink width on the curved drum, divided by the SAME row's width on a flat wheel (`wheel_row_angle: 0`).
+    /// The rows below the band carry different years, and the system font's digits are proportional ("2001" is narrower
+    /// than "2002"), so comparing one row's width with another's measured the digits, not the drum: a vertical-only
+    /// squash read 1.10 for a far row drawn at its full width. Normalising each row by its own flat width leaves only the
+    /// drum's horizontal scale.
+    private func drumScales(_ fc: [String: Any]) throws -> [CGFloat] {
+        let curved = try ink(fc).rowWidthsBelow
+        let flat = try ink(fc.merging(["wheel_row_angle": 0]) { _, new in new }).rowWidthsBelow
+        XCTAssertGreaterThanOrEqual(curved.count, 2, "two rows below the band are drawn")
+        XCTAssertGreaterThanOrEqual(flat.count, 2, "harness control: the flat wheel draws two rows below the band")
+        return zip(curved, flat).map { $0 / $1 }
+    }
+
     func testVerticalSquashKeepsTheFarRowsWidth() throws {
-        let rows = try ink(["wheel_row_scale": "vertical"]).rowWidthsBelow
-        XCTAssertGreaterThanOrEqual(rows.count, 2, "two rows below the band are drawn")
-        XCTAssertEqual(rows[1] / rows[0], 1, accuracy: 0.08)
+        let s = try drumScales(["wheel_row_scale": "vertical"])
+        XCTAssertEqual(s[0], 1, accuracy: 0.05, "the row next to the band keeps its width")
+        XCTAssertEqual(s[1], 1, accuracy: 0.05, "the far row keeps its width")
     }
 
     func testTheControlUnsetShrinksTheFarRowUniformly() throws {
-        let rows = try ink([:]).rowWidthsBelow
-        XCTAssertGreaterThanOrEqual(rows.count, 2, "two rows below the band are drawn")
-        // cos(40°) / cos(20°) = 0.815
-        XCTAssertEqual(rows[1] / rows[0], 0.815, accuracy: 0.08)
+        let s = try drumScales([:])
+        // cos(40°) / cos(20°) = 0.815: the far row is narrower than the near one by the drum's own ratio.
+        XCTAssertEqual(s[1] / s[0], 0.815, accuracy: 0.05)
+        XCTAssertLessThan(s[1], 0.9, "CONTROL: unset, the far row is squashed horizontally too")
     }
 }
