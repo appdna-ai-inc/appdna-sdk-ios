@@ -95,6 +95,10 @@ enum PaywallSectionBox {
         }
     }
 
+    /// The space above the pinned CTA: the cta section's 16 box top, also as the first pinned section (Android and the
+    /// console's preview draw the same 16).
+    static let pinnedCtaTop: CGFloat = 16
+
     /// The types whose section container the renderer applies around the whole box, not inside their own view.
     static func containerWrapsBox(_ type: String) -> Bool {
         ["header", "features", "plans", "social_proof", "countdown", "legal", "carousel", "timeline", "icon_grid",

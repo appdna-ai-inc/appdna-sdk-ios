@@ -662,6 +662,9 @@ struct PaywallRenderer: View {
                                 footerRow(ctaSec.data, restore: restoreLink(ctaSec.data))
                             }
                         }
+                        // The cta section's own box, as everywhere else: 16 above it, also when it is the first pinned
+                        // section (on top of an authored `pinned_panel_top_inset`). Below, 8 here and the footer's 8.
+                        .padding(.top, PaywallSectionBox.pinnedCtaTop)
                         .padding(.bottom, 8)
                     } else if let cta = config.cta {
                         /*

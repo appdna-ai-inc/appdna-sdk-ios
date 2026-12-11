@@ -161,4 +161,33 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         NSLog("[g10-namerow] name ink \(CGFloat(rTop) / r.scale)...\(CGFloat(rBot) / r.scale); description rows \(desc.count)")
         XCTAssertGreaterThan(CGFloat(rBot - rTop) / r.scale, 10, "CONTROL: the name's caps are drawn")
     }
+
+    /// The pinned CTA keeps its section's 16 box above it, also as the first pinned section: with an opaque pinned panel
+    /// (`pinned_panel_top_inset: 0`), the button's dark face starts 16pt below the panel's green top. RED before: the
+    /// first pinned CTA took no box, so the face started at the panel's top edge (0).
+    func testTheFirstPinnedCtaKeepsItsSixteenBox() throws {
+        let r = try render(##"""
+        { "id": "pw_ctabox", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "f", "type": "features", "config": { "features": ["One", "Two"] } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase", "pinned_panel_color": "#00FF00", "pinned_panel_top_inset": 0 } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let green = rows(r) { $0 < 40 && $1 > 220 && $2 < 40 }, dark = rows(r, minRun: 60) { $0 < 60 && $1 < 60 && $2 < 60 }
+        let panelTop = try XCTUnwrap(green.first, "CONTROL: the pinned panel is drawn")
+        let face = try XCTUnwrap(dark.first { $0 > panelTop }, "CONTROL: the CTA's face is drawn on the panel")
+        let gap = CGFloat(face - panelTop) / r.scale
+        NSLog("[cta-box] CTA face starts \(gap)pt below the pinned panel's top")
+        // The frame, for the review of this layout: an attachment, and a PNG in the temporary directory.
+        if let ctx = CGContext(data: nil, width: r.w, height: r.h, bitsPerComponent: 8, bytesPerRow: r.w * 4,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            var px = r.buf
+            px.withUnsafeMutableBytes { if let base = ctx.data, let src = $0.baseAddress { memcpy(base, src, $0.count) } }
+            if let img = ctx.makeImage() {
+                let png = UIImage(cgImage: img).pngData()
+                add(XCTAttachment(image: UIImage(cgImage: img)))
+                try? png?.write(to: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("cta-box-first-pinned.png"))
+            }
+        }
+        XCTAssertEqual(gap, 16, accuracy: 1.5, "the first pinned CTA keeps its 16 box top")
+    }
 }
