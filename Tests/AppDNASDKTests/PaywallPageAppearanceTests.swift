@@ -201,6 +201,22 @@ final class PaywallPageAppearanceTests: XCTestCase {
      with it in, every section cleared the 300-pixel floor on the button's pixels alone, and a section
      that drew nothing would have passed.
      */
+    /// PROBE: what the CTA section draws on a white page with no authored colours: every non-white pixel, split into the
+    /// neutral (grey) ink the white-page test counts and coloured ink (an accent-filled button). A paywall CTA must draw.
+    func testProbeCtaSectionInkOnAWhitePage() throws {
+        let json = #"{ "type": "cta", "id": "s", "config": { "cta_text": "Continue", "show_restore": true, "restore_text": "Restore" } }"#
+        let bytes = try pixels(try render(try paywall(page: "#FFFFFF", sections: json, closeButton: false), appearance: .light))
+        var nonWhite = 0, neutral = 0, coloured = 0
+        for i in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[i + 3]) != 0 {
+            let r = Int(bytes[i]), g = Int(bytes[i + 1]), b = Int(bytes[i + 2])
+            if r > 245 && g > 245 && b > 245 { continue }
+            nonWhite += 1
+            if abs(r - g) <= 10 && abs(g - b) <= 12 && abs(r - b) <= 14 { neutral += 1 } else { coloured += 1 }
+        }
+        NSLog("[g10-cta-ink] nonWhite=\(nonWhite) neutral=\(neutral) coloured=\(coloured)")
+        XCTAssertGreaterThan(nonWhite, 2000, "the CTA section draws a button on a white page")
+    }
+
     func testEverySectionPutsInkOnAWhitePage() throws {
         var blank: [String] = []
         for (name, json) in sections where name != "divider" && name != "guarantee" {
