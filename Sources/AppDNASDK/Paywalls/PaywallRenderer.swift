@@ -1868,7 +1868,6 @@ struct PaywallRenderer: View {
     // MARK: - Image section
 
 
-    @ViewBuilder
     /// How far a `bleed_top` image reaches up past its slot (`PaywallImageTopBleed`): 0 unless it is the first body section.
     private func imageTopOutdent(_ section: PaywallSection) -> Double {
         PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: isFirstBodySection(section),

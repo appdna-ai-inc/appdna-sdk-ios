@@ -347,6 +347,7 @@ enum BlockKeyTypes {
             "checking_border_color": "string",
             "checkmark_color": "string",
             "corner_radius": "number",
+            "dark": "object",
             "error_border_color": "string",
             "error_text_color": "string",
             "fill_color": "string",
@@ -373,6 +374,13 @@ enum BlockKeyTypes {
             "track_color": "string",
             "valid_border_color": "string",
             "valid_text_color": "string",
+        ],
+        "FormFieldBlockStyleDark": [
+            "background_color": "string",
+            "border_color": "string",
+            "focused_border_color": "string",
+            "placeholder_color": "string",
+            "text_color": "string",
         ],
         "IconReference": [
             "color": "string",
@@ -471,6 +479,7 @@ enum BlockKeyTypes {
             "letter_spacing": "number",
             "line_height": "number",
             "opacity": "number",
+            "text_decoration": "string",
             "text_gradient": "any",
             "text_transform": "string",
         ],
@@ -517,6 +526,9 @@ enum BlockKeyTypes {
             "timeline_items": "TimelineItemConfig",
             "title_style": "TextStyleConfig",
             "visibility_condition": "VisibilityCondition",
+        ],
+        "FormFieldBlockStyle": [
+            "dark": "FormFieldBlockStyleDark",
         ],
         "InputOption": [
             "badge": "InputOption.OptionBadge",
