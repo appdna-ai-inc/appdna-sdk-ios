@@ -18,7 +18,7 @@ final class ConsentGapRenderTests: XCTestCase {
 
     /// Points from the ring's last row to the CTA face's first row below it, or nil if the harness saw either missing.
     private func gap(_ gapJSON: String) throws -> Double? {
-        let cfg = #""consent_text": "I agree to the terms", "consent_dims_cta": false, "consent_checkbox_border_color": "#FF00FF", "consent_checkbox_border_width": 4"#
+        let cfg = ##""consent_text": "I agree to the terms", "consent_dims_cta": false, "consent_checkbox_border_color": "#FF00FF", "consent_checkbox_border_width": 4"##
             + gapJSON
         let px = try PaywallPagePixels.render(PaywallPagePixels.pinnedPaywall(ctaConfig: cfg, ctaHex: "#0000FF"))
         guard let ring = px.rows(magenta, minRun: 2), let face = px.rows(blue, minRun: px.w / 2, from: ring.1 + 1) else { return nil }

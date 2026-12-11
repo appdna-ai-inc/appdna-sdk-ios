@@ -341,7 +341,7 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
 
     func testAPinnedFadeIsDrawnAboveTheGroupFadingIntoItsColour() throws {
         let px = try PaywallPagePixels.render(PaywallPagePixels.pinnedPaywall(
-            ctaConfig: #""pinned_fade_color": "#00FF00", "pinned_fade_height": 120"#))
+            ctaConfig: ##""pinned_fade_color": "#00FF00", "pinned_fade_height": 120"##))
         // Behind the group: the fade colour, solid, edge to edge.
         guard let solid = px.rows(fadeGreen, minRun: px.w / 2) else {
             return XCTFail("no solid fade-colour backdrop behind the pinned group: the fade was not drawn")

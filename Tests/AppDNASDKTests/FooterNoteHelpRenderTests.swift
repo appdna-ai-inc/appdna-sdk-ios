@@ -18,7 +18,7 @@ final class FooterNoteHelpRenderTests: XCTestCase {
     private func render(icon: Bool) throws -> PaywallPagePixels.Px {
         let glyph = icon ? #", "footer_note_help_icon": "help-circle""# : ""
         return try PaywallPagePixels.render(PaywallPagePixels.pinnedPaywall(ctaConfig:
-            #""footer_note_text": "Cancel anytime", "footer_note_text_color": "#00AAFF", "footer_note_help_color": "#FF00FF""# + glyph))
+            ##""footer_note_text": "Cancel anytime", "footer_note_text_color": "#00AAFF", "footer_note_help_color": "#FF00FF""## + glyph))
     }
 
     func testTheHelpGlyphIsDrawnAfterTheNoteInItsColour() throws {
