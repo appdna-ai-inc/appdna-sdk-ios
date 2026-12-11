@@ -789,11 +789,11 @@ enum ImageBlockBox {
     }
 }
 
-/// A plain image block with an aspect ratio draws a box of exactly that ratio, and its height is a MAXIMUM (the
-/// authored height, else 200): width = min(column, height x ratio), height = width / ratio, x = (column - width) / 2.
-/// It applies only when the ratio is a known one, `element_width` is unset or `auto` (a set width keeps its fixed
-/// box) and `image_frame` is unset (a mockup, glow or colour frame keeps its own sizing); otherwise nil. Shared
-/// contract `render-contract/image_box.contract.json`.
+/// An image block with an aspect ratio draws a box of exactly that ratio, and its height is a MAXIMUM (the authored
+/// height, else 200): width = min(available, height x ratio), height = width / ratio, centred. The available width is
+/// the column, or a px `element_width` above the icon size (40) when that is narrower. It applies to every image with a
+/// known ratio except a px width of 40 or less (an icon square) and an `image_frame` (a mockup, glow or colour frame
+/// keeps its own sizing); otherwise nil. Shared contract `render-contract/image_box.contract.json`.
 enum ImageRatioBox {
     static let defaultMaxHeight: Double = 200
 
@@ -811,15 +811,29 @@ enum ImageRatioBox {
 
     /// Whether the ratio box applies to a block with these keys (the ratio itself aside).
     static func applies(elementWidth: String?, imageFrame: String?) -> Bool {
-        let w = elementWidth?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
         let frame = imageFrame?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
-        return (w.isEmpty || w == "auto") && (frame.isEmpty || frame == "none")
+        guard frame.isEmpty || frame == "none" else { return false }
+        if case .px(let w)? = SizeValue.parse(elementWidth), w <= 40 { return false }
+        return true
+    }
+
+    /// A px `element_width` above the icon size caps the box's width.
+    static func widthCap(elementWidth: String?) -> CGFloat? {
+        if case .px(let w)? = SizeValue.parse(elementWidth), w > 40 { return w }
+        return nil
+    }
+
+    /// The height maximum the drawn box uses: a width cap w is the same as a height cap w / ratio.
+    static func maxHeight(height: Double?, ratio r: CGFloat, elementWidth: String?) -> CGFloat {
+        let h = CGFloat(height ?? defaultMaxHeight)
+        guard let cap = widthCap(elementWidth: elementWidth) else { return h }
+        return min(h, cap / r)
     }
 
     static func resolve(columnWidth: CGFloat, height: Double?, aspectRatio: String?,
                         elementWidth: String? = nil, imageFrame: String? = nil) -> CGRect? {
         guard let r = ratio(aspectRatio), applies(elementWidth: elementWidth, imageFrame: imageFrame) else { return nil }
-        let width = min(columnWidth, CGFloat(height ?? defaultMaxHeight) * r)
+        let width = min(columnWidth, maxHeight(height: height, ratio: r, elementWidth: elementWidth) * r)
         return CGRect(x: (columnWidth - width) / 2, y: 0, width: width, height: width / r)
     }
 }

@@ -1234,8 +1234,12 @@ struct ContentBlockRendererView: View {
         let imageFit = block.image_fit ?? "cover"
         // aspect_ratio routed through field_config (JVM-255 budget); preview applies it too.
         let aspectRatioValue: CGFloat? = ImageRatioBox.ratio(block.field_config?["aspect_ratio"]?.value as? String)
-        // A plain image with a ratio and no set width or frame: the ratio wins and the height is a maximum (`ImageRatioBox`).
+        // An image with a ratio and no frame (and not an icon): the ratio wins and the height is a maximum (`ImageRatioBox`);
+        // a px element_width caps the width, which is the same as capping the height at width / ratio.
         let useRatioBox = aspectRatioValue != nil && ImageRatioBox.applies(elementWidth: block.element_width, imageFrame: block.image_frame)
+        let ratioMaxHeight: CGFloat = aspectRatioValue.map {
+            ImageRatioBox.maxHeight(height: block.height, ratio: $0, elementWidth: block.element_width)
+        } ?? imgHeight
         // image_position top/bottom routed through field_config; preview uses objectPosition.
         let positionAlignment: Alignment = {
             switch block.field_config?["image_position"]?.value as? String {
@@ -1248,7 +1252,7 @@ struct ContentBlockRendererView: View {
         // A px width above an icon's with an authored height is a FIXED box of that size (`ImageBlockBox`), as the console
         // draws it; drawn with the height as a maximum, a landscape photo in a 120 x 120 tile shrank to a strip.
         let fixedBox: CGSize? = {
-            guard ImageBlockBox.resolve(elementWidth: block.element_width, height: block.height) == "fixed",
+            guard !useRatioBox, ImageBlockBox.resolve(elementWidth: block.element_width, height: block.height) == "fixed",
                   case .px(let w)? = SizeValue.parse(block.element_width) else { return nil }
             return CGSize(width: w, height: imgHeight)
         }()
@@ -1306,24 +1310,24 @@ struct ContentBlockRendererView: View {
                         // `field_config.overlay_gradient`: a scrim over the photo, clipped with it.
                         let scrim = OverlayGradientScrim(raw: block.field_config?["overlay_gradient"]?.value)
                         if block.overflow == "visible" {
-                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: useRatioBox ? ratioMaxHeight : imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
                                 .overlay(scrim)
                         } else if isCircle {
-                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: useRatioBox ? ratioMaxHeight : imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
                                 .overlay(scrim)
                                 .clipShape(Circle())
                         } else {
-                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: useRatioBox ? ratioMaxHeight : imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
                                 .overlay(scrim)
                                 .clipShape(RoundedRectangle(cornerRadius: cr))
                         }
                     case .failure:
-                        imageStandIn(failed: true, aspect: aspectRatioValue, height: imgHeight, ratioBox: useRatioBox)
+                        imageStandIn(failed: true, aspect: aspectRatioValue, height: useRatioBox ? ratioMaxHeight : imgHeight, ratioBox: useRatioBox)
                     default:
                         if isCircle {
-                            imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight, ratioBox: useRatioBox).clipShape(Circle())
+                            imageStandIn(failed: false, aspect: aspectRatioValue, height: useRatioBox ? ratioMaxHeight : imgHeight, ratioBox: useRatioBox).clipShape(Circle())
                         } else {
-                            imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight, ratioBox: useRatioBox)
+                            imageStandIn(failed: false, aspect: aspectRatioValue, height: useRatioBox ? ratioMaxHeight : imgHeight, ratioBox: useRatioBox)
                                 .clipShape(RoundedRectangle(cornerRadius: block.overflow == "visible" ? 0 : cr))
                         }
                     }

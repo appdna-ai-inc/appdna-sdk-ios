@@ -57,11 +57,11 @@ final class ImageRatioBoxRenderTests: G10RenderCase {
         XCTAssertEqual(wide.height, 100, accuracy: 1.5)
         XCTAssertEqual(unset.width, 200, accuracy: 1.5, "1:1 with no height: the default 200 is the maximum")
         XCTAssertEqual(unset.height, 200, accuracy: 1.5)
-        // Not affected: a set element_width keeps its fixed width x height box, the ratio aside.
+        // The ratio wins with a set element_width too: 16:9 + 200px + height 150 is min(200, 150 x 16/9) = 200 wide, 112.5 tall.
         let sized = try XCTUnwrap(try drawn(image(u, height: 150, ratio: "16:9", width: "200px")), "the sized 16:9 image is drawn")
         NSLog("[g10-ratio-box] sized=\(sized)")
-        XCTAssertEqual(sized.width, 200, accuracy: 1.5, "a set element_width keeps its fixed box")
-        XCTAssertEqual(sized.height, 150, accuracy: 1.5, "a set element_width keeps its fixed box")
+        XCTAssertEqual(sized.width, 200, accuracy: 1.5, "a set element_width caps the width")
+        XCTAssertEqual(sized.height, 112.5, accuracy: 1.5, "a set element_width keeps the ratio: 200 / (16/9)")
         for (name, r) in [("circle", circle), ("square", square), ("wide", wide), ("unset", unset)] {
             XCTAssertEqual(r.midX, column.midX, accuracy: 1.5, "\(name): the box is centred in the column")
         }
