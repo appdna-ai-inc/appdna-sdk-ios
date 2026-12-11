@@ -4183,7 +4183,10 @@ enum PaywallImageRatioBox {
     }
 
     static func resolve(columnWidth: CGFloat, height: Double?, aspectRatio: String?,
-                        bleed: Bool = false, heroTop: Bool = false, imageFrame: String? = nil) -> CGRect? {
+                        bleed: Bool = false, heroTop: Bool = false, imageFrame: String? = nil,
+                        hasPicture: Bool = true) -> CGRect? {
+        // No picture (an empty or unset image_url): the section draws nothing, whatever its height, ratio or bleed.
+        guard hasPicture else { return .zero }
         guard let r = ratio(aspectRatio), !bleed, !heroTop, !PaywallPhoneFrame.isPhone(imageFrame) else { return nil }
         let width = min(columnWidth, CGFloat(height ?? defaultMaxHeight) * r)
         return CGRect(x: (columnWidth - width) / 2, y: 0, width: width, height: width / r)
