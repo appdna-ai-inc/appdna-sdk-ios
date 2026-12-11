@@ -4110,6 +4110,32 @@ struct PaywallImageSectionView: View {
             PaywallPhoneFramedImage(url: url, data: data)
                 .authoredImageAccessibility(PaywallImageAccessibility.label(data))
                 .applyContainerStyle(style?.container)
+        } else if let urlString = data?.imageUrl, let url = URL(string: urlString),
+                  let r = PaywallImageRatioBox.ratio(data?.aspectRatio), bleed.outdent == 0, topOutdent == 0 {
+            // An authored aspect ratio: the box keeps the ratio and the height is a maximum, centred (`PaywallImageRatioBox`).
+            let maxH = CGFloat(data?.height ?? PaywallImageRatioBox.defaultMaxHeight)
+            Color.clear
+                .aspectRatio(r, contentMode: .fit)
+                .frame(maxWidth: maxH * r)
+                .overlay {
+                    BundledAsyncPhaseImage(url: url) { phase in
+                        switch phase {
+                        case .success(let image):
+                            switch PaywallImageFit.resolve(data?.imageFit) {
+                            case "contain": image.resizable().aspectRatio(contentMode: .fit)
+                            case "fill": image.resizable()
+                            case "none": image
+                            default: image.resizable().aspectRatio(contentMode: .fill)
+                            }
+                        default:
+                            ProgressView()
+                        }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: CGFloat(bleed.cornerRadius)))
+                .frame(maxWidth: .infinity)
+                .authoredImageAccessibility(PaywallImageAccessibility.label(data))
+                .applyContainerStyle(style?.container)
         } else if let urlString = data?.imageUrl, let url = URL(string: urlString) {
             let b = bleed
             BundledAsyncPhaseImage(url: url) { phase in
@@ -4137,6 +4163,30 @@ struct PaywallImageSectionView: View {
             .padding(.horizontal, -CGFloat(b.outdent))
             .padding(.top, -topOutdent)
         }
+    }
+}
+
+/// A paywall image section with an `aspect_ratio` (`16:9`, `4:3`, `1:1`) draws a box of exactly that ratio and its
+/// `height` (240 when unset) is a MAXIMUM: width = min(column, height x ratio), height = width / ratio, centred. A bled
+/// image, a `bleed_top` hero and a phone frame keep their own band or frame. Shared contract
+/// `render-contract/paywall_image_box.contract.json`.
+enum PaywallImageRatioBox {
+    static let defaultMaxHeight: Double = 240
+
+    static func ratio(_ raw: String?) -> CGFloat? {
+        switch raw {
+        case "16:9": return 16.0 / 9.0
+        case "4:3": return 4.0 / 3.0
+        case "1:1": return 1.0
+        default: return nil
+        }
+    }
+
+    static func resolve(columnWidth: CGFloat, height: Double?, aspectRatio: String?,
+                        bleed: Bool = false, heroTop: Bool = false, imageFrame: String? = nil) -> CGRect? {
+        guard let r = ratio(aspectRatio), !bleed, !heroTop, !PaywallPhoneFrame.isPhone(imageFrame) else { return nil }
+        let width = min(columnWidth, CGFloat(height ?? defaultMaxHeight) * r)
+        return CGRect(x: (columnWidth - width) / 2, y: 0, width: width, height: width / r)
     }
 }
 
