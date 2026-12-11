@@ -1348,9 +1348,18 @@ struct PaywallRenderer: View {
         // console draws box padding and container on one element; the margin stays outside. Types whose view applies
         // its container itself (image, testimonial, card, guarantee, media) keep it on their content.
         let wrapsBox = PaywallSectionBox.containerWrapsBox(section.type)
+        // An image's bleed reaches past the column (and up through the top padding for a bleed_top hero) AFTER its
+        // container, so the authored container bleeds with the picture.
+        let isImage = section.type == "image"
+        let sideOutdent: CGFloat = isImage ? CGFloat(PaywallImageBleed.resolve(bleed: section.data?.bleed, fadeBottom: section.data?.fadeBottom,
+                                                                                cornerRadius: section.data?.cornerRadius.map(Double.init),
+                                                                                layoutPadding: Double(pagePadding)).outdent) : 0
+        let topOut: CGFloat = isImage ? CGFloat(imageTopOutdent(section)) : 0
         return sectionContent(for: section)
             .padding(EdgeInsets(top: wrapsBox ? box.top : 0, leading: 0, bottom: wrapsBox ? box.bottom : 0, trailing: 0))
             .applyContainerStyle(wrapsBox ? section.style?.container : nil)
+            .padding(.horizontal, -sideOutdent)
+            .padding(.top, -topOut)
             .padding(EdgeInsets(top: top - (wrapsBox ? box.top : 0), leading: m.left, bottom: m.bottom + (wrapsBox ? 0 : box.bottom), trailing: m.right))
             .sectionStagger(config.animation?.section_stagger, delayMs: staggerDelay)
     }
@@ -1653,8 +1662,7 @@ struct PaywallRenderer: View {
         case "image":
             // `bleed_top` on the first body section: up through the page's top padding and the status bar.
             return AnyView(imageSectionView(data: section.data, style: section.style?.withoutContainer,
-                                            topOutdent: PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: isFirstBodySection(section),
-                                                                                     layoutPadding: Double(pagePadding), statusInset: Double(paywallSafeTop))))
+                                            topOutdent: imageTopOutdent(section), appliesOutdent: false))
         case "spacer":
             return AnyView(Spacer().frame(height: PaywallSpacerHeight.resolve(section.data)))
         case "testimonial":
@@ -1861,9 +1869,16 @@ struct PaywallRenderer: View {
 
 
     @ViewBuilder
-    private func imageSectionView(data: PaywallSectionData?, style: SectionStyleConfig?, topOutdent: Double = 0) -> some View {
+    /// How far a `bleed_top` image reaches up past its slot (`PaywallImageTopBleed`): 0 unless it is the first body section.
+    private func imageTopOutdent(_ section: PaywallSection) -> Double {
+        PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: isFirstBodySection(section),
+                                     layoutPadding: Double(pagePadding), statusInset: Double(paywallSafeTop))
+    }
+
+    private func imageSectionView(data: PaywallSectionData?, style: SectionStyleConfig?, topOutdent: Double = 0,
+                                  appliesOutdent: Bool = true) -> some View {
         PaywallImageSectionView(data: data, style: style, layoutPadding: pagePadding, pageBackgroundHex: pageBackgroundHex,
-                                topOutdent: CGFloat(topOutdent))
+                                topOutdent: CGFloat(topOutdent), appliesOutdent: appliesOutdent)
     }
 
     // MARK: - Testimonial section
@@ -4067,6 +4082,9 @@ struct PaywallImageSectionView: View {
     /// how far the image reaches up past its slot (`PaywallImageTopBleed`): it grows by this and is drawn this
     /// much higher, so its foot stays put. 0 = the image as it shipped.
     var topOutdent: CGFloat = 0
+    /// false: the caller applies the bleed's outdent itself, outside the section container it draws around this view, so
+    /// the container bleeds with the picture (`sectionView`).
+    var appliesOutdent: Bool = true
 
     private var bleed: PaywallImageBleed.Resolved {
         PaywallImageBleed.resolve(bleed: data?.bleed, fadeBottom: data?.fadeBottom, cornerRadius: data?.cornerRadius.map(Double.init), layoutPadding: Double(layoutPadding))
@@ -4136,8 +4154,8 @@ struct PaywallImageSectionView: View {
             .authoredImageAccessibility(PaywallImageAccessibility.label(data))
             .applyContainerStyle(style?.container)
             // edge to edge: cancel the page's side padding (and, with `bleed_top` first, the top padding and status bar).
-            .padding(.horizontal, -CGFloat(b.outdent))
-            .padding(.top, -topOutdent)
+            .padding(.horizontal, appliesOutdent ? -CGFloat(b.outdent) : 0)
+            .padding(.top, appliesOutdent ? -topOutdent : 0)
         }
     }
 }

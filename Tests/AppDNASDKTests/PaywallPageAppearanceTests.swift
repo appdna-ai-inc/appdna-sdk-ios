@@ -26,7 +26,9 @@ import UIKit
 @MainActor
 final class PaywallPageAppearanceTests: XCTestCase {
 
-    private let size = CGSize(width: 393, height: 320)
+    /// A phone's screen: a paywall is a full screen, and the pinned CTA section's box (16 above the button, the Restore
+    /// line on its own line below it) no longer fits in a 320pt strip, which cut the Restore line off the bottom.
+    private let size = CGSize(width: 393, height: 852)
 
     /// `closeButton: false` leaves the close button out (`dismiss.allowed: false`): it is grey on white in
     /// every frame, so an ink count over the whole frame would read the button instead of the section.
