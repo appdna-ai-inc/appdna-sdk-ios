@@ -16,6 +16,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A paywall `promo_input` section draws its own look: `input_bg_color`, `input_border_color`, `input_text_color`, `input_placeholder_color`, `input_border_width`, `input_font_size`, `button_bg`, `button_text_color`, `button_font_size`, `button_font_weight`, with dark values through the section's `config.dark`; unset keeps today's field, each ink read off its own fill.
 - A survey's free-text field draws the theme's `input_*` keys (fill, border, border width, focus border, text, placeholder, corner radius), in light and in the dark theme; unset keeps today's field.
 
+### Fixed
+- A paywall `image` section draws its authored `image_fit` (#2932, #3252): `contain` draws the whole picture, centred, in a box that hugs it at the column width up to the section's `height`; `fill` stretches it; `none` draws it at its own size. It always filled and cropped, so a short strip authored `contain` (a row of rating stars 16 high) was blown up to the column width and only the middle slice of each star showed. `cover` and unset draw as before. Android already honours it; fixture `dto_parsing/paywall_image_fit` now runs on iOS too.
+
 ### Changed
 - A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.
 - A paywall header drawn right under another header is lowered just enough that its title never draws on the one above: a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. No new key.

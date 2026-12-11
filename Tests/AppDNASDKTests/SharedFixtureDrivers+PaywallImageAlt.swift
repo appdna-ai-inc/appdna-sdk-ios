@@ -8,6 +8,7 @@
 //                              `ContentBlock.imageAccessibilityLabel`, the label every image branch of
 //                              `ContentBlockRendererView` uses.
 //   resolve_screen_image_alt   REAL: `ScreenConfig` decoding → `ScreenImageAccessibility.label(_:)`.
+//   resolve_paywall_image_fit  REAL: `PaywallConfig` decoding → `PaywallImageFit.resolve(_:)` (#2932 / #3252).
 //
 // © 2026 AppDNA AI, Inc.
 
@@ -51,6 +52,42 @@ extension SharedFixtureTests {
                 return NSNull()
             }
             return PaywallImageAccessibility.label(section.data).map { $0 as Any } ?? NSNull()
+        }
+    }
+
+    // resolve_paywall_image_fit REAL: `PaywallConfig` decoding of a paywall with one image section carrying the case's
+    // `image_fit` (absent when the case has none) → `PaywallImageFit.resolve(section.data?.imageFit)`, the token
+    // `PaywallImageSectionView` draws the picture with. A non-string must decode (lenient) and read as `cover`.
+    func runPaywallImageFit(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_image_fit needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let obj = c.objectValue ?? [:]
+            let name = obj["name"]?.stringValue ?? "?"
+            var config: [String: Any] = ["image_url": "https://assets.example.com/strip.png", "height": 40]
+            if let fit = obj["image_fit"] { config["image_fit"] = fit.foundation }
+            let paywall: [String: Any] = [
+                "id": "pw_fit",
+                "layout": ["type": "stack", "sections": [["id": "s1", "type": "image", "config": config]]],
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: paywall) else {
+                XCTFail("[\(f.id)] case \(name): not serialisable")
+                return NSNull()
+            }
+            let decoded: PaywallConfig
+            do {
+                decoded = try JSONDecoder().decode(PaywallConfig.self, from: data)
+            } catch {
+                XCTFail("[\(f.id)] case \(name): the paywall did not decode: \(error)")
+                return NSNull()
+            }
+            guard let section = decoded.sections.first(where: { $0.type == "image" }) else {
+                XCTFail("[\(f.id)] case \(name): the image section was dropped")
+                return NSNull()
+            }
+            return PaywallImageFit.resolve(section.data?.imageFit)
         }
     }
 
