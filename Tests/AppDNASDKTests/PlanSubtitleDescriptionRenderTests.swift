@@ -11,9 +11,9 @@ import UIKit
 final class PlanSubtitleDescriptionRenderTests: XCTestCase {
     private func render(element: Bool) throws -> CGRect? {
         let elements = element
-            ? #""elements": { "description": { "text_style": { "font_size": 22, "font_weight": 700, "color": "#00C000" } } }"#
+            ? ##""elements": { "description": { "text_style": { "font_size": 22, "font_weight": 700, "color": "#00C000" } } }"##
             : #""elements": {}"#
-        let own = element ? "" : #", "subtitle_color": "#00C000""#
+        let own = element ? "" : ##", "subtitle_color": "#00C000""##
         let json = """
         { "id": "pw_subtitle", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
             { "id": "pl", "type": "plans", "config": { "plan_display_style": "vertical_stack", "show_plan_subtitles": true,
