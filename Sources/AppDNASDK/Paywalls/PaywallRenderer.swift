@@ -4020,6 +4020,37 @@ struct PaywallImageSectionView: View {
         PaywallImageBleed.resolve(bleed: data?.bleed, fadeBottom: data?.fadeBottom, cornerRadius: data?.cornerRadius.map(Double.init), layoutPadding: Double(layoutPadding))
     }
 
+    /// The picture in its box, by `image_fit` (`PaywallImageFit`), as the console previews it (`objectFit`, `maxHeight`):
+    /// `cover` (unset) fills the box and crops, exactly as the section always drew; `contain` draws the whole picture,
+    /// centred, in a box that hugs it at the column width, up to the authored height; `fill` stretches it to the column
+    /// width and the authored height; `none` draws it at its own size, centred and clipped, in that hugging box.
+    @ViewBuilder
+    private func fitted(_ image: Image, outdent: Double) -> some View {
+        let boxHeight = (data?.height ?? 240) + topOutdent
+        switch PaywallImageFit.resolve(data?.imageFit) {
+        case "contain":
+            PaywallPictureBox(maxHeight: boxHeight, hugs: true) {
+                image.resizable().aspectRatio(contentMode: .fit)
+            }
+        case "fill":
+            image.resizable()
+                .frame(maxWidth: .infinity)
+                .frame(height: boxHeight)
+        case "none":
+            PaywallPictureBox(maxHeight: boxHeight, hugs: true) {
+                image.resizable().aspectRatio(contentMode: .fit).hidden()
+                image
+            }
+            .clipped()
+        default:
+            image
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(maxWidth: outdent > 0 ? .infinity : nil, maxHeight: boxHeight)
+                .clipped()
+        }
+    }
+
     @ViewBuilder
     var body: some View {
         if data?.imageFrame != nil, PaywallPhoneFrame.isPhone(data?.imageFrame), let urlString = data?.imageUrl, let url = URL(string: urlString) {
@@ -4032,11 +4063,7 @@ struct PaywallImageSectionView: View {
             BundledAsyncPhaseImage(url: url) { phase in
                 switch phase {
                 case .success(let image):
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(maxWidth: b.outdent > 0 ? .infinity : nil, maxHeight: (data?.height ?? 240) + topOutdent)
-                        .clipped()
+                    fitted(image, outdent: b.outdent)
                         .overlay(alignment: .bottom) {
                             if b.fade {
                                 // into the page colour, so a following header can overlap the photo.
@@ -4057,6 +4084,54 @@ struct PaywallImageSectionView: View {
             // edge to edge: cancel the page's side padding (and, with `bleed_top` first, the top padding and status bar).
             .padding(.horizontal, -CGFloat(b.outdent))
             .padding(.top, -topOutdent)
+        }
+    }
+}
+
+/**
+ #2932 / #3252 — a paywall image section's `image_fit`, as the console previews it (`objectFit: image_fit ?? 'cover'`):
+ `cover` fills the box and crops (unset, an unknown value or a non-string; how every image section drew before),
+ `contain` draws the whole picture, `fill` stretches it, `none` draws it at its own size. Case and surrounding spaces
+ are ignored. A short strip authored `contain` (a row of rating stars 16 high) was cropped to the full width, so the
+ middle slice of each star filled the row as a wide trapezoid. Android `PaywallImageFit`; fixture
+ `dto_parsing/paywall_image_fit`.
+ */
+enum PaywallImageFit {
+    static func resolve(_ raw: Any?) -> String {
+        guard let s = raw as? String else { return "cover" }
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return ["contain", "fill", "none"].contains(t) ? t : "cover"
+    }
+
+    /// Whether the box hugs the picture's own height at the column width (up to the authored height): `contain`, `none`.
+    static func hugsPicture(_ raw: Any?) -> Bool {
+        let t = resolve(raw)
+        return t == "contain" || t == "none"
+    }
+}
+
+/**
+ The box a contained picture is drawn in: the column's width, and the FIRST subview's height at that width (a resizable,
+ aspect-fit copy of the picture, so the picture's own height at the column width), capped at `maxHeight`. Every subview
+ is then offered that box and centred in it. A plain `.frame(maxHeight:)` cannot do this inside a scroll view: it offers
+ the picture no height, so the picture takes its full height at the column width and overflows the cap.
+ */
+struct PaywallPictureBox: Layout {
+    let maxHeight: CGFloat
+    let hugs: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let first = subviews.first else { return .zero }
+        let width = proposal.width ?? first.sizeThatFits(.unspecified).width
+        guard hugs else { return CGSize(width: width, height: maxHeight) }
+        let own = first.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        return CGSize(width: width, height: min(max(0, own), maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for v in subviews {
+            v.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center,
+                    proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
         }
     }
 }
