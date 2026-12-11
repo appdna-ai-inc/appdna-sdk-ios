@@ -181,9 +181,10 @@ final class PaywallBoxModelRenderTests: XCTestCase {
             if let img = ctx.makeImage() {
                 let png = UIImage(cgImage: img).pngData()
                 add(XCTAttachment(image: UIImage(cgImage: img)))
-                let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("cta-box-first-pinned.png")
-                try? png?.write(to: url)
-                NSLog("[cta-box] frame \(url.path)")
+                let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let url = dir.appendingPathComponent("cta-box-first-pinned.png")
+                do { try png?.write(to: url); NSLog("[cta-box] frame \(url.path)") } catch { NSLog("[cta-box] frame not written: \(error)") }
             }
         }
         let green = rows(r) { $0 < 40 && $1 > 220 && $2 < 40 }, dark = rows(r, minRun: 60) { $0 < 100 && $1 < 170 && $2 < 100 }
