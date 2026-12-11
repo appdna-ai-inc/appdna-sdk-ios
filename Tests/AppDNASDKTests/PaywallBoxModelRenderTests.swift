@@ -172,12 +172,8 @@ final class PaywallBoxModelRenderTests: XCTestCase {
             { "id": "c", "type": "cta", "config": { "cta_action": "purchase", "pinned_panel_color": "#00FF00", "pinned_panel_top_inset": 0 } } ] },
           "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
         """##)
-        let green = rows(r) { $0 < 40 && $1 > 220 && $2 < 40 }, dark = rows(r, minRun: 60) { $0 < 60 && $1 < 60 && $2 < 60 }
-        let panelTop = try XCTUnwrap(green.first, "CONTROL: the pinned panel is drawn")
-        let face = try XCTUnwrap(dark.first { $0 > panelTop }, "CONTROL: the CTA's face is drawn on the panel")
-        let gap = CGFloat(face - panelTop) / r.scale
-        NSLog("[cta-box] CTA face starts \(gap)pt below the pinned panel's top")
-        // The frame, for the review of this layout: an attachment, and a PNG in the temporary directory.
+        // The frame, for the review of this layout, written FIRST so it exists whatever the asserts find: an attachment,
+        // and a PNG in the temporary directory (its path is logged).
         if let ctx = CGContext(data: nil, width: r.w, height: r.h, bitsPerComponent: 8, bytesPerRow: r.w * 4,
                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
             var px = r.buf
@@ -185,9 +181,22 @@ final class PaywallBoxModelRenderTests: XCTestCase {
             if let img = ctx.makeImage() {
                 let png = UIImage(cgImage: img).pngData()
                 add(XCTAttachment(image: UIImage(cgImage: img)))
-                try? png?.write(to: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("cta-box-first-pinned.png"))
+                let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("cta-box-first-pinned.png")
+                try? png?.write(to: url)
+                NSLog("[cta-box] frame \(url.path)")
             }
         }
+        let green = rows(r) { $0 < 40 && $1 > 220 && $2 < 40 }, dark = rows(r, minRun: 60) { $0 < 60 && $1 < 60 && $2 < 60 }
+        // harness diagnostics (hold 7: no dark row under the panel top): the colour down the centre column under it.
+        if let top = green.first {
+            let probe = stride(from: top, to: min(r.h, top + Int(120 * r.scale)), by: Int(4 * r.scale)).map { y -> String in
+                let i = (y * r.w + r.w / 2) * 4; return "\(Int(CGFloat(y - top) / r.scale)):\(r.buf[i]),\(r.buf[i + 1]),\(r.buf[i + 2])" }
+            NSLog("[cta-box] panel top \(CGFloat(top) / r.scale)pt, dark rows \(dark.count) (first \(dark.first.map { CGFloat($0) / r.scale } ?? -1)); centre column below: \(probe.joined(separator: " "))")
+        }
+        let panelTop = try XCTUnwrap(green.first, "CONTROL: the pinned panel is drawn")
+        let face = try XCTUnwrap(dark.first { $0 > panelTop }, "CONTROL: the CTA's face is drawn on the panel")
+        let gap = CGFloat(face - panelTop) / r.scale
+        NSLog("[cta-box] CTA face starts \(gap)pt below the pinned panel's top")
         XCTAssertEqual(gap, 16, accuracy: 1.5, "the first pinned CTA keeps its 16 box top")
     }
 }
