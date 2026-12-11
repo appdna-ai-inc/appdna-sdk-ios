@@ -135,6 +135,9 @@ final class PaywallImageFitRenderTests: XCTestCase {
 
     /// In a section 200 high, a 5:1 strip at the column width is ~71 high: `contain` hugs it, as the console's
     /// `maxHeight` box does, so the next section follows right below the picture instead of after a 200-high box.
+    /// Not a red/green case on iOS: `cover` already sized its box min(column / ratio, height) here (the Mac red run on
+    /// the cover mutant measured the same 70.7). It pins that `contain`, drawn through `PaywallPictureBox`, keeps it.
+    /// The gap to the next title is the header's own top padding and line ascent (~63 measured), far below a 200 box.
     func testContainHugsThePictureUpToTheAuthoredHeight() throws {
         let url = try Self.cachedPictureURL()
         let page = render(try config(url: url, height: 200, fit: "contain"))
@@ -142,7 +145,7 @@ final class PaywallImageFitRenderTests: XCTestCase {
         XCTAssertEqual(contain.width, column, accuracy: 3, "contain: the strip at the column width (\(contain))")
         XCTAssertEqual(contain.height, column / 5, accuracy: 3, "contain: its own height at the column width (\(contain))")
         let below = try XCTUnwrap(box(page, colour: "#0000FF"), "CONTROL: the next section's title draws")
-        XCTAssertLessThan(below.minY - contain.maxY, 60, "contain: the next section follows the picture, not a 200-high box (\(contain) / \(below))")
+        XCTAssertLessThan(below.minY - contain.maxY, 100, "contain: the next section follows the picture, not a 200-high box (\(contain) / \(below))")
     }
 
     func testFillStretchesToTheBox() throws {
