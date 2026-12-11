@@ -8,6 +8,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - A paywall header image authored `image_alignment: leading` (or `trailing`) sits at that edge of the column; in the scrolling paywall body it was still drawn centred. No API change.
+- A `swipe_down` paywall's grab handle is drawn at the top centre, as on Android and in the console; it was drawn in the top-right corner. No API change.
 - Unauthored paywall text whose element also carries a text style (a size, weight or colour, but no `line_height`) is drawn on the console's line for its role, as unstyled text already was; the style used to reset the line spacing, so a two-line styled features row drew its lines at the font's natural ~1.19 x size instead of the console's 20/14. No API change.
 - A paywall `spacer` section is the whole gap, as the console draws it: no `layout.spacing` below it, nor below the section right above it (a header still pads its own spacing). No API change.
 - A block sized in points keeps its `block_style` top margin outside that size (and its bottom margin too, unless the height is fixed), as the console draws it; an `image` with a px width above 40 and a `height` is a fixed box of that size, cropped to fill unless `image_fit` says otherwise. No API change.
