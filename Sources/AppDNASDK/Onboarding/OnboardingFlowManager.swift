@@ -146,9 +146,10 @@ final class OnboardingFlowManager {
                     responses: responses,
                     track: { name, props in self?.eventTracker.track(event: name, properties: props) },
                     delegate: delegate,
-                    contentStamp: contentStamp
+                    contentStamp: contentStamp,
+                    // The delegate hears of the completion once the flow is off the screen.
+                    afterClose: Self.afterDismissal(of: viewController)
                 )
-                viewController.dismiss(animated: true)
             },
             onFlowDismissed: { [weak self] lastStepId, lastStepIndex in
                 self?.eventTracker.track(event: "onboarding_flow_dismissed", properties: ContentStamp.stamped([
@@ -165,6 +166,20 @@ final class OnboardingFlowManager {
         hostingController.modalPresentationStyle = UIModalPresentationStyle.fullScreen
         viewController.present(hostingController, animated: true)
         return true
+    }
+
+    /// What `OnboardingCompletion` waits on: the flow presented from `presenter` is dismissed, then `notify` runs, so
+    /// the host hears of the completion with its own screen on top. With nothing presented there is no dismissal to
+    /// wait for (and UIKit's completion is not a promise there): the call is made as before and `notify` runs at once.
+    static func afterDismissal(of presenter: UIViewController) -> (@escaping () -> Void) -> Void {
+        { notify in
+            guard presenter.presentedViewController != nil else {
+                presenter.dismiss(animated: true)
+                notify()
+                return
+            }
+            presenter.dismiss(animated: true, completion: notify)
+        }
     }
 
     /// The flow answering a placement name for this user, or nil when none does.

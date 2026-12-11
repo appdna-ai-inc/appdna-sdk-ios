@@ -104,6 +104,11 @@ public struct ElementStyleConfig: Codable {
 }
 
 extension ElementStyleConfig {
+    /// The uniform radius `applyContainerStyle` clips to (and per-corner keys fall back to): `corner_radius`, else 0.
+    /// A paywall published under render revision 1 has `border.radius` filled in here before decoding
+    /// (`PaywallRenderRevision`); onboarding and surveys are unchanged. Shared fixture `paywall_container_border_radius`.
+    var uniformCornerRadius: Double { corner_radius ?? 0 }
+
     /**
      The same container minus its background, for a site that has ALREADY drawn it.
 
@@ -364,7 +369,7 @@ extension View {
     /// Apply ElementStyleConfig to a container view.
     func applyContainerStyle(_ style: ElementStyleConfig?) -> some View {
         guard let s = style else { return AnyView(self) }
-        let defaultRadius = CGFloat(s.corner_radius ?? 0)
+        let defaultRadius = CGFloat(s.uniformCornerRadius)
         let border = s.border
         // Through the seam, so the fixture that holds the two platforms to one answer
         // drives the SAME resolution the screen does. Resolved once; read by both branches.

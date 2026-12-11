@@ -128,10 +128,7 @@ struct PlanCard: View {
          * of indigo. Android has always used `brandAccentColor().copy(alpha = 0.1f)`, an alpha
          * colour over whatever is beneath it, so that is the fallback here too.
          */
-        if let composite = PaywallTextDefaults.composite(accent, over: pageBackgroundHex, alpha: 0.1) {
-            return Color(hex: composite)
-        }
-        return Color(hex: accent).opacity(0.1)
+        return PlanCardTile.color(PlanCardTile.fills(selectedBg: nil, unselectedBg: nil, accent: accent, page: pageBackgroundHex).selected)
     }
     /// Text color applied to plan name / price / subtitle when the card is selected.
     /// Lets you do "white text on a solid green selected card" without overriding

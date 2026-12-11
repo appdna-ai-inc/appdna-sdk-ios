@@ -59,7 +59,8 @@ enum OnboardingCompletion {
         responses: [String: Any],
         track: (String, [String: Any]) -> Void,
         delegate: AppDNAOnboardingDelegate?,
-        contentStamp: [String: Any] = [:]
+        contentStamp: [String: Any] = [:],
+        afterClose: (@escaping () -> Void) -> Void = { $0() }
     ) {
         let event = completionEvent(
             flowId: flowId,
@@ -71,16 +72,23 @@ enum OnboardingCompletion {
         track(event.name, event.props)
         // Persist onboarding responses for cross-module access.
         SessionDataStore.shared.setOnboardingResponses(responses)
-        delegate?.onOnboardingCompleted(flowId: flowId, responses: responses)
-        // A `link_on_complete` CTA asked to go somewhere once the flow finished. Opened AFTER the
-        // delegate, so the host's own completion work — dismissing the flow, persisting, its own
-        // navigation — runs first; opening before it would race our navigation against theirs.
-        //
-        // Through `URLSafety`, like every other config-driven open: the string comes from remote
-        // config, and a tested guard nothing calls is not a guard.
-        if let route = PendingCompletionRoute.shared.take() {
-            if !URLSafety.open(route) {
-                Log.warning("A CTA's after-onboarding link was refused: '\(route)'")
+        // The route is taken NOW, so a later flow can never inherit it, and opened with the delegate call.
+        let route = PendingCompletionRoute.shared.take()
+        // `afterClose` runs its block once the flow's screen is gone (the dismissal's completion). The delegate
+        // is told then, so a host that presents a screen from `onOnboardingCompleted` presents it over its own
+        // screen, not over the flow being dismissed, which took the host's screen down with it.
+        afterClose {
+            delegate?.onOnboardingCompleted(flowId: flowId, responses: responses)
+            // A `link_on_complete` CTA asked to go somewhere once the flow finished. Opened AFTER the
+            // delegate, so the host's own completion work — persisting, its own navigation — runs first;
+            // opening before it would race our navigation against theirs.
+            //
+            // Through `URLSafety`, like every other config-driven open: the string comes from remote
+            // config, and a tested guard nothing calls is not a guard.
+            if let route {
+                if !URLSafety.open(route) {
+                    Log.warning("A CTA's after-onboarding link was refused: '\(route)'")
+                }
             }
         }
     }

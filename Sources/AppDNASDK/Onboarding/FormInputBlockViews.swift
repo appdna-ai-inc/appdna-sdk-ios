@@ -28,15 +28,15 @@ struct FormFieldLabelView: View {
             // label_font_family + label_align were missing entirely.
             let family = block.field_style?.label_font_family
             // An AUTHORED `field_style.label_font_weight` is the label's weight (it was read by the toggle label
-            // only, so a field label drew medium whatever was authored). Unset keeps medium; whether the default
-            // should be regular is an open product decision.
+            // only, so a field label drew medium whatever was authored). Unset keeps medium on the system font
+            // ([FormFieldLabelWeight]), as Android and the console preview draw it.
             let authoredWeight: Font.Weight? = formFontWeight(block.field_style?.label_font_weight).map(swiftUIWeight)
             let baseFont: Font = {
                 if let f = family, !f.isEmpty {
                     let custom = Font.custom(f, size: CGFloat(labelSize ?? 15))
                     return authoredWeight.map { custom.weight($0) } ?? custom
                 }
-                let weight = authoredWeight ?? .medium
+                let weight = swiftUIWeight(FormFieldLabelWeight.system(block.field_style?.label_font_weight))
                 return labelSize.map { Font.system(size: CGFloat($0), weight: weight) } ?? .subheadline.weight(weight)
             }()
             let alignment: HorizontalAlignment = {
@@ -155,6 +155,28 @@ func formFontWeight(_ raw: String?) -> UIFont.Weight? {
     case "heavy", "800": return .heavy
     case "black", "900": return .black
     default: return nil
+    }
+}
+
+/// A form field label's weight on the system font: the authored `field_style.label_font_weight` (a name or
+/// 400…900), else medium. Android `FormFieldLabelWeight`, the console preview's field label; shared fixture
+/// `dto_parsing/form_field_label_weight.fixture.json`.
+enum FormFieldLabelWeight {
+    static func system(_ raw: String?) -> UIFont.Weight { formFontWeight(raw) ?? .medium }
+
+    /// The weight as 100…900, for the shared fixture.
+    static func numeric(_ raw: String?) -> Int {
+        switch system(raw) {
+        case .ultraLight: return 100
+        case .thin: return 200
+        case .light: return 300
+        case .medium: return 500
+        case .semibold: return 600
+        case .bold: return 700
+        case .heavy: return 800
+        case .black: return 900
+        default: return 400
+        }
     }
 }
 

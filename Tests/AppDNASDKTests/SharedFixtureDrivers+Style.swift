@@ -36,6 +36,7 @@ extension SharedFixtureTests {
         case "resolve_header_inset": runHeaderCloseInset(f, h)
         case "resolve_paywall_section_key_fallbacks": runPaywallSectionKeyFallbacks(f, h)
         case "resolve_paywall_cta_button_element": runPaywallCtaButtonElement(f, h)
+        case "resolve_paywall_container_radius": runPaywallContainerRadius(f, h)
         case "resolve_close_first_section": runCloseFirstSection(f, h)
         case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
@@ -47,6 +48,7 @@ extension SharedFixtureTests {
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
         case "split_plan_price": runSplitPlanPrice(f, h)
         case "resolve_plan_offer_colours": runPlanOfferColours(f, h)
+        case "resolve_plan_card_tile": runPlanCardTile(f, h)
         case "resolve_unstyled_secondary_ink": runUnstyledSecondaryInk(f, h)
         case "resolve_icon_grid_icon": runIconGridIcon(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
@@ -98,6 +100,7 @@ extension SharedFixtureTests {
         case "resolve_survey_question_image_position": runSurveyQuestionImagePosition(f, h)
         case "resolve_ruler_slider": runRulerSlider(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
+        case "decode_paywall_wrong_types": runPaywallWrongTypes(f, h)
         case "resolve_paywall_plan_text": runPaywallPlanText(f, h)
         case "resolve_paywall_purchase_elements": runPaywallPurchaseElements(f, h)
         case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
@@ -773,6 +776,14 @@ extension SharedFixtureTests {
             if type == "features_look" { return "\(E.featuresTitle(d) ?? "")|\(E.isChipsLayout(d))" }
             if type == "segmented" { return "\(d?.showSelectedPrice != false)" }
             if type == "segmented_width" { return E.segmentedWidth(d) }
+            if type == "segment_contents" {
+                // the price line under the control, then each plan's segment parts (PaywallSegmentContents).
+                let line = !PaywallSegmentContents.isFull(d) && d?.showSelectedPrice != false
+                let segs = (d?.plans ?? []).enumerated().map { i, p in
+                    PaywallSegmentContents.parts(d, plan: p, index: i).map { "\($0.kind)=\($0.text)" }.joined(separator: ",")
+                }
+                return "\(line)|" + segs.joined(separator: ";")
+            }
             if type == "segmented_size" { let z = E.segmentedSize(d); return "\(z.height.map(n) ?? "")|\(z.fontSize.map(n) ?? "")" }
             if type == "timeline_inline" { return "\(E.timelineTitleInline(d))" }
             if type == "strike_position" { return E.strikethroughPosition(d) }
@@ -895,6 +906,28 @@ extension SharedFixtureTests {
             let stops = E.connectorStops(d)?.map { "\($0.0)@\(n(CGFloat($0.1)))" }.joined(separator: ",") ?? ""
             let items = (d?.items ?? []).map { "\(E.discFillHex($0, d)):\(E.discIconHex($0))" }.joined(separator: ",")
             return "\(E.isIconDisc(d))|\(n(E.discSize(d)))|\(n(E.connectorWidth(d)))|\(stops)|\(E.connectorHex(d) ?? "")|\(items)"
+        }
+    }
+
+    // MARK: decode_paywall_wrong_types
+
+    /** a paywall document through the REAL `PaywallConfig.decodeWithDarkVariant` the config manager presents with. */
+    private func runPaywallWrongTypes(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] decode_paywall_wrong_types needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let doc = c.objectValue?["paywall"]?.foundation as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no paywall"); return ""
+            }
+            guard let config = try? PaywallConfig.decodeWithDarkVariant(doc, sanitize: { try JSONSerialization.data(withJSONObject: $0) }, decoder: JSONDecoder()) else {
+                return "no"
+            }
+            let cue = config.layout?.scroll_cue.map { String($0) } ?? "-"
+            let consent = config.sections.first?.data?.consentFontSize.map { v -> String in
+                v.rounded() == v ? String(Int(v)) : String(Double(v))
+            } ?? "-"
+            return "yes|sections=\(config.sections.count)|scroll_cue=\(cue)|glyph=\(config.dismiss?.glyph ?? "-")|consent=\(consent)"
         }
     }
 
@@ -3125,6 +3158,22 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: resolve_plan_card_tile
+
+    /// A plan card's selected / unselected fills, through the REAL `PlanCardTile.fills` (`PlanCard.selectedTint`).
+    private func runPlanCardTile(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_plan_card_tile needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue
+            let r = PlanCardTile.fills(selectedBg: o?["selected_bg_color"]?.stringValue, unselectedBg: o?["unselected_bg_color"]?.stringValue,
+                                       accent: o?["accent"]?.stringValue, page: o?["page"]?.stringValue)
+            return ["selected": r.selected, "unselected": r.unselected] as [String: Any]
+        }
+    }
+
     // MARK: resolve_unstyled_secondary_ink
 
     /// The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`.
@@ -3512,6 +3561,47 @@ extension SharedFixtureTests {
             }
             return [Int((r * 255).rounded()), Int((g * 255).rounded()),
                     Int((b * 255).rounded()), Int((a * 255).rounded())]
+        }
+    }
+}
+
+extension SharedFixtureTests {
+    /// A paywall section container's uniform clip radius under the document's `render_revision`, through the REAL
+    /// `PaywallConfig.decodeWithDarkVariant` (what RemoteConfigManager decodes with, `PaywallRenderRevision` applied
+    /// inside it), `resolved(for:)`, the section's `style`, and `ElementStyleConfig.uniformCornerRadius` (what
+    /// `applyContainerStyle` clips to).
+    func runPaywallContainerRadius(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_container_radius needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let obj = c.objectValue ?? [:]
+            let name = obj["name"]?.stringValue ?? "?"
+            guard let doc = obj["doc"]?.foundation as? [String: Any],
+                  let config = try? PaywallConfig.decodeWithDarkVariant(
+                    doc, sanitize: { try JSONSerialization.data(withJSONObject: $0) }, decoder: JSONDecoder()) else {
+                XCTFail("[\(f.id)] case \(name): the paywall did not decode")
+                return NSNull()
+            }
+            let dark = (obj["dark"]?.foundation as? Bool) ?? false
+            if dark && config.darkVariant == nil { XCTFail("[\(f.id)] case \(name): no dark variant was decoded") }
+            let drawn = config.resolved(for: dark ? .dark : .light)
+            guard let style = drawn.sections.first?.style else {
+                XCTFail("[\(f.id)] case \(name): the first section has no style")
+                return NSNull()
+            }
+            let container: ElementStyleConfig?
+            if obj["target"]?.stringValue == "element" {
+                container = obj["element"]?.stringValue.flatMap { style.elements?[$0]?.container }
+            } else {
+                container = style.container
+            }
+            guard let container else {
+                XCTFail("[\(f.id)] case \(name): no container decoded")
+                return NSNull()
+            }
+            return container.uniformCornerRadius
         }
     }
 }

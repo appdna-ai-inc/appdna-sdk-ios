@@ -666,6 +666,9 @@ struct PaywallSectionData: Codable {
     let showSelectedPrice: Bool?
     /// `segmented_toggle`: `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row.
     let segmentedWidth: String?
+    /// `segmented_toggle`: `full` draws a card per segment (name, struck original price, price, trial, savings, subtitle);
+    /// anything else or unset keeps the plan names with the selected price under the control (`PaywallSegmentContents`).
+    @LenientScalar var segmentContents: String?
     /// the segmented capsule control's height (24-64) and plan-name size (10-24); unset = today's size.
     let segmentedHeight: CGFloat?
     let segmentedFontSize: CGFloat?
@@ -1042,6 +1045,7 @@ struct PaywallSectionData: Codable {
         case layoutType = "layout_type"
         case showSelectedPrice = "show_selected_price"
         case segmentedWidth = "segmented_width"
+        case segmentContents = "segment_contents"
         case segmentedHeight = "segmented_height"
         case segmentedFontSize = "segmented_font_size"
         case segmentedPadding = "segmented_padding"

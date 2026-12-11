@@ -1092,3 +1092,95 @@ enum PaywallBodyClip {
         return max(0, pinnedTop - contentTop)
     }
 }
+
+/**
+ `segmented_toggle`: what each segment holds. `segment_contents: "full"` (an opt-in) draws a card per segment: the plan's
+ name, its struck original price, its price, its trial, its savings (with `show_savings`) and its subtitle (with
+ `show_plan_subtitles`), and no price line under the control. Anything else, or unset, keeps the plan names with the
+ selected price under the control. Android and the console preview same; shared fixture
+ `dto_parsing/paywall_segment_contents`.
+ */
+enum PaywallSegmentContents {
+    static func isFull(_ d: PaywallSectionData?) -> Bool {
+        d?.segmentContents?.trimmingCharacters(in: .whitespaces).lowercased() == "full"
+    }
+
+    /// The segment's lines, in drawing order, as (kind, text): `name`, `original`, `price`, `trial`, `savings`, `subtitle`.
+    static func parts(_ d: PaywallSectionData?, plan: PaywallPlan, index: Int,
+                      loc: (String, String) -> String = { _, v in v }) -> [(kind: String, text: String)] {
+        func has(_ s: String?) -> String? { guard let s, !s.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }; return s }
+        var out: [(kind: String, text: String)] = [("name", loc("plan.\(index).name", plan.displayName))]
+        guard isFull(d) else { return out }
+        if let o = has(plan.original_price_display) { out.append(("original", o)) }
+        out.append(("price", loc("plan.\(index).price", plan.displayPrice)))
+        if let t = has(plan.trialLabel) { out.append(("trial", loc("plan.\(index).trial", t))) }
+        if d?.showSavings == true, let s = has(plan.savings_text) { out.append(("savings", loc("plan.\(index).savings", s))) }
+        if d?.showPlanSubtitles == true, let s = has(plan.description) { out.append(("subtitle", loc("plan.\(index).description", s))) }
+        return out
+    }
+}
+
+/// The `segment_contents: full` control: a rounded track of equal-width segment cards, the selected one filled with
+/// `selected_bg_color` (else the brand accent) and its text in `selected_text_color` (else the ink readable on the fill).
+struct PaywallSegmentedFullRow: View {
+    let plans: [PaywallPlan]
+    let selectedPlanId: String?
+    let select: (String) -> Void
+    let data: PaywallSectionData?
+    let loc: (String, String) -> String
+    let pageBackgroundHex: String?
+    let accentHex: String
+
+    var body: some View {
+        let inkHex = PaywallTextDefaults.readableHex(on: pageBackgroundHex)
+        let fillHex = nonBlank(data?.selectedBgColor) ?? accentHex
+        let onFillHex = nonBlank(data?.selectedTextColor) ?? PaywallTextDefaults.readableHex(on: fillHex)
+        let trialHex = nonBlank(data?.trialTextColor) ?? accentHex
+        let savingsHex = nonBlank(data?.savingsTextColor) ?? "#22C55E"
+        let strikeHex = nonBlank(data?.strikethroughColor) ?? "#9CA3AF"
+        HStack(spacing: 3) {
+            ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
+                let sel = plan.id == selectedPlanId
+                let text = Color(hex: sel ? onFillHex : inkHex)
+                Button { select(plan.id) } label: {
+                    VStack(spacing: 2) {
+                        ForEach(Array(PaywallSegmentContents.parts(data, plan: plan, index: index, loc: loc).enumerated()), id: \.offset) { _, part in
+                            switch part.kind {
+                            case "name": Text(part.text).font(.system(size: 13, weight: .semibold)).foregroundColor(text)
+                            case "original": Text(part.text).font(.system(size: 11)).strikethrough()
+                                .foregroundColor(sel ? text.opacity(0.7) : Color(hex: strikeHex))
+                            case "price": Text(part.text).font(.system(size: 15, weight: .bold)).foregroundColor(text)
+                            case "trial": Text(part.text).font(.system(size: 10)).foregroundColor(sel ? text.opacity(0.85) : Color(hex: trialHex))
+                            case "savings": Text(part.text).font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(sel ? text.opacity(0.85) : Color(hex: savingsHex))
+                            default: Text(part.text).font(.system(size: 10)).foregroundColor(text.opacity(0.7))
+                            }
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.vertical, 10).padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 9).fill(sel ? Color(hex: fillHex) : Color.clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("paywall.plans.segment.\(index)")
+                .accessibilityAddTraits(sel ? [.isSelected] : [])
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 12).fill(nonBlank(data?.unselectedBgColor).map { Color(hex: $0) } ?? Color(hex: inkHex).opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: inkHex).opacity(0.12), lineWidth: 1))
+        // A CONTAINER of the segment buttons (as `PaywallSegmentedControl`): an identifier on a plain container is pushed
+        // down onto every child and replaces each card's own `paywall.plans.segment.<i>`, so no segment could be found.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("paywall.plans.segmented_full")
+    }
+
+    private func nonBlank(_ s: String?) -> String? {
+        guard let s = s?.trimmingCharacters(in: .whitespaces), !s.isEmpty else { return nil }
+        return s
+    }
+}

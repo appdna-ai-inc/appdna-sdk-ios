@@ -168,6 +168,12 @@ public struct LenientArray<T: Codable>: Codable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         if container.decodeNil() { wrappedValue = nil; return }
+        // A paywall repair pass wants the element's own error, path and all, so it can remove only the value at fault
+        // (`PaywallDecodeRepair`); every other decode keeps dropping the element.
+        if decoder.userInfo[.appdnaPaywallRepairPass] as? Bool == true {
+            wrappedValue = try container.decode([T].self)
+            return
+        }
         // 🔴 Not an array at all → nil, not a throw. See `decodeLenientArray` above.
         guard let wrapped = try? container.decode([FailableDecodable<T>].self) else {
             Log.error("[Decode] a \([T].self) field is not an array — the field is ignored, as Android ignores it.")

@@ -83,6 +83,9 @@ enum PaywallTextDefaults {
         )
     }
 
+    /// Whether `hex` is a colour `composite` can read: 3 hex digits, or 6 or more (the first 6 are the colour).
+    static func isHexColour(_ hex: String) -> Bool { channels(hex) != nil }
+
     // MARK: - WCAG
 
     private static func channels(_ hex: String) -> (Double, Double, Double)? {

@@ -36,6 +36,7 @@ extension SharedFixtureTests {
         case "follow_pending_messages": runFollowPendingMessages(f, h)
         // A config-driven message triggered with no foreground scene (SharedFixtureDrivers+HoldConfigMessages.swift).
         case "hold_config_messages": await runHoldConfigMessages(f, h)
+        case "callbacks_after_surface_closed": await runCallbacksAfterSurfaceClosed(f, h)
         case "resolve_message_dismiss": runResolveMessageDismiss(f, h)
         // a flow's and a paywall's dark appearance (SharedFixtureDrivers+DarkVariant.swift).
         case "resolve_dark_variant": runResolveDarkVariant(f, h)
@@ -75,6 +76,10 @@ extension SharedFixtureTests {
         case "resolve_custom_view_fallback": runCustomViewFallback(f, h)
         case "resolve_warning_banner_ink": runWarningBannerInk(f, h)
         case "resolve_button_label_ink": runButtonLabelInk(f, h)
+        case "resolve_button_label_weight": runButtonLabelWeight(f, h)
+        case "resolve_form_field_label_weight": runFormFieldLabelWeight(f, h)
+        case "resolve_step_horizontal_inset": runStepHorizontalInset(f, h)
+        case "resolve_image_loading_look": runImageLoadingLook(f, h)
         case "resolve_row_fill": runRowFill(f, h)
         case "resolve_row_child_width": runRowChildWidth(f, h)
         case "resolve_dropdown_field_ink": runDropdownFieldInk(f, h)
