@@ -789,11 +789,11 @@ enum ImageBlockBox {
     }
 }
 
-/// An image block with an aspect ratio draws a box of exactly that ratio, and its height is a MAXIMUM (the authored
-/// height, else 200): width = min(available, height x ratio), height = width / ratio, centred in the column. The available
-/// width is a px `element_width` above the icon size (40), else the column. No ratio (or an unknown one) is not a ratio
-/// box (nil); a px width of 40 or less is an icon square (nil). Android `ImageRatioHeightBox`; fixture
-/// `resolve_image_ratio_box`.
+/// A plain image block with an aspect ratio draws a box of exactly that ratio, and its height is a MAXIMUM (the
+/// authored height, else 200): width = min(column, height x ratio), height = width / ratio, x = (column - width) / 2.
+/// It applies only when the ratio is a known one, `element_width` is unset or `auto` (a set width keeps its fixed
+/// box) and `image_frame` is unset (a mockup, glow or colour frame keeps its own sizing); otherwise nil. Shared
+/// contract `render-contract/image_box.contract.json`.
 enum ImageRatioBox {
     static let defaultMaxHeight: Double = 200
 
@@ -809,15 +809,18 @@ enum ImageRatioBox {
         }
     }
 
-    static func resolve(availableWidth: CGFloat, height: Double?, aspectRatio: String?, elementWidth: String?) -> CGSize? {
-        guard let r = ratio(aspectRatio) else { return nil }
-        var available = availableWidth
-        if case .px(let w)? = SizeValue.parse(elementWidth) {
-            if w <= 40 { return nil }
-            available = w
-        }
-        let width = min(available, CGFloat(height ?? defaultMaxHeight) * r)
-        return CGSize(width: width, height: width / r)
+    /// Whether the ratio box applies to a block with these keys (the ratio itself aside).
+    static func applies(elementWidth: String?, imageFrame: String?) -> Bool {
+        let w = elementWidth?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+        let frame = imageFrame?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+        return (w.isEmpty || w == "auto") && (frame.isEmpty || frame == "none")
+    }
+
+    static func resolve(columnWidth: CGFloat, height: Double?, aspectRatio: String?,
+                        elementWidth: String? = nil, imageFrame: String? = nil) -> CGRect? {
+        guard let r = ratio(aspectRatio), applies(elementWidth: elementWidth, imageFrame: imageFrame) else { return nil }
+        let width = min(columnWidth, CGFloat(height ?? defaultMaxHeight) * r)
+        return CGRect(x: (columnWidth - width) / 2, y: 0, width: width, height: width / r)
     }
 }
 

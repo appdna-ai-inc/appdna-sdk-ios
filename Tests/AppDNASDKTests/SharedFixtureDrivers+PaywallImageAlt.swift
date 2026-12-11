@@ -378,25 +378,6 @@ extension SharedFixtureTests {
         }
     }
 
-    /// The box an image block with an aspect ratio draws (the ratio wins, the height is a maximum), through the REAL
-    /// resolver (`ImageRatioBox`). Result [width, height] rounded to 0.1, or null when it is not a ratio box.
-    func runImageRatioBox(_ f: Fixture, _ h: Harness) {
-        guard let cases = f.action.raw["cases"]?.arrayValue else {
-            XCTFail("[\(f.id)] resolve_image_ratio_box needs action.cases")
-            return
-        }
-        h.state["results"] = cases.map { c -> Any in
-            let o = c.objectValue ?? [:]
-            let available = CGFloat((o["available_width"]?.foundation as? NSNumber)?.doubleValue ?? 0)
-            guard let box = ImageRatioBox.resolve(availableWidth: available,
-                                                  height: (o["height"]?.foundation as? NSNumber)?.doubleValue,
-                                                  aspectRatio: o["aspect_ratio"]?.stringValue,
-                                                  elementWidth: o["element_width"]?.stringValue) else { return NSNull() }
-            func r(_ v: CGFloat) -> Double { (Double(v) * 10).rounded() / 10 }
-            return [r(box.width), r(box.height)] as [Any]
-        }
-    }
-
     /// The gap below the section above a paywall spacer, and below the spacer, through the REAL rule (`PaywallSectionSpacing`).
     func runPaywallSpacerSpacing(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {

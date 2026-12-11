@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /// An image block with both an aspect ratio and a height draws a box of exactly that ratio with the height as a
-/// maximum, centred in the column (shared fixture `image_ratio_height_box`): 1:1 with height 200 and a round corner is a
+/// maximum, centred in the column (shared contract `render-contract/image_box.contract.json`): 1:1 with height 200 and a round corner is a
 /// 200 circle, never a column-wide ellipse; 1:1 with height 120 is a 120 square. Measured as pixels through the REAL
 /// step renderer, with a red landscape picture.
 @MainActor
@@ -27,8 +27,9 @@ final class ImageRatioBoxRenderTests: G10RenderCase {
         return found
     }
 
-    private func image(_ u: URL, height: Double?, ratio: String?, radius: Double? = nil) -> [String: Any] {
+    private func image(_ u: URL, height: Double?, ratio: String?, radius: Double? = nil, width: String? = nil) -> [String: Any] {
         var b: [String: Any] = ["id": "i", "type": "image", "image_url": u.absoluteString]
+        if let width { b["element_width"] = width }
         if let height { b["height"] = height }
         if let ratio { b["field_config"] = ["aspect_ratio": ratio] }
         if let radius { b["corner_radius"] = radius }
@@ -42,7 +43,7 @@ final class ImageRatioBoxRenderTests: G10RenderCase {
         XCTAssertGreaterThan(column.width, 300, "control: the column is wider than every box below")
         XCTAssertEqual(column.height, 120, accuracy: 1.5, "control: without a ratio the height is drawn")
 
-        let circle = try XCTUnwrap(try drawn(image(u, height: 200, ratio: "1:1", radius: 9999)), "the round 1:1 image is drawn")
+        let circle = try XCTUnwrap(try drawn(image(u, height: 200, ratio: "1:1", radius: 9999)), "the circular 1:1 image is drawn")
         let square = try XCTUnwrap(try drawn(image(u, height: 120, ratio: "1:1", radius: 16)), "the 1:1 image with height 120 is drawn")
         let wide = try XCTUnwrap(try drawn(image(u, height: 100, ratio: "16:9")), "the 16:9 image with height 100 is drawn")
         let unset = try XCTUnwrap(try drawn(image(u, height: nil, ratio: "1:1")), "the 1:1 image with no height is drawn")
@@ -56,6 +57,11 @@ final class ImageRatioBoxRenderTests: G10RenderCase {
         XCTAssertEqual(wide.height, 100, accuracy: 1.5)
         XCTAssertEqual(unset.width, 200, accuracy: 1.5, "1:1 with no height: the default 200 is the maximum")
         XCTAssertEqual(unset.height, 200, accuracy: 1.5)
+        // Not affected: a set element_width keeps its fixed width x height box, the ratio aside.
+        let sized = try XCTUnwrap(try drawn(image(u, height: 150, ratio: "16:9", width: "200px")), "the sized 16:9 image is drawn")
+        NSLog("[g10-ratio-box] sized=\(sized)")
+        XCTAssertEqual(sized.width, 200, accuracy: 1.5, "a set element_width keeps its fixed box")
+        XCTAssertEqual(sized.height, 150, accuracy: 1.5, "a set element_width keeps its fixed box")
         for (name, r) in [("circle", circle), ("square", square), ("wide", wide), ("unset", unset)] {
             XCTAssertEqual(r.midX, column.midX, accuracy: 1.5, "\(name): the box is centred in the column")
         }

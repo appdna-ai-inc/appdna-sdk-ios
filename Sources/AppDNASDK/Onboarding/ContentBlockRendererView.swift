@@ -1138,12 +1138,12 @@ struct ContentBlockRendererView: View {
 
     /// Shared image styling: image_fit (cover/contain/fill/none), aspect_ratio,
     /// and image_position alignment. Mirrors the console preview + Android ImageBlock.
-    /// With an aspect ratio the box is exactly that ratio and the height is a maximum (`ImageRatioBox`): width =
-    /// min(available, maxHeight x ratio), height = width / ratio; the picture is drawn inside it by `fit`.
+    /// `ratioBox` (a plain image with no set width or frame, `ImageRatioBox`): the box is exactly the ratio and the
+    /// height is a maximum, min(column, maxHeight x ratio) wide and width / ratio tall; the picture is drawn in it by `fit`.
     @ViewBuilder
-    private func styledImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment) -> some View {
+    private func styledImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, ratioBox useRatioBox: Bool = false) -> some View {
         let fitMode: ContentMode = (fit == "contain" || fit == "fit") ? .fit : .fill
-        if let aspect {
+        if useRatioBox, let aspect {
             ratioBox(aspect: aspect, maxHeight: maxHeight)
                 .overlay(
                     Group {
@@ -1159,14 +1159,33 @@ struct ContentBlockRendererView: View {
                 )
                 .clipped()
         } else if fit == "none" {
-            // No resize — intrinsic pixels; objectFit: none.
-            image
-                .frame(maxHeight: maxHeight, alignment: alignment)
+            // No resize — intrinsic pixels; objectFit: none. aspect_ratio (when set) still
+            // constrains the FRAME ratio independently of fit — Android/preview apply the ratio
+            // frame regardless of image_fit, so a 1:1 ratio is honored even with fit=none.
+            if let aspect {
+                image
+                    .aspectRatio(aspect, contentMode: .fit)
+                    .frame(maxHeight: maxHeight, alignment: alignment)
+            } else {
+                image
+                    .frame(maxHeight: maxHeight, alignment: alignment)
+            }
         } else if fit == "fill" {
             // True stretch — fill BOTH dimensions ignoring the image's own ratio (objectFit: fill /
-            // Android ContentScale.FillBounds): stretch to width × maxHeight.
+            // Android ContentScale.FillBounds). When aspect_ratio is set the FRAME takes that ratio
+            // and the resizable image stretches to fill it; otherwise stretch to width × maxHeight.
+            if let aspect {
+                image.resizable()
+                    .aspectRatio(aspect, contentMode: fitMode)
+                    .frame(maxHeight: maxHeight, alignment: alignment)
+            } else {
+                image.resizable()
+                    .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: alignment)
+            }
+        } else if let aspect {
             image.resizable()
-                .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: alignment)
+                .aspectRatio(aspect, contentMode: fitMode)
+                .frame(maxHeight: maxHeight, alignment: alignment)
         } else {
             image.resizable()
                 .aspectRatio(contentMode: fitMode)
@@ -1174,9 +1193,9 @@ struct ContentBlockRendererView: View {
         }
     }
 
-    /// The empty box of an image with an aspect ratio (`ImageRatioBox`): the ratio wins and the height is a maximum.
-    /// Capping the width at maxHeight x ratio and fitting the ratio inside it gives min(available, maxHeight x ratio)
-    /// wide, width / ratio tall, whatever height the parent proposes (a scroll column proposes none).
+    /// The empty box of a ratio-box image (`ImageRatioBox`): the ratio wins and the height is a maximum. Capping the
+    /// width at maxHeight x ratio and fitting the ratio inside it gives min(column, maxHeight x ratio) wide and
+    /// width / ratio tall, whatever height the parent proposes (a scroll column proposes none).
     func ratioBox(aspect: CGFloat, maxHeight: CGFloat) -> some View {
         Color.clear
             .aspectRatio(aspect, contentMode: .fit)
@@ -1186,12 +1205,8 @@ struct ContentBlockRendererView: View {
     /// A plain image: exactly `fixed` (width x height, cropped to fill unless `fit` says otherwise) when the block is a
     /// fixed box, else `styledImage` with the height as a maximum.
     @ViewBuilder
-    private func plainImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, fixed: CGSize?) -> some View {
-        if let fixed, let aspect {
-            // A px width with a ratio: the ratio still wins inside that width (`ImageRatioBox`), centred in it.
-            styledImage(image, fit: fit, aspect: aspect, maxHeight: maxHeight, alignment: alignment)
-                .frame(width: fixed.width)
-        } else if let fixed {
+    private func plainImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, fixed: CGSize?, ratioBox: Bool = false) -> some View {
+        if let fixed {
             Group {
                 if fit == "none" {
                     image
@@ -1204,7 +1219,7 @@ struct ContentBlockRendererView: View {
             .frame(width: fixed.width, height: fixed.height, alignment: alignment)
             .clipped()
         } else {
-            styledImage(image, fit: fit, aspect: aspect, maxHeight: maxHeight, alignment: alignment)
+            styledImage(image, fit: fit, aspect: aspect, maxHeight: maxHeight, alignment: alignment, ratioBox: ratioBox)
         }
     }
 
@@ -1218,11 +1233,9 @@ struct ContentBlockRendererView: View {
         // contain/fit → .fit; fill → .fill (stretch-fill); none → no resize (intrinsic); else cover → .fill.
         let imageFit = block.image_fit ?? "cover"
         // aspect_ratio routed through field_config (JVM-255 budget); preview applies it too.
-        // A px width of 40 or less is an icon square, never a ratio box (`ImageRatioBox`).
-        let aspectRatioValue: CGFloat? = {
-            if case .px(let w)? = SizeValue.parse(block.element_width), w <= 40 { return nil }
-            return ImageRatioBox.ratio(block.field_config?["aspect_ratio"]?.value as? String)
-        }()
+        let aspectRatioValue: CGFloat? = ImageRatioBox.ratio(block.field_config?["aspect_ratio"]?.value as? String)
+        // A plain image with a ratio and no set width or frame: the ratio wins and the height is a maximum (`ImageRatioBox`).
+        let useRatioBox = aspectRatioValue != nil && ImageRatioBox.applies(elementWidth: block.element_width, imageFrame: block.image_frame)
         // image_position top/bottom routed through field_config; preview uses objectPosition.
         let positionAlignment: Alignment = {
             switch block.field_config?["image_position"]?.value as? String {
@@ -1293,24 +1306,24 @@ struct ContentBlockRendererView: View {
                         // `field_config.overlay_gradient`: a scrim over the photo, clipped with it.
                         let scrim = OverlayGradientScrim(raw: block.field_config?["overlay_gradient"]?.value)
                         if block.overflow == "visible" {
-                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
                                 .overlay(scrim)
                         } else if isCircle {
-                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
                                 .overlay(scrim)
                                 .clipShape(Circle())
                         } else {
-                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox, ratioBox: useRatioBox)
                                 .overlay(scrim)
                                 .clipShape(RoundedRectangle(cornerRadius: cr))
                         }
                     case .failure:
-                        imageStandIn(failed: true, aspect: aspectRatioValue, height: imgHeight)
+                        imageStandIn(failed: true, aspect: aspectRatioValue, height: imgHeight, ratioBox: useRatioBox)
                     default:
                         if isCircle {
-                            imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight).clipShape(Circle())
+                            imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight, ratioBox: useRatioBox).clipShape(Circle())
                         } else {
-                            imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight)
+                            imageStandIn(failed: false, aspect: aspectRatioValue, height: imgHeight, ratioBox: useRatioBox)
                                 .clipShape(RoundedRectangle(cornerRadius: block.overflow == "visible" ? 0 : cr))
                         }
                     }
@@ -1380,12 +1393,14 @@ struct ContentBlockRendererView: View {
     /// An image block before its picture arrives (`ImageLoadingLook`): the shimmer while it loads, nothing once it has
     /// failed, at the block's own size either way — the authored height, or the authored aspect ratio capped by it.
     @ViewBuilder
-    func imageStandIn(failed: Bool, aspect: CGFloat?, height: CGFloat) -> some View {
+    func imageStandIn(failed: Bool, aspect: CGFloat?, height: CGFloat, ratioBox useRatioBox: Bool = false) -> some View {
         let fill = Group {
             if failed { Color.clear.accessibilityIdentifier("image_loading.clear") } else { ImageLoadingShimmer() }
         }
-        if let aspect {
+        if let aspect, useRatioBox {
             ratioBox(aspect: aspect, maxHeight: height).overlay(fill)
+        } else if let aspect {
+            fill.aspectRatio(aspect, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: height)
         } else {
             fill.frame(maxWidth: .infinity).frame(height: height)
         }
