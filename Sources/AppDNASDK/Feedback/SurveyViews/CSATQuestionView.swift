@@ -21,7 +21,7 @@ struct CSATQuestionView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
 
             HStack(spacing: 8) {
                 ForEach(1...maxRating, id: \.self) { rating in
@@ -47,6 +47,9 @@ struct CSATQuestionView: View {
                     // identifier a test is reduced to tapping by index and hoping the order is
                     // what it thinks. The whole survey surface had none.
                     .accessibilityIdentifier("survey.rating.\(rating)")
+                    // VoiceOver read every star as "Favourite" (the SF Symbol's own name): say which one it is, as Android does.
+                    .accessibilityLabel("Rating \(rating) of \(maxRating)")
+                    .accessibilityAddTraits(selectedRating == rating ? .isSelected : [])
                 }
             }
         }

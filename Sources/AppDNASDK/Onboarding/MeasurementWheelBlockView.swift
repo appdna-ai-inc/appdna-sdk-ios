@@ -148,6 +148,91 @@ struct MeasurementConfig {
     let majorTickInterval: Int
     let valueFontSize: Double
     let unitFontSize: Double
+    /// The ruler's numbers under its major ticks: drawn unless
+    /// `field_config.ruler_labels` is `false` (absent = today's look). `measurementRulerLabels`,
+    /// fixture `dto_parsing/measurement_ruler_labels`.
+    var rulerLabels: Bool = true
+    /// flows10 — `field_config.unit_toggle_style: "pill"`: a small hugging pill; anything else = today's segmented bar.
+    var unitTogglePill: Bool = false
+    /// `field_config.ruler_fill_color`: the ruler band shaded from its leading edge to the needle; nil = no shade
+    /// (today's look). `measurementRulerFill`, fixture `dto_parsing/measurement_ruler_labels`.
+    var rulerFill: String? = nil
+    /// tick width / lengths / pitch, the major interval and the unit label's weight; unset = today's look.
+    /// `measurementRulerTicks`, fixture `dto_parsing/measurement_ruler_ticks`.
+    var rulerTicks: MeasurementRulerTicks = measurementRulerTicks(nil)
+    /// the centre needle's width / length; nil = today's 2 x 46. `measurementRulerNeedle`, fixture
+    /// `dto_parsing/measurement_ruler_needle`.
+    var rulerNeedle: MeasurementRulerNeedle = measurementRulerNeedle(nil)
+    /// `field_config.major_tick_color`: the major ticks' own colour; nil = `tick_color` (today's look).
+    /// `measurementRulerMajorTickColor`, fixture `dto_parsing/measurement_ruler_major_tick_color`.
+    var rulerMajorTickColor: String? = nil
+}
+
+/// a measurement ruler's centre needle. Console / Android `measurementRulerNeedle`.
+struct MeasurementRulerNeedle: Equatable {
+    /// Width (pt), 0.5-12; nil = 2.
+    let width: Double?
+    /// Length (pt), 1-200; nil = 46. The ruler grows to hold it (never shorter than its 84pt).
+    let height: Double?
+}
+
+/// `needle_width` / `needle_height`: a positive number (or a numeric string) wins, clamped to 0.5-12 / 1-200;
+/// else nil (today's needle). Console / Android `measurementRulerNeedle`, fixture `measurement_ruler_needle`.
+func measurementRulerNeedle(_ cfg: [String: Any]?) -> MeasurementRulerNeedle {
+    func pos(_ k: String) -> Double? {
+        guard let n = measurementNum(cfg?[k]), n.isFinite, n > 0 else { return nil }
+        return n
+    }
+    return MeasurementRulerNeedle(
+        width: pos("needle_width").map { min(12, max(0.5, $0)) },
+        height: pos("needle_height").map { min(200, max(1, $0)) }
+    )
+}
+
+/// a measurement ruler's tick geometry and its unit label's weight. Console / Android `measurementRulerTicks`.
+struct MeasurementRulerTicks: Equatable {
+    let width: Double
+    let height: Double
+    let majorHeight: Double
+    let interval: Int
+    /// Centre-to-centre pitch; nil = this platform's own (12 spacing + the 2pt tick, today's look).
+    let spacing: Double?
+    let unitWeight: Int
+
+    /// The SwiftUI weight for `unitWeight` (100-900).
+    var unitFontWeight: Font.Weight {
+        switch unitWeight {
+        case ...100: return .ultraLight
+        case 200: return .thin
+        case 300: return .light
+        case 400: return .regular
+        case 500: return .medium
+        case 600: return .semibold
+        case 700: return .bold
+        case 800: return .heavy
+        default: return .black
+        }
+    }
+}
+
+/// `tick_width`, `tick_height`, `major_tick_height`, `tick_spacing`, `major_tick_interval`: a positive number (or a
+/// numeric string) wins, else 2 / 18 / 32 / none / 5; the interval is floored and must be >= 1. `unit_font_weight`:
+/// 100-900, rounded to a hundred, else 500. Console / Android `measurementRulerTicks`, fixture `measurement_ruler_ticks`.
+func measurementRulerTicks(_ cfg: [String: Any]?) -> MeasurementRulerTicks {
+    func pos(_ k: String) -> Double? {
+        guard let n = measurementNum(cfg?[k]), n.isFinite, n > 0 else { return nil }
+        return n
+    }
+    let iv = pos("major_tick_interval").map { Int($0.rounded(.down)) } ?? 0
+    let w = pos("unit_font_weight")
+    return MeasurementRulerTicks(
+        width: pos("tick_width") ?? 2,
+        height: pos("tick_height") ?? 18,
+        majorHeight: pos("major_tick_height") ?? 32,
+        interval: iv >= 1 ? iv : 5,
+        spacing: pos("tick_spacing"),
+        unitWeight: w.flatMap { $0 >= 100 && $0 <= 900 ? Int(($0 / 100).rounded()) * 100 : nil } ?? 500
+    )
 }
 
 /// Coerce a JSON-decoded value (Int/Double/String) to Double. `field_config`
@@ -234,8 +319,6 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
     let base = units[0]
     let defaultBase = measurementNum(cfg["measurement_default"]?.value) ?? ((base.min + base.max) / 2)
 
-    let majorRaw = Int(measurementNum(cfg["major_tick_interval"]?.value) ?? 5)
-    let major = majorRaw > 0 ? majorRaw : 5
     let vfsRaw = measurementNum(cfg["value_font_size"]?.value) ?? 34
     let vfs = vfsRaw > 0 ? vfsRaw : 34
     let ufsRaw = measurementNum(cfg["unit_font_size"]?.value) ?? 15
@@ -251,11 +334,39 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
         trackColorHex: cfg["track_color"]?.value as? String,
         needleColorHex: cfg["needle_color"]?.value as? String,
         toggleActiveColorHex: cfg["toggle_active_color"]?.value as? String,
-        majorTickInterval: major,
+        majorTickInterval: measurementRulerTicks(cfg.mapValues { $0.value }).interval,
         valueFontSize: vfs,
-        unitFontSize: ufs
+        unitFontSize: ufs,
+        rulerLabels: measurementRulerLabels(cfg.mapValues { $0.value }),
+        unitTogglePill: measurementUnitTogglePill(cfg.mapValues { $0.value }),
+        rulerFill: measurementRulerFill(cfg.mapValues { $0.value }),
+        rulerTicks: measurementRulerTicks(cfg.mapValues { $0.value }),
+        rulerNeedle: measurementRulerNeedle(cfg.mapValues { $0.value }),
+        rulerMajorTickColor: measurementRulerMajorTickColor(cfg.mapValues { $0.value })
     )
 }
+
+/// `field_config.ruler_fill_color`: a non-blank string (trimmed) is the shade's colour; absent, blank or not a
+/// string = no shade. Console `measurementRulerFill`, Android `measurementRulerFill`.
+func measurementRulerFill(_ cfg: [String: Any]?) -> String? {
+    guard let s = cfg?["ruler_fill_color"] as? String else { return nil }
+    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    return t.isEmpty ? nil : t
+}
+
+/// `field_config.major_tick_color`: a non-blank string (trimmed) colours the major ticks (every `major_tick_interval`);
+/// absent, blank or not a string = nil, and they keep `tick_color`. Console / Android `measurementRulerMajorTickColor`.
+func measurementRulerMajorTickColor(_ cfg: [String: Any]?) -> String? {
+    guard let s = cfg?["major_tick_color"] as? String else { return nil }
+    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    return t.isEmpty ? nil : t
+}
+
+/// `field_config.ruler_labels`: only a real `false` hides the ruler's numbers (absent = drawn, today's look).
+func measurementRulerLabels(_ cfg: [String: Any]?) -> Bool { (cfg?["ruler_labels"] as? Bool) != false }
+
+/// `field_config.unit_toggle_style`: only `"pill"` draws the hugging pill; anything else is the segmented bar.
+func measurementUnitTogglePill(_ cfg: [String: Any]?) -> Bool { (cfg?["unit_toggle_style"] as? String) == "pill" }
 
 // MARK: Palette — every colour the measurement picker draws, one key each
 
@@ -368,7 +479,8 @@ struct MeasurementWheelBlockView: View {
     @State private var hasUserInteracted: Bool = false
     @State private var didInit = false
 
-    private let tickSpacing: CGFloat = 12
+    /// The gap between tick columns: 12 (today's look), or 0 when `tick_spacing` sets each column's width.
+    private var tickSpacing: CGFloat { config.rulerTicks.spacing == nil ? 12 : 0 }
 
     private var baseUnit: MeasurementUnit { config.units[0] }
     private var currentUnit: MeasurementUnit {
@@ -390,6 +502,7 @@ struct MeasurementWheelBlockView: View {
         )
     }
     private var tickColor: Color { Color(hex: palette.tick) }
+    private var majorTickColor: Color { config.rulerMajorTickColor.map { Color(hex: $0) } ?? tickColor }
     private var trackColor: Color { Color(hex: palette.track) }
     private var accentColor: Color { Color(hex: palette.value) }
     private var toggleColor: Color { Color(hex: palette.toggleActive) }
@@ -435,7 +548,7 @@ struct MeasurementWheelBlockView: View {
                 .foregroundColor(accentColor)          // value text = needle color
                 .monospacedDigit()
             Text(currentUnit.label)
-                .font(.system(size: CGFloat(config.unitFontSize), weight: .medium))
+                .font(.system(size: CGFloat(config.unitFontSize), weight: config.rulerTicks.unitFontWeight))
                 .foregroundColor(Color(hex: palette.unit))
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -443,26 +556,52 @@ struct MeasurementWheelBlockView: View {
 
     // MARK: Unit toggle
 
+    /// The unit toggle: today's segmented bar, or with `unit_toggle_style: "pill"` a small pill that hugs its labels,
+    /// the active unit a filled capsule inside it (the console's look). Android `MeasurementWheel` is
+    /// the same.
+    @ViewBuilder
     private var unitToggle: some View {
-        HStack(spacing: 0) {
-            ForEach(config.units.indices, id: \.self) { i in
-                let selected = i == unitIndex
-                Button {
-                    selectUnit(i)
-                } label: {
-                    Text(config.units[i].label)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color(hex: selected ? palette.toggleActiveText : palette.toggleText))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(selected ? toggleColor : Color.clear)
+        if config.unitTogglePill {
+            HStack(spacing: 0) {
+                ForEach(config.units.indices, id: \.self) { i in
+                    let selected = i == unitIndex
+                    Button {
+                        selectUnit(i)
+                    } label: {
+                        Text(config.units[i].label)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Color(hex: selected ? palette.toggleActiveText : palette.toggleText))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(selected ? toggleColor : Color.clear))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
+            .padding(2)
+            .background(Capsule().fill(trackColor))
+            .accessibilityIdentifier("measurement.unit_toggle")
+        } else {
+            HStack(spacing: 0) {
+                ForEach(config.units.indices, id: \.self) { i in
+                    let selected = i == unitIndex
+                    Button {
+                        selectUnit(i)
+                    } label: {
+                        Text(config.units[i].label)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color(hex: selected ? palette.toggleActiveText : palette.toggleText))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(selected ? toggleColor : Color.clear)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .background(trackColor)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .frame(maxWidth: 220)
         }
-        .background(trackColor)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .frame(maxWidth: 220)
     }
 
     // MARK: Style visuals
@@ -479,34 +618,66 @@ struct MeasurementWheelBlockView: View {
 
     // MARK: Ruler (horizontal tick tape + fixed center caret)
 
+    /// The ruler's band, as the console's `MRuler` sizes it: at least 56, tall enough for a major tick (and its
+    /// number, 16 more), and for the needle. The ticks stand on its foot; the needle hangs from its top.
+    private var rulerBandHeight: CGFloat {
+        max(56, CGFloat(config.rulerTicks.majorHeight) + (config.rulerLabels ? 16 : 0), rulerNeedleHeight)
+    }
+
+    private var rulerNeedleHeight: CGFloat { CGFloat(config.rulerNeedle.height ?? 46) }
+
+    /// One tick column's width: the authored pitch, else the tick itself (the 12pt gap sits between columns).
+    private var rulerColumnWidth: CGFloat { config.rulerTicks.spacing.map { CGFloat($0) } ?? CGFloat(config.rulerTicks.width) }
+
     @ViewBuilder
     private var rulerVisual: some View {
         let vals = displayValues
         GeometryReader { geo in
-            let sidePad = geo.size.width / 2
-            ZStack {
+            // The content inset puts a column's CENTRE on the needle: a snapped column's leading edge sits on the inset,
+            // so the inset is half a column short of the middle. It was the middle, so the selected tick drew half a
+            // pitch right of the needle, a second line beside it.
+            let sidePad = max(0, geo.size.width / 2 - rulerColumnWidth / 2)
+            ZStack(alignment: .top) {
+                // the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
+                if let fill = config.rulerFill {
+                    Rectangle()
+                        .fill(Color(hex: fill))
+                        .frame(width: geo.size.width / 2, height: geo.size.height)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("measurement.ruler_fill")
+                }
                 if #available(iOS 17.0, *) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: tickSpacing) {
-                            ForEach(vals.indices, id: \.self) { i in
-                                rulerTick(index: i, values: vals)
+                    // The tape opens on the selection. `.scrollPosition(id:)` alone does not move it when the view first
+                    // appears, so the needle sat on the FIRST tick with every tick to its right; scroll there explicitly.
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(alignment: .bottom, spacing: tickSpacing) {
+                                ForEach(vals.indices, id: \.self) { i in
+                                    rulerTick(index: i, values: vals)
+                                        .id(i)
+                                }
                             }
+                            .frame(height: rulerBandHeight, alignment: .bottom)
+                            .scrollTargetLayout()
                         }
-                        .scrollTargetLayout()
+                        .contentMargins(.horizontal, sidePad, for: .scrollContent)
+                        .scrollTargetBehavior(.viewAligned)
+                        .scrollPosition(id: rulerScrollBinding(values: vals))
+                        .onAppear {
+                            proxy.scrollTo(nearestIndex(to: currentDisplay, in: vals), anchor: .center)
+                        }
                     }
-                    .contentMargins(.horizontal, sidePad, for: .scrollContent)
-                    .scrollTargetBehavior(.viewAligned)
-                    .scrollPosition(id: rulerScrollBinding(values: vals))
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: tickSpacing) {
+                            HStack(alignment: .bottom, spacing: tickSpacing) {
                                 ForEach(vals.indices, id: \.self) { i in
                                     rulerTick(index: i, values: vals)
                                         .id(i)
                                         .onTapGesture { pick(vals[i]) }
                                 }
                             }
+                            .frame(height: rulerBandHeight, alignment: .bottom)
                             .padding(.horizontal, sidePad)
                         }
                         .onAppear {
@@ -514,33 +685,40 @@ struct MeasurementWheelBlockView: View {
                         }
                     }
                 }
-                // Fixed center caret.
+                // Fixed center caret (`needle_width` / `needle_height`, else 2 x 46), hanging from the band's top.
                 Rectangle()
                     .fill(accentColor)
-                    .frame(width: 2, height: 46)
+                    .frame(width: CGFloat(config.rulerNeedle.width ?? 2), height: rulerNeedleHeight)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityIdentifier("measurement.ruler_needle")
             }
             .environment(\.layoutDirection, .leftToRight)
         }
-        .frame(height: 84)
+        .frame(height: rulerBandHeight)
     }
 
     @ViewBuilder
     private func rulerTick(index i: Int, values vals: [Double]) -> some View {
         let sel = nearestIndex(to: currentDisplay, in: vals)
         let isMajor = i % max(1, config.majorTickInterval) == 0
+        // As the console's column: the tick, and under a major one its number (4 + 12). A column with no number is the
+        // tick alone, standing on the band's foot (a 12pt spacer under every tick floated them above it).
         VStack(spacing: 4) {
             Rectangle()
-                .fill(i == sel ? accentColor : tickColor)
-                .frame(width: 2, height: isMajor ? 32 : 18)
-            if isMajor {
+                .fill(i == sel ? accentColor : (isMajor ? majorTickColor : tickColor))
+                .frame(width: CGFloat(config.rulerTicks.width),
+                       height: CGFloat(isMajor ? config.rulerTicks.majorHeight : config.rulerTicks.height))
+            if isMajor && config.rulerLabels {
                 Text(formattedDisplay(vals[i]))
                     .font(.system(size: 10))
                     .foregroundColor(tickColor)
                     .fixedSize()
-            } else {
-                Spacer().frame(height: 12)
+                    .frame(height: 12)
             }
         }
+        // `tick_spacing`: every column exactly the pitch wide (a wider number overflows it, centred), so the ticks
+        // sit evenly; unset keeps today's columns 12 apart.
+        .frame(width: config.rulerTicks.spacing.map { CGFloat($0) })
     }
 
     @available(iOS 17.0, *)

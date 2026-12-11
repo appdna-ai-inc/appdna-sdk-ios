@@ -643,6 +643,8 @@ final class TwoScreenLayoutRenderTests: XCTestCase {
         h.tap(h.button("3"))
         h.apply(Self.outerPortrait)
         h.tap(h.button("Submit"))
+        // Every submit holds a thank-you before the survey completes (SurveyThankYou.hold): wait it out.
+        h.spin(SurveyThankYou.plainHold + 0.6)
         guard case .completed(let answers)? = results.first else {
             return XCTFail("the survey completed; got \(results)")
         }

@@ -23,9 +23,16 @@ struct SingleChoiceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RenderDefaults.surveyOptionGap) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
                 .padding(.bottom, 4)
 
+            // chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
+            if question.choiceDisplayStyle != .rows {
+                SurveyChoiceStyledOptions(
+                    options: question.options ?? [], style: question.choiceDisplayStyle, multi: false,
+                    isSelected: { selectedId == $0 }, onTap: { id in answer = SurveyAnswer(question_id: question.id ?? "", answer: id) }, textColor: textColor
+                )
+            } else {
             ForEach(question.options ?? [], id: \.id) { option in
                 let isSelected = selectedId == option.id
                 Button {
@@ -65,6 +72,7 @@ struct SingleChoiceView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("survey.choice.\(option.id ?? "")")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
             }
         }
     }

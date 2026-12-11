@@ -29,12 +29,16 @@ extension SharedFixtureTests {
         switch f.action.kind {
         case "decode_message_cta": runDecodeMessageCta(f, h)
         case "decode_message_hero": runDecodeMessageHero(f, h)
+        // the design system's light/dark pairs (SharedFixtureDrivers+DarkPairs.swift).
+        case "resolve_dark_pairs": runResolveDarkPairs(f, h)
         case "decode_pending_delivery": runDecodePendingDelivery(f, h)
         // The ids the journey in-app message listener follows (SharedFixtureDrivers+PendingFollow.swift).
         case "follow_pending_messages": runFollowPendingMessages(f, h)
         // A config-driven message triggered with no foreground scene (SharedFixtureDrivers+HoldConfigMessages.swift).
         case "hold_config_messages": await runHoldConfigMessages(f, h)
         case "resolve_message_dismiss": runResolveMessageDismiss(f, h)
+        // a flow's and a paywall's dark appearance (SharedFixtureDrivers+DarkVariant.swift).
+        case "resolve_dark_variant": runResolveDarkVariant(f, h)
         // Paywall image alt text (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
         case "resolve_paywall_image_alt": runPaywallImageAlt(f, h)
         // The trial badge and plan accent colours (driver in SharedFixtureDrivers+PaywallImageAlt.swift).
@@ -59,6 +63,8 @@ extension SharedFixtureTests {
         case "load_served_screen": runLoadServedScreen(f, h)
         case "resolve_option_label_markdown": runOptionLabelMarkdown(f, h)
         case "resolve_date_wheel": runDateWheel(f, h)
+        // A vertical number wheel's authored drum and row pitch (SharedFixtureDrivers+NumberWheelRows.swift).
+        case "resolve_number_wheel_rows": runNumberWheelRows(f, h)
         case "resolve_container_children": runContainerChildren(f, h)
         case "resolve_rating_answer": runRatingAnswer(f, h)
         case "resolve_loading_variant": runLoadingVariant(f, h)
@@ -67,6 +73,7 @@ extension SharedFixtureTests {
         case "resolve_warning_banner_ink": runWarningBannerInk(f, h)
         case "resolve_button_label_ink": runButtonLabelInk(f, h)
         case "resolve_row_fill": runRowFill(f, h)
+        case "resolve_row_child_width": runRowChildWidth(f, h)
         case "resolve_dropdown_field_ink": runDropdownFieldInk(f, h)
         case "resolve_summary_tile_fit": runSummaryTileFit(f, h)
         case "resolve_gallery_title_ink": runGalleryTitleInk(f, h)
@@ -78,6 +85,8 @@ extension SharedFixtureTests {
         case "resolve_text_input_border": runTextInputBorder(f, h)
         // A block's size, a bare number included (SharedFixtureDrivers+ElementSize.swift).
         case "resolve_element_size": runElementSize(f, h)
+        // A row's percentage children (SharedFixtureDrivers+RowPercent.swift).
+        case "resolve_row_percent_widths": runRowPercentWidths(f, h)
         // Keys whose type depends on the element they sit on (SharedFixtureDrivers+SharedTypeKeys.swift).
         case "decode_shared_type_keys": runSharedTypeKeys(f, h)
         // Live validation through the host (SharedFixtureDrivers+RemoteValidation.swift).
@@ -87,6 +96,8 @@ extension SharedFixtureTests {
         case "resolve_segmented_label": runSegmentedLabel(f, h)
         // The record-mode placement matrix (SharedFixtureDrivers+BlockPlacement.swift).
         case "measure_block_placement": await runBlockPlacement(f, h)
+        // A block_style margin of either sign (SharedFixtureDrivers+BlockMargin.swift).
+        case "measure_block_margin": await runBlockMargin(f, h)
         // Every tracked event (SDK and host) → message / survey triggers (SharedFixtureDrivers+Triggers.swift).
         case "dispatch_triggers": runDispatchTriggers(f, h)
         default: return false

@@ -7,6 +7,9 @@ struct OnboardingFlowHost: View {
     let eventTracker: EventTracker?
     /// The SERVED flow's content keys (`ContentStamp`), applied to every flow event this host emits.
     var contentStamp: [String: Any] = [:]
+    /// Where the flow opens. Always 0 in production; a render harness passes N to draw step N inside the real
+    /// host (progress bar, back chevron and chrome exactly as a user who walked to it would see them).
+    var initialStepIndex: Int = 0
     let onStepViewed: (_ stepId: String, _ stepIndex: Int) -> Void
     let onStepCompleted: (_ stepId: String, _ stepIndex: Int, _ data: [String: Any]?) -> Void
     let onStepSkipped: (_ stepId: String, _ stepIndex: Int) -> Void
@@ -33,6 +36,8 @@ struct OnboardingFlowHost: View {
     /// A step submission whose completion event is waiting on the hook's verdict. See
     /// `PendingStepCompletion` and `applyOutcome`.
     @State private var pendingStepCompletion: PendingStepCompletion?
+    /// One press leaves a step at most once; see `AdvanceGate`.
+    @State private var advanceGate = AdvanceGate()
     @State private var loadingText: String = "Processing..."
     @State private var errorMessage: String?
     @State private var showError = false
@@ -67,6 +72,10 @@ struct OnboardingFlowHost: View {
     @State private var isInitialLoading = true
     // Dynamic color flash on step-advance (the progress fill briefly animates to flash_color).
     @State private var progressFlashing = false
+    /// Where the chrome rows end, in global space: the header band is filled from the screen's top edge to here.
+    @State private var headerBandBottom: CGFloat = 0
+    /// the chrome rows' height: a `content_on_nav_row` step's content is pulled up by it, under the chrome.
+    @State private var navChromeHeight: CGFloat = 0
     /**
      The flow's celebration, armed by the renderer because the renderer is the only thing
      that knows when a step appeared or completed.
@@ -132,16 +141,52 @@ struct OnboardingFlowHost: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            // Progress bar (hidden per-step via hide_progress while still counting in total)
-            if flow.settings.show_progress && !(currentIndex < flow.steps.count && flow.steps[currentIndex].hide_progress == true) {
+            // Progress bar (hidden per-step via hide_progress while still counting in total).
+            // flows10 — `progress_placement` moves it into the nav row or under it; unset keeps it here.
+            let chrome = currentNavChrome
+            VStack(spacing: 0) {
+            if showsProgressBar && chrome.placement == "top" {
                 progressBar
             }
 
-            // Navigation bar — only render when back button or dismiss button is visible.
+            // Navigation bar — only render when back button or dismiss button is visible, or (flows10) when it
+            // carries an accessory, a logo or the bar itself.
             // Per-step `hide_back` suppresses the back affordance on this step (mirrors hide_progress).
-            if (flow.settings.allow_back && !navigationHistory.isEmpty && !currentStepHidesBack) || (flow.settings.dismiss_allowed ?? true) {
+            if (flow.settings.allow_back && !navigationHistory.isEmpty && !currentStepHidesBack) || (flow.settings.dismiss_allowed ?? true)
+                || chrome.accessory != nil || chrome.logoURL != nil || chrome.title != nil || (chrome.backOnFirst && !currentStepHidesBack) || (showsProgressBar && chrome.placement == "nav_row") {
                 navigationBar
             }
+
+            if showsProgressBar && chrome.placement == "below_nav" {
+                progressBar
+            }
+            }
+            // A band from the screen's top edge (behind the status bar) to just below the chrome rows. The chrome rows
+            // report where they end (in global space); the band itself is painted in the full-bleed background layer
+            // (`HeaderBandFill`), because a background of the chrome rows did not reach behind the status bar: on a
+            // phone-shaped host the band started at the status bar's foot and left a white strip above it.
+            .padding(.bottom, currentPresentation.headerBand?.bottomPadding ?? 0)
+            // a hairline across the full width at the chrome column's foot, in no height of its own (the content
+            // does not move). Only where the column has height: a step with no chrome rows and no band draws none.
+            .overlay(alignment: .bottom) {
+                if let line = currentPresentation.navDivider, navChromeHeight > 0 {
+                    Rectangle()
+                        .fill(Color(hex: line.color))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: line.thickness)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("onboarding.nav_divider")
+                }
+            }
+            .background(
+                GeometryReader { g in
+                    Color.clear.preference(key: HeaderBandBottomKey.self, value: g.frame(in: .global).maxY)
+                        .preference(key: NavChromeHeightKey.self, value: g.size.height)
+                }
+            )
+            .onPreferenceChange(NavChromeHeightKey.self) { navChromeHeight = $0 }
+            // drawn over the content on a `content_on_nav_row` step (the content is pulled up beneath it).
+            .zIndex(1)
 
             // Step content — fills remaining space
             if currentIndex < flow.steps.count {
@@ -237,6 +282,11 @@ struct OnboardingFlowHost: View {
                      * index, and the guard re-reads the NEW step's flag.
                      */
                     .simultaneousGesture(TapGesture().onEnded { tapAnywhereAdvance() })
+                    // a horizontal swipe pages a swipe step (`StepPresentation.swipeDecision`). Simultaneous,
+                    // so the step's own scroll and buttons keep working; a mostly-vertical drag never counts.
+                    .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                        swipeEnded(dx: value.translation.width, dy: value.translation.height)
+                    })
                     .background(
                         Color.clear
                             .contentShape(Rectangle())
@@ -275,7 +325,14 @@ struct OnboardingFlowHost: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
+                // `content_on_nav_row`: the content starts at the top of the chrome rows, which sit over it.
+                .padding(.top, currentPresentation.contentOnNavRow ? -navChromeHeight : 0)
                 .onAppear {
+                    if initialStepIndex > 0, currentIndex == 0, initialStepIndex < flow.steps.count {
+                        navigationHistory = Array(0..<initialStepIndex)
+                        currentIndex = initialStepIndex
+                        return
+                    }
                     handleStepAppear(step: step)
                     // The container's `onAppear` fires once, for the first step — which is exactly
                     // what `on_appear` means for a FLOW.
@@ -308,11 +365,17 @@ struct OnboardingFlowHost: View {
         // window they stop stretching edge to edge, while the background below still fills it.
         .appdnaSurfaceColumn()
         // Step background renders full-screen behind progress bar + nav bar + content
-        .background(
-            stepFullScreenBackground
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        )
+        // or, on a page-sheet step, on a rounded card over the backdrop (`PageSheetFrame`).
+        .modifier(PageSheetFrame(
+            sheet: StepPresentation.resolve(settings: flow.settings, step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil).pageSheet,
+            background: ZStack(alignment: .top) {
+                stepFullScreenBackground
+                if let band = currentPresentation.headerBand {
+                    HeaderBandFill(color: Color(hex: band.color), bottom: headerBandBottom)
+                }
+            }
+        ))
+        .onPreferenceChange(HeaderBandBottomKey.self) { headerBandBottom = $0 }
         // Universal tap-to-dismiss keyboard. Taps are bubble-up in SwiftUI:
         // buttons, text fields, and list rows consume their own taps, so this
         // root-level handler only fires for taps on empty areas (progress bar
@@ -366,8 +429,10 @@ struct OnboardingFlowHost: View {
 
     @ViewBuilder
     private var progressBar: some View {
+        // the flow's dark pair in dark appearance, the light colours otherwise (and where it sets none).
+        let schemeProgress = flow.settings.progressColors(dark: hostScheme == .dark)
         let trackColor: Color = {
-            if let hex = flow.settings.progress_track_color { return Color(hex: hex) }
+            if let hex = schemeProgress.track { return Color(hex: hex) }
             return Color.gray.opacity(0.2)
         }()
         // Per-step progress color override: step.config.progress_color > element_style.background.color > flow.settings.progress_color
@@ -381,7 +446,7 @@ struct OnboardingFlowHost: View {
                     return Color(hex: stepColor)
                 }
             }
-            if let hex = flow.settings.progress_color { return Color(hex: hex) }
+            if let hex = schemeProgress.fill { return Color(hex: hex) }
             return Color(hex: (AppDNA.brandAccentHex ?? "#6366F1"))
         }()
         // Flash overrides the fill while progressFlashing (animated via .animation below).
@@ -467,12 +532,15 @@ struct OnboardingFlowHost: View {
 
     private var progress: CGFloat {
         guard flow.steps.count > 0 else { return 0 }
+        // a step's own `progress_override` (0–1) over the step count (`NavChrome.progressFraction`).
+        if let own = currentNavChrome.progressFraction { return own }
         return CGFloat(currentIndex + 1) / CGFloat(flow.steps.count)
     }
 
     // MARK: - Navigation bar
 
     private var navigationBar: some View {
+        let chrome = currentNavChrome
         let backStyle = flow.settings.back_button_style
         let backSize = backStyle?.icon_size ?? 16
         // The chrome sits on the current step's background: on a dark, gradient or image step an unstyled
@@ -481,7 +549,8 @@ struct OnboardingFlowHost: View {
             on: GoogleMapsAttribution.backdrop(ofStep: flow.steps[currentIndex].config, type: flow.steps[currentIndex].type),
             darkAppearance: hostScheme == .dark
         )
-        let backColor: Color = backStyle?.icon_color.flatMap { Color(hex: $0) } ?? (chromeOnDark ? UnstyledInk.darkChrome : Color(hex: "#6B7280"))
+        // The glyph's colour: a step's own `back_button_style.icon_color` over the flow's (`NavChrome`).
+        let backColor: Color = chrome.backIconColor.flatMap { Color(hex: $0) } ?? (chromeOnDark ? UnstyledInk.darkChrome : Color(hex: "#6B7280"))
         let hasBack = flow.settings.allow_back && !navigationHistory.isEmpty && !currentStepHidesBack
         let dismissAllowed = flow.settings.dismiss_allowed ?? true
         // The ✕'s own style. Unset resolves to the values that shipped hardcoded.
@@ -493,36 +562,12 @@ struct OnboardingFlowHost: View {
             let _ = Log.debug("[Onboarding] Nav bar: allow_back=\(flow.settings.allow_back), currentIndex=\(currentIndex), isProcessing=\(isProcessing)")
             if hasBack {
                 Button {
-                    let previousIndex = navigationHistory.last ?? max(currentIndex - 1, 0)
-                    Log.debug("[Onboarding] Back button tapped, going from \(currentIndex) to \(previousIndex)")
-                    // 🔴 DISCARD A COMPLETION WAITING ON A HOOK. Tapping Log-in arms
-                    // `pendingStepCompletion` and starts the hook (with a 300 ms grace before the spinner
-                    // shows, during which Back is still tappable). Going back means the user did NOT
-                    // complete this step — but the pending would otherwise be fired by the NEXT
-                    // `applyOutcome`, recording a completion for the step they just abandoned. Clear it.
-                    pendingStepCompletion = nil
-                    HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
-                    navigationHistory.removeLast()
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        let nextSerial = OnboardingPresentation.serial(presentationSerial, from: currentIndex, to: previousIndex)
-                        presentationSerial = nextSerial
-                        // The store's current presentation moves in the SAME transaction.
-                        interactionStore.setCurrentPresentation(nextSerial)
-                        currentIndex = previousIndex
-                    }
+                    goBack()
                 } label: {
-                    Group {
-                        // Custom back glyph (any char) when set, else the SF chevron.
-                        if let glyph = backStyle?.icon, !glyph.isEmpty {
-                            NavGlyph(glyph: glyph, color: backColor, size: backSize)
-                        } else {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: backSize, weight: .semibold))
-                                .foregroundColor(backColor)
-                        }
-                    }
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                    // Custom back glyph (any char) when set, else the SF chevron; flows10 adds an optional
+                    // label beside it and a filled disc behind it (`NavBackFace`, 44×44 minimum as before).
+                    NavBackFace(chrome: chrome, glyph: backStyle?.icon, color: backColor, size: backSize)
+                        .contentShape(Rectangle())
                 }
                 .disabled(isProcessing)
             } else if leadingIsClose {
@@ -536,6 +581,7 @@ struct OnboardingFlowHost: View {
                     HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
                     // No late interaction reply may act on a dismissed flow.
                     interactionStore.setCurrentPresentation(-1)
+                    advanceGate.finish()
                     onFlowDismissed(step.id, currentIndex)
                 } label: {
                     // The same affordance in the other corner, so it takes the same authored
@@ -543,11 +589,46 @@ struct OnboardingFlowHost: View {
                     DismissGlyph(style: dismissStyle, fallbackSize: backSize, fallbackColor: backColor)
                 }
                 .disabled(isProcessing)
+            } else if chrome.backOnFirst && !currentStepHidesBack && currentIndex < flow.steps.count {
+                // `show_on_first`: the back control on a step with nothing behind it; it leaves the onboarding.
+                Button {
+                    let step = flow.steps[currentIndex]
+                    pendingStepCompletion = nil
+                    HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
+                    interactionStore.setCurrentPresentation(-1)
+                    advanceGate.finish()
+                    onFlowDismissed(step.id, currentIndex)
+                } label: {
+                    NavBackFace(chrome: chrome, glyph: backStyle?.icon, color: backColor, size: backSize)
+                        .contentShape(Rectangle())
+                }
+                .disabled(isProcessing)
             } else {
                 Spacer().frame(width: 44)
             }
 
-            Spacer()
+            // flows10 — the bar inside the nav row when `progress_placement: nav_row`, else the gap as before.
+            if showsProgressBar && chrome.placement == "nav_row" {
+                progressBar.frame(maxWidth: .infinity)
+            } else {
+                Spacer()
+            }
+
+            // flows10 — the trailing accessory (step counter, link, pill, Skip), before the ✕.
+            if let accessory = chrome.accessory {
+                let face = NavAccessoryView(
+                    accessory: accessory,
+                    // Unstyled accessory text takes the back control's ink, so the two ends of the row match.
+                    plainInk: backColor,
+                    accent: navAccent
+                )
+                if accessory.action == "none" {
+                    face.accessibilityAddTraits(.isStaticText)
+                } else {
+                    Button { navAccessoryTapped(accessory) } label: { face }
+                        .disabled(isProcessing)
+                }
+            }
 
             // Dismiss button
             if dismissAllowed && !leadingIsClose {
@@ -558,6 +639,7 @@ struct OnboardingFlowHost: View {
                     HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
                     // No late interaction reply may act on a dismissed flow.
                     interactionStore.setCurrentPresentation(-1)
+                    advanceGate.finish()
                     onFlowDismissed(step.id, currentIndex)
                 } label: {
                     DismissGlyph(style: dismissStyle, fallbackColor: chromeOnDark ? UnstyledInk.darkChrome : UnstyledInk.lightChrome)
@@ -568,6 +650,120 @@ struct OnboardingFlowHost: View {
         // "pushed as far as possible into the top-right corner, which makes it hard to
         // tap". 8 is what shipped; an author can now move it in.
         .padding(.horizontal, dismissStyle?.resolvedInset ?? 8)
+        // flows10 — a logo centred in the row, over it (it takes no taps).
+        .overlay {
+            // a centred title takes the logo's place when both are set.
+            if let title = chrome.title {
+                NavTitleView(title: title, fallbackColor: backColor)
+            } else if let logo = chrome.logoURL {
+                NavLogoView(url: logo, height: chrome.logoHeight)
+            }
+        }
+    }
+
+
+    /// The back step the nav row's back control takes, and a swipe towards the trailing edge on a swipe step.
+    private func goBack() {
+                    let previousIndex = navigationHistory.last ?? max(currentIndex - 1, 0)
+                    Log.debug("[Onboarding] Back button tapped, going from \(currentIndex) to \(previousIndex)")
+                    // 🔴 DISCARD A COMPLETION WAITING ON A HOOK. Tapping Log-in arms
+                    // `pendingStepCompletion` and starts the hook (with a 300 ms grace before the spinner
+                    // shows, during which Back is still tappable). Going back means the user did NOT
+                    // complete this step — but the pending would otherwise be fired by the NEXT
+                    // `applyOutcome`, recording a completion for the step they just abandoned. Clear it.
+                    pendingStepCompletion = nil
+                    HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
+                    advanceGate.left()
+                    isProcessing = false
+                    navigationHistory.removeLast()
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        let nextSerial = OnboardingPresentation.serial(presentationSerial, from: currentIndex, to: previousIndex)
+                        presentationSerial = nextSerial
+                        // The store's current presentation moves in the SAME transaction.
+                        interactionStore.setCurrentPresentation(nextSerial)
+                        currentIndex = previousIndex
+                    }
+    }
+
+    /// flows10 — the chrome for the step on screen (`NavChrome`; shared fixture `onboarding_nav_chrome`).
+    var currentNavChrome: NavChrome {
+        NavChrome.resolve(
+            settings: flow.settings,
+            step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil,
+            stepIndex: currentIndex,
+            totalSteps: flow.steps.count
+        )
+    }
+
+    /// how the step on screen is presented (`StepPresentation`; fixture `onboarding_step_presentation`).
+    private var currentPresentation: StepPresentation {
+        StepPresentation.resolve(settings: flow.settings, step: flow.steps.indices.contains(currentIndex) ? flow.steps[currentIndex] : nil)
+    }
+
+    /// a finished drag on the step. A leading-edge swipe takes the same guarded advance a tap-anywhere step
+    /// takes; a trailing-edge one goes back exactly as the back control does.
+    private func swipeEnded(dx: CGFloat, dy: CGFloat) {
+        guard currentIndex < flow.steps.count, !isProcessing else { return }
+        let canGoBack = flow.settings.allow_back && !navigationHistory.isEmpty
+        switch StepPresentation.swipeDecision(dx: dx, dy: dy, swipeAdvances: currentPresentation.swipeAdvances, canGoBack: canGoBack) {
+        case "next":
+            HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
+            advanceOrComplete()
+        case "back":
+            goBack()
+        default:
+            break
+        }
+    }
+
+    /// Whether this step shows the progress indicator at all (hidden per step via `hide_progress`).
+    private var showsProgressBar: Bool {
+        flow.settings.show_progress && !(currentIndex < flow.steps.count && flow.steps[currentIndex].hide_progress == true)
+    }
+
+    /// The colour an emphasised link run and Skip default to: the flow's progress colour, else the brand accent.
+    private var navAccent: Color {
+        Color(hex: flow.settings.progress_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+    }
+
+    /// flows10 — what a tap on the nav row's accessory does. The same moves the chrome already makes: Skip is the
+    /// progress Skip (honouring `skip_to_step`), Next advances, Go-to-step jumps like a `skip_to`, a link opens in
+    /// the in-app browser and the step stays, Close is the ✕.
+    private func navAccessoryTapped(_ accessory: NavChrome.Accessory) {
+        guard currentIndex < flow.steps.count, !isProcessing else { return }
+        switch accessory.action {
+        case "next":
+            pendingStepCompletion = nil
+            advanceOrComplete()
+        case "skip":
+            pendingStepCompletion = nil
+            skipFromProgress()
+        case "go_to_step":
+            guard let target = accessory.actionValue else { return }
+            pendingStepCompletion = nil
+            HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_step_advance, config: flow.settings.haptic)
+            applyOutcome(OnboardingAdvance.skipTo(
+                flow: flow,
+                currentIndex: currentIndex,
+                targetStepId: target,
+                responses: responses,
+                configOverrides: configOverrides,
+                previousStepId: previousStepId
+            ))
+        case "link":
+            if let value = accessory.actionValue, let url = URL(string: value) {
+                DispatchQueue.main.async { InAppBrowser.present(url: url) }
+            }
+        case "dismiss":
+            let step = flow.steps[currentIndex]
+            pendingStepCompletion = nil
+            HapticEngine.triggerIfEnabled(flow.settings.haptic?.triggers?.on_button_tap, config: flow.settings.haptic)
+            interactionStore.setCurrentPresentation(-1)
+            advanceGate.finish()
+            onFlowDismissed(step.id, currentIndex)
+        default:
+            break
+        }
     }
 
     // MARK: - Loading overlay
@@ -859,6 +1055,14 @@ struct OnboardingFlowHost: View {
         // Both sinks now get the REDACTED map. The host still receives the credentials in full:
         // `executeClientHook` hands the delegate the raw `data` as `stepData` below, which is how it
         // actually signs the user in. Nobody else needs them, so nobody else gets them.
+        // A double tap whose first tap is still with the host is not sent again, and a step the flow has already
+        // left (it stays on screen while the next one's images load) sends nothing.
+        var ticket: AdvanceGate.Ticket?
+        if delegate != nil || hasServerHook {
+            guard !isPreloadingNextStep, let begun = advanceGate.begin(stepId: step.id, stepIndex: currentIndex, data: data) else { return }
+            ticket = begun
+        }
+
         let safeData = AuthSecretRedactor.redact(data, in: step)
         if let safeData {
             responses[step.id] = safeData
@@ -879,7 +1083,7 @@ struct OnboardingFlowHost: View {
         SessionDataStore.shared.setOnboardingResponses(responses)
 
         // Determine hook type — client delegate takes priority over server hook
-        if delegate != nil {
+        if delegate != nil, let ticket {
             // 🔴 `onboarding_step_completed` USED TO FIRE HERE — BEFORE THE HOOK HAD DECIDED ANYTHING.
             //
             // On a hook step the hook is what decides whether the step completes. A `login` step whose
@@ -896,11 +1100,13 @@ struct OnboardingFlowHost: View {
             // The emit now happens in `applyOutcome`, the single place where the pure machine's
             // decision becomes navigation, and only when the flow ACTUALLY LEAVES the step. Same for
             // the server-hook path below; both converge on `handleHookResult`.
-            pendingStepCompletion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
-            executeClientHook(step: step, data: data)
-        } else if let hook = step.hook, hook.enabled == true {
-            pendingStepCompletion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
-            executeServerHook(step: step, data: data, hookConfig: hook)
+            let completion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
+            pendingStepCompletion = completion
+            executeClientHook(step: step, data: data, ticket: ticket, completion: completion)
+        } else if let hook = step.hook, hook.enabled == true, let ticket {
+            let completion = PendingStepCompletion(stepId: step.id, index: currentIndex, data: safeData)
+            pendingStepCompletion = completion
+            executeServerHook(step: step, data: data, hookConfig: hook, ticket: ticket, completion: completion)
         } else {
             // No hook — nothing can veto, so the step completes the moment it is submitted. (The
             // auth-action-without-delegate case cannot reach here: it returned at the top, before
@@ -924,7 +1130,7 @@ struct OnboardingFlowHost: View {
 
     // MARK: - Client-side hook execution
 
-    private func executeClientHook(step: OnboardingStep, data: [String: Any]?) {
+    private func executeClientHook(step: OnboardingStep, data: [String: Any]?, ticket: AdvanceGate.Ticket, completion: PendingStepCompletion) {
         loadingText = step.hook?.loading_text ?? "Processing..."
 
         let startTime = Date()
@@ -932,6 +1138,7 @@ struct OnboardingFlowHost: View {
 
         // Only show loading after a delay — avoids flash for instant responses
         let showLoadingTimer = DispatchWorkItem { [self] in
+            guard advanceGate.isLive(ticket, currentIndex: currentIndex), advanceGate.isAwaited(ticket) else { return }
             isProcessing = true
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: showLoadingTimer)
@@ -950,20 +1157,19 @@ struct OnboardingFlowHost: View {
 
             await MainActor.run {
                 showLoadingTimer.cancel()
-                isProcessing = false
                 trackHookEvent("onboarding_hook_completed", step: step, extra: [
                     "hook_type": "client",
                     "result": resultName(result),
                     "duration_ms": durationMs,
                 ])
-                handleHookResult(result, step: step)
+                handleHookResult(result, step: step, ticket: ticket, completion: completion)
             }
         }
     }
 
     // MARK: - Server-side hook execution (P1)
 
-    private func executeServerHook(step: OnboardingStep, data: [String: Any]?, hookConfig: StepHookConfig) {
+    private func executeServerHook(step: OnboardingStep, data: [String: Any]?, hookConfig: StepHookConfig, ticket: AdvanceGate.Ticket, completion: PendingStepCompletion) {
         loadingText = hookConfig.loading_text ?? "Processing..."
         isProcessing = true
 
@@ -985,13 +1191,12 @@ struct OnboardingFlowHost: View {
             let durationMs = Int(Date().timeIntervalSince(startTime) * 1000)
 
             await MainActor.run {
-                isProcessing = false
                 trackHookEvent("onboarding_hook_completed", step: step, extra: [
                     "hook_type": "server",
                     "result": resultName(result),
                     "duration_ms": durationMs,
                 ])
-                handleHookResult(result, step: step)
+                handleHookResult(result, step: step, ticket: ticket, completion: completion)
             }
         }
     }
@@ -1108,7 +1313,13 @@ struct OnboardingFlowHost: View {
     /// Folds a hook result through the pure `OnboardingAdvance` state machine and executes the
     /// resulting outcome. The decision logic itself is no longer in the view — see
     /// `Onboarding/OnboardingAdvance.swift` (mirrors Android `OnboardingAdvance.kt`).
-    private func handleHookResult(_ result: StepAdvanceResult, step: OnboardingStep) {
+    private func handleHookResult(_ answer: StepAdvanceResult, step: OnboardingStep, ticket: AdvanceGate.Ticket, completion: PendingStepCompletion) {
+        let live = advanceGate.isLive(ticket, currentIndex: currentIndex)
+        let decided = advanceGate.answered(ticket, answer, currentIndex: currentIndex)
+        // A dead ticket leaves the spinner to whichever press is in flight on the step now on screen.
+        if live { isProcessing = advanceGate.isWaiting && isProcessing }
+        guard let result = decided else { return }
+        pendingStepCompletion = completion
         applyOutcome(OnboardingAdvance.apply(
             result: result,
             flow: flow,
@@ -1139,6 +1350,10 @@ struct OnboardingFlowHost: View {
             }
         }
 
+        if outcome.navigation.completesStep {
+            advanceGate.left()
+            isProcessing = false
+        }
         if outcome.responsesChanged {
             responses = outcome.responses
         }
@@ -1166,6 +1381,7 @@ struct OnboardingFlowHost: View {
             navigate(to: index)
         case .completeFlow(let finalResponses):
             interactionStore.setCurrentPresentation(-1)
+            advanceGate.finish()
             onFlowCompleted(finalResponses)
         case .presentPaywallTrigger(let nodeId):
             presentPaywallTrigger(nodeId)
@@ -1449,6 +1665,7 @@ struct OnboardingFlowHost: View {
 
         if target.hasPrefix("end_") || nodeType == "end" {
             interactionStore.setCurrentPresentation(-1)
+            advanceGate.finish()
             onFlowCompleted(responses)
             return
         }
@@ -1476,6 +1693,7 @@ struct OnboardingFlowHost: View {
     private func presentPaywallTrigger(_ target: String) {
         guard let paywallId = resolvePaywallFromTrigger(target) else {
             interactionStore.setCurrentPresentation(-1)
+            advanceGate.finish()
             onFlowCompleted(responses)
             return
         }
@@ -1496,8 +1714,10 @@ struct OnboardingFlowHost: View {
         // The paywall-then-complete path: the presentation ends exactly when completion fires.
         let completeFlow = onFlowCompleted
         let storeForCompletion = interactionStore
+        let gateForCompletion = advanceGate
         let flowCompleted: ([String: Any]) -> Void = { r in
             storeForCompletion.setCurrentPresentation(-1)
+            gateForCompletion.finish()
             completeFlow(r)
         }
         let currentResponses = responses
@@ -2326,7 +2546,10 @@ struct OnboardingStepRouter: View {
             // Interaction options / patches are already layered into the ONE list
             // (`resolvedStep`), so nothing is layered again at draw time.
             rawResolvedIds: r.rawResolvedIds,
-            gateBlocks: withSheets(r.blocks)
+            gateBlocks: withSheets(r.blocks),
+            // a floating bottom zone and its fade (`StepPresentation.bottomZone`).
+            bottomZoneFloats: StepPresentation.bottomZone(step: step).floats,
+            bottomZoneFade: StepPresentation.bottomZone(step: step).fade
         )
     }
 
@@ -3415,9 +3638,46 @@ struct NavGlyph: View {
     let size: CGFloat
 
     var body: some View {
-        Text(glyph)
-            .font(.system(size: size, weight: .semibold))
-            .foregroundColor(color)
+        if NavBackGlyph.resolve(glyph) == "arrow" {
+            NavBackArrow(size: size, color: color)
+        } else {
+            Text(glyph)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundColor(color)
+        }
+    }
+}
+
+/**
+ flows10 v10 — how the back control draws an authored `back_button_style.icon`. A leftwards arrow (`←`, `⟵`) is drawn
+ as a vector arrow `icon_size` wide (`NavBackArrow`), not as text: the system font's arrow has the font's own width
+ (19 pt at 26 pt semibold on iOS 26) and shape, so it matched neither Android nor the console. Any other glyph stays text; blank = `default` (the
+ chevron). Console `resolveNavBackGlyph`, Android `NavBackGlyph`; shared fixture `dto_parsing/nav_back_glyph`.
+ */
+enum NavBackGlyph {
+    static func resolve(_ icon: String?) -> String {
+        let g = (icon ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if g.isEmpty { return "default" }
+        return g == "\u{2190}" || g == "\u{27F5}" ? "arrow" : "text"
+    }
+}
+
+/// The lucide `arrow-left` geometry on a 24 grid (shaft 19,12 → 5,12; head 12,19 → 5,12 → 12,5), stroke 2 with round
+/// caps and joins, scaled to `size`: the same arrow the console draws.
+struct NavBackArrow: View {
+    let size: CGFloat
+    let color: Color
+
+    var body: some View {
+        let k = size / 24
+        Path { p in
+            p.move(to: CGPoint(x: 19 * k, y: 12 * k)); p.addLine(to: CGPoint(x: 5 * k, y: 12 * k))
+            p.move(to: CGPoint(x: 12 * k, y: 19 * k)); p.addLine(to: CGPoint(x: 5 * k, y: 12 * k))
+            p.addLine(to: CGPoint(x: 12 * k, y: 5 * k))
+        }
+        .stroke(color, style: StrokeStyle(lineWidth: 2 * k, lineCap: .round, lineJoin: .round))
+        .frame(width: size, height: size)
+        .accessibilityIdentifier("onboarding.nav.back_arrow")
     }
 }
 

@@ -27,11 +27,17 @@ struct FormFieldLabelView: View {
             let labelSize = block.field_style?.label_font_size ?? block.label_font_size
             // label_font_family + label_align were missing entirely.
             let family = block.field_style?.label_font_family
+            // An AUTHORED `field_style.label_font_weight` is the label's weight (it was read by the toggle label
+            // only, so a field label drew medium whatever was authored). Unset keeps medium; whether the default
+            // should be regular is an open product decision.
+            let authoredWeight: Font.Weight? = formFontWeight(block.field_style?.label_font_weight).map(swiftUIWeight)
             let baseFont: Font = {
                 if let f = family, !f.isEmpty {
-                    return .custom(f, size: CGFloat(labelSize ?? 15))
+                    let custom = Font.custom(f, size: CGFloat(labelSize ?? 15))
+                    return authoredWeight.map { custom.weight($0) } ?? custom
                 }
-                return labelSize.map { Font.system(size: CGFloat($0), weight: .medium) } ?? .subheadline.weight(.medium)
+                let weight = authoredWeight ?? .medium
+                return labelSize.map { Font.system(size: CGFloat($0), weight: weight) } ?? .subheadline.weight(weight)
             }()
             let alignment: HorizontalAlignment = {
                 switch block.field_style?.label_align {
@@ -134,7 +140,12 @@ func fieldInputFontSize(_ block: ContentBlock) -> CGFloat {
 /// The input text's weight from `field_style.font_weight`. `nil` means "leave the system
 /// default", which is not the same as `.regular` for a UIFont.
 func fieldInputFontWeight(_ block: ContentBlock) -> UIFont.Weight? {
-    switch block.field_style?.font_weight?.lowercased() {
+    formFontWeight(block.field_style?.font_weight)
+}
+
+/// A form weight name or number (`semibold`, `600`) as a font weight; nil when unset or unknown.
+func formFontWeight(_ raw: String?) -> UIFont.Weight? {
+    switch raw?.lowercased() {
     case "thin": return .thin
     case "light": return .light
     case "regular", "normal", "400": return .regular
@@ -144,6 +155,21 @@ func fieldInputFontWeight(_ block: ContentBlock) -> UIFont.Weight? {
     case "heavy", "800": return .heavy
     case "black", "900": return .black
     default: return nil
+    }
+}
+
+/// A UIKit weight as SwiftUI's (the nine named weights).
+func swiftUIWeight(_ w: UIFont.Weight) -> Font.Weight {
+    switch w {
+    case .ultraLight: return .ultraLight
+    case .thin: return .thin
+    case .light: return .light
+    case .medium: return .medium
+    case .semibold: return .semibold
+    case .bold: return .bold
+    case .heavy: return .heavy
+    case .black: return .black
+    default: return .regular
     }
 }
 
@@ -195,6 +221,8 @@ struct FormInputTextBlock: View {
     @SwiftUI.Environment(\.appdnaRemoteValidation) private var remoteValidation
     /// The step's localiser, for the field's validation texts.
     var loc: ((String, String) -> String)? = nil
+    /// flows10 — the step's action sink, for a `field_config.trailing_button` whose action is "next".
+    var onAction: ((_ action: String, _ actionValue: String?) -> Void)? = nil
 
     @State private var text: String = ""
     // SPEC — focus tracking so focused_background_color can swap the field fill
@@ -229,9 +257,13 @@ struct FormInputTextBlock: View {
         let baseBg = Color(hex: block.field_style?.background_color ?? "transparent")
         let focusedBg = block.field_style?.focused_background_color.map { Color(hex: $0) } ?? baseBg
 
+        // flows10 — a button inside the field at its trailing edge (InputTrailingButton).
+        let trailing = InputTrailingButton.resolve(block.field_config?.mapValues { $0.value })
+
         VStack(alignment: .leading, spacing: 6) {
             formFieldLabel(block)
 
+            HStack(spacing: 8) {
             UIKitTextField(
                 text: $text,
                 placeholder: placeholder,
@@ -242,12 +274,24 @@ struct FormInputTextBlock: View {
                 textColor: block.field_style?.text_color.map { UIColor(Color(hex: $0)) } ?? UnstyledInk.input(behind: inkBackdrop, darkAppearance: inkScheme == .dark).text,
                 tintColor: UnstyledInk.cursor(behind: inkBackdrop, darkAppearance: inkScheme == .dark),
                 placeholderColor: block.field_style?.placeholder_color.map { UIColor(Color(hex: $0)) } ?? UnstyledInk.input(behind: inkBackdrop, darkAppearance: inkScheme == .dark).placeholder,
+                textAlignment: InputTextAlign.ns(block: block.field_config),
                 isFocused: $isFocused,
                 accessibilityLabel: FieldAccessibility.name(label: block.field_label, placeholder: placeholder)
             )
             .frame(height: max(24, inputFontSize + 6))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
+                // The live-validation mark takes the trailing edge when it shows (Android's trailingIcon slot does the same).
+                if let trailing, !(live != nil && config != nil) {
+                    InputTrailingButtonView(config: trailing, enabled: InputTrailingButton.enabled(text)) {
+                        // "submit" confirms the field and stays; "next" also advances, as the step's CTA does.
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        if trailing.action == "next" { onAction?("next", nil) }
+                    }
+                }
+            }
+            .padding(.leading, 12)
+            .padding(.vertical, trailing == nil ? 12 : 6)
+            .padding(.trailing, trailing == nil ? 12 : 6)
             .frame(minHeight: fieldHeight(block), alignment: .center)
             .background(isFocused ? focusedBg : baseBg)
             .cornerRadius(cornerRadius)
@@ -262,7 +306,10 @@ struct FormInputTextBlock: View {
                         .padding(.trailing, 12)
                 }
             }
-            .onChange(of: text) { newValue in
+            .onChange(of: text) { typed in
+                // `field_config.text_transform` (uppercase / lowercase) applies to what is shown and stored.
+                let newValue = InputTextTransform.apply(typed, block.field_config?["text_transform"]?.value)
+                if newValue != typed { text = newValue; return }
                 inputValues[fieldId] = newValue
                 if let config { remoteValidation?.coordinator.valueChanged(fieldId, newValue, config: config) }
             }
@@ -338,7 +385,7 @@ struct FormInputTextAreaBlock: View {
         let textColor = block.field_style?.text_color.map { Color(hex: $0) }
             ?? Color(UnstyledInk.input(behind: inkBackdrop, darkAppearance: inkScheme == .dark).text)
         let placeholderColor = block.field_style?.placeholder_color.map { Color(hex: $0) }
-            ?? (onDark ? Color(UnstyledPasswordField.dark.placeholder) : Color(hex: "#9CA3AF"))
+            ?? UnstyledSecondaryInk.color(onDark: onDark)
 
         VStack(alignment: .leading, spacing: 6) {
             formFieldLabel(block)
@@ -395,14 +442,15 @@ enum UnstyledPasswordField {
     static let light = Palette(
         border: UIColor(red: 0xD1 / 255, green: 0xD5 / 255, blue: 0xDB / 255, alpha: 1),
         text: .black,
-        placeholder: UIColor(red: 0x3C / 255, green: 0x3C / 255, blue: 0x43 / 255, alpha: 0.3),
+        // AA on a light step (`UnstyledSecondaryInk`); the system placeholder (#3C3C43 at 0.3) was about 1.7:1 on white.
+        placeholder: UIColor(UnstyledSecondaryInk.color(onDark: false)),
         icon: UIColor(red: 0x3C / 255, green: 0x3C / 255, blue: 0x43 / 255, alpha: 0.6)
     )
 
     static let dark = Palette(
         border: UIColor(white: 1, alpha: 0.3),
         text: .white,
-        placeholder: UIColor(white: 1, alpha: 0.5),
+        placeholder: UIColor(UnstyledSecondaryInk.color(onDark: true)),
         icon: UIColor(white: 1, alpha: 0.7)
     )
 
@@ -446,15 +494,37 @@ struct FormInputPasswordBlock: View {
                     font: fieldInputFont(block),
                     textColor: block.field_style?.text_color.map { UIColor(Color(hex: $0)) } ?? unstyled.text,
                     placeholderColor: block.field_style?.placeholder_color.map { UIColor(Color(hex: $0)) } ?? unstyled.placeholder,
+                    textAlignment: InputTextAlign.ns(block: block.field_config),
                     accessibilityLabel: FieldAccessibility.name(label: block.field_label, placeholder: placeholder)
                 )
                 .frame(height: max(24, inputFontSize + 6))
 
-                Button {
-                    showPassword.toggle()
-                } label: {
-                    Image(systemName: showPassword ? "eye.slash" : "eye")
-                        .foregroundColor(Color(unstyled.icon))
+                // `show_reveal_toggle: false` draws no eye (`PasswordRevealToggle`).
+                if PasswordRevealToggle.resolve(block.field_config?.mapValues { $0.value }) {
+                    Button {
+                        showPassword.toggle()
+                    } label: {
+                        // `reveal_icon_color` / `reveal_icon_size` (`PasswordRevealIconLook`); unset size = 22, the console's.
+                        let eye = PasswordRevealIconLook.resolve(block.field_config?.mapValues { $0.value })
+                        // Lucide's own eye, as the console draws it (`Eye`, 22, stroke 1.75). SF's `eye` is a different
+                        // glyph: flatter (1.64 wide-to-tall vs ~1.4) and full-width in its box. SF stays the fallback if the
+                        // glyph data is ever missing.
+                        let revealSize = CGFloat(eye.size ?? 22)
+                        Group {
+                            if let nodes = LucideGlyphs.nodes[showPassword ? "eye-off" : "eye"] {
+                                LucideGlyphShape(nodes: nodes)
+                                    .stroke(style: StrokeStyle(lineWidth: revealSize * 1.75 / 24, lineCap: .round, lineJoin: .round))
+                                    .frame(width: revealSize, height: revealSize)
+                            } else if let size = eye.size {
+                                Image(systemName: showPassword ? "eye.slash" : "eye")
+                                    .resizable().scaledToFit().frame(width: CGFloat(size), height: CGFloat(size))
+                            } else {
+                                Image(systemName: showPassword ? "eye.slash" : "eye")
+                            }
+                        }
+                        .foregroundColor(eye.color.map { Color(hex: $0) } ?? Color(unstyled.icon))
+                    }
+                    .accessibilityIdentifier("onboarding.password.reveal")
                 }
             }
             .padding(12)
@@ -1197,6 +1267,9 @@ struct FormInputSelectBlock: View {
                 bubbleSelectView(options: options, fieldId: fieldId, scrolls: true)
             case "list":
                 listSelectView(options: options, fieldId: fieldId)
+            // one choice on a spinning wheel of the option labels (`SelectWheelLook`).
+            case "wheel":
+                wheelSelectView(options: options, fieldId: fieldId)
             default: // "dropdown"
                 dropdownSelectView(options: options, fieldId: fieldId)
             }
@@ -1268,8 +1341,10 @@ struct FormInputSelectBlock: View {
                 defaultValue: block.field_config?["default_value"]?.value,
                 multi: isMultiSelect,
                 maxSelections: cfgDouble(block.field_config?["max_selections"]).map { Int($0) },
-                required: block.field_required == true,
-                firstOptionRule: displayStyle == "bubble_scroll" && !isMultiSelect
+                // a wheel with no placeholder row always has an option in its band, so that option is the answer
+                // from the first frame, required or not (`SelectWheelLook.writesFirstRow`).
+                required: block.field_required == true && !SelectWheelLook.writesFirstRow(block),
+                firstOptionRule: (displayStyle == "bubble_scroll" && !isMultiSelect) || SelectWheelLook.writesFirstRow(block)
             )
             if let single = written as? String {
                 selectedValue = single
@@ -1550,6 +1625,26 @@ struct FormInputSelectBlock: View {
         }
     }
 
+    /// the text-option wheel. A pick is a single answer whatever `multi_select` says: the placeholder row clears
+    /// it, an option row records that option, through the dropdown's own single-pick write (`DropdownSelectPick`).
+    @ViewBuilder
+    private func wheelSelectView(options: [InputOption], fieldId: String) -> some View {
+        let look = SelectWheelLook(block: block, options: options)
+        let row: Int = selectedValue.isEmpty
+            ? (look.hasPlaceholderRow ? 0 : look.startRow(stored: nil, defaultValue: block.field_config?["default_value"]))
+            : look.startRow(stored: selectedValue, defaultValue: nil)
+        let ink = look.ink.map { Color(hex: $0) } ?? unstyledOptionInk(fill: nil)
+        SelectTextWheel(look: look, selectedRow: row, ink: ink, name: block.field_label ?? block.field_placeholder ?? "Options") { picked in
+            guard look.rows.indices.contains(picked) else { return }
+            let value = look.rows[picked].value ?? ""
+            guard value != selectedValue else { return }
+            selectedValue = value
+            let sheet = SelectWheelLook.recordPick(value: value, options: options, block: block, inputValues: &inputValues)
+            advanceAfterPick(before: [], after: [value], opensSheet: sheet != nil)
+            if let sheet { sheetOption = sheet }
+        }
+    }
+
     // MARK: - Dropdown (default)
 
     @ViewBuilder
@@ -1754,6 +1849,15 @@ struct FormInputSelectBlock: View {
         let showItemSeparators = (cfg?["show_item_separators"]?.value as? Bool) == true
         let separatorCol = (cfg?["separator_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: "#D1D5DB")
         let separatorThickness = CGFloat((cfgDouble(cfg?["separator_thickness"])) ?? 1)
+        let chunkyCfg = cfg?.mapValues { $0.value }
+        let chunkyOption: (Bool) -> ChunkyEdge.Resolved? = { ChunkyEdge.option(chunkyCfg, selected: $0) }
+        // A trailing image flush with the card, and a trailing chevron (`OptionRowLook`). Absent: the row as it was.
+        let rowLook = OptionRowLook.resolve(chunkyCfg)
+        // A checkbox box instead of a circle, and a trailing ✓ on the selected row only (`OptionIndicatorLook`).
+        let indicatorLook = OptionIndicatorLook.resolve(chunkyCfg)
+        // the authored space between the indicator and the row's next element; nil keeps the HStack's 12.
+        let indicatorGap = OptionIndicatorGapLook.resolve(chunkyCfg)
+        let flushW = CGFloat(rowLook.flushImageWidth)
 
         // Select v2 — resolve the option font family once (falls back to the system font when
         // the family isn't natively available). Applied to title/subtitle/leading/trailing.
@@ -1816,15 +1920,21 @@ struct FormInputSelectBlock: View {
                     HStack(spacing: 12) {
                         // Radio on left — indicator tint uses checkmark_color when set (else fillCol).
                         if showRadio && radioOnLeft {
-                            radioIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill)
+                            // `option_indicator_gap`: the space after the indicator (the row's own spacing is 12).
+                            optionIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill, look: indicatorLook)
+                                .padding(.trailing, indicatorGap.map { CGFloat($0) - 12 } ?? 0)
                         }
                         // Image with optional overlay circle — swaps between
                         // selected/unselected variants when the option defines
                         // them, otherwise falls back to the default image_url.
-                        if let imgUrl = option.resolvedImageURL(isSelected: isSelected), let url = URL(string: imgUrl) {
+                        if !rowLook.trailingFlushImage, let imgUrl = option.resolvedImageURL(isSelected: isSelected), let url = URL(string: imgUrl) {
                             imageWithOverlay(url: url, option: option, isSelected: isSelected, size: stackedImageSize, imageScale: optionImageScale)
                         }
-                        if let icon = option.icon, !icon.isEmpty {
+                        // An icon-library glyph (`icon_ref`, `OptionIconLook`) wins over the `icon` emoji.
+                        if let iconLook = OptionIconLook.resolve(option.icon_ref, chunkyCfg) {
+                            optionLibraryIcon(iconLook, titleColor: optTitleColor)
+                                .accessibilityIdentifier("option.\(oi).icon")
+                        } else if let icon = option.icon, !icon.isEmpty {
                             Text(icon)
                         }
                         // Leading label at the START of the row
@@ -1875,10 +1985,25 @@ struct FormInputSelectBlock: View {
                         }
                         // Radio on right — indicator tint uses checkmark_color when set (else fillCol).
                         if showRadio && !radioOnLeft {
-                            radioIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill)
+                            optionIndicator(isSelected: isSelected, fillCol: checkmarkCol, radioFill: radioFill, look: indicatorLook)
+                                .padding(.leading, indicatorGap.map { CGFloat($0) - 12 } ?? 0)
+                        }
+                        if indicatorLook.indicator == "check" && isSelected {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(checkmarkCol)
+                                .accessibilityIdentifier("option.\(oi).check")
+                        }
+                        if rowLook.chevron {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(optTitleColor)
+                                .accessibilityIdentifier("option.\(oi).chevron")
                         }
                     }
                     .padding(12)
+                    // Room for the flush trailing image, which is drawn over the card below.
+                    .padding(.trailing, rowLook.trailingFlushImage && option.resolvedImageURL(isSelected: isSelected) != nil ? flushW : 0)
                     .frame(maxWidth: .infinity, minHeight: optionHeight, alignment: .leading)
                     .background {
                         ZStack {
@@ -1888,7 +2013,7 @@ struct FormInputSelectBlock: View {
                             }
                             RoundedRectangle(cornerRadius: cornerR)
                                 .fill((isSelected ? optSelectedBg : optUnselectedBg).opacity(bgOpacity))
-                            if showBorderHighlight || selectionIndicator == "radio" || selectionIndicator == "none" {
+                            if showBorderHighlight || selectionIndicator == "radio" || selectionIndicator == "none" || selectionIndicator == "check" {
                                 RoundedRectangle(cornerRadius: cornerR)
                                     .strokeBorder(
                                         isSelected ? optBorderCol : optUnselBorderCol,
@@ -1897,6 +2022,35 @@ struct FormInputSelectBlock: View {
                             }
                         }
                     }
+                    // A chunky "3D" bottom edge under the card (`border_bottom_width`, `border_bottom_color`,
+                    // `selected_border_bottom_color`), in the card's own border colour unless authored. Absent: untouched.
+                    // The trailing flush image: the row's full height, `flushW` wide, cropped, inside the card's shape.
+                    .overlay {
+                        if rowLook.trailingFlushImage, let imgUrl = option.resolvedImageURL(isSelected: isSelected), let url = URL(string: imgUrl) {
+                            HStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                BundledAsyncImage(url: url) { image in
+                                    image.resizable().aspectRatio(contentMode: .fill)
+                                } placeholder: {
+                                    Color.gray.opacity(0.15)
+                                }
+                                .frame(width: flushW)
+                                // `minHeight: 0`: with no minimum a flexible frame cannot be shorter than its
+                                // child, so a filled picture taller than the row made this frame, and the clip with
+                                // it, as tall as the picture, and it ran into the neighbouring rows.
+                                .frame(minHeight: 0, maxHeight: .infinity)
+                                .clipped()
+                                .accessibilityIdentifier("option.\(oi).image")
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: cornerR))
+                            .allowsHitTesting(false)
+                        }
+                    }
+                    .chunkyBottomEdge(
+                        chunkyOption(isSelected)?.width,
+                        color: chunkyOption(isSelected)?.color.map { Color(hex: $0) } ?? (isSelected ? optBorderCol : optUnselBorderCol),
+                        cornerRadius: cornerR
+                    )
                     // selection_animation glow: accent halo on the selected option (static
                     // glow now; pulse/sparkle motion is a future dynamic layer). Parity with Android.
                     .shadow(color: isSelected && selectionAnimation != "none" ? fillCol.opacity(0.4) : .clear,
@@ -1917,7 +2071,16 @@ struct FormInputSelectBlock: View {
                     // top border: vertical center on the border line (half above / half below),
                     // inset 12pt from the trailing edge — the premium "notch on the card edge" look.
                     .overlay(alignment: badgeAlignment(option.badge?.position)) {
-                        if let badge = option.badge, let bText = badge.text, !bText.isEmpty {
+                        if let badge = option.badge, let bText = badge.text, !bText.isEmpty, OptionBadgeLook.isCornerTab(badge.position) {
+                            // A tab flush with the card's top-trailing corner: the card's radius on that corner.
+                            Text(bText)
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(badge.text_color.map { Color(hex: $0) } ?? .white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(CornerTabShape(topTrailing: cornerR, bottomLeading: 8).fill(badge.bg_color.map { Color(hex: $0) } ?? Color.green))
+                                .accessibilityIdentifier("option.\(oi).badge")
+                        } else if let badge = option.badge, let bText = badge.text, !bText.isEmpty {
                             Text(bText)
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(badge.text_color.map { Color(hex: $0) } ?? .white)
@@ -1986,6 +2149,67 @@ struct FormInputSelectBlock: View {
             return Text(MarkdownText.attributed(markdown, linkColor: linkColor, textColor: titleColor, underlineMarkers: false))
         }
         return Text(option.label ?? "")
+    }
+
+    /// The stacked option's indicator: a checkbox box when `radio_shape` asks for one, else the radio as it was.
+    @ViewBuilder
+    private func optionIndicator(isSelected: Bool, fillCol: Color, radioFill: String, look: OptionIndicatorLook.Resolved) -> some View {
+        let unselectedFill: Color? = isSelected ? nil : look.unselectedFill.map { Color(hex: $0) }
+        let ringLook = RadioRingLook.resolve(block.field_config?.mapValues { $0.value })
+        if look.box {
+            ZStack {
+                RoundedRectangle(cornerRadius: CGFloat(look.boxRadius))
+                    .fill(isSelected ? fillCol : (unselectedFill ?? Color.clear))
+                RoundedRectangle(cornerRadius: CGFloat(look.boxRadius))
+                    .strokeBorder(isSelected ? fillCol : Color(hex: look.boxBorder), lineWidth: 2)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                }
+            }
+            .frame(width: 22, height: 22)
+        } else if let disc = unselectedFill {
+            // `radio_unselected_fill_color`: an unselected round indicator is a solid disc, no ring (Android + console parity).
+            // the authored ring's size (`radio_size`), so the disc matches the selected ring; else 22.
+            let d = CGFloat(ringLook?.size ?? 22)
+            Circle()
+                .fill(disc)
+                .frame(width: d, height: d)
+                .accessibilityIdentifier("select_indicator_disc")
+        } else if let ring = ringLook, !Self.isEmojiRadioFill(radioFill) {
+            // `radio_size` / `radio_stroke_width`: the authored ring (Android + console parity).
+            RadioRingView(look: ring, isSelected: isSelected, check: isMultiSelect || radioFill == "checkmark", fill: fillCol)
+        } else {
+            radioIndicator(isSelected: isSelected, fillCol: fillCol, radioFill: radioFill)
+        }
+    }
+
+    /// An option's icon-library glyph (`OptionIconLook`), in its own colour or the title's, optionally in a tinted disc.
+    @ViewBuilder
+    private func optionLibraryIcon(_ look: OptionIconLook.Resolved, titleColor: Color) -> some View {
+        // A symbol is drawn here so it can take the title's colour (`IconView` resets a nil colour); an emoji or an
+        // unmapped name goes through `IconView` as everywhere else.
+        let glyph: AnyView = {
+            if let symbol = IconMapping.symbolName(library: look.library, name: look.name) {
+                return AnyView(Image(systemName: symbol)
+                    .font(.system(size: CGFloat(look.size)))
+                    .foregroundColor(look.color.map { Color(hex: $0) } ?? titleColor))
+            }
+            return AnyView(IconView(ref: IconReference(library: look.library, name: look.name, color: look.color, size: look.size), size: CGFloat(look.size)))
+        }()
+        if let disc = look.disc {
+            glyph
+                .frame(width: CGFloat(look.size + 16), height: CGFloat(look.size + 16))
+                .background(Circle().fill(Color(hex: disc)))
+        } else {
+            glyph
+        }
+    }
+
+    /// An emoji `radio_fill` (short, all non-ASCII) draws its glyph, as `radioIndicator` does.
+    static func isEmojiRadioFill(_ radioFill: String) -> Bool {
+        radioFill.count <= 2 && !radioFill.isEmpty && radioFill.unicodeScalars.allSatisfy({ $0.value > 127 })
     }
 
     @ViewBuilder
@@ -2101,6 +2325,9 @@ struct FormInputSelectBlock: View {
 
     // MARK: - Grid (configurable columns with toggle icons, blur, tooltip)
 
+    /// The padding inside a grid tile, each side. `option_height` includes it.
+    static let gridCellPadding: CGFloat = 10
+
     @ViewBuilder
     private func gridSelectView(options: [InputOption], fieldId: String) -> some View {
         let cfg = block.field_config
@@ -2175,6 +2402,8 @@ struct FormInputSelectBlock: View {
         // Block-level cell content alignment (default for every cell).
         // Individual options may override via option.cell_alignment.
         let blockCellAlignmentKey = (cfg?["grid_cell_alignment"]?.value as? String) ?? "center"
+        // where the content sits up and down a tile taller than it (`GridCellVerticalAlignment`, centre unset).
+        let cellVAlign = GridCellVerticalAlignment.vertical(cfg?.mapValues { $0.value })
 
         // Per-option image size for grid cells (previously hardcoded 40).
         // Falls through to 40 so existing flows look unchanged.
@@ -2214,13 +2443,7 @@ struct FormInputSelectBlock: View {
                                 default: return .center
                                 }
                             }()
-                            let cellFrameAlign: Alignment = {
-                                switch cellAlignmentKey {
-                                case "leading", "left": return .leading
-                                case "trailing", "right": return .trailing
-                                default: return .center
-                                }
-                            }()
+                            let cellFrameAlign = Alignment(horizontal: cellHAlign, vertical: cellVAlign)
                             let cellTextAlign: TextAlignment = {
                                 switch cellAlignmentKey {
                                 case "leading", "left": return .leading
@@ -2278,8 +2501,11 @@ struct FormInputSelectBlock: View {
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
-                                    .frame(maxWidth: .infinity, minHeight: optionHeight, alignment: cellFrameAlign)
-                                    .padding(10)
+                                    // `option_height` is the TILE's height, padding included, as the console's
+                                    // `min-height` on the border-box cell is: the content's minimum is 20 less (the
+                                    // 10pt padding each side). It was the content's, so every tile drew 20pt taller.
+                                    .frame(maxWidth: .infinity, minHeight: optionHeight.map { max(0, $0 - 2 * Self.gridCellPadding) }, maxHeight: .infinity, alignment: cellFrameAlign)
+                                    .padding(Self.gridCellPadding)
 
                                     // Toggle icon badge. Position, size, and
                                     // colors driven by field_config so the
@@ -2335,6 +2561,9 @@ struct FormInputSelectBlock: View {
                         }
                     }
                 }
+                // One height per row, the tallest cell's: with `maxHeight: .infinity` on each cell, a date line that wraps in
+                // one tile and not its neighbour no longer draws a ragged row (a 3-column sign grid, walked on a simulator).
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             // Tooltip below grid
@@ -2386,6 +2615,56 @@ struct FormInputSliderBlock: View {
         let fillCol = Color(hex: block.field_style?.fill_color ?? block.active_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
 
         VStack(alignment: .leading, spacing: 6) {
+            // `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.swift).
+            if RulerSlider.isRuler(block) {
+                RulerSliderBody(
+                    value: $value, minVal: minVal, maxVal: maxVal, step: stepVal, unit: unitStr,
+                    accent: fillCol, tickColor: Color(hex: block.field_style?.track_color ?? block.track_color ?? "#9CA3AF"),
+                    label: AnyView(formFieldLabel(block)),
+                    onStep: { sliderHaptic.selectionChanged(); sliderHaptic.prepare() }
+                )
+            } else {
+            if SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value }) {
+                // flows10 — `slider_style: "headline"`: the label and the value large and centred above the track,
+                // then up to three stop icons, the one nearest the value highlighted (SliderHeadline).
+                let fc = block.field_config?.mapValues { $0.value }
+                let stops = SliderHeadline.stopIcons(fc)
+                let active = SliderHeadline.activeStop(value: value, min: minVal, max: maxVal, count: stops.count)
+                let activeHex = (fc?["stop_icon_active_color"] as? String) ?? block.field_style?.fill_color ?? block.active_color ?? (AppDNA.brandAccentHex ?? "#6366F1")
+                VStack(spacing: 12) {
+                    formFieldLabel(block).frame(maxWidth: .infinity, alignment: .center)
+                    Text(SliderHeadline.valueText(value, step: stepVal, unit: unitStr))
+                        .font(.system(size: CGFloat(SliderHeadline.valueFontSize(fc)), weight: .bold))
+                        .monospacedDigit()
+                        .foregroundColor((fc?["value_color"] as? String).map { Color(hex: $0) } ?? .primary)
+                        .accessibilityIdentifier("slider.headline_value")
+                    if !stops.isEmpty {
+                        HStack(spacing: 0) {
+                            ForEach(Array(stops.enumerated()), id: \.offset) { i, ref in
+                                if i > 0 { Spacer(minLength: 0) }
+                                let on = i == active
+                                Group {
+                                    if ref.library == "image" {
+                                        // an image stop, at the stop size, as authored (never tinted).
+                                        BundledAsyncImage(url: URL(string: ref.name ?? "")) { img in img.resizable().scaledToFit() } placeholder: { Color.clear }
+                                            .frame(width: SliderHeadline.stopSize(fc), height: SliderHeadline.stopSize(fc))
+                                    } else {
+                                        IconView(ref: IconReference(library: ref.library, name: ref.name, color: on ? activeHex : nil),
+                                                 size: SliderHeadline.stopSize(fc))
+                                            .foregroundColor(.primary)
+                                    }
+                                }
+                                    .opacity(on ? 1 : SliderHeadline.inactiveStopOpacity(fc))
+                                    .frame(width: SliderHeadline.stopSize(fc) + 8, height: SliderHeadline.stopSize(fc) + 8)
+                                    .accessibilityIdentifier(on ? "slider.stop_active" : "slider.stop")
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 4)
+            } else {
             HStack {
                 formFieldLabel(block)
                 Spacer()
@@ -2403,7 +2682,14 @@ struct FormInputSliderBlock: View {
                         .foregroundColor(fillCol)
                 }
             }
+            }
 
+            // A headline slider's own thumb size and drop shadow (`slider_thumb_size`, `slider_thumb_shadow_*`); unset keeps
+            // the 24-point thumb and its faint shadow.
+            let headlineFc: [String: Any]? = SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value })
+                ? block.field_config?.mapValues { $0.value } : nil
+            let thumbD: CGFloat = SliderHeadline.thumbSize(headlineFc) ?? 24
+            let thumbShadow = SliderHeadline.thumbShadow(headlineFc)
             GeometryReader { geo in
                 let w = max(geo.size.width, 1)
                 let frac = maxVal > minVal ? CGFloat((value - minVal) / (maxVal - minVal)) : 0
@@ -2412,11 +2698,15 @@ struct FormInputSliderBlock: View {
                     Capsule().fill(trackCol).frame(height: 4)
                     Capsule().fill(fillCol).frame(width: w * clampedFrac, height: 4)
                     Circle().fill(thumbColor)
-                        .frame(width: 24, height: 24)
-                        .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-                        .offset(x: max(0, min(w - 24, w * clampedFrac - 12)))
+                        .frame(width: thumbD, height: thumbD)
+                        .shadow(color: thumbShadow.map { Color(hex: $0.color) } ?? .black.opacity(0.15),
+                                radius: thumbShadow.map { CGFloat($0.blur / 2) } ?? 2,
+                                x: thumbShadow.map { CGFloat($0.x) } ?? 0,
+                                y: thumbShadow.map { CGFloat($0.y) } ?? 1)
+                        .offset(x: max(0, min(w - thumbD, w * clampedFrac - thumbD / 2)))
+                        .accessibilityIdentifier("slider.thumb")
                 }
-                .frame(height: 24)
+                .frame(height: max(24, thumbD))
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
@@ -2438,9 +2728,14 @@ struct FormInputSliderBlock: View {
                         }
                 )
             }
-            .frame(height: 24)
+            .frame(height: max(24, thumbD))
+            // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
+            .padding(.horizontal, SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value })
+                     ? SliderHeadline.trackInset(block.field_config?.mapValues { $0.value }) : 0)
+            .accessibilityIdentifier("slider.track")
             .accessibilityRepresentation {
                 Slider(value: $value, in: minVal...maxVal, step: stepVal)
+            }
             }
         }
         // Single persistence sink — catches drag AND the VoiceOver accessibility
@@ -2459,6 +2754,61 @@ struct FormInputSliderBlock: View {
 }
 
 /// Toggle (switch) input.
+/**
+ flows10 — the input_toggle's inline label: `field_style.label_font_size` (15, the size `.subheadline` draws),
+ `label_font_weight` and `label_color`. Unset draws the label as it shipped (`.subheadline`, the platform's text
+ colour). Twin of Android `ToggleLabelStyle` and the console's `toggleLabelStyle`; shared fixture
+ `dto_parsing/toggle_label_style`.
+ */
+struct ToggleLabelStyle: Equatable {
+    static let defaultSize: Double = 15
+    let size: Double
+    /// The canonical weight name, nil = the platform's regular.
+    let weight: String?
+    let color: String?
+    /// Whether anything is authored (else the shipped `.subheadline` is drawn untouched).
+    var isAuthored: Bool { size != Self.defaultSize || weight != nil || color != nil }
+
+    init(_ style: FormFieldBlockStyle?) {
+        size = style?.label_font_size.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? Self.defaultSize
+        weight = Self.canonical(formFontWeight(style?.label_font_weight))
+        color = style?.label_color.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+    }
+
+    static func canonical(_ w: UIFont.Weight?) -> String? {
+        switch w {
+        case .thin?: return "thin"
+        case .light?: return "light"
+        case .regular?: return "regular"
+        case .medium?: return "medium"
+        case .semibold?: return "semibold"
+        case .bold?: return "bold"
+        case .heavy?: return "heavy"
+        case .black?: return "black"
+        default: return nil
+        }
+    }
+
+    var fontWeight: Font.Weight {
+        switch weight {
+        case "thin": return .thin
+        case "light": return .light
+        case "medium": return .medium
+        case "semibold": return .semibold
+        case "bold": return .bold
+        case "heavy": return .heavy
+        case "black": return .black
+        default: return .regular
+        }
+    }
+
+    /// The one-line summary the shared fixture compares across the three renderers.
+    var summary: String {
+        let sz = size.rounded() == size ? String(Int(size)) : String(size)
+        return "\(sz)|\(weight ?? "-")|\(color ?? "-")"
+    }
+}
+
 struct FormInputToggleBlock: View {
     let block: ContentBlock
     @Binding var inputValues: [String: Any]
@@ -2476,9 +2826,18 @@ struct FormInputToggleBlock: View {
         let thumbColor = Color(hex: block.field_style?.thumb_color ?? "#FFFFFF")
         let label = block.field_label ?? block.toggle_label ?? ""
 
+        let labelStyle = ToggleLabelStyle(block.field_style)
+
         HStack {
-            Text(label)
-                .font(.subheadline)
+            // flows10 — the label's authored size / weight / colour; unset is the shipped `.subheadline`.
+            if labelStyle.isAuthored {
+                Text(label)
+                    .font(.system(size: CGFloat(labelStyle.size), weight: labelStyle.fontWeight))
+                    .foregroundColor(labelStyle.color.map { Color(hex: $0) } ?? Color.primary)
+            } else {
+                Text(label)
+                    .font(.subheadline)
+            }
             Spacer()
             ZStack(alignment: isOn ? .trailing : .leading) {
                 Capsule().fill(isOn ? onColor : offColor).frame(width: 51, height: 31)
@@ -2523,10 +2882,12 @@ struct ConsentRow: View {
         let checkmarkColor = Color(hex: cfg("checkmark_color") ?? "#FFFFFF")
         let textColor = Color(hex: consent.textColor ?? cfg("text_color") ?? "#8E8E93")
         let linkColor = Color(hex: consent.linkColor ?? cfg("link_color") ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+        // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
+        let look = AgreementLook.resolve(block: block)
         HStack(alignment: .top, spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(isChecked ? checkboxColor : Color.clear)
-                RoundedRectangle(cornerRadius: 6).stroke(isChecked ? checkboxColor : borderColor, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius)).fill(isChecked ? checkboxColor : Color.clear)
+                RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius)).stroke(isChecked ? checkboxColor : borderColor, lineWidth: 1.5)
                 if isChecked {
                     Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundColor(checkmarkColor)
                 }
@@ -2536,8 +2897,9 @@ struct ConsentRow: View {
             .onTapGesture { isChecked.toggle() }
             .accessibilityRepresentation { Toggle(consent.text, isOn: $isChecked) }
             .accessibilityIdentifier("agreement.consent.\(consent.id)")
-            Text(MarkdownText.attributed(consent.text, linkColor: linkColor, textColor: textColor, underlineMarkers: false))
-                .font(.footnote)
+            Text(MarkdownText.attributed(consent.text, linkColor: linkColor, textColor: textColor, underlineMarkers: false,
+                                         linkUnderline: LinkUnderline.resolve(block: block), baseFont: look.font))
+                .font(look.font)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(ConsentLabelTap { isChecked.toggle() })
         }
@@ -2587,12 +2949,14 @@ struct AgreementBlock: View {
         let agreementText = (block.field_config?["agreement_text"]?.value as? String)
             ?? block.text
             ?? "I agree to the [Terms of Service](https://example.com/terms) and [Privacy Policy](https://example.com/privacy)."
+        // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
+        let look = AgreementLook.resolve(block: block)
 
         HStack(alignment: .top, spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius))
                     .fill(isChecked ? checkboxColor : Color.clear)
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius))
                     .stroke(isChecked ? checkboxColor : borderColor, lineWidth: 1.5)
                 if isChecked {
                     Image(systemName: "checkmark")
@@ -2619,14 +2983,16 @@ struct AgreementBlock: View {
 
     @ViewBuilder
     private func agreementLabel(_ text: String, linkColor: Color, textColor: Color) -> some View {
+        let look = AgreementLook.resolve(block: block)
         if #available(iOS 15.0, *) {
             // Parsed per line so a `\n` in the consent copy is preserved (as rich_text); no `++underline++`.
-            Text(MarkdownText.attributed(text, linkColor: linkColor, textColor: textColor, underlineMarkers: false))
-                .font(.footnote)
+            Text(MarkdownText.attributed(text, linkColor: linkColor, textColor: textColor, underlineMarkers: false,
+                                         linkUnderline: LinkUnderline.resolve(block: block), baseFont: look.font))
+                .font(look.font)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text(text)
-                .font(.footnote)
+                .font(look.font)
                 .foregroundColor(textColor)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -3212,8 +3578,11 @@ struct FormInputLocationPlaceholderBlock: View {
                     autocorrection: false,
                     autocapitalization: .words,
                     returnKeyType: .search,
+                    // The authored size, as the console preview and the text siblings draw it.
+                    font: fieldInputFont(block),
                     textColor: block.field_style?.text_color.map { UIColor(Color(hex: $0)) } ?? UnstyledInk.input(behind: attributionBackdrop, darkAppearance: inkScheme == .dark).text,
                     placeholderColor: block.field_style?.placeholder_color.map { UIColor(Color(hex: $0)) } ?? UnstyledInk.input(behind: attributionBackdrop, darkAppearance: inkScheme == .dark).placeholder,
+                    textAlignment: InputTextAlign.ns(block: block.field_config),
                     isFocused: Binding(
                         get: { isFocused },
                         set: { isFocused = $0 }
@@ -3229,7 +3598,7 @@ struct FormInputLocationPlaceholderBlock: View {
                     undoHistoryGeneration: searchCompleter.textSets,
                     accessibilityLabel: FieldAccessibility.name(label: block.field_label, placeholder: block.field_placeholder ?? "Search location...")
                 )
-                .frame(height: 24)
+                .frame(height: max(24, fieldInputFontSize(block) + 6))
                 .onChange(of: searchCompleter.text) { newValue in
                     // Every change, programmatic ones included, goes to the
                     // holder's one entry point. It skips the echo of its own set (a resolve, a restore,
@@ -3585,6 +3954,14 @@ struct FormInputSignatureBlock: View {
 /// iOS 16 Layout protocol; mirrors Android FlowRow so the bubble/chip select matches.
 struct ChipFlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// The width to wrap at when SwiftUI asks for a size with NO width (an ideal-size pass, as a scroll view's content
+    /// measure can be): the last width this layout was placed in, else this. Nil (the default) keeps the old answer,
+    /// one unwrapped row, which under-reports a wrapped layout's height, so a paywall's last chip row was cut at the
+    /// end of its scroll body.
+    var unknownWidthFallback: CGFloat? = nil
+
+    struct Cache { var placedWidth: CGFloat? }
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
 
     /// A chip's natural size, narrowed only when it is wider than the whole row.
     private func chipSize(_ sv: LayoutSubview, maxWidth: CGFloat) -> CGSize {
@@ -3593,8 +3970,8 @@ struct ChipFlowLayout: Layout {
         return sv.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxW = proposal.width ?? .infinity
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let maxW = proposal.width ?? (unknownWidthFallback == nil ? nil : cache.placedWidth ?? unknownWidthFallback) ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0
         for sv in subviews {
             let sz = chipSize(sv, maxWidth: maxW)
@@ -3605,7 +3982,8 @@ struct ChipFlowLayout: Layout {
         return CGSize(width: maxW == .infinity ? max(0, x - spacing) : maxW, height: y + rowH)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        if bounds.width > 0 { cache.placedWidth = bounds.width }
         var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
         for sv in subviews {
             let sz = chipSize(sv, maxWidth: bounds.width)

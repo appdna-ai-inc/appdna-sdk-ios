@@ -15,6 +15,10 @@ struct SurveyChrome {
     var questionFont: Font
     var questionAlignment: TextAlignment
     var requiredMarker: SurveyRequiredMarker
+    /// the question subtitle: `subtitle_font_size` (default 15pt regular) in `subtitle_color`
+    /// (default the derived INK-2, so it reads quieter than the question on any surface).
+    var subtitleFont: Font = .system(size: 15)
+    var subtitleColor: Color? = nil
 
     static let fallback = SurveyChrome(
         tokens: SurfaceChrome.resolve(background: nil, text: nil, accent: nil),
@@ -50,12 +54,32 @@ extension EnvironmentValues {
 struct SurveyQuestionTitle: View {
     let text: String?
     let required: Bool
+    /// the helper line under the question; nil or blank draws nothing.
+    var subtitle: String? = nil
     @SwiftUI.Environment(\.surveyChrome) private var chrome
+    /// the question's image when it is drawn BESIDE the title (`image_position: trailing`); nil draws none.
+    @SwiftUI.Environment(\.surveyTitleThumbnailURL) private var thumbnailURL
 
     var body: some View {
+        if let raw = thumbnailURL?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+            HStack(alignment: .top, spacing: 12) {
+                titleColumn
+                MediaImageView(url: raw, maxHeight: SurveyQuestionImagePosition.thumbnailSize, cornerRadius: 12)
+                    .frame(width: SurveyQuestionImagePosition.thumbnailSize, height: SurveyQuestionImagePosition.thumbnailSize)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    // No description can be authored for this image, so it is decorative (AuthoredImageAccessibility).
+                    .authoredImageAccessibility(nil)
+                    .accessibilityIdentifier("survey.question.thumbnail")
+            }
+        } else {
+            titleColumn
+        }
+    }
+
+    private var titleColumn: some View {
         VStack(alignment: horizontal, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(text ?? "")
+                InlineRichText.text(text ?? "", linkColor: chrome.accent)
                     .font(chrome.questionFont)
                     .multilineTextAlignment(chrome.questionAlignment)
                     .fixedSize(horizontal: false, vertical: true)
@@ -67,6 +91,14 @@ struct SurveyQuestionTitle: View {
                         .accessibilityLabel("Required")
                         .accessibilityIdentifier("survey.required.dot")
                 }
+            }
+            if let subtitle = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !subtitle.isEmpty {
+                InlineRichText.text(subtitle, linkColor: chrome.accent)
+                    .font(chrome.subtitleFont)
+                    .foregroundColor(chrome.subtitleColor ?? chrome.tokens.ink2Color)
+                    .multilineTextAlignment(chrome.questionAlignment)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("survey.question.subtitle")
             }
             if required && chrome.requiredMarker == .label {
                 Text("Required")
@@ -129,5 +161,16 @@ struct SurveyChoiceIndicator: View {
         }
         .frame(width: 22, height: 22)
         .accessibilityHidden(true)
+    }
+}
+
+
+private struct SurveyTitleThumbnailKey: EnvironmentKey { static let defaultValue: String? = nil }
+
+extension EnvironmentValues {
+    /// the image a survey question draws beside its title (`image_position: trailing`), set by the survey renderer.
+    var surveyTitleThumbnailURL: String? {
+        get { self[SurveyTitleThumbnailKey.self] }
+        set { self[SurveyTitleThumbnailKey.self] = newValue }
     }
 }

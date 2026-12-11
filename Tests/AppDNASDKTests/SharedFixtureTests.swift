@@ -213,6 +213,8 @@ final class SharedFixtureTests: XCTestCase {
         var delegateCalls: [(name: String, args: [String: Any])] = []
         var state: [String: Any] = [:]
         var errors: [(type: String, message: String?)] = []
+        /// Objects a driver must keep alive for the case (a fixture purchase controller held weakly by its bridge).
+        var retained: [AnyObject] = []
 
         let identityManager: IdentityManager
         let tracker: EventTracker
@@ -465,14 +467,23 @@ final class SharedFixtureTests: XCTestCase {
         // Each fixture's failures, counted as XCTest records them: on the main thread the count moves as
         // a failure is raised, so the summary below names every failing fixture of the run.
         var failed: [String] = []
+        // the time each fixture costs. The whole test took ~1,300 s on CI where a JSON replay should take
+        // seconds; the ten slowest fixtures are printed so the next run names where the time goes.
+        var timings: [(id: String, seconds: Double)] = []
         for fixture in fixtures {
             let before = testRun?.totalFailureCount ?? 0
+            let started = Date()
             let harness = Harness()
             await drive(fixture: fixture, harness: harness)
             assertExpectations(fixture: fixture, harness: harness)
+            timings.append((fixture.id, Date().timeIntervalSince(started)))
             let raised = (testRun?.totalFailureCount ?? 0) - before
             if raised > 0 { failed.append("\(fixture.id) (\(raised))") }
         }
+        let slowest = timings.sorted { $0.seconds > $1.seconds }.prefix(10)
+        let total = timings.reduce(0) { $0 + $1.seconds }
+        print("[SharedFixtureTests] timing: total \(String(format: "%.1f", total)) s; slowest: "
+              + slowest.map { "\($0.id)=\(String(format: "%.1f", $0.seconds))s" }.joined(separator: ", "))
 
         print("[SharedFixtureTests] drove \(fixtures.count) iOS fixtures (no skips — a fixture this runner cannot drive fails)")
         if !failed.isEmpty {
@@ -499,7 +510,10 @@ final class SharedFixtureTests: XCTestCase {
             // still need a real store.
             if await runPurchaseUnderProvider(fixture, harness) { break }
             runPurchase(fixture, harness)
-        case "restore_purchases":              runRestorePurchases(fixture, harness)
+        case "restore_purchases":
+            // a paywall under a provider with a host purchase controller → the REAL restore path.
+            if await runRestoreUnderProvider(fixture, harness) { break }
+            runRestorePurchases(fixture, harness)
         case "show_message":                   runShowMessage(fixture, harness)
         case "tap_link":                       runTapLink(fixture, harness)
         case "pick_measurement":               await runPickMeasurement(fixture, harness)
@@ -1894,6 +1908,12 @@ final class SharedFixtureTests: XCTestCase {
             h.state["parsed_label_position"] = SharedFixtureTests.orNull(block.field_style?.label_position)
             h.state["parsed_label_align"] = SharedFixtureTests.orNull(block.field_style?.label_align)
             h.state["parsed_label_font_family"] = SharedFixtureTests.orNull(block.field_style?.label_font_family)
+            // a mistyped field_style key costs that key, not the block.
+            h.state["parsed_field_option_count"] = block.field_options?.count ?? 0
+            h.state["parsed_field_font_weight"] = SharedFixtureTests.orNull(block.field_style?.font_weight)
+            h.state["parsed_field_border_width"] = SharedFixtureTests.orNull(block.field_style?.border_width)
+            h.state["parsed_field_corner_radius"] = SharedFixtureTests.orNull(block.field_style?.corner_radius)
+            h.state["parsed_field_background_color"] = SharedFixtureTests.orNull(block.field_style?.background_color)
             // Per-provider label size. Two providers, one with and one without,
             // so an omitted size must decode as nil rather than 0.
             let provs = block.providers ?? []

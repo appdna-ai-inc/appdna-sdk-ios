@@ -47,7 +47,7 @@ enum PaywallSectionWrapperImpl {
 
         switch type {
         case "header":
-            HeaderSection(data: data, loc: nil, sectionStyle: nil)
+            HeaderSection(data: data, loc: nil, sectionStyle: nil, closeInset: 16)  // the 16pt side margin this path always had
         case "features":
             FeatureList(
                 features: data?.features ?? [],
@@ -218,6 +218,11 @@ private struct SocialProofSectionView: View {
                 .background(Color(hex: "#6366F1").opacity(0.15))
                 .foregroundColor(Color(hex: "#6366F1"))
                 .clipShape(Capsule())
+        case "award", "stats", "logos", "avatars":
+            if let resolved = SocialProofVariants.resolve(subType: data?.subType, proofItems: data?.proofItems?.value) {
+                SocialProofVariantView(resolved: resolved, caption: data?.text, ink: .primary,
+                                       accentHex: data?.accentColor, textHex: data?.textColor)
+            }
         default:
             SocialProof(data: data, loc: nil, sectionStyle: nil)
         }
@@ -373,7 +378,7 @@ private struct LegalSectionView: View {
                 // PaywallRenderer uses. This was a plain `Text(text)`, so a legal line reading
                 // "see our [Terms](https://…)" showed the literal brackets on this path while
                 // rendering correctly on the other one.
-                Text(legalMarkdownLinks(text))
+                Text(legalMarkdownLinks(text, linkUnderline: LinkUnderline.resolveValue(data?.linkUnderline?.value)))
                     .font(.system(size: size))
                     .foregroundColor(textColor)
                     .multilineTextAlignment(align)

@@ -81,9 +81,43 @@ struct FullscreenView: View {
         }
     }
 
+    /// The hero (unless a split draws it in the leading pane), title, body and content blocks.
+    @ViewBuilder
+    private func copy(splits: Bool) -> some View {
+        if !splits {
+            hero
+        }
+
+        // Title: apply text_color
+        if let title = content.title {
+            InlineRichText.text(title)
+                .font(content.titleFont(default: .system(size: RenderDefaults.messageTitleFontSize, weight: .bold),
+                                        defaultSize: RenderDefaults.messageTitleFontSize))
+                .foregroundColor(content.text_color.map { Color(hex: $0) } ?? .primary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+        }
+
+        // Body: apply text_color
+        if let body = content.body {
+            InlineRichText.text(body)
+                .font(content.bodyFont(default: .system(size: RenderDefaults.messageBodyFontSize),
+                                       defaultSize: RenderDefaults.messageBodyFontSize))
+                .foregroundColor(content.text_color.map { Color(hex: $0).opacity(0.7) } ?? .secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+        }
+
+        // Content blocks: feature rows, badges, images, side-by-side buttons, a legal line.
+        if let blocks = content.content_blocks, !blocks.isEmpty {
+            MessageBlocksView(blocks: blocks, onCTATap: onCTATap, onDismiss: onDismiss)
+                .padding(.horizontal, 24)
+        }
+    }
+
     @ViewBuilder
     private var messageBody: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: content.closeButtonAlignment) {
             Color(hex: content.background_color ?? "#FFFFFF")
                 .ignoresSafeArea()
 
@@ -97,34 +131,24 @@ struct FullscreenView: View {
                 }
             } main: { splits in
             VStack(spacing: 24) {
-                Spacer()
-
-                // In a split the hero is drawn in the leading pane instead.
-                if !splits {
-                    hero
+                // The copy scrolls once taller than the room above the CTA, and the CTA stays anchored at the foot.
+                // It used to sit between two Spacers, so a message taller than the screen (a long body, or content
+                // blocks) pushed the CTA off the bottom with nothing to scroll. A copy that fits is laid out exactly
+                // as before, centred between the Spacers (the survey's layout, `SurveyRenderer.surveyBody`).
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: 24) {
+                        Spacer()
+                        copy(splits: splits)
+                        Spacer()
+                    }
+                    ScrollView(.vertical, showsIndicators: true) {
+                        VStack(spacing: 24) {
+                            copy(splits: splits)
+                        }
+                        .padding(.vertical, 24)
+                    }
+                    .accessibilityIdentifier("message.copy_area")
                 }
-
-                // Title: apply text_color
-                if let title = content.title {
-                    Text(title)
-                        .font(content.titleFont(default: .system(size: RenderDefaults.messageTitleFontSize, weight: .bold),
-                                                defaultSize: RenderDefaults.messageTitleFontSize))
-                        .foregroundColor(content.text_color.map { Color(hex: $0) } ?? .primary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                }
-
-                // Body: apply text_color
-                if let body = content.body {
-                    Text(body)
-                        .font(content.bodyFont(default: .system(size: RenderDefaults.messageBodyFontSize),
-                                               defaultSize: RenderDefaults.messageBodyFontSize))
-                        .foregroundColor(content.text_color.map { Color(hex: $0).opacity(0.7) } ?? .secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                }
-
-                Spacer()
 
                 // CTA, anchored to the bottom safe area: ctaHeight tall, button_corner_radius
                 // (default 14), 17pt semibold; the secondary / dismiss text a quiet link under it.

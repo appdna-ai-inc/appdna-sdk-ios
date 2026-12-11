@@ -14,6 +14,34 @@ struct PendingVerification: Codable, Equatable {
     /// Epoch milliseconds.
     let queuedAt: Int64
     var attempts: Int = 0
+    /// the paywall (and the experiment) the purchase was made from, for the subscription row's attribution, as
+    /// Android sends them. Optional, so an entry stored by an older build still decodes (to nil).
+    var paywallId: String? = nil
+    var experimentId: String? = nil
+}
+
+/// which paywall (and experiment) a purchase in flight was started from. `PaywallManager` records it just before
+/// the StoreKit call; the verification entry for that product takes it, once. A late transaction for the same product
+/// (Ask to Buy, an interrupted purchase) takes it too while it is still unclaimed; any other product never does.
+enum PurchaseAttribution {
+    private static let lock = NSLock()
+    private static var pending: (productId: String, paywallId: String, experimentId: String?)?
+
+    static func record(productId: String, paywallId: String, experimentId: String?) {
+        guard !productId.isEmpty, !paywallId.isEmpty else { return }
+        lock.lock(); defer { lock.unlock() }
+        pending = (productId, paywallId, experimentId)
+    }
+
+    /// The attribution for `productId`, cleared on read; nil when the purchase was not started from a paywall.
+    static func take(productId: String) -> (paywallId: String, experimentId: String?)? {
+        lock.lock(); defer { lock.unlock() }
+        guard let p = pending, p.productId == productId else { return nil }
+        pending = nil
+        return (p.paywallId, p.experimentId)
+    }
+
+    static func resetForTesting() { lock.lock(); pending = nil; lock.unlock() }
 }
 
 /// Server verification of StoreKit 2 purchases — the iOS half of what Android's `PurchaseCompletion`
@@ -118,7 +146,9 @@ actor PurchaseVerificationQueue {
                 signedTransaction: entry.signedTransaction,
                 productType: entry.productType,
                 billingOwner: "sdk",
-                appUserId: entry.appUserId
+                appUserId: entry.appUserId,
+                paywallId: entry.paywallId,
+                experimentId: entry.experimentId
             )
             remove(transactionId)
             Log.debug("PurchaseVerificationQueue: \(transactionId) verified (entitled: \(reply.entitled), status: \(reply.status), environment: \(reply.environment ?? "-"))")

@@ -125,6 +125,17 @@ final class PaywallManager {
     /// Consulted at present-time for a running paywall
     /// experiment targeting the entity being shown.
     private let experimentManager: ExperimentManager?
+    /// paywall id → the experiment its on-screen config was served from (a treatment), read by a purchase.
+    private var servedExperiments: [String: String] = [:]
+    private let servedExperimentsLock = NSLock()
+    private func recordServedExperiment(_ paywallId: String, _ experimentId: String?) {
+        servedExperimentsLock.lock(); defer { servedExperimentsLock.unlock() }
+        servedExperiments[paywallId] = experimentId
+    }
+    func servedExperiment(_ paywallId: String) -> String? {
+        servedExperimentsLock.lock(); defer { servedExperimentsLock.unlock() }
+        return servedExperiments[paywallId]
+    }
 
     init(
         remoteConfigManager: RemoteConfigManager,
@@ -220,12 +231,17 @@ final class PaywallManager {
         // carry the same keys, so a conversion is credited to the content that sold it (D4).
         let contentStamp = ContentStamp.props(for: activeConfig)
         var config = activeConfig
-        if let experimentManager,
-           case let .renderTreatment(_, _, payload) = experimentManager.resolveSurfacePresentation(surfaceType: "paywall", entityId: id),
+        // ONE decision (it may record an exposure): the treatment to render, and the experiment it came from,
+        // which the purchase's verification carries.
+        let presentation = experimentManager?.resolveSurfacePresentation(surfaceType: "paywall", entityId: id)
+        var servedExperimentId: String?
+        if case let .renderTreatment(experimentId, _, payload)? = presentation,
            let treatment = remoteConfigManager.decodePaywallPayload(payload) {
             Log.info("Paywall \(id) rendering experiment treatment variant")
             config = treatment
+            servedExperimentId = experimentId
         }
+        recordServedExperiment(id, servedExperimentId)
 
         // Track view event. `customData` is merged in here — this is its
         // only consumer, and a parameter with no consumer is a parameter that does nothing.
@@ -269,7 +285,8 @@ final class PaywallManager {
         let dismissGuard = PaywallDismissGuard()
         let buildAndPresent: () -> Void = { [weak self] in
             guard let self else { return }
-            let paywallView = PaywallRenderer(
+            // the paywall drawn with the config for the device appearance (its dark variant in dark).
+            let paywallView = PaywallAppearanceResolved(config: config) { config in PaywallRenderer(
                 config: config,
                 onPlanSelected: { [weak self] plan, metadata in
                     self?.handlePurchase(paywallId: id, plan: plan, config: config, metadata: metadata, delegate: delegate, viewController: viewController, contentStamp: contentStamp)
@@ -296,9 +313,35 @@ final class PaywallManager {
                 onAction: { action in
                     delegate?.onPaywallAction(paywallId: id, action: action)
                 }
-            )
-            let hostingController = UIHostingController(rootView: paywallView)
-            hostingController.modalPresentationStyle = UIModalPresentationStyle.fullScreen
+            ) }
+            /*
+             A paywall authored as a bottom sheet or a centred card is presented over the app on a transparent
+             controller, with its own backdrop; a backdrop tap or a swipe down closes it as the close button does.
+             Full screen (the default) is presented exactly as before.
+            */
+            let presentation = ResolvedSurfacePresentation.resolve(config.layout?.presentation,
+                                                                   dismissible: config.dismiss?.isAllowed ?? true)
+            let rootView = PresentedSurface(presentation: presentation, greedy: true,
+                                            fill: Color(hex: config.layout?.background?.color ?? "#FFFFFF"),
+                                            onDismiss: { [weak self] in
+                self?.eventTracker.track(event: "paywall_close", properties: ContentStamp.stamped([
+                    "paywall_id": id,
+                    "dismiss_reason": DismissReason.tappedOutside.rawValue,
+                ], contentStamp))
+                guard !dismissGuard.dispatched else { return }
+                dismissGuard.dispatched = true
+                PaywallDismissal.dismiss(paywall: self?.paywallController(id), presenter: viewController) {
+                    delegate?.onPaywallDismissed(paywallId: id)
+                }
+            }) { paywallView }
+            let hostingController = UIHostingController(rootView: rootView)
+            if presentation.isFullscreen {
+                hostingController.modalPresentationStyle = UIModalPresentationStyle.fullScreen
+            } else {
+                hostingController.modalPresentationStyle = .overFullScreen
+                hostingController.modalTransitionStyle = .crossDissolve
+                hostingController.view.backgroundColor = .clear
+            }
             let ref = PresentedPaywallRef(); ref.controller = hostingController
             self.presentedPaywalls[id] = ref
 
@@ -489,7 +532,7 @@ final class PaywallManager {
         // Before `configure` has wired billing, or after `shutdown()`: the `unknown` "not configured yet"
         // error, as Android's paywall tap and the direct API.
         let configured = billingConfigured()
-        guard configured, let bridge = billingBridge, billingPolicy.sdkCanPurchase else {
+        guard configured, let bridge = billingBridge, BillingOwnership.canPurchase(policy: billingPolicy, bridge: billingBridge) else {
             let error: Error = configured
                 ? BillingError.providerNotAvailable(billingPolicy.refusalMessage)
                 : AppDNA.BillingModule.notConfiguredError()
@@ -537,10 +580,17 @@ final class PaywallManager {
                 let token = AppAccountTokenResolver.tokenForCurrentUser()
                 // The owner map, BEFORE the StoreKit call, whatever the outcome.
                 PurchaseOwnerMap.recordBeforePurchase(token: token)
-                let result = try await bridge.purchase(
-                    productId: plan.productId ?? "",
-                    appAccountToken: token
-                )
+                // the verification of this purchase carries the paywall (and the experiment it was served
+                // from), so the server's subscription row is attributed, as on Android.
+                PurchaseAttribution.record(productId: plan.productId ?? "", paywallId: paywallId,
+                                           experimentId: self.servedExperiment(paywallId))
+                // The paywall id reaches a host purchase controller through a task-local.
+                let result = try await PurchaseContextLocal.$paywallId.withValue(paywallId) {
+                    try await bridge.purchase(
+                        productId: plan.productId ?? "",
+                        appAccountToken: token
+                    )
+                }
                 // `purchase_completed` (unchanged) and — ONLY when the purchased product auto-renews —
                 // `subscription_started`, the MTPU-metered event iOS never emitted. Both carry the same
                 // envelope; the rule lives in `PurchaseSuccessEvents` so StoreKit2 / RevenueCat / Adapty
@@ -730,7 +780,7 @@ final class PaywallManager {
         contentStamp: [String: Any] = [:]
     ) {
         let configured = billingConfigured()
-        guard configured, let bridge = billingBridge, billingPolicy.sdkCanRestore else {
+        guard configured, let bridge = billingBridge, BillingOwnership.canRestore(policy: billingPolicy, bridge: billingBridge) else {
             // No billing bridge, or a provider that owns restoring — surface the failure
             // so hosts don't see silence, and emit it (event parity: it used to emit nothing).
             // Not configured (before `configure`, or after `shutdown()`): the `unknown` "not configured

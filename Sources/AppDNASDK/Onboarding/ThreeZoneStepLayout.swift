@@ -48,9 +48,16 @@ struct ThreeZoneStepLayout: View {
     /// Raw-resolved block ids and the step's ONE layered list (consent-CTA gate).
     var rawResolvedIds: Set<String> = []
     var gateBlocks: [ContentBlock]? = nil
+    /// `bottom_zone_floats`: the bottom zone floats over the scrolling content. The zone is a `safeAreaInset`,
+    /// so the scroll already runs under it and insets its content by the zone's height (the last block scrolls clear);
+    /// floating draws the fade behind it. Nil fade = none.
+    var bottomZoneFloats: Bool = false
+    var bottomZoneFade: StepPresentation.Fade? = nil
 
     /// Scroll offset tracked for collapse_on_scroll blocks (Sprint 7).
     @State private var scrollOffset: CGFloat = 0
+    /// The keyboard's cover, given to the scroll content as bottom room so a covered block can be scrolled above it.
+    @StateObject private var keyboard = KeyboardOverlap()
     /// Keeps a Location field holding a Google answer in view with its logo (see the coordinator).
     @State private var stepScroll = AppDNAStepScrollCoordinator()
 
@@ -154,6 +161,10 @@ struct ThreeZoneStepLayout: View {
                         onContentTap()
                     }
                     .appdnaStepScrollContent(stepScroll)
+                    // Room under the content while the keyboard is up: the scroll view ignores the keyboard (so a
+                    // focused field never moves the form), so without it a Continue under the keyboard could not be
+                    // scrolled into view and the user was stuck on the step.
+                    .padding(.bottom, keyboard.height)
                 }
                 .appdnaStepScroll(stepScroll, scrollProxy)
                 }
@@ -183,6 +194,20 @@ struct ThreeZoneStepLayout: View {
                     zoneRenderer(blocks: bottomBlocks)
                 }
                 .padding(.bottom, 8)
+                // the fade behind a floating zone: clear `height` above the zone's top to the colour at the
+                // step's foot (under the home indicator too), full width, taking no taps. Android / console same.
+                .background(alignment: .bottom) {
+                    if bottomZoneFloats, let fade = bottomZoneFade {
+                        LinearGradient(colors: [Color(hex: fade.color).opacity(0), Color(hex: fade.color)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -fade.height)
+                            .padding(.horizontal, -200)
+                            .ignoresSafeArea(edges: .bottom)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                            .accessibilityIdentifier("onboarding.bottom_zone_fade")
+                    }
+                }
             }
         }
         }

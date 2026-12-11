@@ -20,7 +20,7 @@ struct YesNoView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
 
             HStack(spacing: 16) {
                 Button {

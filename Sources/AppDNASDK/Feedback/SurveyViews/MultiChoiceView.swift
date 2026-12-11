@@ -22,9 +22,16 @@ struct MultiChoiceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RenderDefaults.surveyOptionGap) {
-            SurveyQuestionTitle(text: question.text, required: question.required ?? false)
+            SurveyQuestionTitle(text: question.text, required: question.required ?? false, subtitle: question.subtitle)
                 .padding(.bottom, 4)
 
+            // chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
+            if question.choiceDisplayStyle != .rows {
+                SurveyChoiceStyledOptions(
+                    options: question.options ?? [], style: question.choiceDisplayStyle, multi: true,
+                    isSelected: { selectedIds.contains($0) }, onTap: { toggleOption($0) }, textColor: textColor
+                )
+            } else {
             ForEach(question.options ?? [], id: \.id) { option in
                 let isSelected = selectedIds.contains(option.id ?? "")
                 Button {
@@ -65,16 +72,13 @@ struct MultiChoiceView: View {
                 .accessibilityIdentifier("survey.choice.\(option.id ?? "")")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
+            }
         }
     }
 
     private func toggleOption(_ id: String) {
-        var current = selectedIds
-        if let index = current.firstIndex(of: id) {
-            current.remove(at: index)
-        } else {
-            current.append(id)
-        }
+        // once `max_selections` are picked, a tap on another option is ignored.
+        let current = SurveySelectionLimit.toggle(selectedIds, id, limit: question.maxSelections)
         answer = SurveyAnswer(question_id: question.id ?? "", answer: current)
     }
 }

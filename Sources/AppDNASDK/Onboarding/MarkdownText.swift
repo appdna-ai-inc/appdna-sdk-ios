@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 
 /// Rich text as `rich_text` and an agreement's copy draw it: Foundation's markdown parser, inline syntax
 /// only, one line at a time (`MarkdownLinks.parseLine`), links in `linkColor` and underlined.
@@ -12,15 +13,19 @@ enum MarkdownText {
     ///   colour, which `Text` would otherwise keep over the view's `.foregroundColor`); nil keeps it.
     /// - `underlineMarkers`: `++text++` underlined, its markers removed (`rich_text`; an agreement's copy
     ///   does not draw them).
+    /// - `linkUnderline`: false draws the links with no underline (`LinkUnderline`); `++text++` still underlines.
+    /// - `baseFont`: the font the Text is drawn in. A link run whose label is `**bold**` / `*italic*` gets it bolded /
+    ///   italicised ON THE RUN: SwiftUI drew a link's label in the plain font and dropped its emphasis, so
+    ///   `[**Terms**](url)` came out regular where Android and the console draw it bold. nil: the runs as parsed.
     @available(iOS 15.0, *)
-    static func attributed(_ markdown: String, linkColor: Color, textColor: Color?, underlineMarkers: Bool) -> AttributedString {
+    static func attributed(_ markdown: String, linkColor: Color, textColor: Color?, underlineMarkers: Bool, linkUnderline: Bool = true, baseFont: Font? = nil) -> AttributedString {
         // `.inlineOnlyPreservingWhitespace` STOPS at the first paragraph break (\n\n), so multi-paragraph
         // content would draw only its first line: parse each line on its own and rejoin with newlines.
         let lines = markdown.components(separatedBy: "\n")
         var result = AttributedString()
         for (index, line) in lines.enumerated() {
             if index > 0 { result.append(AttributedString("\n")) }
-            if var parsed = MarkdownLinks.parseLine(line) {
+            if var parsed = MarkdownLinks.parseLine(emphasisOutsideLinks(line)) {
                 for run in parsed.runs {
                     if let link = run.link, let hex = colorRunHex(link.absoluteString) {
                         // `[word](color:EE6885)` colours a run; it is not a link.
@@ -28,7 +33,15 @@ enum MarkdownText {
                         parsed[run.range].foregroundColor = UIColor(Color(hex: "#" + hex))
                     } else if run.link != nil {
                         parsed[run.range].foregroundColor = UIColor(linkColor)
-                        parsed[run.range].underlineStyle = .single  // match Android's underlined links
+                        if let baseFont, let intent = run.inlinePresentationIntent,
+                           intent.contains(.stronglyEmphasized) || intent.contains(.emphasized) {
+                            var f = baseFont
+                            if intent.contains(.stronglyEmphasized) { f = f.weight(.bold) }
+                            if intent.contains(.emphasized) { f = f.italic() }
+                            parsed[run.range].font = f
+                        }
+                        // Underlined as Android draws links, unless the author turned it off.
+                        if linkUnderline { parsed[run.range].underlineStyle = .single }
                     } else if let textColor {
                         parsed[run.range].foregroundColor = UIColor(textColor)
                     }
@@ -40,6 +53,21 @@ enum MarkdownText {
         }
         if underlineMarkers { applyUnderlineMarkers(&result) }
         return result
+    }
+
+    /// `[**Label**](url)` written as `**[Label](url)**` (and `*`/`_` alike), so the link's run CARRIES the emphasis.
+    /// Foundation's inline parser gives a link written `[**Label**](url)` NO `inlinePresentationIntent` (measured: the
+    /// link run's intent is nil), so the label drew regular where Android and the console draw it bold.
+    static func emphasisOutsideLinks(_ line: String) -> String {
+        guard line.contains("](") else { return line }
+        var out = line
+        for marker in ["***", "**", "__", "*", "_"] {
+            let m = NSRegularExpression.escapedPattern(for: marker)
+            guard let re = try? NSRegularExpression(pattern: "\\[\(m)([^\\]\\n]+?)\(m)\\]\\(([^)\\s]+(?:\\s+\"[^\"]*\")?)\\)") else { continue }
+            let range = NSRange(out.startIndex..., in: out)
+            out = re.stringByReplacingMatches(in: out, range: range, withTemplate: "\(marker)[$1]($2)\(marker)")
+        }
+        return out
     }
 
     /// The hex of a `color:` run target, or nil when the target is an ordinary link.

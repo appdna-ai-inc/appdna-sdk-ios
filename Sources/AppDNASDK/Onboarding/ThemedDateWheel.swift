@@ -129,6 +129,43 @@ enum DateWheelAnswer {
     }
 }
 
+/// The hour and minute columns loop, as the system time wheel's do: their rows repeat, the wheel opens on the middle copy,
+/// and after each settle it moves silently back to the middle copy of the same value, so there are always rows above and
+/// below the band and scrolling past 59 or 12 wraps round. Year, month, day and AM/PM stay finite.
+enum CyclicWheel {
+    /// Rows a looping column holds at least, so no single fling can reach either end before the column recentres.
+    static let minimumRows = 240
+
+    static func isCyclic(_ column: DateWheelModel.Column) -> Bool { column == .hour || column == .minute }
+
+    /// Copies of a `count`-row cycle: odd, so one sits in the middle, and at least three.
+    static func cycles(count: Int) -> Int {
+        guard count > 0 else { return 1 }
+        let n = max(3, (minimumRows + count - 1) / count)
+        return n % 2 == 0 ? n + 1 : n
+    }
+
+    /// The rows a column draws: one cycle of `items`, repeated.
+    static func rows<T>(_ items: [T]) -> [T] {
+        Array([[T]](repeating: items, count: cycles(count: items.count)).joined())
+    }
+
+    /// The index in one cycle that `row` shows.
+    static func valueIndex(ofRow row: Int, count: Int) -> Int {
+        count > 0 ? ((row % count) + count) % count : 0
+    }
+
+    /// The row of the middle copy that shows `valueIndex`: where a column opens.
+    static func middleRow(forValueIndex valueIndex: Int, count: Int) -> Int {
+        count * (cycles(count: count) / 2) + valueIndex
+    }
+
+    /// The middle copy of whatever `row` shows: the same value, drawn identically, with a full set of rows either side.
+    static func recentred(row: Int, count: Int) -> Int {
+        middleRow(forValueIndex: valueIndex(ofRow: row, count: count), count: count)
+    }
+}
+
 /// The selection band takes the flow's highlight colour, on every surface.
 enum DateWheelBand {
     static let opacity = 0.1
@@ -148,6 +185,23 @@ struct ThemedDateWheel: View {
     /// Nil follows the locale.
     let use24Hour: Bool?
     let hapticOnScroll: Bool
+    /// `wheel_month_format: "full"`: the month column names the months in full ("January"), not "Jan".
+    var fullMonthNames: Bool = false
+    /// `wheel_selected_font_weight`: the CSS weight of the row in the band (`DateWheelWeightLook`). Nil keeps it bold.
+    var selectedWeight: Int? = nil
+    /// `wheel_row_height`: the row pitch (`WheelCurveLook`); nil keeps the scaled 38.
+    var authoredRowHeight: CGFloat? = nil
+    /// `wheel_row_angle`: degrees a row turns per row on the drum; 0 keeps the flat wheel.
+    var rowAngle: Double = 0
+    /// `wheel_band_shape` / `wheel_column_layout` / `wheel_column_gap` (`WheelLayoutLook`); the default keeps the
+    /// radius-8 band and even columns.
+    var layout: WheelLayoutLook.Look = WheelLayoutLook.Look(capsule: false, packed: false, gap: WheelLayoutLook.defaultGap)
+    /// `wheel_selected_font_size` / `wheel_row_scale` (`WheelRowLook`); the default keeps every row at `fontSize`,
+    /// shrunk uniformly on a curved drum.
+    var rows: WheelRowLook.Look = WheelRowLook.Look(selectedFontSize: nil, verticalOnly: false)
+    /// `wheel_band_color` (`WheelBandColorLook`): the band drawn in that colour as authored; nil keeps the
+    /// highlight at `DateWheelBand.opacity`.
+    var bandColor: String? = nil
 
     @SwiftUI.Environment(\.calendar) private var calendar
     @SwiftUI.Environment(\.locale) private var locale
@@ -159,7 +213,9 @@ struct ThemedDateWheel: View {
         return !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? "").contains("a")
     }
 
-    private func number(_ value: Int, pad: Int = 0) -> String {
+    private func number(_ value: Int, pad: Int = 0) -> String { Self.number(value, pad: pad, locale: locale) }
+
+    static func number(_ value: Int, pad: Int = 0, locale: Locale) -> String {
         let f = NumberFormatter()
         f.locale = locale
         f.usesGroupingSeparator = false
@@ -171,7 +227,7 @@ struct ThemedDateWheel: View {
         let f = DateFormatter()
         f.calendar = calendar
         f.locale = locale
-        return f.shortStandaloneMonthSymbols ?? []
+        return (fullMonthNames ? f.standaloneMonthSymbols : f.shortStandaloneMonthSymbols) ?? []
     }
 
     /// The date in the band: the bound nearest an out-of-range date, so the band never shows a day the wheel cannot store.
@@ -195,12 +251,9 @@ struct ThemedDateWheel: View {
         case .day:
             return (model.days(inYear: p.year, month: p.month).map { WheelItem(value: $0, label: number($0)) }, p.day, "Day", { v in set { $0.day = v } })
         case .hour:
-            let shown: (Int) -> Int = { [is24Hour] h in is24Hour ? h : (h % 12 == 0 ? 12 : h % 12) }
-            let keepHalf = p.hour >= 12
-            let values = is24Hour ? Array(0...23) : (keepHalf ? Array(12...23) : Array(0...11))
-            return (values.map { WheelItem(value: $0, label: number(shown($0), pad: is24Hour ? 2 : 0)) }, p.hour, "Hour", { v in set { $0.hour = v } })
+            return (Self.timeItems(.hour, hour: p.hour, is24Hour: is24Hour, locale: locale), p.hour, "Hour", { v in set { $0.hour = v } })
         case .minute:
-            return ((0...59).map { WheelItem(value: $0, label: number($0, pad: 2)) }, p.minute, "Minute", { v in set { $0.minute = v } })
+            return (Self.timeItems(.minute, hour: p.hour, is24Hour: is24Hour, locale: locale), p.minute, "Minute", { v in set { $0.minute = v } })
         case .meridiem:
             let f = DateFormatter()
             f.locale = locale
@@ -210,24 +263,57 @@ struct ThemedDateWheel: View {
         }
     }
 
+    /// One cycle of the hour or minute column. A 12-hour column holds the half of the day `hour` is in (12, 1 … 11), so the
+    /// AM/PM column stays the only way between the halves.
+    static func timeItems(_ column: DateWheelModel.Column, hour: Int, is24Hour: Bool, locale: Locale) -> [WheelItem] {
+        if column == .minute { return (0...59).map { WheelItem(value: $0, label: number($0, pad: 2, locale: locale)) } }
+        let shown: (Int) -> Int = { h in is24Hour ? h : (h % 12 == 0 ? 12 : h % 12) }
+        let values = is24Hour ? Array(0...23) : (hour >= 12 ? Array(12...23) : Array(0...11))
+        return values.map { WheelItem(value: $0, label: number(shown($0), pad: is24Hour ? 2 : 0, locale: locale)) }
+    }
+
     private var shownColumns: [DateWheelModel.Column] {
         columns.filter { $0 != .meridiem || !is24Hour }
     }
 
+    /// a packed column's width: its widest value (`WheelLayoutLook.sizer`, else its own labels) at the band row's
+    /// font, plus the 2pt each side a row label is inset by.
+    static func packedColumnWidth(labels: [String], sizer: String?, fontSize: CGFloat, weight: UIFont.Weight) -> CGFloat {
+        let font = WheelScrollView.font(size: fontSize, weight: weight)
+        let texts = sizer.map { [$0] } ?? labels
+        let widest = texts.map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
+        return widest + 4
+    }
+
     var body: some View {
+        let rowHeight = authoredRowHeight ?? self.rowHeight
         let height = authoredHeight ?? rowHeight * 5
+        // The heavier of the band row's weight and the other rows' regular: no row of the column is wider than this.
+        let bandWeight: UIFont.Weight = selectedWeight.map { w -> UIFont.Weight in
+            let ui = DateWheelWeightLook.uiWeight(w)
+            return ui.rawValue < UIFont.Weight.regular.rawValue ? .regular : ui
+        } ?? .bold
         ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(highlight.opacity(DateWheelBand.opacity))
+            RoundedRectangle(cornerRadius: CGFloat(WheelLayoutLook.bandRadius(layout, rowHeight: Double(rowHeight))))
+                .fill(bandColor.map { Color(hex: $0) } ?? highlight.opacity(DateWheelBand.opacity))
                 .frame(height: rowHeight)
                 .overlay(alignment: .top) { if let lineColor, lineWidth > 0 { Rectangle().fill(lineColor).frame(height: lineWidth) } }
                 .overlay(alignment: .bottom) { if let lineColor, lineWidth > 0 { Rectangle().fill(lineColor).frame(height: lineWidth) } }
                 .accessibilityHidden(true)
-            HStack(spacing: 4) {
+            HStack(spacing: layout.packed ? CGFloat(layout.gap) : 4) {
                 ForEach(shownColumns, id: \.rawValue) { column in
                     let c = items(for: column)
-                    WheelColumn(items: c.items, selected: c.selected, name: c.name, rowHeight: rowHeight, fontSize: fontSize,
-                                highlight: UIColor(highlight), text: UIColor(text), haptic: hapticOnScroll, onSelect: c.pick)
+                    WheelColumn(items: c.items, cyclic: CyclicWheel.isCyclic(column), selected: c.selected, name: c.name,
+                                rowHeight: rowHeight, fontSize: fontSize,
+                                highlight: UIColor(highlight), text: UIColor(text), haptic: hapticOnScroll, onSelect: c.pick,
+                                centreWeight: selectedWeight, rowAngle: rowAngle,
+                                centreFontSize: rows.selectedFontSize.map { CGFloat($0) }, verticalOnly: rows.verticalOnly)
+                        // packed: as wide as the column's widest value; the HStack then sits centred in the wheel.
+                        .frame(width: layout.packed
+                               ? Self.packedColumnWidth(labels: c.items.map(\.label), sizer: WheelLayoutLook.sizer(column.rawValue),
+                                                        fontSize: max(fontSize, rows.selectedFontSize.map { CGFloat($0) } ?? fontSize),
+                                                        weight: bandWeight)
+                               : nil)
                         .accessibilityIdentifier("date_wheel.\(column.rawValue)")
                 }
             }
@@ -241,6 +327,45 @@ struct ThemedDateWheel: View {
     }
 }
 
+/// The vertical number wheel (`wheel_picker`) when it authors `highlight_color`: the date wheel's own column and band, because
+/// `Picker(.wheel)` draws the system's grey band whatever colour is authored. The band is the highlight at
+/// `DateWheelBand.opacity`, as on the date wheel and on Android; the rows take the authored text colour, the selected one bold.
+struct ThemedNumberWheel: View {
+    let labels: [String]
+    let selected: Int
+    let band: Color
+    let ink: Color
+    let fontSize: CGFloat
+    /// The authored drum height; nil is five rows.
+    let height: CGFloat?
+    /// The authored row pitch (`visible_items` divides the drum into rows); nil is the date wheel's scaled 38.
+    let authoredRowHeight: CGFloat?
+    let name: String
+    let haptic: Bool
+    let onPick: (Int) -> Void
+
+    @ScaledMetric(relativeTo: .body) private var scaledRowHeight: CGFloat = 38
+
+    var body: some View {
+        let row: CGFloat = authoredRowHeight ?? scaledRowHeight
+        let drum: CGFloat = height ?? row * 5
+        let items: [WheelItem] = labels.indices.map { WheelItem(value: $0, label: labels[$0]) }
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(band.opacity(DateWheelBand.opacity))
+                .frame(height: row)
+                .accessibilityHidden(true)
+            WheelColumn(items: items, cyclic: false, selected: selected, name: name, rowHeight: row, fontSize: fontSize,
+                        highlight: UIColor(ink), text: UIColor(ink), haptic: haptic, onSelect: onPick)
+                .frame(height: drum)
+                .clipped()
+                .accessibilityIdentifier("number_wheel")
+        }
+        .frame(height: drum)
+        .frame(maxWidth: .infinity)
+    }
+}
+
 struct WheelItem: Equatable {
     let value: Int
     let label: String
@@ -249,6 +374,7 @@ struct WheelItem: Equatable {
 /// One snapping column. A scroll view rather than `Picker(.wheel)`, whose selection band cannot be recoloured.
 private struct WheelColumn: UIViewRepresentable {
     let items: [WheelItem]
+    let cyclic: Bool
     let selected: Int
     let name: String
     let rowHeight: CGFloat
@@ -257,6 +383,14 @@ private struct WheelColumn: UIViewRepresentable {
     let text: UIColor
     let haptic: Bool
     let onSelect: (Int) -> Void
+    /// the CSS weight of the row in the band; nil keeps it bold.
+    var centreWeight: Int? = nil
+    /// the drum's curve in degrees per row; 0 is flat.
+    var rowAngle: Double = 0
+    /// the band row's font size; nil keeps `fontSize`.
+    var centreFontSize: CGFloat? = nil
+    /// the drum squashes rows only vertically.
+    var verticalOnly: Bool = false
 
     func makeUIView(context: Context) -> WheelWindowView {
         WheelWindowView()
@@ -264,8 +398,9 @@ private struct WheelColumn: UIViewRepresentable {
 
     func updateUIView(_ view: WheelWindowView, context: Context) {
         view.rowHeight = rowHeight
-        view.wheel.configure(items: items, selected: selected, name: name, rowHeight: rowHeight, fontSize: fontSize,
-                             highlight: highlight, text: text, haptic: haptic, onSelect: onSelect)
+        view.wheel.configure(items: items, cyclic: cyclic, selected: selected, name: name, rowHeight: rowHeight, fontSize: fontSize,
+                             highlight: highlight, text: text, haptic: haptic, onSelect: onSelect, centreWeight: centreWeight,
+                             rowAngle: rowAngle, centreFontSize: centreFontSize, verticalOnly: verticalOnly)
     }
 }
 
@@ -305,7 +440,12 @@ final class WheelWindowView: UIView {
 }
 
 final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
+    /// One cycle of the column's values.
     private var items: [WheelItem] = []
+    /// Whether the column loops ([CyclicWheel]).
+    private var cyclic = false
+    /// What the column draws: `items`, repeated when it loops.
+    private var rows: [WheelItem] = []
     private var labels: [UILabel] = []
     private var rowHeight: CGFloat = 38
     private var fontSize: CGFloat = 18
@@ -313,6 +453,14 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     private var rowText: UIColor = .label
     private var haptic = false
     private var onSelect: (Int) -> Void = { _ in }
+    /// the CSS weight of the row in the band; nil keeps the bold trait.
+    private var centreWeight: Int?
+    /// the drum's curve in degrees per row (`WheelCurveLook`); 0 draws the rows flat.
+    private var rowAngle: Double = 0
+    /// the band row's font size (`WheelRowLook`); nil draws it at `fontSize`.
+    private var centreFontSize: CGFloat?
+    /// a curved row keeps its width and is squashed only vertically (`WheelRowLook`).
+    private var verticalOnly = false
     private var name = ""
     private var selected = 0
     private var lastCentred = -1
@@ -335,10 +483,13 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(items: [WheelItem], selected: Int, name: String, rowHeight: CGFloat, fontSize: CGFloat,
-                   highlight: UIColor, text: UIColor, haptic: Bool, onSelect: @escaping (Int) -> Void) {
-        let rebuilt = items != self.items || rowHeight != self.rowHeight || fontSize != self.fontSize
+    func configure(items: [WheelItem], cyclic: Bool = false, selected: Int, name: String, rowHeight: CGFloat, fontSize: CGFloat,
+                   highlight: UIColor, text: UIColor, haptic: Bool, onSelect: @escaping (Int) -> Void, centreWeight: Int? = nil,
+                   rowAngle: Double = 0, centreFontSize: CGFloat? = nil, verticalOnly: Bool = false) {
+        let rebuilt = items != self.items || cyclic != self.cyclic || rowHeight != self.rowHeight || fontSize != self.fontSize
         self.items = items
+        self.cyclic = cyclic
+        if rebuilt { rows = cyclic ? CyclicWheel.rows(items) : items }
         self.selected = selected
         self.name = name
         self.rowHeight = rowHeight
@@ -347,6 +498,10 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         self.rowText = text
         self.haptic = haptic
         self.onSelect = onSelect
+        self.centreWeight = centreWeight
+        self.rowAngle = rowAngle
+        self.centreFontSize = centreFontSize
+        self.verticalOnly = verticalOnly
         accessibilityLabel = name
         if rebuilt { rebuild() }
         setNeedsLayout()
@@ -354,10 +509,15 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         styleRows()
     }
 
+    /// The rows' font at `size` and `weight`, scaled with Dynamic Type as `rebuild` scales it.
+    static func font(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: size, weight: weight))
+    }
+
     private func rebuild() {
         labels.forEach { $0.removeFromSuperview() }
         let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: fontSize))
-        labels = items.map { item in
+        labels = rows.map { item in
             let label = UILabel()
             label.text = item.label
             label.font = font
@@ -373,27 +533,61 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let inset = max(0, (bounds.height - rowHeight) / 2)
+        let inset = NumberWheelRows.endPadding(drum: bounds.height, row: rowHeight)
         if contentInset.top != inset { contentInset = UIEdgeInsets(top: inset, left: 0, bottom: inset, right: 0) }
-        contentSize = CGSize(width: bounds.width, height: rowHeight * CGFloat(items.count))
+        contentSize = CGSize(width: bounds.width, height: rowHeight * CGFloat(rows.count))
         for (i, label) in labels.enumerated() {
-            label.frame = CGRect(x: 2, y: CGFloat(i) * rowHeight, width: bounds.width - 4, height: rowHeight)
+            place(label, at: i)
         }
         if !isDragging && !isDecelerating { scroll(toValue: selected, animated: false) }
         styleRows()
     }
 
+    /// Row `i`'s label: centred on its row, and at least as tall as its font's line. A row shorter than the line (a large
+    /// `wheel_selected_font_size` in the band, or a tight `wheel_row_height`) used to make the label shrink its text to fit
+    /// the row's height (`adjustsFontSizeToFitWidth`), so an authored 30 drew at about 27; the console draws the band row at
+    /// its size and lets it overflow the row, as Android does. Width still shrinks a too-long label as before.
+    private func place(_ label: UILabel, at i: Int) {
+        // A frame is only defined for an identity transform; the curve is put back on by `applyCurve`.
+        label.transform = .identity
+        let h = max(rowHeight, ceil(label.font.lineHeight))
+        label.frame = CGRect(x: 2, y: CGFloat(i) * rowHeight - (h - rowHeight) / 2, width: bounds.width - 4, height: h)
+    }
+
     private var centredIndex: Int {
         let y = contentOffset.y + contentInset.top + rowHeight / 2
-        return min(max(0, Int(y / rowHeight)), max(0, items.count - 1))
+        return min(max(0, Int(y / rowHeight)), max(0, rows.count - 1))
     }
 
     private func offset(forIndex index: Int) -> CGFloat {
         CGFloat(index) * rowHeight - contentInset.top
     }
 
+    /// The row that shows `value`. A looping column keeps the row already in the band when it shows that value and has
+    /// a full copy of the cycle on either side (a tap's glide is not cut short), and otherwise takes the middle copy.
+    ///
+    /// The first and last copies never count as kept: before the first layout UIKit puts the column back at its top
+    /// (row 0, which shows the first value of the cycle), and keeping that row left nothing above the band at 12 or 00.
+    private func row(forValue value: Int) -> Int? {
+        guard let index = items.firstIndex(where: { $0.value == value }) else { return nil }
+        guard cyclic else { return index }
+        let centre = centredIndex, count = items.count
+        if centre >= count, centre < rows.count - count, rows[centre].value == value { return centre }
+        return CyclicWheel.middleRow(forValueIndex: index, count: count)
+    }
+
+    /// A looping column at rest moves to the middle copy of the row in its band. The rows are identical, so nothing on
+    /// screen changes, and there is a full set of rows either side again.
+    private func recentre() {
+        guard cyclic, !isTracking, !items.isEmpty else { return }
+        let centre = centredIndex
+        let middle = CyclicWheel.recentred(row: centre, count: items.count)
+        guard middle != centre else { return }
+        contentOffset = CGPoint(x: contentOffset.x, y: offset(forIndex: middle))
+    }
+
     private func scroll(toValue value: Int, animated: Bool) {
-        guard let index = items.firstIndex(where: { $0.value == value }) else { return }
+        guard let index = row(forValue: value) else { return }
         let target = offset(forIndex: index)
         if abs(contentOffset.y - target) > 0.5 {
             setContentOffset(CGPoint(x: 0, y: target), animated: animated && !UIAccessibility.isReduceMotionEnabled)
@@ -404,12 +598,40 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         let centre = centredIndex
         for (i, label) in labels.enumerated() {
             label.textColor = i == centre ? highlight : rowText.withAlphaComponent(0.55)
-            label.font = label.font.withTraits(bold: i == centre)
+            // an authored size for the band's row; every other row keeps `fontSize`.
+            let size = i == centre ? (centreFontSize ?? fontSize) : fontSize
+            if let centreWeight {
+                // an authored weight for the band's row; every other row is regular.
+                label.font = Self.font(size: size, weight: i == centre ? DateWheelWeightLook.uiWeight(centreWeight) : .regular)
+            } else {
+                // unset: the band's row bold (700), as the console and Android draw it. It used to add the bold TRAIT to
+                // the label's font, which the system resolves per device: CI's iPhone 16 drew it ~13% lighter than an
+                // authored 700, so the same unset wheel had two different band weights.
+                label.font = Self.font(size: size, weight: i == centre ? .bold : .regular)
+            }
+            place(label, at: i)
         }
-        accessibilityValue = items.indices.contains(centre) ? items[centre].label : nil
+        accessibilityValue = rows.indices.contains(centre) ? rows[centre].label : nil
+        applyCurve()
+    }
+
+    /// each row where `WheelCurveLook` puts it for its live distance from the band (shifted towards the band
+    /// and scaled, hidden past 90°). A flat wheel leaves every row as laid out.
+    private func applyCurve() {
+        guard rowAngle > 0, rowHeight > 0 else { return }
+        let band = contentOffset.y + bounds.height / 2
+        for (i, label) in labels.enumerated() {
+            let d = Double((CGFloat(i) * rowHeight + rowHeight / 2 - band) / rowHeight)
+            let t = WheelCurveLook.transform(d: d, rowHeight: Double(rowHeight), angle: rowAngle)
+            // `wheel_row_scale: "vertical"` keeps the row's width (`WheelRowLook.scaleX`).
+            let sx = WheelRowLook.scaleX(WheelRowLook.Look(selectedFontSize: nil, verticalOnly: verticalOnly), scale: t.scale)
+            label.transform = CGAffineTransform(translationX: 0, y: CGFloat(t.offset)).scaledBy(x: CGFloat(max(sx, 0.001)), y: CGFloat(max(t.scale, 0.001)))
+            label.isHidden = !t.visible
+        }
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        applyCurve()
         let centre = centredIndex
         if centre != lastCentred {
             if haptic && lastCentred >= 0 && isTracking { feedback.selectionChanged() }
@@ -420,7 +642,7 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
 
     func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
         let raw = (targetContentOffset.pointee.y + contentInset.top) / rowHeight
-        let index = min(max(0, Int(raw.rounded())), max(0, items.count - 1))
+        let index = min(max(0, Int(raw.rounded())), max(0, rows.count - 1))
         targetContentOffset.pointee.y = offset(forIndex: index)
     }
 
@@ -429,8 +651,9 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { commit() }
 
     private func commit() {
-        guard items.indices.contains(centredIndex) else { return }
-        let value = items[centredIndex].value
+        guard rows.indices.contains(centredIndex) else { return }
+        let value = rows[centredIndex].value
+        recentre()
         if value != selected { selected = value; onSelect(value) }
     }
 
@@ -444,8 +667,8 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
     /// frame at a time, and the layout pass on the first frame put the column back on the old value, so a tap did nothing.
     func tapRow(atY y: CGFloat) {
         let index = Int(y / rowHeight)
-        guard items.indices.contains(index), !isDragging, !isDecelerating else { return }
-        let value = items[index].value
+        guard rows.indices.contains(index), !isDragging, !isDecelerating else { return }
+        let value = rows[index].value
         if value != selected {
             if haptic { feedback.selectionChanged() }
             selected = value
@@ -457,20 +680,26 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
         } else {
             UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) {
                 self.contentOffset = target
+            } completion: { _ in
+                if !self.isDecelerating { self.recentre() }
             }
         }
+        if UIAccessibility.isReduceMotionEnabled { recentre() }
         styleRows()
     }
 
     override func accessibilityIncrement() { step(1) }
     override func accessibilityDecrement() { step(-1) }
 
+    /// A looping column wraps (59 → 00), as a swipe on it does; a finite one stops at its ends.
     private func step(_ delta: Int) {
-        guard let index = items.firstIndex(where: { $0.value == selected }), items.indices.contains(index + delta) else { return }
-        let value = items[index + delta].value
+        guard let index = items.firstIndex(where: { $0.value == selected }) else { return }
+        let next = cyclic ? CyclicWheel.valueIndex(ofRow: index + delta, count: items.count) : index + delta
+        guard items.indices.contains(next) else { return }
+        let value = items[next].value
         selected = value
         onSelect(value)
-        UIAccessibility.post(notification: .announcement, argument: items[index + delta].label)
+        UIAccessibility.post(notification: .announcement, argument: items[next].label)
     }
 }
 
@@ -481,11 +710,3 @@ private final class SimultaneousTap: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
-private extension UIFont {
-    func withTraits(bold: Bool) -> UIFont {
-        var traits = fontDescriptor.symbolicTraits
-        if bold { traits.insert(.traitBold) } else { traits.remove(.traitBold) }
-        guard let descriptor = fontDescriptor.withSymbolicTraits(traits) else { return self }
-        return UIFont(descriptor: descriptor, size: pointSize)
-    }
-}

@@ -21,6 +21,9 @@ final class SurveyRenderer {
 
             var view = SurveyContainerView(config: config, completion: completion)
             view.onQuestionAnswered = onQuestionAnswered
+            // A bottom sheet takes the height the survey on screen needs; the view reports it.
+            let fit = SurveySheetFit()
+            view.onNeededHeight = { fit.update($0) }
             let hostingVC = UIHostingController(rootView: view)
 
             switch config.appearance?.presentation ?? "modal" {
@@ -32,8 +35,13 @@ final class SurveyRenderer {
                 if #available(iOS 16.0, *) {
                     hostingVC.modalPresentationStyle = .pageSheet
                     if let sheet = hostingVC.sheetPresentationController {
-                        sheet.detents = [.medium(), .large()]
+                        // ONE detent, the survey's own height (capped at the sheet's maximum), re-fitted as the
+                        // question changes. `[.medium(), .large()]` opened every survey at half the screen: a
+                        // four-option question showed 2½ options until the sheet was dragged up, and at large a
+                        // short question sat in a tall empty band (G6 walk, 2026-12-01).
+                        sheet.detents = [fit.detent]
                         sheet.prefersGrabberVisible = true
+                        fit.sheet = sheet
                     }
                 } else {
                     hostingVC.modalPresentationStyle = .pageSheet
@@ -52,6 +60,12 @@ struct SurveyContainerView: View {
     let config: SurveyConfig
     let completion: (SurveyResult) -> Void
     var onQuestionAnswered: ((String, SurveyQuestion, SurveyAnswer) -> Void)?
+    /// The height the survey needs to show what is on screen without scrolling (a bottom sheet fits itself to it).
+    var onNeededHeight: ((CGFloat) -> Void)?
+    /// Measured: the whole column, the question slot it gave the question, and the question's own height.
+    @State private var columnHeight: CGFloat = 0
+    @State private var slotHeight: CGFloat = 0
+    @State private var questionHeight: CGFloat = 0
 
     @State private var currentQuestionIndex = 0
     @State private var answers: [String: SurveyAnswer] = [:] // keyed by question_id
@@ -64,6 +78,8 @@ struct SurveyContainerView: View {
     // Rich media state
     @State private var showIntro = true
     @State private var showThankYou = false
+    /// The thank-you's text, chosen at submit from the respondent's branch (`SurveyThankYou`).
+    @State private var thankYouText: String?
     @State private var showConfetti = false
 
     /// Resolved theme for the current color scheme. In dark
@@ -135,7 +151,10 @@ struct SurveyContainerView: View {
                                             size: theme?.question_font_size ?? Double(RenderDefaults.surveyQuestionFontSize),
                                             weight: themeWeight ?? 600),
             questionAlignment: themeTextAlignment,
-            requiredMarker: theme?.requiredMarker ?? .none)
+            requiredMarker: theme?.requiredMarker ?? .none,
+            subtitleFont: FontResolver.font(family: theme?.font_family,
+                                            size: theme?.resolvedSubtitleFontSize ?? 15, weight: 400),
+            subtitleColor: theme?.subtitle_color.map { Color(hex: $0) })
     }
 
     /// The primary CTA (Next / Submit): `ctaHeight` tall, radius 14, 17pt semibold, 40% when disabled.
@@ -221,42 +240,97 @@ struct SurveyContainerView: View {
     /// ScrollView when it does not.
     @ViewBuilder
     private var questionArea: some View {
+        questionAreaContent
+            // Its own height wherever it is laid out (centred, or inside the scroll view): what the sheet fits to.
+            .background(SurveyHeightReader { questionHeight = $0; reportNeededHeight() })
+    }
+
+    /// Every question on the screen, in order, 28pt apart (one question: exactly the single-question layout).
+    @ViewBuilder
+    private var questionAreaContent: some View {
+        VStack(spacing: 28) {
+            ForEach(pageQuestions, id: \.id) { question in
+                questionBlock(question)
+            }
+        }
+    }
+
+    /// One question with its image.
+    @ViewBuilder
+    private func questionBlock(_ question: SurveyQuestion) -> some View {
         VStack(spacing: 16) {
-            // Question-level image
-            if currentQuestionIndex < visibleQuestions.count,
-               let imageUrl = visibleQuestions[currentQuestionIndex].image_url {
+            // Question-level image (above the question; `trailing` draws it beside the title instead)
+            if let imageUrl = question.image_url, question.imagePosition == .top, !question.isInfo {  // an info item draws its own image
                 MediaImageView(url: imageUrl, maxHeight: 140, cornerRadius: 8)
                     .padding(.horizontal)
                     // No description can be authored for this image, so it is decorative: VoiceOver skips it (AuthoredImageAccessibility).
                     .authoredImageAccessibility(nil)
             }
 
-            // Current question: apply style engine + theme font
-            // Honor theme.text_align.
-            if currentQuestionIndex < visibleQuestions.count {
-                // The theme's text colour reaches the question unless the style authors
-                // its own: chained after the style, it lost to the `.primary` a colourless
-                // style applies closest to the text.
-                styledQuestion(questionView(for: visibleQuestions[currentQuestionIndex]))
-                    .font(themeFont)
-                    .foregroundColor(textColor)
-                    .multilineTextAlignment(themeTextAlignment)
-            }
+            // The question: apply style engine + theme font. Honor theme.text_align.
+            // The theme's text colour reaches the question unless the style authors
+            // its own: chained after the style, it lost to the `.primary` a colourless
+            // style applies closest to the text.
+            styledQuestion(questionView(for: question))
+                .font(themeFont)
+                .foregroundColor(textColor)
+                .multilineTextAlignment(themeTextAlignment)
+                // the title draws the image beside itself when the question asks for it (`SurveyQuestionTitle`).
+                .environment(\.surveyTitleThumbnailURL, question.imagePosition == .trailing ? question.image_url : nil)
         }
     }
 
-    /// The question centred between two Spacers: the layout of every question that fits.
+    // MARK: - Screens (several questions on one screen)
+
+    /// The questions on this screen: `currentQuestionIndex` is a screen's first question, and consecutive visible
+    /// questions with its `page` share the screen (`SurveyPages`). A question with no page is a screen of its own.
+    private var pageRange: Range<Int> {
+        guard currentQuestionIndex < visibleQuestions.count else { return currentQuestionIndex..<currentQuestionIndex }
+        return SurveyPages.range(visibleQuestions, containing: currentQuestionIndex)
+    }
+
+    private var pageQuestions: [SurveyQuestion] { Array(visibleQuestions[pageRange]) }
+
+    /// Several questions share this screen: they scroll together (never the centred single-question layout).
+    private var isMultiQuestionPage: Bool { pageRange.count > 1 }
+
+    /// This screen's number and the screen count, for the progress bar.
+    private var pagePosition: (number: Int, count: Int) {
+        let starts = SurveyPages.starts(visibleQuestions)
+        let n = (starts.lastIndex(where: { $0 <= pageRange.lowerBound }) ?? 0) + 1
+        return (n, max(1, starts.count))
+    }
+
+    /// The last screen: its CTA is Submit.
+    private var isLastPage: Bool { pageRange.upperBound >= visibleQuestions.count }
+
+    /// Where a question that fits sits: under a header / progress bar it starts at the top, else it is centred.
+    private var questionAlignment: SurveyQuestionAlignment {
+        .resolve(headerTitle: config.appearance?.headerTitle, showProgress: config.appearance?.show_progress)
+    }
+
+    /// What the survey needs to show without scrolling: everything around the question slot as laid out, plus the
+    /// question at its own height and the room the centring spacers keep. The sheet is fitted to it.
+    private func reportNeededHeight() {
+        guard columnHeight > 0 else { return }
+        let question = slotHeight > 0 ? questionHeight + SurveySheetFit.centringAllowance : 0
+        onNeededHeight?(columnHeight - slotHeight + question)
+    }
+
+    /// The layout of every question that fits: centred between two Spacers, or at the top over one.
     private var centredQuestion: some View {
         VStack(spacing: 16) {
-            Spacer()
+            if questionAlignment == .center { Spacer() }
             questionArea
+                .padding(.top, questionAlignment == .top ? 8 : 0)
             Spacer()
         }
+        .accessibilityIdentifier("survey.question_area.\(questionAlignment.rawValue)")
     }
 
     /// The question on screen is answered by typing (its editor sizes and scrolls itself).
     private var isTypedQuestion: Bool {
-        guard currentQuestionIndex < visibleQuestions.count else { return false }
+        guard !isMultiQuestionPage, currentQuestionIndex < visibleQuestions.count else { return false }
         return SurveyAnswerEvents.typed.contains(visibleQuestions[currentQuestionIndex].type ?? "")
     }
 
@@ -294,21 +368,36 @@ struct SurveyContainerView: View {
                                 width: nil, height: 140, alignment: "center",
                                 play_on_scroll: nil, play_on_tap: nil
                             ))
+                        } else {
+                            // No authored animation: a check in the survey's accent, so the thank-you reads as done.
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 44))
+                                .foregroundColor(accentColor)
+                                .accessibilityHidden(true)
                         }
                         // Interpolate thank-you text
                         Text(TemplateEngine.shared.interpolate(
-                            theme?.thank_you_text ?? "Thank you!",
+                            thankYouText ?? theme?.thank_you_text ?? SurveyThankYou.defaultText,
                             context: TemplateEngine.shared.buildContext(surface: .other)
                         ))
                             .font(.title2.bold())
                             .foregroundColor(textColor)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("survey.thank_you")
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
                 } else if !showIntro || theme?.intro_lottie_url == nil {
+                    // the optional header bar: Back, the title, ✕.
+                    if let headerTitle = config.appearance?.headerTitle {
+                        surveyHeader(headerTitle)
+                    }
                     // Progress indicator
                     if (config.appearance?.show_progress ?? false) && !visibleQuestions.isEmpty {
                         // a 4pt track in the survey's own ink blended into its background, the fill in the accent.
                         GeometryReader { geo in
-                            let share = CGFloat(currentQuestionIndex + 1) / CGFloat(max(1, visibleQuestions.count))
+                            let share = CGFloat(pagePosition.number) / CGFloat(pagePosition.count)
                             ZStack(alignment: .leading) {
                                 Capsule().fill(tokens.progressTrackColor)
                                 Capsule().fill(tokens.progressFillColor)
@@ -319,7 +408,9 @@ struct SurveyContainerView: View {
                         .accessibilityElement()
                         .accessibilityLabel("Progress")
                         .accessibilityIdentifier("survey.progress")
-                        .accessibilityValue("Question \(currentQuestionIndex + 1) of \(visibleQuestions.count)")
+                        .accessibilityValue(isMultiQuestionPage || pagePosition.count != visibleQuestions.count
+                            ? "Page \(pagePosition.number) of \(pagePosition.count)"
+                            : "Question \(pagePosition.number) of \(pagePosition.count)")
                     }
 
                     // A question taller than the room scrolls, and the navigation below stays pinned. In a plain
@@ -329,7 +420,17 @@ struct SurveyContainerView: View {
                     // a ScrollView. A typed answer keeps the plain layout: its editor has a bounded height and scrolls
                     // itself, and switching layouts while the keyboard shrinks the room would rebuild the editor and
                     // drop its focus.
-                    if isTypedQuestion {
+                    if isMultiQuestionPage {
+                        // Several questions on one screen always scroll together, so a typed answer among them never
+                        // switches layout (and drops its focus) when the keyboard shrinks the room.
+                        ScrollView(.vertical, showsIndicators: true) {
+                            questionArea
+                                .padding(.vertical, 8)
+                        }
+                        // the sheet fits to a several-question screen exactly as to a single question.
+                        .background(SurveyHeightReader { slotHeight = $0; reportNeededHeight() })
+                        .onDisappear { slotHeight = 0; questionHeight = 0; reportNeededHeight() }
+                    } else if isTypedQuestion {
                         centredQuestion
                     } else {
                         ViewThatFits(in: .vertical) {
@@ -339,14 +440,22 @@ struct SurveyContainerView: View {
                                     .padding(.vertical, 8)
                             }
                         }
+                        .background(SurveyHeightReader { slotHeight = $0; reportNeededHeight() })
+                        .onDisappear { slotHeight = 0; questionHeight = 0; reportNeededHeight() }
                     }
 
                     // Navigation: the full-width primary CTA, Back beside it once past the first question, and a
                     // quiet "Not now" text link under it when dismissal is allowed.
                     HStack(spacing: 12) {
-                        if currentQuestionIndex > 0 {
+                        // the selection counter beside the CTA ("Choose up to 3  2/3").
+                        if let limited = pageQuestions.first(where: { $0.type == "multi_choice" && $0.maxSelections != nil }),
+                           let max = limited.maxSelections {
+                            selectionCounter(limited, max: max)
+                        }
+                        if pageRange.lowerBound > 0 && !headerDrawsBack {
                             Button("Back") {
-                                currentQuestionIndex -= 1
+                                // To the first question of the previous screen.
+                                currentQuestionIndex = SurveyPages.start(visibleQuestions, containing: pageRange.lowerBound - 1)
                             }
                             .accessibilityIdentifier("survey.back")
                             .font(.system(size: RenderDefaults.surfaceCtaFontSize, weight: .medium))
@@ -354,7 +463,7 @@ struct SurveyContainerView: View {
                             .frame(minWidth: 44, minHeight: CGFloat(tokens.ctaHeight))
                         }
 
-                        if currentQuestionIndex < visibleQuestions.count - 1 {
+                        if !isLastPage {
                             primaryCTA("Next", id: "survey.next") {
                                 advanceQuestion()
                                 // Haptic on step advance
@@ -370,8 +479,8 @@ struct SurveyContainerView: View {
                         }
                     }
 
-                    // Dismiss link
-                    if config.appearance?.dismiss_allowed ?? true {
+                    // Dismiss link (the header's ✕ replaces it when there is a header)
+                    if (config.appearance?.dismiss_allowed ?? true) && config.appearance?.headerTitle == nil {
                         Button("Not now") {
                             let answered = answers.count
                             dismiss()
@@ -385,6 +494,9 @@ struct SurveyContainerView: View {
                 }
             }
             .padding()
+            .background(SurveyHeightReader { columnHeight = $0; reportNeededHeight() })
+            // The survey's fill takes the whole sheet even while a short thank-you is measured and the sheet re-fits.
+            .frame(maxHeight: .infinity)
             // The questions and buttons lay out in the surface column; the background below still
             // fills the sheet or the screen on a wide window.
             .appdnaSurfaceColumn()
@@ -399,6 +511,11 @@ struct SurveyContainerView: View {
             // clear and a full-screen presentation leaves nothing behind it. A landscape phone's
             // notch side had the same gap. The content still stays inside the safe area.
             .background(backgroundView.ignoresSafeArea(.container, edges: [.bottom, .horizontal]))
+            // and the TOP safe area takes the survey's SOLID surface colour (a gradient's first stop), behind the
+            // background above: the gradient still never runs under the status bar, but the strip is the survey's colour,
+            // not the black a clear hosting view leaves on a full-screen presentation. A sheet does not touch the top safe
+            // area, so it is unchanged.
+            .background(Color(hex: surfaceHex).ignoresSafeArea(.container, edges: .top))
             .applyBlurBackdrop(theme?.blur_backdrop)
             .tint(accentColor)
             .environment(\.surveyChrome, chrome)
@@ -415,6 +532,68 @@ struct SurveyContainerView: View {
                 ConfettiOverlay(effect: effect)
             }
         }
+    }
+
+    // MARK: - Header bar and selection counter
+
+    /// The header draws Back (so the navigation row does not).
+    private var headerDrawsBack: Bool {
+        config.appearance?.headerTitle != nil && (config.appearance?.header_back ?? true)
+    }
+
+    private func surveyHeader(_ title: String) -> some View {
+        ZStack {
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(textColor)
+                .lineLimit(1)
+                .padding(.horizontal, 48)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("survey.header.title")
+            HStack {
+                if headerDrawsBack && pageRange.lowerBound > 0 {
+                    Button {
+                        currentQuestionIndex = SurveyPages.start(visibleQuestions, containing: pageRange.lowerBound - 1)
+                    } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
+                    }
+                    .foregroundColor(textColor)
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("survey.header.back")
+                }
+                Spacer()
+                if config.appearance?.dismiss_allowed ?? true {
+                    Button {
+                        let answered = answers.count
+                        dismiss()
+                        completion(.dismissed(answeredCount: answered))
+                    } label: {
+                        Image(systemName: "xmark").font(.system(size: 16, weight: .semibold))
+                    }
+                    .foregroundColor(textColor)
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("survey.header.close")
+                }
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func selectionCounter(_ question: SurveyQuestion, max: Int) -> some View {
+        let n = (answers[question.id ?? ""]?.answer as? [String])?.count ?? 0
+        let caption = question.choice_config?.selection_caption?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return HStack(spacing: 6) {
+            if let caption, !caption.isEmpty {
+                Text(caption).font(.system(size: 13)).foregroundColor(tokens.ink2Color).lineLimit(2)
+            }
+            Text("\(n)/\(max)")
+                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .foregroundColor(n >= max ? accentColor : textColor)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("survey.selection.counter")
     }
 
     // MARK: - Question routing
@@ -455,6 +634,9 @@ struct SurveyContainerView: View {
          question may carry either. A type this switch does not name falls to `default:` and draws
          NOTHING, which is exactly how a likert question reached a respondent as empty space.
         */
+        case "info":
+            // static content on the screen: no answer.
+            SurveyInfoItemView(question: q)
         case "likert", "scale":
             LikertQuestionView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor)
         default:
@@ -508,35 +690,50 @@ struct SurveyContainerView: View {
                     low_label: lk.low_label.map { e.interpolate($0, context: ctx) },
                     high_label: lk.high_label.map { e.interpolate($0, context: ctx) }
                 )
-            }
+            },
+            // the subtitle is interpolated like the question text, and passed explicitly:
+            // the init defaults it to nil, which would drop it from every rendered question.
+            subtitle: question.subtitle.map { e.interpolate($0, context: ctx) },
+            // passed explicitly for the same reason: chips / grid would otherwise draw as rows.
+            display_style: question.choice_config?.display_style,
+            // and the page, for the same reason (questionView only draws; grouping reads the decoded question).
+            page: question.page,
+            // the selection limit, its caption and an info item's icon ride on the copy too.
+            max_selections: question.choice_config?.max_selections,
+            selection_caption: question.choice_config?.selection_caption.map { e.interpolate($0, context: ctx) },
+            icon: question.icon,
+            // where the image sits rides on the copy too, or a thumbnail beside the title would draw above it.
+            image_position: question.image_position
         )
     }
 
     // MARK: - Logic
 
+    /// Every required question on the screen is answered.
     private var canAdvance: Bool {
         guard currentQuestionIndex < visibleQuestions.count else { return false }
-        let q = visibleQuestions[currentQuestionIndex]
-        if q.required ?? false {
-            return answers[q.id ?? ""] != nil
-        }
-        return true
+        // an info item is never required and never answered.
+        return pageQuestions.allSatisfy { q in q.isInfo || !(q.required ?? false) || answers[q.id ?? ""] != nil }
     }
 
-    /// The question on screen, left forward (Next / Submit): its typed answer is tracked now, once.
+    /// The questions on screen, left forward (Next / Submit): each typed answer is tracked now, once.
     private func trackLeaving() {
         guard currentQuestionIndex < visibleQuestions.count else { return }
-        let q = visibleQuestions[currentQuestionIndex]
-        if let e = answerEvents.leaving(questionId: q.id ?? "") {
-            onQuestionAnswered?(config.name ?? "", q, SurveyAnswer(question_id: e.questionId, answer: e.answer))
+        for q in pageQuestions {
+            if let e = answerEvents.leaving(questionId: q.id ?? "") {
+                onQuestionAnswered?(config.name ?? "", q, SurveyAnswer(question_id: e.questionId, answer: e.answer))
+            }
         }
     }
 
     private func advanceQuestion() {
         trackLeaving()
+        let leaving = pageRange
         computeVisibleQuestions()
-        if currentQuestionIndex < visibleQuestions.count - 1 {
-            currentQuestionIndex += 1
+        // To the first question after this screen (re-read: an answer on it may have revealed or hidden questions).
+        let next = SurveyPages.end(visibleQuestions, from: SurveyPages.start(visibleQuestions, containing: min(leaving.lowerBound, max(0, visibleQuestions.count - 1))))
+        if next < visibleQuestions.count {
+            currentQuestionIndex = next
         }
     }
 
@@ -550,19 +747,16 @@ struct SurveyContainerView: View {
 
         let allAnswers = visibleQuestions.compactMap { answers[$0.id ?? ""] }
 
-        // Show thank-you animation + confetti if configured
-        if theme?.thankyou_lottie_url != nil || theme?.thankyou_particle_effect != nil {
-            withAnimation { showThankYou = true }
-            if theme?.thankyou_particle_effect != nil {
-                showConfetti = true
-                HapticEngine.triggerIfEnabled(.success, config: theme?.haptic)
-            }
-            // Dismiss after thank-you animation
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                dismiss()
-                completion(.completed(answers: allAnswers))
-            }
-        } else {
+        // EVERY submit shows a thank-you before the survey closes. Only a survey with a thank-you
+        // animation used to; every other one dismissed in this frame, with no acknowledgement at all.
+        let animated = theme?.thankyou_lottie_url != nil || theme?.thankyou_particle_effect != nil
+        thankYouText = SurveyThankYou.text(config: config, answers: allAnswers, themeText: theme?.thank_you_text)
+        withAnimation { showThankYou = true }
+        if theme?.thankyou_particle_effect != nil {
+            showConfetti = true
+            HapticEngine.triggerIfEnabled(.success, config: theme?.haptic)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + SurveyThankYou.hold(hasAnimation: animated)) {
             dismiss()
             completion(.completed(answers: allAnswers))
         }
@@ -611,3 +805,93 @@ struct SurveyContainerView: View {
     }
 }
 
+
+/// Reports a view's laid-out height, now and whenever it changes.
+struct SurveyHeightReader: View {
+    let onHeight: (CGFloat) -> Void
+    var body: some View {
+        GeometryReader { geo in
+            Color.clear
+                .onAppear { onHeight(geo.size.height) }
+                .onChange(of: geo.size.height) { onHeight($0) }
+        }
+    }
+}
+
+/**
+ A bottom-sheet survey's one detent: the height the survey on screen needs, capped at the sheet's maximum.
+
+ Until the first measurement it answers half the maximum, which is where the old medium detent opened, so the
+ sheet never presents at zero. A change of more than a point re-fits the sheet with UIKit's own animation.
+ */
+final class SurveySheetFit {
+    static let identifier = UISheetPresentationController.Detent.Identifier("ai.appdna.survey.fit")
+    /// The room `centredQuestion` keeps around the question: its two 16pt gaps and the Spacers' 8pt minimums.
+    static let centringAllowance: CGFloat = 48
+
+    private(set) var height: CGFloat?
+    weak var sheet: UISheetPresentationController?
+
+    var detent: UISheetPresentationController.Detent {
+        .custom(identifier: Self.identifier) { [weak self] ctx in
+            Self.resolve(needed: self?.height, maximum: ctx.maximumDetentValue)
+        }
+    }
+
+    /// The detent's height for a survey that needs `needed` points in a sheet whose maximum is `maximum`.
+    static func resolve(needed: CGFloat?, maximum: CGFloat) -> CGFloat {
+        guard let needed, needed > 0 else { return maximum * 0.5 }
+        return min(ceil(needed), maximum)
+    }
+
+    /// The height before the current one, and when the current one was taken: the flip damper's memory.
+    private var previousHeight: CGFloat?
+    private var changedAt: TimeInterval = 0
+    /// The latest report, applied once the reports go quiet.
+    private var latest: CGFloat?
+    private var pending: DispatchWorkItem?
+    /// How long the reports must be quiet before the sheet re-fits.
+    static let settle: TimeInterval = 0.2
+
+    /**
+     Whether a settled `needed` height should re-fit the sheet.
+
+     🔴 THE MEASUREMENT FEEDS BACK INTO WHAT IT MEASURES. The column the survey reports is laid out inside the sheet,
+     so re-fitting the sheet re-lays the column and reports again. Walked on a simulator: re-fitting synchronously,
+     inside the sheet's own layout pass, on every report made the second question's reports alternate and the loop
+     never yielded — the app froze at 100% CPU on "Next". So reports are SETTLED first (the latest one after a short
+     quiet period wins, which also drops the half-laid-out heights a question change reports on its way), the re-fit
+     runs outside the layout pass, and a settled height that only returns to the one the sheet just left, within half
+     a second of leaving it, is the loop and is ignored.
+     */
+    static func shouldRefit(needed: CGFloat, current: CGFloat?, previous: CGFloat?, secondsSinceChange: TimeInterval) -> Bool {
+        guard needed > 0, abs((current ?? 0) - needed) > 1 else { return false }
+        if let previous, abs(previous - needed) <= 1, secondsSinceChange < 0.5 { return false }
+        return true
+    }
+
+    func update(_ needed: CGFloat) {
+        guard needed > 0 else { return }
+        latest = needed
+        // The first report sizes the sheet at once, so it never opens at the placeholder height.
+        if height == nil { apply(needed); return }
+        pending?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let value = self.latest else { return }
+            self.apply(value)
+        }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settle, execute: work)
+    }
+
+    private func apply(_ needed: CGFloat) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard Self.shouldRefit(needed: needed, current: height, previous: previousHeight, secondsSinceChange: now - changedAt) else { return }
+        previousHeight = height
+        height = needed
+        changedAt = now
+        guard let sheet else { return }
+        // Outside the current layout pass.
+        DispatchQueue.main.async { sheet.animateChanges { sheet.invalidateDetents() } }
+    }
+}

@@ -47,7 +47,9 @@ struct RatingBlockView: View {
         let emptyCol = Color(hex: block.empty_color ?? "#D1D5DB")
         let halfEnabled = block.allow_half ?? false
 
-        VStack(spacing: 8) {
+        // the label and the stars line up on the side `horizontal_align` names (`RatingAlignLook`); the block
+        // itself is placed there by `BlockPositionModifier`. Unset keeps them centred.
+        VStack(alignment: RatingAlignLook.horizontal(block.horizontal_align), spacing: 8) {
             if let label = block.rating_label {
                 Text(label)
                     .font(.subheadline)
@@ -372,6 +374,8 @@ struct AnimatedLoadingBlockView: View {
     @State private var overallProgress: CGFloat = 0
     @State private var timerCancellable: Timer? = nil
     @State private var spinAngle: Double = 0
+    /// when the block appeared, so the progress_rows variant can fill smoothly frame by frame.
+    @State private var appearedAt: Date? = nil
 
     var body: some View {
         let variant = AnimatedLoadingVariant.resolve(block)
@@ -399,7 +403,7 @@ struct AnimatedLoadingBlockView: View {
             let orderOwnsMessage = (variant == "linear" && loadingOrder != nil)
             if let loadingMsg, loadingMsgPos == "above", !orderOwnsMessage {
                 Text(loadingMsg)
-                    .font(.system(size: loadingMsgSize))
+                    .font(.system(size: loadingMsgSize, weight: loadingMsgWeight))
                     .foregroundColor(loadingMsgColor)
                     .multilineTextAlignment(loadingMsgTextAlign)
                     .frame(maxWidth: .infinity, alignment: loadingMsgFrameAlign)
@@ -407,13 +411,14 @@ struct AnimatedLoadingBlockView: View {
             loadingVariantView(variant: variant, itemList: itemList, progressCol: progressCol, checkCol: checkCol)
             if let loadingMsg, loadingMsgPos == "below", !orderOwnsMessage {
                 Text(loadingMsg)
-                    .font(.system(size: loadingMsgSize))
+                    .font(.system(size: loadingMsgSize, weight: loadingMsgWeight))
                     .foregroundColor(loadingMsgColor)
                     .multilineTextAlignment(loadingMsgTextAlign)
                     .frame(maxWidth: .infinity, alignment: loadingMsgFrameAlign)
             }
         }
         .onAppear {
+            if appearedAt == nil { appearedAt = Date() }
             // Static progress_value override (snapshot/preview): hold the value, no timer.
             if let pv = block.progress_value {
                 overallProgress = CGFloat(pv > 1 ? pv / 100 : pv)
@@ -452,6 +457,22 @@ struct AnimatedLoadingBlockView: View {
         (block.field_config?["loading_order"]?.value as? [Any])?.compactMap { $0 as? String }
     }
 
+    /// flows10 — the message's weight (`field_config.loading_text_weight`, default regular), so the message can be the
+    /// bold title under the big percentage headline.
+    private var loadingMsgWeight: Font.Weight {
+        switch LoadingPercent.messageWeight(block.field_config?.mapValues { $0.value }) {
+        case 100: return .ultraLight
+        case 200: return .thin
+        case 300: return .light
+        case 500: return .medium
+        case 600: return .semibold
+        case 700: return .bold
+        case 800: return .heavy
+        case 900: return .black
+        default: return .regular
+        }
+    }
+
     // The variant builders run outside `body`, so these mirror the locals it computes.
     private var loadingMsgPosValue: String { block.loading_text_position ?? "below" }
     private var loadingMsgSizeValue: CGFloat { CGFloat(block.loading_text_size ?? 15) }
@@ -461,6 +482,17 @@ struct AnimatedLoadingBlockView: View {
 
     private func loadingVariantView(variant: String, itemList: [LoadingItemConfig], progressCol: Color, checkCol: Color) -> AnyView {
         switch variant {
+        case "progress_rows":
+            // labelled rows, each with its own % and bar, filling one after another (LoadingRows).
+            let totalMs = LoadingRows.durations(itemList).reduce(0, +)
+            let held = block.progress_value.map { $0 > 1 ? $0 / 100 : $0 }
+            let start = appearedAt
+            return AnyView(LoadingRowsView(block: block, items: itemList, progressAt: { now in
+                if let held { return held }
+                guard let start, totalMs > 0 else { return 0 }
+                return now.timeIntervalSince(start) * 1000 / totalMs
+            }, progressCol: progressCol))
+
         case "orbiting_icons":
             return AnyView(OrbitingIconsLoaderView(
                 block: block,
@@ -584,20 +616,41 @@ struct AnimatedLoadingBlockView: View {
                                     RoundedRectangle(cornerRadius: loadingBarHeight / 2)
                                         .fill(Color.gray.opacity(0.2))
                                         .frame(height: loadingBarHeight)
+                                    // flows10 — `field_config.loading_bar_gradient` fills the bar with a gradient over the
+                                    // FILLED part (TextGradient shape, default left → right); else the flat progress colour.
+                                    if let barGradient = TextGradient.resolve(block.field_config?["loading_bar_gradient"]?.value) {
+                                        RoundedRectangle(cornerRadius: loadingBarHeight / 2)
+                                            .fill(TextGradient.linear(barGradient))
+                                            .frame(width: geometry.size.width * overallProgress, height: loadingBarHeight)
+                                            .animation(.linear(duration: 0.3), value: overallProgress)
+                                            .accessibilityIdentifier("animated_loading.bar_gradient")
+                                    } else {
                                     RoundedRectangle(cornerRadius: loadingBarHeight / 2)
                                         .fill(progressCol)
                                         .frame(width: geometry.size.width * overallProgress, height: loadingBarHeight)
                                         .animation(.linear(duration: 0.3), value: overallProgress)
+                                    }
                                 }
                             }
                             .frame(height: loadingBarHeight)
                         case "message":
                             if let msg = block.loading_text, !msg.isEmpty, loadingOrder != nil {
+                                let align = block.loading_text_align ?? "center"
                                 Text(msg)
-                                    .font(.system(size: loadingMsgSizeValue))
+                                    .font(.system(size: loadingMsgSizeValue, weight: loadingMsgWeight))
                                     .foregroundColor(loadingMsgColorValue)
-                                    .frame(maxWidth: .infinity)
+                                    .multilineTextAlignment(align == "left" ? .leading : align == "right" ? .trailing : .center)
+                                    .frame(maxWidth: .infinity, alignment: align == "left" ? .leading : align == "right" ? .trailing : .center)
                             }
+                        case "percent":
+                            // flows10 — the big percentage headline ("18%"), bold, in its authored slot.
+                            let fc = block.field_config?.mapValues { $0.value }
+                            Text(LoadingPercent.text(Double(overallProgress)))
+                                .font(.system(size: CGFloat(LoadingPercent.fontSize(fc)), weight: .bold))
+                                .monospacedDigit()
+                                .foregroundColor(LoadingPercent.colorHex(fc, textColor: block.text_color).map { Color(hex: $0) } ?? .primary)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("animated_loading.percent")
                         case "items":
                             if let current = itemList.indices.contains(min(1, itemList.count - 1))
                                 ? itemList[min(1, itemList.count - 1)].label : nil {
@@ -611,7 +664,7 @@ struct AnimatedLoadingBlockView: View {
                     }
                     // Parity with Android linear branch (ContentBlockRenderer.kt:5084-5090) + preview
                     // (OnboardingStepPreview.tsx:1710): render the % below the bar when show_percentage.
-                    if block.show_percentage == true {
+                    if LoadingPercent.drawsSmallPercent(showPercentage: block.show_percentage, authoredOrder: loadingOrder) {
                         Text("\(Int(overallProgress * 100))%")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(block.text_color.map { Color(hex: $0) } ?? .primary)
@@ -645,6 +698,7 @@ struct AnimatedLoadingBlockView: View {
                             .frame(width: 28, height: 28)
                             .animation(.easeInOut(duration: 0.3), value: completedCount)
 
+                            UnstyledSecondaryReader { secondary in
                             Text(item.label ?? "")
                                 // Authored item text size; .subheadline (~15)
                                 // was hardcoded, so items could not be sized independently.
@@ -660,8 +714,11 @@ struct AnimatedLoadingBlockView: View {
                                         ? (block.accent_color.map { Color(hex: $0) }
                                             ?? block.text_color.map { Color(hex: $0) } ?? .primary)
                                         : (block.text_color.map { Color(hex: $0) }
-                                            ?? (index < completedCount ? .primary : .secondary))
+                                            // A pending row's unstyled ink clears WCAG AA (`UnstyledSecondaryInk`);
+                                            // `.secondary` was about 3.5:1 on white.
+                                            ?? (index < completedCount ? .primary : secondary))
                                 )
+                            }
                         }
                     }
                 }
@@ -760,6 +817,21 @@ struct OrbitingIconsLoaderView: View {
     @State private var rotation: Double = 0
     @State private var bgPulse: CGFloat = 0
 
+    /// The `show_progress_line` bar: a 2pt track across the loader's width, filled to `progress` in the progress colour.
+    private func orbitProgressLine(trackHex: String) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color(hex: trackHex))
+                Rectangle()
+                    .fill(progressCol)
+                    .frame(width: geo.size.width * min(max(progress, 0), 1))
+            }
+        }
+        .frame(height: 2)
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("orbit_progress_line")
+    }
+
     var body: some View {
         // Pull orbiting config from field_config (dictionary-based, no schema changes)
         let cfg = block.field_config
@@ -779,8 +851,16 @@ struct OrbitingIconsLoaderView: View {
         let labelColorHex = cfg?["label_color"]?.value as? String ?? "#0F172A"
         let showPercentage = block.show_percentage ?? false
         let pctLocation = (cfg?["percentage_location"]?.value as? String) ?? "below"
+        let orbitLook = OrbitLook.resolve(cfg?.mapValues { $0.value })
+        // `progress_line_gap` (line to orbit) and `ring_opacity` (`OrbitSpacing`); the caption stays 20 below.
+        let orbitSpacing = OrbitSpacing.resolve(cfg?.mapValues { $0.value })
 
-        VStack(spacing: 20) {
+        VStack(spacing: CGFloat(OrbitSpacing.stackSpacing)) {
+            // `show_progress_line`: a thin line above the orbit, filled as the loader runs.
+            if orbitLook.progressLine {
+                orbitProgressLine(trackHex: ringColorHex ?? "#D1D5DB")
+                    .padding(.bottom, CGFloat(orbitSpacing.lineGap - OrbitSpacing.stackSpacing))
+            }
             ZStack {
                 // Animated background (optional)
                 if animatedBg == "constellation" {
@@ -797,7 +877,7 @@ struct OrbitingIconsLoaderView: View {
                 let effectiveRingColor = ringColorHex ?? "#D1D5DB"
                 // Use configured opacity or a visible default (0.5) so rings
                 // are clearly visible on both light and dark backgrounds.
-                let ringOpacity = CGFloat((cfgDouble(cfg?["ring_opacity"])) ?? 0.5)
+                let ringOpacity = CGFloat(orbitSpacing.ringOpacity)
                 Circle()
                     .stroke(Color(hex: effectiveRingColor).opacity(ringOpacity), lineWidth: ringWidth)
                     .frame(width: orbitRadius * 2, height: orbitRadius * 2)
@@ -869,8 +949,11 @@ struct OrbitingIconsLoaderView: View {
             }
             .frame(width: size, height: size)
             .onAppear {
-                withAnimation(.linear(duration: orbitDurationMs / 1000.0).repeatForever(autoreverses: false)) {
-                    rotation = 360
+                // `orbit_duration_ms` 0: the icons stay at their authored angles.
+                if !orbitLook.still && orbitDurationMs > 0 {
+                    withAnimation(.linear(duration: orbitDurationMs / 1000.0).repeatForever(autoreverses: false)) {
+                        rotation = 360
+                    }
                 }
                 // Breathing pulse — always on for premium feel
                 withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
@@ -1890,8 +1973,10 @@ struct DateWheelPickerBlockView: View {
         let picker: AnyView = {
             // The themed wheel, so the band takes `highlight_color`. Calendars it cannot number keep the native wheel.
             if useWheel || isTime, DateWheelModel.supports(environmentCalendar) {
+                // `wheel_column_order` fixes the date columns' order; unset keeps the locale's.
+                let wheelLook = DateWheelColumnsLook.resolve(block.field_config?.mapValues { $0.value })
                 let columns: [DateWheelModel.Column] = isTime ? [.hour, .minute, .meridiem]
-                    : isYearMode ? [.year] : DateWheelModel.dateColumns(locale: environmentLocale)
+                    : isYearMode ? [.year] : (wheelLook.order ?? DateWheelModel.dateColumns(locale: environmentLocale))
                 let ink: Color = wheelTextColorHex.map { Color(hex: $0) } ?? (resolvedScheme == .dark ? .white : .black)
                 let line = pickerBorderColor.map { Color(hex: $0) }
                 let is24: Bool? = block.time_format.map { $0.lowercased() == "24h" }
@@ -1899,7 +1984,18 @@ struct DateWheelPickerBlockView: View {
                     ThemedDateWheel(
                         date: $selectedDate, range: dateRange, columns: columns, highlight: highlightCol, text: ink,
                         fontSize: CGFloat(block.font_size ?? 18), authoredHeight: block.wheel_height.map { CGFloat($0) },
-                        lineColor: line, lineWidth: pickerBorderWidth, use24Hour: is24, hapticOnScroll: block.haptic_on_scroll == true
+                        lineColor: line, lineWidth: pickerBorderWidth, use24Hour: is24, hapticOnScroll: block.haptic_on_scroll == true,
+                        fullMonthNames: wheelLook.fullMonthNames,
+                        // `wheel_selected_font_weight`: the band's row weight; unset keeps it bold.
+                        selectedWeight: DateWheelWeightLook.resolve(block.field_config?.mapValues { $0.value }),
+                        // the row pitch and the drum's curve (`WheelCurveLook`); unset keeps the flat 38 rows.
+                        authoredRowHeight: WheelCurveLook.rowHeight(block.field_config?.mapValues { $0.value }).map { CGFloat($0) },
+                        rowAngle: WheelCurveLook.angle(block.field_config?.mapValues { $0.value }),
+                        // a capsule band and packed, centred columns (`WheelLayoutLook`); unset keeps today's.
+                        layout: WheelLayoutLook.resolve(block.field_config?.mapValues { $0.value }),
+                        // a larger band row and a vertical-only squash (`WheelRowLook`); unset keeps today's.
+                        rows: WheelRowLook.resolve(block.field_config?.mapValues { $0.value }),
+                        bandColor: WheelBandColorLook.resolve(block.field_config?.mapValues { $0.value })
                     )
                     .environment(\.colorScheme, resolvedScheme)
                     .environment(\.calendar, wheelCalendar)
@@ -2027,6 +2123,22 @@ struct WheelPickerBlockView: View {
         }
     }
 
+    /// A value as a row shows it: whole numbers without a decimal, the unit before or after.
+    static func display(_ value: Double, unit: String, position: String) -> String {
+        let formatted = value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+        let before = position == "before" || position == "prefix"
+        return before ? unit + formatted : formatted + unit
+    }
+
+    /// The authored `highlight_color`, trimmed; nil when unset or blank (the system wheel draws then).
+    static func authoredBand(_ block: ContentBlock) -> String? { authoredBand(block.highlight_color) }
+
+    /// The same rule on the raw value (the shared fixture reads it).
+    static func authoredBand(_ highlight: String?) -> String? {
+        guard let raw = highlight?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        return raw
+    }
+
     @ViewBuilder
     private var legacyBody: some View {
         let minVal = block.min_value ?? 0
@@ -2053,14 +2165,17 @@ struct WheelPickerBlockView: View {
         }()
 
         let initialIndex = values.firstIndex(where: { $0 >= defaultVal }) ?? 0
+        // The themed vertical wheel's rows and ink (an authored `highlight_color` draws it).
+        let rowLabels: [String] = values.map { Self.display($0, unit: unitStr, position: unitPos) }
+        let authoredInk: String? = block.style?.color
+        let numberInk: Color = authoredInk.map { Color(hex: $0) } ?? Color.primary
 
         let isHorizontal = block.wheel_orientation == "horizontal" || block.orientation == "horizontal"
 
         // SPEC — honor wheel_height / visible_items as the drum height (was the
         // system default). ~34pt per visible row; nil → natural sizing (unchanged).
         // Parity with Android's drumHeightDp.
-        let wheelHeightPt: CGFloat? = block.wheel_height.map { CGFloat($0) }
-            ?? block.visible_items.map { CGFloat(max(1, min(9, $0))) * 34 }
+        let wheelHeightPt: CGFloat? = NumberWheelRows.drumHeight(wheelHeight: block.wheel_height, visibleItems: block.visible_items)
 
         VStack(spacing: 8) {
             if let label = block.rating_label ?? block.text {
@@ -2075,14 +2190,29 @@ struct WheelPickerBlockView: View {
                 } else {
                     legacyHorizontalWheel(values: values, initialIndex: initialIndex, unitStr: unitStr, unitPos: unitPos, highlightCol: highlightCol)
                 }
+            } else if let band = Self.authoredBand(block) {
+                // An authored `highlight_color` is the band's colour, which `Picker(.wheel)` cannot draw: the SDK's own
+                // column, as the date wheel does. Unauthored keeps the system wheel below, unchanged.
+                ThemedNumberWheel(
+                    labels: rowLabels,
+                    selected: selectedIndex,
+                    band: Color(hex: band),
+                    ink: numberInk,
+                    fontSize: CGFloat(block.style?.font_size ?? 21),
+                    height: wheelHeightPt,
+                    authoredRowHeight: NumberWheelRows.rowPitch(visibleItems: block.visible_items),
+                    name: block.rating_label ?? block.text ?? "Value",
+                    haptic: block.haptic_on_scroll != false,
+                    onPick: { index in
+                        hasUserInteracted = true
+                        selectedIndex = index
+                    }
+                )
             } else {
                 // Vertical wheel picker (default)
                 Picker("", selection: $selectedIndex) {
                     ForEach(0..<values.count, id: \.self) { idx in
-                        let val = values[idx]
-                        let formatted = val == val.rounded() ? String(Int(val)) : String(format: "%.1f", val)
-                        let display = (unitPos == "before" || unitPos == "prefix") ? "\(unitStr)\(formatted)" : "\(formatted)\(unitStr)"
-                        Text(display).tag(idx)
+                        Text(Self.display(values[idx], unit: unitStr, position: unitPos)).tag(idx)
                     }
                 }
                 .pickerStyle(.wheel)
@@ -2673,19 +2803,25 @@ struct CarouselBlockView: View {
         let height = pages.isEmpty ? 0 : CGFloat(block.height ?? 240)
         let activeColor = (block.field_config?["indicator_active_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: AppDNA.brandAccentHex ?? "#6366F1")
         let inactiveColor = (block.field_config?["indicator_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: "#4B5563")
+        // `peek` narrows every page so the next one shows at the trailing edge, `spacing` apart; unset = one
+        // full-width page, as before (`CarouselLook`).
+        let look = CarouselLook.resolve(block.field_config?.mapValues { $0.value })
+        let gap = CGFloat(look.spacing)
         return VStack(spacing: 12) {
             GeometryReader { geo in
-                HStack(spacing: 0) {
+                let pageW = CarouselLook.pageWidth(look, width: geo.size.width)
+                HStack(spacing: gap) {
                     ForEach(Array(pages.enumerated()), id: \.offset) { _, page in
                         // No `onInteract` here, and none is needed for
                         // `refresh_step`: a page's buttons reach the step through the inherited
                         // `\.appdnaStepInteraction` environment (proof: device row D7 + review).
                         ContentBlockRendererView(blocks: [page], onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
                                                  rawResolvedIds: rawResolvedIds, gateBlocks: gateBlocks)
-                            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                            .frame(width: pageW, height: geo.size.height, alignment: .topLeading)
+                            .clipped()
                     }
                 }
-                .offset(x: -CGFloat(selection) * geo.size.width)
+                .offset(x: -CGFloat(selection) * (pageW + gap))
                 .animation(.easeInOut, value: selection)
                 .gesture(
                     DragGesture().onEnded { v in
@@ -2696,9 +2832,11 @@ struct CarouselBlockView: View {
             }
             .frame(height: height)
             .clipped()
-            HStack(spacing: 8) {
-                ForEach(0 ..< pages.count, id: \.self) { i in
-                    Circle().fill(i == selection ? activeColor : inactiveColor).frame(width: 8, height: 8)
+            if look.indicators {
+                HStack(spacing: 8) {
+                    ForEach(0 ..< pages.count, id: \.self) { i in
+                        Circle().fill(i == selection ? activeColor : inactiveColor).frame(width: 8, height: 8)
+                    }
                 }
             }
         }

@@ -26,11 +26,17 @@ struct PaywallRenderer: View {
     /// The pinned group's measured height, the viewport's, and the latched verdict.
     @State private var pinnedZoneHeight: CGFloat = 0
     @State private var paywallViewportHeight: CGFloat = 0
-    @State private var bottomZoneOverflowed = false
+    /// the top safe-area inset (the status bar), which a `bleed_top` hero reaches up through.
+    @State private var paywallSafeTop: CGFloat = 0
+    /// How far the pinned group has degraded (`PaywallBottomZone.nextLevel`): 0 as authored, 1 the sections
+    /// above the CTA back in the body, 2 only the CTA pinned. Latched upwards.
+    @State private var bottomZoneLevel = 0
     @State private var showDismiss = false
     /// The Back button has its OWN delay, so it cannot ride on `showDismiss`.
     @State private var showBack = false
     @State private var isPurchasing = false
+    /// Whether the CTA section's consent checkbox is ticked (`consent_text`); it starts unticked, every time.
+    @State private var consentGiven = false
     @State private var isDismissing = false
     @State private var dragOffset: CGFloat = 0
     // Particle effect state
@@ -50,7 +56,8 @@ struct PaywallRenderer: View {
     // Localization helper: Template variable interpolation
     private func loc(_ key: String, _ fallback: String) -> String {
         let localized = LocalizationEngine.resolve(key: key, localizations: config.localizations, defaultLocale: config.default_locale, fallback: fallback)
-        return TemplateEngine.shared.interpolate(localized, context: templateContext)
+        // `{{plan.*}}` from the SELECTED plan first: the template engine reads an unknown namespace as remote config.
+        return TemplateEngine.shared.interpolate(PaywallPlanTokens.fill(localized, plan: selectedPlan), context: templateContext)
     }
 
     // Cached template context (built once per render cycle)
@@ -64,6 +71,17 @@ struct PaywallRenderer: View {
     }
 
     // Extract CTA section if present (for bottom pinning outside scroll)
+    /// The `text_link` dismiss ink: the authored `dismiss.color`; else read off the pinned panel it sits on; else off
+    /// the page, as before (Android / console same).
+    private var textLinkDismissInk: Color {
+        let ink = PaywallPurchaseElements.textLinkDismissInk(dismissColor: config.dismiss?.color, cta: ctaSection?.data)
+        switch ink.kind {
+        case "authored": return Color(hex: ink.hex ?? "#FFFFFF")
+        case "panel": return PaywallTextDefaults.readable(on: ink.hex).opacity(0.7)
+        default: return PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)
+        }
+    }
+
     private var ctaSection: PaywallSection? {
         config.sections.first(where: { $0.type == "cta" })
     }
@@ -153,7 +171,107 @@ struct PaywallRenderer: View {
     /// Localise `authored` as the CTA, then append the plan's name — for the two sites that draw
     /// their own `Text` instead of going through `CTAButton`.
     private func ctaDisplayText(_ authored: String?, locKey: String = "cta.text", fallback: String) -> String {
-        CTAPlanName.compose(base: loc(locKey, ctaLabel(authored) ?? fallback), plan: planNameSuffix, format: planNameFormat)
+        let base = loc(locKey, ctaLabel(authored) ?? fallback)
+        // A label carrying `{price}` already says what it buys: it is not also suffixed with the plan's name.
+        return CTAPlanName.compose(base: PlanPack.fillCtaPrice(base, price: selectedPlan?.displayPrice),
+                                   plan: PlanPack.hasToken(base) ? nil : planNameSuffix, format: planNameFormat)
+    }
+
+    /// True while the CTA section carries a consent line that is not yet ticked.
+    private var consentPending: Bool {
+        PaywallPurchaseElements.consentText(ctaSection?.data) != nil && !consentGiven
+    }
+
+    /// The restore link the CTA section authors, for the footer row and the top corner.
+    private func restoreLink(_ data: PaywallSectionData?) -> RestoreLinkView {
+        RestoreLinkView(
+            text: loc("cta.restore_text", data?.restoreText ?? "Restore"),
+            show: true,
+            textColor: data?.restoreTextColor,
+            fontSize: data?.restoreFontSize.map { CGFloat($0) },
+            style: ctaSection?.style?.elements?["restore_text"]?.textStyle,
+            elementStyle: ctaSection?.style?.elements?["restore_text"]?.container,
+            backgroundHex: pageBackgroundHex,
+            onRestore: { performButtonAction(data?.restoreAction, url: nil, default: "restore") }
+        )
+    }
+
+    /// Restore in the top corner, at the close button's height; just left of the close when that is top-right too.
+    private func topRestoreLink(_ data: PaywallSectionData?) -> some View {
+        let glyph: CGFloat = config.dismiss?.size ?? 16
+        let style = config.dismiss?.style ?? "x_button"
+        let neverDismissable = !(config.dismiss?.isAllowed ?? true) && (config.dismiss?.delaySeconds ?? 0) <= 0
+        let closeOnRight = showDismiss && !neverDismissable && (style == "x_button" || style == "back_button")
+            && (config.dismiss?.position ?? "top_right") != "top_left"
+        return VStack {
+            restoreLink(data)
+                .frame(height: glyph * 2)
+                .accessibilityIdentifier("paywall.restore.top")
+            Spacer()
+        }
+        .padding(.top, 16)
+        .padding(.trailing, PaywallPurchaseElements.topRestoreTrailingInset(closeOnRight: closeOnRight, glyphSize: glyph) - 12)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// The row under the CTA: a note chip on the left (`footer_note_text`) and, with `restore_position: footer_row`,
+    /// Restore on the right.
+    private func footerRow(_ data: PaywallSectionData?, restore: RestoreLinkView) -> some View {
+        HStack(spacing: 8) {
+            if let note = PaywallPurchaseElements.footerNoteText(data) {
+                PaywallFooterNoteChip(text: loc("cta.footer_note", note), data: data, pageBackgroundHex: pageBackgroundHex)
+                if let help = PaywallPurchaseElements.footerNoteHelp(data) {
+                    footerHelpGlyph(help, data: data)
+                }
+            }
+            Spacer(minLength: 8)
+            if PaywallPurchaseElements.restorePlacement(data) == "footer_row" && (data?.showRestore ?? false) {
+                // One line, never wrapped: Restore takes its ideal width and the note gives way first.
+                restore.fixedSize().layoutPriority(1).accessibilityIdentifier("paywall.restore.footer")
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    /// The help glyph after the footer note chip; with a URL, a tap opens it as a `link` action (Android / console same).
+    @ViewBuilder
+    private func footerHelpGlyph(_ help: (icon: String, colorHex: String?, url: String?), data: PaywallSectionData?) -> some View {
+        let ink = PaywallTextDefaults.readable(on: pageBackgroundHex)
+        let chipInk = data?.footerNoteTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? ink.opacity(0.85)
+        let color = help.colorHex.map { Color(hex: $0) } ?? chipInk
+        let size = PaywallPurchaseElements.footerNoteHelpSize
+        let glyph = Group {
+            if let ref = NamedIcon.reference(help.icon, size: Double(size)) {
+                IconView(ref: ref, size: size, outline: PaywallPurchaseElements.footerNoteIconStyle(data) == "outline")
+                    .foregroundColor(color)
+            }
+        }
+        .padding(.leading, PaywallPurchaseElements.footerNoteHelpGap - 8)
+        if let url = help.url {
+            Button { performButtonAction("link", url: url, default: "link") } label: { glyph }
+                .buttonStyle(.plain)
+                .accessibilityLabel("More information")
+                .accessibilityIdentifier("paywall.footer.help")
+        } else {
+            glyph.accessibilityHidden(true).accessibilityIdentifier("paywall.footer.help")
+        }
+    }
+
+    /// The CTA's second line, localised (plan tokens follow the selection); nil for a one-line button.
+    private func ctaSubtitleText(_ data: PaywallSectionData?, locKey: String) -> String? {
+        guard let raw = PaywallPurchaseElements.ctaSubtitle(data) else { return nil }
+        let text = loc(locKey, raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    /// The consent checkbox above the CTA, its text localised (`cta.consent_text`) with plan tokens filled.
+    private func consentRow(_ text: String, data: PaywallSectionData?) -> some View {
+        PaywallConsentRow(
+            text: loc("cta.consent_text", text),
+            checked: $consentGiven,
+            data: data,
+            accentHex: config.cta?.resolvedBgColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
+            pageBackgroundHex: pageBackgroundHex)
     }
 
     /// Where the CTA text and the plan's name go, localised so a locale can reorder them.
@@ -190,11 +308,12 @@ struct PaywallRenderer: View {
      The CTA and `sticky_footer` are excluded because they are pinned by their own rules already;
      adding them here would render them twice.
      */
-    private var authoredBottomZoneSections: [PaywallSection] {
-        config.sections.filter {
-            $0.zone == "bottom" && $0.type != "cta" && $0.type != "sticky_footer"
-                && !pinnedFooterLegalIds.contains($0.id ?? "")
-        }
+    private func bottomZoneSections(level: Int) -> [PaywallSection] {
+        PaywallBottomZone.pinnedIndices(
+            types: config.sections.map(\.type),
+            zones: config.sections.map(\.zone),
+            level: level
+        ).map { config.sections[$0] }
     }
 
     /**
@@ -206,25 +325,27 @@ struct PaywallRenderer: View {
      body in its authored position — degrade, never clip, because a group that hides the button is
      worse than a scrolling one.
 
-     🔴 LATCHED in `bottomZoneOverflowed`, because the decision feeds back into what it measures:
+     🔴 LATCHED in `bottomZoneLevel`, because the decision feeds back into what it measures:
      unpinning shrinks the group below the threshold, which would re-pin it, which would exceed the
      threshold again. The first full measurement decides and the decision holds.
      */
     private var bottomZoneSections: [PaywallSection] {
-        bottomZoneOverflowed ? [] : authoredBottomZoneSections
+        bottomZoneSections(level: bottomZoneLevel)
     }
 
-    /// Record the pinned group's height and latch the verdict once it is known.
-    private func recordPinnedHeight(_ geo: GeometryProxy) {
-        // The reader is a zero-height probe at the TOP of the group, so the group's height is the
-        // distance from it to the bottom of the window.
-        let frame = geo.frame(in: .global)
-        let height = max(0, paywallViewportHeight - frame.minY)
+    /**
+     Record the pinned group's height and latch the verdict once it is known.
+
+     🔴 THE GROUP'S OWN SIZE, in the same space as the viewport. This used to subtract the group's
+     GLOBAL top edge from the viewport's LOCAL height. On a phone with a status bar those two spaces
+     differ by the top inset, so the group measured ~60 pt shorter than it was, stayed pinned past
+     the cap, and the scroll body above it was left too short for its own content: a paywall's
+     feature rows sat behind the pinned plans. Android measures the group's own size and never had it.
+     */
+    private func recordPinnedHeight(_ height: CGFloat) {
         pinnedZoneHeight = height
-        if !bottomZoneOverflowed,
-           PaywallBottomZone.overflows(pinned: Double(height), viewport: Double(paywallViewportHeight)) {
-            bottomZoneOverflowed = true
-        }
+        let next = PaywallBottomZone.nextLevel(bottomZoneLevel, pinned: Double(height), viewport: Double(paywallViewportHeight))
+        if next != bottomZoneLevel { bottomZoneLevel = next }
     }
 
     /// IDs of the sections pinned by `zone: "bottom"`, to exclude them from the scroll body.
@@ -272,6 +393,14 @@ struct PaywallRenderer: View {
     @State private var toggleStates: [String: Bool] = [:]
     // Scroll offset for collapse-on-scroll sections
     @State private var scrollOffset: CGFloat = 0
+    /// The scroll body's content bottom and its visible bottom (both in the scroll view's own space), so the
+    /// overflow scroll cue knows how much body is still below the pinned zone (`PaywallScrollCue`).
+    @State private var scrollContentBottom: CGFloat = 0
+    @State private var scrollVisibleBottom: CGFloat = 0
+    private var showsScrollCue: Bool {
+        PaywallScrollCue.enabled(config.layout?.scroll_cue)
+            && PaywallScrollCue.visible(remainingBelow: Double(scrollContentBottom - scrollVisibleBottom))
+    }
     // Promo input state
     @State private var promoCode: String = ""
     @State private var promoState: PromoState = .idle
@@ -293,9 +422,31 @@ struct PaywallRenderer: View {
             .environment(\.paywallAccentHex, PaywallAccent.ctaHex(config.cta))
             // The viewport the pinned-zone cap is measured against.
             .background(GeometryReader { geo in
-                Color.clear.onAppear { paywallViewportHeight = geo.size.height }
-                    .onChange(of: geo.size.height) { paywallViewportHeight = $0 }
+                Color.clear.onAppear { paywallViewportHeight = geo.size.height; recordPinnedHeight(pinnedZoneHeight) }
+                    .onChange(of: geo.size.height) { paywallViewportHeight = $0; recordPinnedHeight(pinnedZoneHeight) }
             })
+            // the status bar's height, for a `bleed_top` hero to reach up through: how far a reader that extends into
+            // the top inset reaches above one that stays inside it. (A reader that ignores the inset reports it as 0.)
+            .background(GeometryReader { inside in
+                GeometryReader { outside in
+                    let inset = max(0, inside.frame(in: .global).minY - outside.frame(in: .global).minY)
+                    Color.clear.onAppear { paywallSafeTop = inset }
+                        .onChange(of: inset) { paywallSafeTop = $0 }
+                }.ignoresSafeArea(.container, edges: .top)
+            })
+    }
+
+    /// The type of the first section the scrolling body draws (the same filter as its `ForEach`).
+    private func firstBodySectionType(splits: Bool) -> String? {
+        for (idx, section) in orderedSections.enumerated() {
+            let isPinnedLegal = section.type == "legal" && pinnedFooterLegalIds.contains(section.id ?? "")
+            let isBottomZone = bottomZoneIds.contains(section.id ?? "") && section.zone == "bottom"
+            let inLeadPane = splits && paywallSplit.pitch.contains(idx)
+            if section.type != "cta" && section.type != "sticky_footer" && !isPinnedLegal && !isBottomZone && !inLeadPane {
+                return section.type
+            }
+        }
+        return nil
     }
 
     private var content: some View {
@@ -307,8 +458,8 @@ struct PaywallRenderer: View {
             SurfaceSplitStack(canSplit: paywallSplit.splits) {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
-                        ForEach(paywallSplit.pitch, id: \.self) { idx in
-                            sectionView(for: orderedSections[idx])
+                        ForEach(Array(paywallSplit.pitch.enumerated()), id: \.element) { n, idx in
+                            sectionView(for: orderedSections[idx], after: n > 0 ? orderedSections[paywallSplit.pitch[n - 1]] : nil)
                         }
                     }
                     .padding(config.layout?.padding ?? 20)
@@ -326,6 +477,13 @@ struct PaywallRenderer: View {
                     }
                     .frame(height: 0)
 
+                    // the close control floats over the top corner; when the first section does not own
+                    // the top (a plan card first, on a sheet), the body starts below the control, not under it.
+                    if !splits, PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, firstSectionType: firstBodySectionType(splits: splits)) {
+                        Color.clear
+                            .frame(height: max(0, PaywallHeaderInset.resolve(config.dismiss) + 8 - (config.layout?.padding ?? 20)))
+                    }
+
                     // CTA and sticky_footer are pinned outside scroll via safeAreaInset.
                     // Sections are bucket-sorted by position.vertical_align so
                     // "top" renders first, "bottom" renders last within the scroll area.
@@ -334,28 +492,50 @@ struct PaywallRenderer: View {
                         // Legal sections that come AFTER cta in the original
                         // section array are pinned INSIDE the bottom inset
                         // below the CTA, so skip them here too.
-                        let isPinnedLegal = section.type == "legal" && pinnedFooterLegalIds.contains(section.id ?? "")
-                        // A section pinned to the bottom zone renders there, not here.
-                        let isBottomZone = bottomZoneIds.contains(section.id ?? "") && section.zone == "bottom"
-                        // In a split, the pitch is drawn in the leading pane instead.
-                        let inLeadPane = splits && paywallSplit.pitch.contains(idx)
-                        if section.type != "cta" && section.type != "sticky_footer" && !isPinnedLegal && !isBottomZone && !inLeadPane {
+                        // A section pinned to the bottom zone renders there, not here; in a split, the pitch is drawn in the leading pane.
+                        if drawnInScrollBody(idx, splits: splits) {
+                            let above = (0..<idx).last { drawnInScrollBody($0, splits: splits) }.map { orderedSections[$0] }
                             let shouldCollapse = section.collapse_on_scroll == true
                             let collapseProgress = shouldCollapse ? min(max(scrollOffset / 50, 0), 1) : 0
 
                             if shouldCollapse {
-                                sectionView(for: section)
+                                sectionView(for: section, after: above)
                                     .opacity(Double(1 - collapseProgress))
                                     .frame(maxHeight: collapseProgress >= 1 ? 0 : .infinity)
                                     .clipped()
                                     .animation(.easeInOut(duration: 0.15), value: collapseProgress >= 1)
                             } else {
-                                sectionView(for: section)
+                                sectionView(for: section, after: above)
                             }
                         }
                     }
                 }
                 .padding(config.layout?.padding ?? 20)
+                // Where the body ends (window coordinates), for the overflow scroll cue. Read INSIDE the scroll
+                // content; nothing is wrapped around the ScrollView itself, which must stay the direct child of
+                // `.safeAreaInset` below or it stops insetting the scroll content for the pinned group.
+                .background(GeometryReader { geo in
+                    let bottom = geo.frame(in: .global).maxY
+                    Color.clear.onAppear { scrollContentBottom = bottom }
+                        .onChange(of: bottom) { scrollContentBottom = $0 }
+                })
+                // The body stops at the pinned group's top edge, as Android and the console draw it: the group floats
+                // over the scroll view (`safeAreaInset`), so without this the rows scrolled UNDER it and showed through a
+                // translucent group backdrop or an image page. Masked here, on the content, so the ScrollView itself
+                // stays the direct child of `.safeAreaInset`. `pinned_overlays_body: true` keeps the rows under the group.
+                .mask(alignment: .topLeading) {
+                    if bodyStopsAtPinnedGroup {
+                        GeometryReader { geo in
+                            let o = PaywallBodyClip.overscan
+                            Rectangle()
+                                .frame(width: geo.size.width + 2 * o,
+                                       height: PaywallBodyClip.visibleHeight(contentTop: geo.frame(in: .global).minY, pinnedTop: scrollVisibleBottom) + o)
+                                .offset(x: -o, y: -o)
+                        }
+                    } else {
+                        Rectangle().padding(-PaywallBodyClip.overscan)
+                    }
+                }
             }
             .coordinateSpace(name: "paywallScroll")
             .onPreferenceChange(PaywallScrollOffsetPrefKey.self) { value in
@@ -367,13 +547,9 @@ struct PaywallRenderer: View {
                     // Measure this group and latch the verdict. The reader sits INSIDE the
                     // group so it measures what is pinned, including the CTA, which is what the
                     // user actually loses body height to.
-                    Color.clear.frame(height: 0).background(GeometryReader { geo in
-                        Color.clear.onAppear { recordPinnedHeight(geo) }
-                            .onChange(of: geo.frame(in: .global).minY) { _ in recordPinnedHeight(geo) }
-                    })
                     // The authored bottom-zone sections, above the CTA, in authored order.
-                    ForEach(Array(bottomZoneSections.enumerated()), id: \.offset) { _, pinned in
-                        sectionView(for: pinned)
+                    ForEach(Array(bottomZoneSections.enumerated()), id: \.offset) { n, pinned in
+                        sectionView(for: pinned, after: n > 0 ? bottomZoneSections[n - 1] : nil, gapAbove: config.layout?.spacing ?? 16)
                             .padding(.horizontal, config.layout?.padding ?? 20)
                             .padding(.bottom, config.layout?.spacing ?? 16)
                     }
@@ -384,8 +560,10 @@ struct PaywallRenderer: View {
                         // One resolution for all three CTA sites: the plan's own label,
                         // else the authored text, else the authored text naming the plan.
                         let ctaText = ctaLabel(topLevelText ?? sectionText)
-                        let showRestore = ctaSec.data?.showRestore ?? false
-                        let restorePosition = ctaSec.data?.restorePosition ?? "below"
+                        // `top_right` and `footer_row` draw Restore elsewhere (the top corner, the footer row).
+                        let restorePlacement = PaywallPurchaseElements.restorePlacement(ctaSec.data)
+                        let showRestore = (ctaSec.data?.showRestore ?? false) && (restorePlacement == "above" || restorePlacement == "below")
+                        let restorePosition = restorePlacement
                         // Restore button rendered OUTSIDE `.applyContainerStyle`
                         // so the CTA section's container bg/shadow doesn't extend
                         // under it — restore is effectively a text link and
@@ -413,17 +591,27 @@ struct PaywallRenderer: View {
                         // budget ("unable to type-check this expression in reasonable time"), which is the same
                         // reason this file already type-erases its 45-case section switch with AnyView.
                         let restoreGapOuter: CGFloat = ctaSec.data?.restoreGap ?? 8
+                        let consentLine = PaywallPurchaseElements.consentText(ctaSec.data)
+                        // An authored `consent_gap` replaces the group's spacing under the consent row (typed local: see above).
+                        let consentPad: CGFloat = (PaywallPurchaseElements.consentGap(ctaSec.data) ?? restoreGapOuter) - restoreGapOuter
                         VStack(spacing: restoreGapOuter) {
                             if showRestore && restorePosition == "above" {
                                 restoreView
+                            }
+                            if let consentLine {
+                                consentRow(consentLine, data: ctaSec.data)
+                                    .padding(.bottom, consentPad)
                             }
                             CTAButton(
                                 cta: config.cta,
                                 isPurchasing: isPurchasing,
                                 // The same condition the root-`cta` fallback has always
                                 // carried, and the one Android has always carried. Without it this
-                                // button accepted a tap it could do nothing with.
-                                canPurchase: selectedPlanId != nil,
+                                // button accepted a tap it could do nothing with. And a consent line
+                                // gates it until ticked.
+                                canPurchase: PaywallPurchaseElements.ctaEnabled(
+                                    isPurchasing: false, hasPlan: selectedPlanId != nil,
+                                    consentRequired: consentLine != nil, consentGiven: consentGiven),
                                 // The CTA's action is authorable; unset still purchases.
                                 onTap: { performButtonAction(ctaSec.data?.ctaAction, url: nil, default: "purchase") },
                                 loc: loc,
@@ -432,11 +620,27 @@ struct PaywallRenderer: View {
                                 textOverride: ctaText,
                                 planNameSuffix: planNameSuffix,
                                 planNameFormat: planNameFormat,
+                                selectedPrice: selectedPlan?.displayPrice,
                                 ctaFontSize: ctaSec.data?.ctaFontSize,
                                 ctaFontWeight: ctaSec.data?.ctaFontWeight,
                                 restoreText: nil,          // rendered outside
                                 showRestore: false,        // rendered outside
-                                onRestore: nil
+                                onRestore: nil,
+                                subtitle: ctaSubtitleText(ctaSec.data, locKey: "cta.subtitle"),
+                                subtitleColor: ctaSec.data?.ctaSubtitleColor,
+                                subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(ctaSec.data),
+                                subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(ctaSec.data),
+                                bottomEdgeWidth: ctaSec.data?.borderBottomWidth,
+                                bottomEdgeColor: ctaSec.data?.borderBottomColor,
+                                faceHeight: PaywallPurchaseElements.ctaHeight(ctaSec.data),
+                                // unfaded only when the unticked consent is the one thing gating it.
+                                dimsWhenDisabled: !(consentLine != nil && !consentGiven && selectedPlanId != nil
+                                                    && !PaywallPurchaseElements.consentDimsCta(ctaSec.data)),
+                                // the authored gated colours, while the unticked consent is what gates it.
+                                disabledLook: consentLine != nil && !consentGiven && selectedPlanId != nil
+                                    ? PaywallPurchaseElements.ctaDisabledLook(ctaSec.data) : nil,
+                                shape: PaywallPurchaseElements.ctaShape(ctaSec.data),
+                                shadow: PaywallPurchaseElements.ctaShadow(ctaSec.data)
                             )
                             .ctaAnimation(config.animation?.cta_animation)
                             .applyContainerStyle(ctaSec.style?.container)
@@ -446,6 +650,9 @@ struct PaywallRenderer: View {
                             }
                             if showRestore && restorePosition != "above" {
                                 restoreView
+                            }
+                            if PaywallPurchaseElements.hasFooterRow(ctaSec.data) {
+                                footerRow(ctaSec.data, restore: restoreLink(ctaSec.data))
                             }
                         }
                         .padding(.bottom, 8)
@@ -507,14 +714,84 @@ struct PaywallRenderer: View {
                     if let footer = stickyFooterSection {
                         stickyFooterView(data: footer.data, style: footer.style)
                     }
+
+                    // The `text_link` dismiss ("No thanks"), the LAST row of the pinned group: it floated over the CTA
+                    // zone, and a CTA section that already offers a dismiss button gets no second one (Android same).
+                    // a force-choice paywall (allowed false, no delayed reveal) draws no text link either, as Android
+                    // and the console: `showDismiss` is true at once whenever there is no delay, whatever `allowed` says.
+                    if showDismiss && !(!(config.dismiss?.isAllowed ?? true) && (config.dismiss?.delaySeconds ?? 0) <= 0)
+                        && PaywallPurchaseElements.drawsTextLinkDismiss(style: config.dismiss?.style, config: config) {
+                        Button { triggerDismiss() } label: {
+                            Text(loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)))
+                                // the authored weight (a bold "NO THANKS"); unset regular, as before.
+                                .font(.subheadline.weight(resolvePaywallFontWeight(config.dismiss?.fontWeight, default: .regular)))
+                                .foregroundColor(textLinkDismissInk)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("paywall.dismiss.text_link")
+                    }
                 }
+                // Inside an authored panel the group starts a little below the panel's rounded top edge.
+                .padding(.top, pinnedPanelTopInset)
+                // The pinned group's own height: what the user loses body height to, and what the
+                // cap is measured on.
+                .background(GeometryReader { geo in
+                    // …and where the visible body ends: this group's top edge (window coordinates).
+                    let top = geo.frame(in: .global).minY
+                    Color.clear.onAppear { recordPinnedHeight(geo.size.height); scrollVisibleBottom = top }
+                        .onChange(of: geo.size.height) { recordPinnedHeight($0) }
+                        .onChange(of: top) { scrollVisibleBottom = $0 }
+                })
                 .padding(.bottom, config.layout?.footer_padding ?? 8)
+                // A short fade from the page colour above the pinned group, so a body row that
+                // continues under it reads as "more below" rather than as a row cut in half.
+                // The overflow scroll cue: drawn only while the body continues below (`PaywallScrollCue`), with a small
+                // chevron, so a paywall whose author content outgrows one screen says so instead of looking finished.
+                .overlay(alignment: .top) {
+                    if showsScrollCue {
+                        ZStack(alignment: .bottom) {
+                            if pinnedZoneBackdrop != .clear && pinnedPanel == nil && pinnedFadeLook == nil {
+                                // Fade, then solid page colour under the chevron (`PaywallScrollCue.solidHeight`): the
+                                // chevron drew straight onto a half-faded body line ("you'll") cut by the pinned group.
+                                LinearGradient(stops: [
+                                    .init(color: pinnedZoneBackdrop.opacity(0), location: 0),
+                                    .init(color: pinnedZoneBackdrop, location: PaywallScrollCue.fadeHeight / PaywallScrollCue.bandHeight),
+                                    .init(color: pinnedZoneBackdrop, location: 1),
+                                ], startPoint: .top, endPoint: .bottom)
+                            }
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(PaywallScrollCue.inkAlpha))
+                                .padding(.bottom, 2)
+                                .accessibilityIdentifier("paywall-scroll-cue")
+                                .accessibilityHidden(true)
+                        }
+                        .frame(height: PaywallScrollCue.bandHeight)
+                        .offset(y: -PaywallScrollCue.bandHeight)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.2), value: showsScrollCue)
+                // an authored fade above the group, over the body's last rows (clear → the fade colour).
+                .overlay(alignment: .top) {
+                    if let fade = pinnedFadeLook {
+                        LinearGradient(colors: [Color(hex: fade.hex).opacity(0), Color(hex: fade.hex)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: fade.height)
+                            .offset(y: -fade.height)
+                            .allowsHitTesting(false)
+                            .accessibilityIdentifier("paywall.pinned.fade")
+                    }
+                }
                 // The page's colour behind the pinned group, edge to edge and under the home indicator. A
                 // `safeAreaInset` floats over the scroll body, so without it the body scrolled UNDER the pinned plans
                 // and showed through them: a generated paywall drew its feature rows through the gap between the plan
                 // tiles and inside the unselected one (walked on a simulator). Android lays the body
                 // out above the pinned column and never had it. Nil (an image or a video page) keeps today's look.
-                .background { pinnedZoneBackdrop.ignoresSafeArea(edges: .bottom) }
+                // An authored panel (`pinned_panel_color` on the cta section) replaces it: opaque, rounded at the top.
+                .background { pinnedZoneBackground }
             }
             // In a split the trailing pane's top is the paywall's top corner, where the dismiss
             // control is drawn: start below it.
@@ -638,6 +915,11 @@ struct PaywallRenderer: View {
                 backAffordance(back)
             }
 
+            // Restore as a small text link in the top corner (`restore_position: top_right`), beside a top-right close.
+            if let ctaSec = ctaSection, PaywallPurchaseElements.restorePlacement(ctaSec.data) == "top_right" {
+                topRestoreLink(ctaSec.data)
+            }
+
             // Dismiss control — show by default when config.dismiss is nil (not in Firestore).
             // `delay_seconds > 0` REVEALS the dismiss after N seconds and must win
             // even when allowed=false (the winback pattern: force engagement for N seconds, THEN
@@ -648,17 +930,8 @@ struct PaywallRenderer: View {
                 let dismissStyle = config.dismiss?.style ?? "x_button"
                 switch dismissStyle {
                 case "text_link":
-                    VStack {
-                        Spacer()
-                        Button {
-                            triggerDismiss()
-                        } label: {
-                            Text(loc("dismiss.text", config.dismiss?.text ?? "No thanks"))
-                                .font(.subheadline)
-                                .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                        }
-                        .padding(.bottom, 24)
-                    }
+                    // Drawn as the last row of the pinned bottom group (see there), not floated over the CTA zone.
+                    EmptyView()
                 case "back_button":
                     // A chevron that LEAVES the paywall, which returns the user to
                     // whatever was presented before it (a previous paywall, an onboarding step, a
@@ -886,13 +1159,13 @@ struct PaywallRenderer: View {
                 let size = CGFloat(button.font_size ?? 16)
                 if (button.style ?? "filled") == "text" {
                     Text(loc("cta.extra.\(button.id)", button.text ?? ""))
-                        .font(.system(size: size, weight: .medium))
+                        .font(.system(size: size, weight: resolvePaywallFontWeight(button.font_weight, default: .medium)))
                         .foregroundColor(button.text_color.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 } else {
                     Text(loc("cta.extra.\(button.id)", button.text ?? ""))
-                        .font(.system(size: size, weight: .semibold))
+                        .font(.system(size: size, weight: resolvePaywallFontWeight(button.font_weight, default: .semibold)))
                         .foregroundColor(button.text_color.map { Color(hex: $0) } ?? .white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -961,7 +1234,10 @@ struct PaywallRenderer: View {
         }
     }
 
-    private var dismissButton: some View { dismissGlyph("xmark") }
+    /// `dismiss.glyph: ellipsis` draws three dots instead of the X.
+    private var dismissButton: some View {
+        dismissGlyph(PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis" ? "ellipsis" : "xmark")
+    }
 
     /// The standalone Back control. Its own glyph, side, colour, size and delay.
     @ViewBuilder
@@ -1012,9 +1288,12 @@ struct PaywallRenderer: View {
                 .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundColor(glyphColor)
                 .frame(width: glyphSize * 2, height: glyphSize * 2)
-                .background(Color.black.opacity(0.3))
-                .clipShape(Circle())
+                // the shape behind the glyph: the disc (unset, today's), a ring in the glyph's colour, or none.
+                .paywallDismissBacking(PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyphBackground), ink: glyphColor,
+                                       cornerRadius: PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyphCornerRadius),
+                                       fill: PaywallPurchaseElements.dismissFill(config.dismiss?.glyphBgColor))
         }
+        .accessibilityIdentifier("paywall.dismiss.glyph")
         .padding(16)
         // The authored side. The enclosing ZStack is `.topTrailing`, so a
         // full-width frame with an explicit alignment is what lets the glyph move to the left.
@@ -1024,8 +1303,36 @@ struct PaywallRenderer: View {
 
     // MARK: - Section rendering (AnyView to avoid exponential type-checking on 24-case switch)
 
-    private func sectionView(for section: PaywallSection) -> some View {
+    /// Whether the scroll body draws `orderedSections[idx]`: not the CTA or a sticky footer, a legal pinned under the CTA,
+    /// a bottom-zone section, or (in a split) the pitch drawn in the leading pane.
+    private func drawnInScrollBody(_ idx: Int, splits: Bool) -> Bool {
+        let section = orderedSections[idx]
+        let isPinnedLegal = section.type == "legal" && pinnedFooterLegalIds.contains(section.id ?? "")
+        let isBottomZone = bottomZoneIds.contains(section.id ?? "") && section.zone == "bottom"
+        let inLeadPane = splits && paywallSplit.pitch.contains(idx)
+        return section.type != "cta" && section.type != "sticky_footer" && !isPinnedLegal && !isBottomZone && !inLeadPane
+    }
+
+    /// `previous` is the section drawn just above in the same stack, and `gapAbove` the room that stack adds between
+    /// the two (the pinned bottom zone pads each section by `layout.spacing`; the scroll body adds none). A text-bearing section
+    /// right under another text-bearing section is lowered just enough that its text never draws on the text above
+    /// (`PaywallHeaderInset.stackLift`); a negative margin still pulls content over an image or other media.
+    private func sectionView(for section: PaywallSection, after previous: PaywallSection? = nil, gapAbove: CGFloat = 0) -> some View {
         let staggerDelay = config.animation?.section_stagger_delay_ms ?? 0
+        let m = sectionMargins(section)
+        var top = m.top
+        if let previous {
+            top += PaywallHeaderInset.stackLift(previousType: previous.type, type: section.type, previousBottom: sectionMargins(previous).bottom,
+                                                gapBetween: gapAbove, top: m.top,
+                                                inset: section.type == "header" ? PaywallHeaderInset.topInset(authored: section.data?.topInset) : 0)
+        }
+        return sectionContent(for: section)
+            .padding(EdgeInsets(top: top, leading: m.left, bottom: m.bottom, trailing: m.right))
+            .sectionStagger(config.animation?.section_stagger, delayMs: staggerDelay)
+    }
+
+    /// A section's outer padding: its authored margin, or (with none authored) `layout.spacing` below it.
+    private func sectionMargins(_ section: PaywallSection) -> (top: CGFloat, bottom: CGFloat, left: CGFloat, right: CGFloat) {
         let margin = section.style?.margin
         let hasExplicitMargin = margin != nil && (
             (margin?.top != nil && margin?.top != 0) ||
@@ -1041,9 +1348,7 @@ struct PaywallRenderer: View {
         let bottom = hasExplicitMargin ? CGFloat(margin?.bottom ?? 0) : CGFloat(defaultSpacing)
         let left = CGFloat(margin?.leading ?? margin?.left ?? 0)
         let right = CGFloat(margin?.trailing ?? margin?.right ?? 0)
-        return sectionContent(for: section)
-            .padding(EdgeInsets(top: top, leading: left, bottom: bottom, trailing: right))
-            .sectionStagger(config.animation?.section_stagger, delayMs: staggerDelay)
+        return (top, bottom, left, right)
     }
 
     /**
@@ -1066,7 +1371,17 @@ struct PaywallRenderer: View {
      `switch section.type` arm is attributed to that section by `check:authorability`, and the
      header has no `dismiss` field of its own.
      */
-    private var headerCloseInset: CGFloat { PaywallHeaderInset.resolve(config.dismiss) }
+    /// The close control's reserve for a header: only the FIRST section drawn in the body sits beside the close control.
+    private func headerCloseInset(for section: PaywallSection) -> CGFloat {
+        PaywallHeaderInset.resolve(config.dismiss, isFirstSection: isFirstBodySection(section))
+    }
+    /// Whether this section is the first one the body draws (not the CTA, a sticky footer or a pinned bottom-zone section).
+    private func isFirstBodySection(_ section: PaywallSection) -> Bool {
+        let first = orderedSections.first { $0.type != "cta" && $0.type != "sticky_footer" && !(bottomZoneIds.contains($0.id ?? "") && $0.zone == "bottom") }
+        return first.map { $0.id == section.id && $0.type == section.type } ?? true
+    }
+    /// the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels.
+    private var pagePadding: CGFloat { config.layout?.padding ?? 20 }
 
     /**
      The page's own background, so text nobody authored can be read against IT rather than
@@ -1083,6 +1398,48 @@ struct PaywallRenderer: View {
         }
         if let hex = pageBackgroundHex { return Color(hex: hex) }
         return .clear
+    }
+
+    /// How far above the bottom the scroll body ends. 0: the body scrolls under the pinned group as before. A
+    /// version that ended the body above the group on an image or video page cut the body far too early on a
+    /// device (plans below the first became unreachable), so it is withdrawn until a reworked version is proven
+    /// on a device.
+    private var bodyEndsAbovePinnedZone: CGFloat { 0 }
+
+    /// The authored panel behind the pinned group, if any (`pinned_panel_color` / `pinned_panel_radius`).
+    private var pinnedPanel: (hex: String, radius: CGFloat)? { PaywallPurchaseElements.pinnedPanel(ctaSection?.data) }
+    private var pinnedPanelTopInset: CGFloat { PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data) }
+    /// the authored fade into the pinned group, if any.
+    private var pinnedFadeLook: (hex: String, height: CGFloat)? { PaywallPurchaseElements.pinnedFade(ctaSection?.data) }
+
+    /// Whether the body runs on under the pinned group (`pinned_overlays_body: true` on the cta section).
+    private var pinnedOverlaysBody: Bool { PaywallPurchaseElements.pinnedOverlaysBody(ctaSection?.data) }
+    /// The body is clipped at the pinned group's top edge: the default, whenever something is pinned.
+    private var bodyStopsAtPinnedGroup: Bool { !pinnedOverlaysBody }
+
+    @ViewBuilder
+    private var pinnedZoneBackground: some View {
+        if pinnedOverlaysBody {
+            // the body runs on under the group: the group is drawn on its own backdrop over it (panel, fade colour,
+            // else the page's solid colour, else nothing), the same rule as Android and the console.
+            if let panel = pinnedPanel {
+                TopRoundedRectangle(radius: panel.radius).fill(Color(hex: panel.hex)).ignoresSafeArea(edges: .bottom)
+            } else if let hex = PaywallPurchaseElements.pinnedOverlayBackdrop(ctaSection?.data, pageHex: pageBackgroundHex) {
+                Color(hex: hex).ignoresSafeArea(edges: .bottom)
+            } else {
+                Color.clear
+            }
+        } else if let panel = pinnedPanel {
+            TopRoundedRectangle(radius: panel.radius).fill(Color(hex: panel.hex)).ignoresSafeArea(edges: .bottom)
+        } else if let fade = pinnedFadeLook {
+            Color(hex: fade.hex).ignoresSafeArea(edges: .bottom)
+        } else {
+            pinnedZoneBackdrop.ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private var testimonialCard: (fill: String, fillAlpha: Double, border: String, borderAlpha: Double) {
+        PaywallTextDefaults.testimonialCard(on: pageBackgroundHex)
     }
 
     private var pageBackgroundHex: String? {
@@ -1103,16 +1460,39 @@ struct PaywallRenderer: View {
         switch section.type {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
-                                         closeInset: headerCloseInset)
+                                         closeInset: headerCloseInset(for: section),
+                                         topInset: PaywallHeaderInset.topInset(authored: section.data?.topInset))
                 .applyContainerStyle(section.style?.container))
         case "features":
-            return AnyView(FeatureList(
-                features: (section.data?.features ?? []).enumerated().map { i, f in loc("feature.\(i)", f) },
+            // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
+            let planBound = PaywallPurchaseElements.planFeatureRows(
+                features: section.data?.features ?? [], items: section.data?.items,
+                filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
+            // A plan-bound list the selected plan leaves empty draws nothing at all, its heading included.
+            if section.data?.planFilter != nil, planBound.features.isEmpty, (planBound.items ?? []).isEmpty {
+                return AnyView(EmptyView())
+            }
+            // A features section may carry a `title` above its rows, and `layout_type: chips` draws the rows as pills.
+            let featureTitle = PaywallPurchaseElements.featuresTitle(section.data).map { loc("features.title", $0) }
+            if PaywallPurchaseElements.isChipsLayout(section.data) {
+                let chipTexts = (planBound.features + (planBound.items ?? []).compactMap(\.displayText)).enumerated().map { i, f in loc("feature.\(i)", f) }
+                return AnyView(PaywallFeatureChips(title: featureTitle, chips: chipTexts, data: section.data, titleStyle: section.data?.title_style,
+                                                   pageBackgroundHex: pageBackgroundHex)
+                    .applyContainerStyle(section.style?.container))
+            }
+            // `layout_type: centered`: every row centred in the section, its text centre-aligned.
+            let featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
+            return AnyView(VStack(alignment: featuresCentered ? .center : .leading, spacing: 12) {
+              if let featureTitle {
+                  PaywallFeaturesTitle(text: featureTitle, style: section.data?.title_style, pageBackgroundHex: pageBackgroundHex)
+              }
+              FeatureList(
+                features: planBound.features.enumerated().map { i, f in loc("feature.\(i)", f) },
                 // A feature row now reports that the user tapped it.
                 onFeatureSelected: { onAction?(.featureSelected) },
-                richItems: section.data?.items,
-                columns: Int(section.data?.featureColumns ?? 1),
-                gap: section.data?.featureGap ?? 12,
+                richItems: planBound.items,
+                columns: PaywallFeatureLayout.resolve(section.data).columns,
+                gap: PaywallFeatureLayout.resolve(section.data).gap,
                 sectionStyle: section.style,
                 iconColorOverride: section.data?.iconColor,
                 itemTextColorOverride: section.data?.itemTextColor,
@@ -1122,7 +1502,10 @@ struct PaywallRenderer: View {
                 itemExcludedColor: section.data?.itemExcludedColor,
                 iconBgColor: section.data?.iconBgColor,
                 iconBgOpacity: section.data?.iconBgOpacity ?? 0.15,
-                iconBgSize: section.data?.iconBgSize ?? 32)
+                iconBgSize: section.data?.iconBgSize ?? 32,
+                centered: featuresCentered)
+            }
+                .frame(maxWidth: featuresCentered ? .infinity : nil)
                 .applyContainerStyle(section.style?.container))
         case "plans":
             // Plans can be in section.data.plans OR top-level config.plans
@@ -1159,9 +1542,17 @@ struct PaywallRenderer: View {
             let topLevelText = config.cta?.text
             let sectionText = section.data?.ctaText ?? section.data?.text
             let ctaText = ctaLabel(topLevelText ?? sectionText)
-            return AnyView(CTAButton(
+            let consentLine = PaywallPurchaseElements.consentText(section.data)
+            return AnyView(VStack(spacing: 8) {
+              if let consentLine {
+                  consentRow(consentLine, data: section.data)
+                      .padding(.bottom, (PaywallPurchaseElements.consentGap(section.data) ?? 8) - 8)
+              }
+              CTAButton(
                 cta: config.cta,
                 isPurchasing: isPurchasing,
+                // Unchanged without a consent line (this arm never gated on the plan); with one, ticked first.
+                canPurchase: consentLine == nil || consentGiven,
                 onTap: handleCTATap,
                 loc: loc,
                 sectionStyle: section.style,
@@ -1169,10 +1560,12 @@ struct PaywallRenderer: View {
                 textOverride: ctaText,
                 planNameSuffix: planNameSuffix,
                 planNameFormat: planNameFormat,
+                selectedPrice: selectedPlan?.displayPrice,
                 ctaFontSize: section.data?.ctaFontSize,
                 ctaFontWeight: section.data?.ctaFontWeight,
                 restoreText: section.data?.restoreText,
-                showRestore: section.data?.showRestore ?? false,
+                showRestore: (section.data?.showRestore ?? false)
+                    && ["above", "below"].contains(PaywallPurchaseElements.restorePlacement(section.data)),
                 restorePosition: section.data?.restorePosition ?? "below",
                 restoreTextColor: section.data?.restoreTextColor,
                 restoreFontSize: section.data?.restoreFontSize.map { CGFloat($0) },
@@ -1181,19 +1574,35 @@ struct PaywallRenderer: View {
                 // component) has to honour the same pair, or the control would work on one layout
                 // and silently do nothing on the other.
                 restoreBgColor: section.data?.restoreBgColor,
-                restoreCornerRadius: section.data?.restoreCornerRadius.map { CGFloat($0) }
-            )
-            .ctaAnimation(config.animation?.cta_animation)
-            .applyContainerStyle(section.style?.container))
+                restoreCornerRadius: section.data?.restoreCornerRadius.map { CGFloat($0) },
+                subtitle: ctaSubtitleText(section.data, locKey: "cta.subtitle"),
+                subtitleColor: section.data?.ctaSubtitleColor,
+                subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(section.data),
+                bottomEdgeWidth: section.data?.borderBottomWidth,
+                bottomEdgeColor: section.data?.borderBottomColor,
+                faceHeight: PaywallPurchaseElements.ctaHeight(section.data),
+                shape: PaywallPurchaseElements.ctaShape(section.data),
+                shadow: PaywallPurchaseElements.ctaShadow(section.data)
+              )
+              .ctaAnimation(config.animation?.cta_animation)
+              .applyContainerStyle(section.style?.container)
+              if PaywallPurchaseElements.hasFooterRow(section.data) {
+                  footerRow(section.data, restore: restoreLink(section.data))
+              }
+            })
         case "social_proof":
             return AnyView(socialProofSection(data: section.data, style: section.style)
                 .applyContainerStyle(section.style?.container))
         case "guarantee":
             return AnyView(guaranteeSectionView(data: section.data, style: section.style))
         case "image":
-            return AnyView(imageSectionView(data: section.data, style: section.style))
+            // `bleed_top` on the first body section: up through the page's top padding and the status bar.
+            return AnyView(imageSectionView(data: section.data, style: section.style,
+                                            topOutdent: PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: isFirstBodySection(section),
+                                                                                     layoutPadding: Double(pagePadding), statusInset: Double(paywallSafeTop))))
         case "spacer":
-            return AnyView(Spacer().frame(height: section.data?.spacerHeight ?? 24))
+            return AnyView(Spacer().frame(height: PaywallSpacerHeight.resolve(section.data)))
         case "testimonial":
             return AnyView(testimonialSectionView(data: section.data, style: section.style))
         case "lottie":
@@ -1235,6 +1644,34 @@ struct PaywallRenderer: View {
         case "reviews_carousel":
             return AnyView(reviewsCarouselSectionView(data: section.data, style: section.style)
                 .applyContainerStyle(section.style?.container))
+        case "faq":
+            // question rows that expand to their answer (PaywallFaqSection.swift).
+            return AnyView(PaywallFaqSection(
+                title: section.data?.title.map { loc("faq.title", $0) },
+                items: PaywallFaqSection.items(section.data).enumerated().map { i, item in
+                    (loc("faq.\(i).question", item.0), loc("faq.\(i).answer", item.1))
+                },
+                expandFirst: section.data?.expandFirst ?? false,
+                questionColor: Color(hex: section.data?.questionColor ?? PaywallTextDefaults.readableHex(on: pageBackgroundHex)),
+                answerColor: section.data?.answerColor.map { Color(hex: $0) },
+                dividerColor: section.data?.dividerColor.map { Color(hex: $0) }
+            )
+            .applyContainerStyle(section.style?.container))
+        case "chart":
+            // a line or bar graph, or the before/after pair; nothing to draw draws nothing.
+            if let pair = StackedPairModel.from(section.chartConfig) {
+                return AnyView(StackedPairView(model: pair)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 8)
+                    .applyContainerStyle(section.style?.container))
+            }
+            if let model = ChartModel.from(section.chartConfig) {
+                return AnyView(ChartView(model: model)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 8)
+                    .applyContainerStyle(section.style?.container))
+            }
+            return AnyView(EmptyView())
         default:
             return AnyView(EmptyView())
         }
@@ -1245,7 +1682,24 @@ struct PaywallRenderer: View {
     @ViewBuilder
     private func guaranteeSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> some View {
         let hasContent = data?.guaranteeText != nil || data?.title != nil || data?.text != nil || data?.description != nil
-        if hasContent {
+        let look = PaywallPurchaseElements.guaranteeLook(data)
+        if hasContent && look.inline, let line = data?.guaranteeText ?? data?.text {
+            // `guarantee_layout: inline` — ONE centred row: the icon, then the text, no capsule (console / Android same).
+            HStack(spacing: 6) {
+                Image(systemName: look.symbol)
+                    .font(.system(size: look.iconSize))
+                    .foregroundColor(Color(hex: look.iconHex))
+                    .accessibilityHidden(true)
+                Text(loc("guarantee.badge", line))
+                    .font(.system(size: look.fontSize))
+                    .foregroundColor(look.textHex.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex))
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal)
+            .accessibilityIdentifier("paywall.guarantee.inline")
+            .applyContainerStyle(style?.container)
+        } else if hasContent {
             VStack(spacing: 8) {
                 // Icon: an SF Symbol name, else the default shield (`GuaranteeIcon`).
                 Image(systemName: GuaranteeIcon.symbol(data?.icon))
@@ -1344,6 +1798,17 @@ struct PaywallRenderer: View {
                     .foregroundColor(Color(hex: badgeHex))
                     .clipShape(Capsule()))
             }
+        case "award", "stats", "logos", "avatars":
+            // award laurels / big-number stats / press logos / overlapping avatars, ink off the page (an avatar's ring
+            // is the page colour).
+            guard let resolved = SocialProofVariants.resolve(subType: data?.subType, proofItems: data?.proofItems?.value) else { return AnyView(EmptyView()) }
+            return AnyView(SocialProofVariantView(
+                resolved: resolved,
+                caption: data?.text.map { loc("social_proof.text", $0) },
+                ink: PaywallTextDefaults.readable(on: pageBackgroundHex),
+                accentHex: data?.accentColor,
+                textHex: data?.textColor,
+                surfaceHex: pageBackgroundHex))
         default: // app_rating
             return AnyView(SocialProof(data: data, loc: loc, sectionStyle: style))
         }
@@ -1351,16 +1816,18 @@ struct PaywallRenderer: View {
 
     // MARK: - Image section
 
+
     @ViewBuilder
-    private func imageSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> some View {
-        PaywallImageSectionView(data: data, style: style)
+    private func imageSectionView(data: PaywallSectionData?, style: SectionStyleConfig?, topOutdent: Double = 0) -> some View {
+        PaywallImageSectionView(data: data, style: style, layoutPadding: pagePadding, pageBackgroundHex: pageBackgroundHex,
+                                topOutdent: CGFloat(topOutdent))
     }
 
     // MARK: - Testimonial section
 
     private func testimonialSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> some View {
-        let quoteTextStyle = style?.elements?["quote"]?.textStyle
-        let authorNameTextStyle = style?.elements?["author_name"]?.textStyle
+        let quoteTextStyle = PaywallTestimonialStyle.quote(elementStyle: style?.elements?["quote"]?.textStyle, data: data)
+        let authorNameTextStyle = PaywallTestimonialStyle.author(elementStyle: style?.elements?["author_name"]?.textStyle, data: data)
         let authorRoleTextStyle = style?.elements?["author_role"]?.textStyle
         // And their containers, from the ElementStylePanel the console shows beside each
         // TextStylePanel. Resolved once: `author_name` is drawn at TWO sites below, the card/quote
@@ -1443,6 +1910,22 @@ struct PaywallRenderer: View {
                         .applyElementStyle(authorRoleElementStyle)
                     }
                 }
+            } else if let name = data?.authorName, let pill = PaywallPurchaseElements.testimonialAuthorPill(data) {
+                // `author_bg_color`: the name on a capsule of that colour, no dash (Android / console same).
+                Group {
+                    if let ts = authorNameTextStyle {
+                        Text(loc("testimonial.author_name", name)).applyTextStyle(ts, defaults: TextStyleDefaults(
+                            font: .caption.weight(.medium), size: 12, weight: 500,
+                            color: PaywallTextDefaults.readable(on: pill)))
+                    } else {
+                        Text(loc("testimonial.author_name", name))
+                            .font(.caption.weight(.medium)).foregroundColor(PaywallTextDefaults.readable(on: pill).opacity(0.8))
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color(hex: pill)))
+                .accessibilityIdentifier("paywall.testimonial.author_pill")
             } else if let name = data?.authorName {
                 // Minimal: just author name inline. The SECOND site this element is drawn
                 // at, and it honours the same text style and container as the card layouts: the
@@ -1465,8 +1948,9 @@ struct PaywallRenderer: View {
         return Group {
             if layout == "card" {
                 content
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: "#F9FAFB")))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#E5E7EB"), lineWidth: 1))
+                    // The card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: testimonialCard.fill).opacity(testimonialCard.fillAlpha)))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: testimonialCard.border).opacity(testimonialCard.borderAlpha), lineWidth: 1))
                     .padding(.horizontal)
             } else {
                 content
@@ -1619,7 +2103,7 @@ struct PaywallRenderer: View {
                 // Parse markdown-style links: [text](url)
                 Group {
                     if let ts = textElementStyle {
-                        Text(parseMarkdownLinks(text))
+                        Text(parseMarkdownLinks(text, linkColor: linkColor, linkUnderline: LinkUnderline.resolveValue(data?.linkUnderline?.value)))
                             .applyTextStyle(ts, defaults: TextStyleDefaults(
                                 font: .system(size: size), size: Double(size), weight: 400,
                                 alignment: data?.alignment == "left" ? "left" : (data?.alignment == "right" ? "right" : "center"),
@@ -1627,7 +2111,7 @@ struct PaywallRenderer: View {
                             .multilineTextAlignment(textAlignment)
                             .tint(linkColor)
                     } else {
-                        Text(parseMarkdownLinks(text))
+                        Text(parseMarkdownLinks(text, linkColor: linkColor, linkUnderline: LinkUnderline.resolveValue(data?.linkUnderline?.value)))
                             .font(.system(size: size))
                             .foregroundColor(textColor)
                             .multilineTextAlignment(textAlignment)
@@ -1705,8 +2189,8 @@ struct PaywallRenderer: View {
 
     /// Forwards to the shared parser in `LegalMarkdownLinks.swift`, so the
     /// Screens/Sections legal renderer uses the SAME one instead of a plain-Text copy.
-    private func parseMarkdownLinks(_ text: String) -> AttributedString {
-        legalMarkdownLinks(text)
+    private func parseMarkdownLinks(_ text: String, linkColor: Color? = nil, linkUnderline: Bool = true) -> AttributedString {
+        legalMarkdownLinks(text, linkColor: linkColor, linkUnderline: linkUnderline)
     }
 
     // MARK: - Divider section
@@ -1789,9 +2273,16 @@ struct PaywallRenderer: View {
                         ProgressView()
                             .tint(.white)
                     } else {
-                        Text(ctaDisplayText(data?.ctaText, locKey: "sticky_footer.cta", fallback: ctaText))
-                            .font(.system(size: data?.ctaFontSize ?? 17, weight: resolveCTAFontWeight(data?.ctaFontWeight)))
-                            .foregroundColor(Color(hex: data?.ctaTextColor ?? "#FFFFFF"))
+                        PaywallCTALabel(
+                            title: Text(ctaDisplayText(data?.ctaText, locKey: "sticky_footer.cta", fallback: ctaText))
+                                .font(.system(size: data?.ctaFontSize ?? 17, weight: resolveCTAFontWeight(data?.ctaFontWeight)))
+                                .foregroundColor(Color(hex: data?.ctaTextColor ?? "#FFFFFF")),
+                            // a `below` second line is drawn under the button instead (after it).
+                            subtitle: PaywallPurchaseElements.ctaSubtitlePosition(data) == "below"
+                                ? nil : ctaSubtitleText(data, locKey: "sticky_footer.cta_subtitle"),
+                            subtitleColor: data?.ctaSubtitleColor.map { Color(hex: $0) }
+                                ?? Color(hex: data?.ctaTextColor ?? "#FFFFFF").opacity(0.85),
+                            subtitleSize: PaywallPurchaseElements.ctaSubtitleFontSize(data))
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -1800,8 +2291,19 @@ struct PaywallRenderer: View {
                 .clipShape(RoundedRectangle(cornerRadius: data?.ctaCornerRadius ?? 14))
                 // The sticky footer's own CTA, under the same rule as the section one and
                 // Android's: a button that cannot resolve a plan refuses the tap and shows it.
-                .disabled(isPurchasing || selectedPlanId == nil)
-                .opacity(selectedPlanId == nil ? 0.5 : 1)
+                .disabled(isPurchasing || selectedPlanId == nil || consentPending)
+                .opacity(selectedPlanId == nil || consentPending ? 0.5 : 1)
+
+                // the second line under the button, outside it, inked off the footer's fill.
+                if PaywallPurchaseElements.ctaSubtitlePosition(data) == "below", !isPurchasing,
+                   let line = ctaSubtitleText(data, locKey: "sticky_footer.cta_subtitle") {
+                    Text(line)
+                        .font(.system(size: PaywallPurchaseElements.ctaSubtitleFontSize(data)))
+                        .foregroundColor(data?.ctaSubtitleColor.map { Color(hex: $0) }
+                            ?? PaywallTextDefaults.readable(on: data?.backgroundColor ?? "#FFFFFF").opacity(0.6))
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("paywall.cta.subtitle.below")
+                }
             }
 
             // Secondary action
@@ -1865,23 +2367,27 @@ struct PaywallRenderer: View {
             .padding(.horizontal)
             .applyContainerStyle(style?.container)
         } else {
-            // Single card (legacy)
+            // Single card (legacy). The console's keys first (`card_bg_color`, `card_text_color`, `card_border_radius`,
+            // `card_padding`, `body`): they were written by its controls and read by no renderer, so an authored dark
+            // card drew white with white text on a dark page.
+            let cardInk = data?.cardTextColor.flatMap { $0.isEmpty ? nil : Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex)
+            let cardRadius = data?.cardBorderRadius ?? radius
             VStack(alignment: .leading, spacing: 12) {
                 if let title = data?.title {
-                    Text(loc("card.title", title)).font(.headline).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
+                    Text(loc("card.title", title)).font(.headline).foregroundColor(cardInk)
                 }
                 if let subtitle = data?.subtitle {
-                    Text(loc("card.subtitle", subtitle)).font(.subheadline).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                    Text(loc("card.subtitle", subtitle)).font(.subheadline).foregroundColor(cardInk.opacity(0.7))
                 }
-                if let text = data?.text {
-                    Text(loc("card.body", text)).font(.body).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                if let text = data?.text ?? data?.body {
+                    Text(loc("card.body", text)).font(.body).foregroundColor(cardInk.opacity(0.7))
                 }
             }
-            .padding(data?.padding ?? 16)
+            .padding(data?.cardPadding ?? data?.padding ?? 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(hex: data?.backgroundColor ?? "#FFFFFF"))
-            .clipShape(RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).stroke(Color(hex: data?.borderColor ?? "#E5E7EB"), lineWidth: 1))
+            .background(Color(hex: data?.cardBgColor ?? data?.backgroundColor ?? "#FFFFFF"))
+            .clipShape(RoundedRectangle(cornerRadius: cardRadius))
+            .overlay(RoundedRectangle(cornerRadius: cardRadius).stroke(Color(hex: data?.borderColor ?? "#E5E7EB"), lineWidth: 1))
             .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
             .applyContainerStyle(style?.container)
         }
@@ -1953,7 +2459,9 @@ struct PaywallRenderer: View {
         let showLine = data?.showLine ?? true
         let isHorizontal = data?.orientation == "horizontal"
 
-        if isHorizontal {
+        if PaywallPurchaseElements.isIconDisc(data) {
+            PaywallIconDiscTimeline(items: items, data: data, pageBackgroundHex: pageBackgroundHex, text: loc)
+        } else if isHorizontal {
             // Horizontal timeline
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
@@ -2075,15 +2583,17 @@ struct PaywallRenderer: View {
         LazyVGrid(columns: gridColumns, spacing: gridSpacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(spacing: 8) {
-                    if let icon = item.icon {
-                        // Check if it's an emoji or SF Symbol
-                        if icon.count <= 2 && icon.unicodeScalars.allSatisfy({ $0.value > 127 }) {
-                            Text(icon)
-                                .font(.system(size: iconSz))
-                        } else {
-                            Image(systemName: icon)
+                    if let icon = item.icon, let kind = IconGridIcon.kind(icon) {
+                        // An emoji or a shared name draws through `NamedIcon`, as the features list does; anything
+                        // else is still tried as an SF Symbol name, so an authored "star.fill" keeps drawing.
+                        let name = icon.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if kind == "symbol", UIImage(systemName: name) != nil {
+                            Image(systemName: name)
                                 .font(.system(size: iconSz * 0.6))
                                 .foregroundColor(Color(hex: iconClr))
+                                .frame(width: iconSz, height: iconSz)
+                        } else if let ref = NamedIcon.reference(name, color: iconClr, size: Double(iconSz)) {
+                            IconView(ref: ref, size: iconSz)
                                 .frame(width: iconSz, height: iconSz)
                         }
                     }
@@ -2127,98 +2637,8 @@ struct PaywallRenderer: View {
     // MARK: - Comparison table section
 
     private func comparisonTableSectionView(data: PaywallSectionData?, style: SectionStyleConfig?) -> AnyView {
-        // every colour, size and label comes from the one resolver; nothing here is a constant. The header row
-        // was a fixed `#F9FAFB` under page-coloured text, so a dark paywall drew its headers white on near-white.
-        let t = PaywallComparisonTableStyle.resolve(data, pageBackground: pageBackgroundHex)
-        // The cells are positional: with no columns there is nothing to line them up against (docs, both platforms).
-        if t.columns.isEmpty { return AnyView(EmptyView()) }
-        let rows = data?.tableRows ?? []
-        let ink = Color(hex: t.headerTextHex)
-        let highlightClr = Color(hex: t.highlightHex ?? (AppDNA.brandAccentHex ?? "#6366F1"))
-        let borderClr = Color(hex: t.borderHex)
-        let headerBg = t.headerBgHex.map { Color(hex: $0) }
-            ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(PaywallComparisonTableStyle.defaultHeaderAlpha)
-        let weight: (Int) -> Font.Weight = { $0 >= 700 ? .bold : $0 >= 600 ? .semibold : $0 >= 500 ? .medium : .regular }
-        let headerWeight = weight(t.headerFontWeight)
-        let cellWeight = weight(t.cellFontWeight)
-        let columnCount = t.columns.count
-
-        return AnyView(VStack(spacing: 0) {
-            // Header row
-            HStack(spacing: 0) {
-                Text(t.featureHeader)
-                    .font(.system(size: t.headerFontSize, weight: headerWeight))
-                    .foregroundColor(ink.opacity(0.7))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-
-                ForEach(Array(t.columns.enumerated()), id: \.offset) { _, col in
-                    Text(col.label)
-                        .font(.system(size: t.headerFontSize, weight: headerWeight))
-                        .foregroundColor(Color(hex: col.headerTextHex))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(col.highlighted ? highlightClr.opacity(0.15) : Color.clear)
-                }
-            }
-            .background(headerBg)
-
-            Rectangle().fill(borderClr).frame(height: 1)
-
-            // Data rows
-            ForEach(Array(rows.enumerated()), id: \.offset) { rowIdx, row in
-                HStack(spacing: 0) {
-                    Text(row.feature ?? "")
-                        .font(.system(size: t.cellFontSize, weight: cellWeight))
-                        .foregroundColor(Color(hex: t.cellTextHex).opacity(t.featureTextAlpha))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 8)
-
-                    // Every column gets a cell, so a row with fewer values keeps its cells under their headers.
-                    ForEach(0..<columnCount, id: \.self) { valIdx in
-                        let values = row.values ?? []
-                        let value = valIdx < values.count ? values[valIdx] : ""
-                        let col = t.columns[valIdx]
-                        Group {
-                            switch PaywallComparisonTableStyle.cellKind(value) {
-                            case "check":
-                                Image(systemName: "checkmark")
-                                    .foregroundColor(Color(hex: col.checkHex))
-                                    .font(.system(size: t.cellFontSize, weight: .bold))
-                            case "cross":
-                                Image(systemName: "xmark")
-                                    .foregroundColor(Color(hex: t.crossHex))
-                                    .font(.system(size: t.cellFontSize, weight: .bold))
-                            case "partial":
-                                Image(systemName: "minus")
-                                    .foregroundColor(Color(hex: t.partialHex))
-                                    .font(.system(size: t.cellFontSize, weight: .bold))
-                            default:
-                                Text(value)
-                                    .font(.system(size: t.cellFontSize, weight: cellWeight))
-                                    .foregroundColor(Color(hex: t.cellTextHex))
-                                    .multilineTextAlignment(.center)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(col.highlighted ? highlightClr.opacity(0.08) : Color.clear)
-                    }
-                }
-                .background(rowIdx % 2 == 1 ? (t.rowAltBgHex.map { Color(hex: $0) } ?? Color.clear) : Color.clear)
-
-                if rowIdx < rows.count - 1 {
-                    Rectangle().fill(borderClr.opacity(0.3)).frame(height: 0.5)
-                }
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: t.cornerRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: t.cornerRadius)
-                .stroke(borderClr, lineWidth: 1)
-        )
-        .accessibilityIdentifier("paywall-comparison-table"))
+        // the drawing lives in `ComparisonTableView`, shared with the onboarding / message `comparison_table` block.
+        AnyView(ComparisonTableView(data: data, pageBackgroundHex: pageBackgroundHex))
     }
 
     // MARK: - Promo input section
@@ -2421,6 +2841,85 @@ struct PaywallRenderer: View {
     }
 
     /// Type-erased plan layout supporting 12 display styles (Gap 10).
+    /**
+     A `radio_list` plan row, the same on Android and in the console preview: a rounded row (`corner_radius`,
+     `card_padding`), the selected one on a `selected_bg_color` tint with a 2pt `selected_border_color` border, the
+     others with a 1pt subtle border; the name with its badge, the trial line in `trial_text_color`, the price large
+     and bold with its second price (`PlanPriceLines`) or its billing period under it, and the savings line in
+     `savings_text_color` (`PlanOfferColours`). iOS drew no trial and no savings on this style, in bare rows.
+     */
+    private func radioListRow(plan: PaywallPlan, index: Int, cardStyle: PlanCardStyle) -> some View {
+        let selected = selectedPlanId == plan.id
+        let accentHex = cardStyle.selectedBorderColor ?? PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1"
+        let tileHex: String? = selected ? (cardStyle.selectedBgColor ?? pageBackgroundHex) : (cardStyle.unselectedBgColor ?? pageBackgroundHex)
+        let ink: Color = selected
+            ? (cardStyle.selectedTextColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: tileHex))
+            : PaywallTextDefaults.readable(on: tileHex)
+        let offer = PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
+                                             accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1")
+        let flipped = selected && cardStyle.selectedTextColor != nil
+        let lines = PlanPriceLines.split(loc("plan.\(index).price", plan.displayPrice))
+        let secondary = lines.secondary ?? plan.displayPeriod.map { "/ \($0)" }
+        let radius = cardStyle.cardCornerRadius ?? 12
+        let fill: Color = selected
+            ? (cardStyle.selectedBgColor.map { Color(hex: $0) } ?? Color(hex: accentHex).opacity(0.1))
+            : (cardStyle.unselectedBgColor.map { Color(hex: $0) } ?? .clear)
+        let border: Color = selected
+            ? Color(hex: accentHex)
+            : (cardStyle.unselectedBorderColor.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.15))
+        return Button { selectPlan(plan.id) } label: {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    Circle().stroke(selected ? Color(hex: accentHex) : ink.opacity(0.35), lineWidth: 2).frame(width: 22, height: 22)
+                    if selected { Circle().fill(Color(hex: accentHex)).frame(width: 12, height: 12) }
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(loc("plan.\(index).name", plan.displayName))
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(ink)
+                        if let badge = plan.badge {
+                            Text(loc("plan.\(index).badge", badge))
+                                .font(.caption2.bold())
+                                .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(PaywallBadgeFill.view(cardStyle))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    if let trial = plan.trialLabel {
+                        Text(loc("plan.\(index).trial", trial))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(flipped ? ink : Color(hex: offer.trial))
+                    }
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(lines.primary)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(ink)
+                    if let secondary {
+                        Text(secondary)
+                            .font(.system(size: 13))
+                            .foregroundColor(ink.opacity(0.7))
+                    }
+                    if cardStyle.showSavings, let savings = plan.savings_text, !savings.isEmpty {
+                        Text(loc("plan.\(index).savings", savings))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(flipped ? ink : Color(hex: offer.savings))
+                    }
+                }
+            }
+            .padding(cardStyle.cardPadding ?? 12)
+            .background(RoundedRectangle(cornerRadius: radius).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(border, lineWidth: selected ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
     private func planLayoutView(plans: [PaywallPlan], displayStyle: String, style: SectionStyleConfig?, cardStyle: PlanCardStyle) -> AnyView {
         switch displayStyle {
 
@@ -2489,42 +2988,17 @@ struct PaywallRenderer: View {
         case "radio_list":
             return AnyView(VStack(spacing: cardStyle.cardGap ?? 8) {
                 ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
-                    Button { selectPlan(plan.id) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: selectedPlanId == plan.id ? "largecircle.fill.circle" : "circle")
-                                .foregroundColor(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                                .font(.title3)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(loc("plan.\(index).name", plan.displayName))
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
-                                HStack(spacing: 4) {
-                                    Text(loc("plan.\(index).price", plan.displayPrice)).font(.caption.bold()).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
-                                    if let period = plan.displayPeriod {
-                                        Text("/ \(period)").font(.caption).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                                    }
-                                }
-                            }
-                            Spacer()
-                            if let badge = plan.badge {
-                                Text(badge)
-                                    .font(.caption2.bold())
-                                    .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(PaywallBadgeFill.view(cardStyle))
-                                    .clipShape(Capsule())
-                            }
-                        }
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
-                    .contentShape(Rectangle())
-                    .buttonStyle(.plain)
+                    radioListRow(plan: plan, index: index, cardStyle: cardStyle)
                 }
             })
+
+        // grouped list: every plan a row inside ONE card, hairline dividers between rows, the label and
+        // subtitle on the left, the price on the right and a check on the selected row (a token-pack sheet).
+        case "grouped_list":
+            return AnyView(GroupedPlanListView(
+                plans: plans, selectedPlanId: selectedPlanId, selectPlan: { self.selectPlan($0) },
+                loc: loc, cardStyle: cardStyle, pageBackgroundHex: pageBackgroundHex
+            ))
 
         // Pill selector: horizontal pill-shaped buttons
         case "pill_selector":
@@ -2585,6 +3059,23 @@ struct PaywallRenderer: View {
                         }
                     }
                 }
+                // The section's selected / unselected colour keys draw a custom capsule control (Android honours the
+                // same keys); with none set, the native segmented picker exactly as before.
+                let segLook = PaywallSegmentedLook.resolve(config.sections.first(where: { $0.type == "plans" })?.data,
+                                                           accent: AppDNA.brandAccentHex ?? "#6366F1")
+                // `segmented_width: hug` sizes the control to its names; the VStack centres it. `fill` spans the row.
+                let segHug = PaywallPurchaseElements.segmentedWidth(config.sections.first(where: { $0.type == "plans" })?.data) == "hug"
+                if segLook.custom {
+                    PaywallSegmentedControl(plans: plans, selectedPlanId: selectedPlanId ?? plans.first?.id,
+                                            select: { selectPlan($0) },
+                                            label: { i, p in loc("plan.\(i).name", p.displayName) },
+                                            look: segLook, pageBackgroundHex: pageBackgroundHex,
+                                            hug: segHug,
+                                            height: PaywallPurchaseElements.segmentedSize(config.sections.first(where: { $0.type == "plans" })?.data).height,
+                                            fontSize: PaywallPurchaseElements.segmentedSize(config.sections.first(where: { $0.type == "plans" })?.data).fontSize,
+                                            segmentPadding: PaywallPurchaseElements.segmentedPadding(config.sections.first(where: { $0.type == "plans" })?.data),
+                                            nameWeight: PaywallPurchaseElements.segmentedFontWeight(config.sections.first(where: { $0.type == "plans" })?.data))
+                } else {
                 Picker("Plan", selection: Binding(
                     get: { selectedPlanId ?? plans.first?.id ?? "" },
                     set: { selectPlan($0) }
@@ -2594,9 +3085,11 @@ struct PaywallRenderer: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .fixedSize(horizontal: segHug, vertical: false)
+                }
 
-                // Show price for selected plan
-                if let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
+                // Show price for selected plan (`show_selected_price: false` leaves it to the page's own text)
+                if config.sections.first(where: { $0.type == "plans" })?.data?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
                     HStack(spacing: 4) {
                         Text(loc("plan.\(idx).price", selected.displayPrice)).font(.title3.bold())
                         if let period = selected.displayPeriod {
@@ -2929,9 +3422,33 @@ struct PaywallRenderer: View {
 
         // Carousel cards: horizontally swipeable rich cards
         case "carousel_cards":
+            if PaywallPurchaseElements.carouselCardLayout(raw: cardStyle.carouselCardLayout) == "name_row" {
+                let nameSize = style?.elements?["label"]?.textStyle?.font_size.map { CGFloat($0) }
+                // The same drag-paged pager as the stacked carousel (a `TabView` did not page from a drag on a device).
+                return AnyView(
+                    PaywallCardPager(count: plans.count,
+                                     initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
+                                     height: 140,
+                                     dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                        let plan = plans[index]
+                        Button { selectPlan(plan.id) } label: {
+                            PaywallNameRowPlanCard(plan: plan, index: index, selected: selectedPlanId == plan.id, cardStyle: cardStyle,
+                                                   nameSize: nameSize, pageBackgroundHex: pageBackgroundHex, loc: loc)
+                                .padding(.horizontal, 8)
+                        }
+                        .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
+                        .buttonStyle(.plain)
+                    }
+                )
+            }
+            // One card per page with dots, paged by a horizontal drag. Not a `TabView`: its page view controller did
+            // not page from a drag across a card inside the paywall's vertical scroll body on a real device.
             return AnyView(
-                TabView {
-                    ForEach(Array(plans.enumerated()), id: \.element.id) { index, plan in
+                PaywallCardPager(count: plans.count,
+                                 initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
+                                 height: 200,
+                                 dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                        let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             VStack(spacing: 8) {
                                 if let trial = plan.trialLabel {
@@ -2961,10 +3478,7 @@ struct PaywallRenderer: View {
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
                         .contentShape(Rectangle())
                     .buttonStyle(.plain)
-                    }
                 }
-                .tabViewStyle(.page(indexDisplayMode: plans.count > 1 ? .always : .never))
-                .frame(height: 200)
             )
 
         // Accordion: expandable/collapsible rows
@@ -3075,6 +3589,11 @@ struct PaywallRenderer: View {
          * did, whatever happens next.
          */
         onAction?(.ctaTapped)
+        // A consent line on the CTA section gates EVERY purchase path (sticky footer, an extra "purchase" button).
+        guard !consentPending else {
+            Log.warning("Paywall CTA tapped before the consent checkbox was ticked")
+            return
+        }
         guard let planId = selectedPlanId else {
             // A CTA that buys nothing used to be silent. Say which guard stopped it.
             Log.warning("Paywall CTA tapped with no plan selected — nothing to purchase")
@@ -3164,7 +3683,8 @@ struct GridPlansView: View {
     /// Below this width a card can't fit price + period + badge without
     /// wrapping or truncating, so we fall back to a vertical stack instead
     /// of rendering unreadable mini cards. Matches HorizontalPlansView.
-    private var minCardWidth: CGFloat { 140 }
+    /// a row of PACKS ("15" over "boosts") is narrow by design, so three fit side by side on a phone.
+    private var minCardWidth: CGFloat { plans.allSatisfy({ $0.packQuantity != nil }) ? 100 : 140 }
 
     var body: some View {
         let count = CGFloat(max(plans.count, 1))
@@ -3276,7 +3796,8 @@ struct HorizontalPlansView: View {
     /// Minimum readable card width. Below this we fall back to a vertical
     /// stack instead of a horizontal scroll — hidden content is a worse
     /// failure mode than losing the side-by-side affordance.
-    private var minCardWidth: CGFloat { 140 }
+    /// a row of PACKS ("15" over "boosts") is narrow by design, so three fit side by side on a phone.
+    private var minCardWidth: CGFloat { plans.allSatisfy({ $0.packQuantity != nil }) ? 100 : 140 }
 
     var body: some View {
         let count = CGFloat(max(plans.count, 1))
@@ -3368,8 +3889,47 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
  title reflows the moment the button appears.
  */
 enum PaywallHeaderInset {
+    /// The space above a header's title: 40 on EVERY header, first or below another section, as published paywalls were
+    /// authored against it (a later header's negative top margin cancels it). Android / console same.
+    /// a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: 0 closes the band under a
+    /// hero, a small inset puts a nav title on the close control's row.
+    static func topInset(authored: CGFloat? = nil) -> CGFloat {
+        if let a = authored, a.isFinite { return min(max(a, 0), 120) }
+        return 40
+    }
+
+    /// Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default.
+    static func textWrap(_ raw: String?) -> String {
+        raw?.trimmingCharacters(in: .whitespaces).lowercased() == "balance" ? "balance" : "greedy"
+    }
+
+    /// The extra room a header needs above it so its title never draws on the header right above it. Everything
+    /// between the two boxes is composed: the previous header's bottom margin, any gap the stack adds, this header's top
+    /// margin and its top inset. Below 0 (a `-60` bottom margin over a `0` top margin), the shortfall; otherwise 0, so a shape
+    /// that composes to 0 or more (the live `-40` top margins that cancel the 40) draws exactly as before. Android / console same.
+    static func stackedHeaderLift(previousBottom: CGFloat, gapBetween: CGFloat, top: CGFloat, inset: CGFloat) -> CGFloat {
+        max(0, -(previousBottom + gapBetween + top + inset))
+    }
+
+    /// The sections a negative margin may pull content over (or pull over others): images and other media, and the
+    /// text-free spacer / divider. Every other section carries text. Android / console same.
+    static let mediaSections: Set<String> = ["image", "video", "video_background", "lottie", "rive", "spacer", "divider"]
+
+    /// Whether a section of this type carries text, so nothing may be pulled onto it and it may not be pulled onto text.
+    static func isTextBearing(_ type: String?) -> Bool { !(mediaSections.contains(type ?? "")) }
+
+    /// [stackedHeaderLift] between two text-bearing sections; 0 when either is media, so a title over a hero image keeps
+    /// its overlap. `inset` is the space above a header's title (its top inset), 0 for any other section. Android / console same.
+    static func stackLift(previousType: String?, type: String?, previousBottom: CGFloat, gapBetween: CGFloat, top: CGFloat, inset: CGFloat) -> CGFloat {
+        guard isTextBearing(previousType), isTextBearing(type) else { return 0 }
+        return stackedHeaderLift(previousBottom: previousBottom, gapBetween: gapBetween, top: top, inset: inset)
+    }
+
     /// The horizontal padding a centred header title needs on BOTH sides, in points.
-    static func resolve(_ dismiss: PaywallDismiss?) -> CGFloat {
+    /// `isFirstSection` false: the header sits below another section (a hero image, a chart), so the close control
+    /// floats over THAT section, not beside the title, and the title keeps the whole width.
+    static func resolve(_ dismiss: PaywallDismiss?, isFirstSection: Bool = true) -> CGFloat {
+        guard isFirstSection else { return 0 }
         let style = dismiss?.style ?? "x_button"
         let neverDismissable = !(dismiss?.isAllowed ?? true) && (dismiss?.delaySeconds ?? 0) <= 0
         let reservesTopCorner = !neverDismissable
@@ -3378,6 +3938,21 @@ enum PaywallHeaderInset {
         let glyphSize: CGFloat = dismiss?.size ?? 16
         // Mirrors the control itself: `.padding(16)` + `.frame(width: glyphSize * 2)`.
         return 16 + glyphSize * 2
+    }
+
+    /// The sections that own the top of the page: the close control floats over them by design.
+    static let topOwningSections: Set<String> = ["header", "image", "video_background", "lottie", "rive"]
+
+    /**
+     whether the body reserves room at its top for the close control, because its FIRST section does not own
+     the top of the page. A `header` reserves its own inset beside the title, and a hero image / video / animation is
+     meant to sit under a floating ✕; anything else (a plan card first, on a sheet) would have the ✕ drawn over its
+     corner. Pinned by `dto_parsing/paywall_close_first_section` on both platforms. The height is this platform's
+     control bottom: `.padding(16)` + the `glyphSize * 2` frame, which is `resolve`'s figure.
+     */
+    static func reservesTopForFirstSection(_ dismiss: PaywallDismiss?, firstSectionType: String?) -> Bool {
+        guard resolve(dismiss) > 0, let t = firstSectionType else { return false }
+        return !topOwningSections.contains(t)
     }
 }
 
@@ -3409,25 +3984,158 @@ extension EnvironmentValues {
 struct PaywallImageSectionView: View {
     let data: PaywallSectionData?
     let style: SectionStyleConfig?
+    /// The page's side padding, which a bleeding image cancels.
+    var layoutPadding: CGFloat = 20
+    /// The page colour a bleeding image fades into.
+    var pageBackgroundHex: String? = nil
+    /// how far the image reaches up past its slot (`PaywallImageTopBleed`): it grows by this and is drawn this
+    /// much higher, so its foot stays put. 0 = the image as it shipped.
+    var topOutdent: CGFloat = 0
+
+    private var bleed: PaywallImageBleed.Resolved {
+        PaywallImageBleed.resolve(bleed: data?.bleed, fadeBottom: data?.fadeBottom, cornerRadius: data?.cornerRadius.map(Double.init), layoutPadding: Double(layoutPadding))
+    }
 
     @ViewBuilder
     var body: some View {
-        if let urlString = data?.imageUrl, let url = URL(string: urlString) {
+        if data?.imageFrame != nil, PaywallPhoneFrame.isPhone(data?.imageFrame), let urlString = data?.imageUrl, let url = URL(string: urlString) {
+            // the image as a phone's screen in a device frame, cut at the section's foot.
+            PaywallPhoneFramedImage(url: url, data: data)
+                .authoredImageAccessibility(PaywallImageAccessibility.label(data))
+                .applyContainerStyle(style?.container)
+        } else if let urlString = data?.imageUrl, let url = URL(string: urlString) {
+            let b = bleed
             BundledAsyncPhaseImage(url: url) { phase in
                 switch phase {
                 case .success(let image):
                     image
                         .resizable()
                         .aspectRatio(contentMode: .fill)
-                        .frame(maxHeight: data?.height ?? 240)
-                        .clipShape(RoundedRectangle(cornerRadius: data?.cornerRadius ?? 12))
+                        .frame(maxWidth: b.outdent > 0 ? .infinity : nil, maxHeight: (data?.height ?? 240) + topOutdent)
+                        .clipped()
+                        .overlay(alignment: .bottom) {
+                            if b.fade {
+                                // into the page colour, so a following header can overlap the photo.
+                                LinearGradient(colors: [Color(hex: pageBackgroundHex ?? PaywallTextDefaults.light).opacity(0), Color(hex: pageBackgroundHex ?? PaywallTextDefaults.light)],
+                                               startPoint: .top, endPoint: .bottom)
+                                    .frame(height: (data?.height ?? 240) * 0.4)
+                                    .allowsHitTesting(false)
+                                    .accessibilityIdentifier("paywall.image.fade")
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: CGFloat(b.cornerRadius)))
                 default:
-                    ProgressView().frame(height: data?.height ?? 240)
+                    ProgressView().frame(height: (data?.height ?? 240) + topOutdent)
                 }
             }
             .authoredImageAccessibility(PaywallImageAccessibility.label(data))
             .applyContainerStyle(style?.container)
+            // edge to edge: cancel the page's side padding (and, with `bleed_top` first, the top padding and status bar).
+            .padding(.horizontal, -CGFloat(b.outdent))
+            .padding(.top, -topOutdent)
         }
+    }
+}
+
+/**
+ how far an image section reaches up past its slot: the page's top padding plus the status bar's height
+ (`layoutPadding + statusInset`) when `bleed_top` is true and the image is the first body section, so a hero runs to
+ the top edge with no band above it; else 0 (the image as it shipped). Negative insets count as 0. Console
+ `imageTopBleed`, Android `PaywallImageTopBleed`; fixture `dto_parsing/paywall_image_top_bleed`.
+ */
+enum PaywallImageTopBleed {
+    static func resolve(bleedTop: Bool?, isFirstBodySection: Bool, layoutPadding: Double, statusInset: Double) -> Double {
+        guard bleedTop == true, isFirstBodySection else { return 0 }
+        return max(0, layoutPadding) + max(0, statusInset)
+    }
+}
+
+/**
+ the device an `image_frame: "phone"` image section is drawn in, for a column `columnWidth` wide: nil for no frame
+ (absent, or any other value: the image as it shipped). `image_frame_width` is the device's width as % of the column
+ (40–100, default 80); the bezel, corner radii and top pill are whole points from that width; `image_frame_color` is the
+ bezel (default #111111). Console `resolvePhoneFrame`, Android `PaywallPhoneFrame`; fixture `dto_parsing/paywall_image_phone_frame`.
+ */
+enum PaywallPhoneFrame {
+    struct Resolved: Equatable {
+        let width: Double
+        let bezel: Double
+        let outerRadius: Double
+        let screenRadius: Double
+        let pillWidth: Double
+        let pillHeight: Double
+        let color: String
+    }
+
+    static let defaultWidth = 80.0
+    static let defaultColor = "#111111"
+
+    static func isPhone(_ frame: String?) -> Bool { frame?.trimmingCharacters(in: .whitespaces).lowercased() == "phone" }
+
+    static func resolve(frame: String?, widthPercent: Double?, color: String?, columnWidth: Double) -> Resolved? {
+        guard isPhone(frame) else { return nil }
+        let pct = min(max(widthPercent ?? defaultWidth, 40), 100)
+        let width = (max(0, columnWidth) * pct / 100).rounded()
+        let bezel = max(4, (width * 0.035).rounded())
+        let outer = (width * 0.15).rounded()
+        let ink = color?.trimmingCharacters(in: .whitespaces)
+        return Resolved(width: width, bezel: bezel, outerRadius: outer, screenRadius: max(0, outer - bezel),
+                        pillWidth: (width * 0.3).rounded(), pillHeight: max(8, (width * 0.03).rounded()),
+                        color: (ink?.isEmpty == false) ? ink! : defaultColor)
+    }
+}
+
+/// the framed image: a bezel-coloured device `frame.width` wide, the photo filling its screen from the top, a
+/// pill at the screen's top, the device running past the section's foot and cut there (`height`, default 240).
+struct PaywallPhoneFramedImage: View {
+    let url: URL
+    let data: PaywallSectionData?
+
+    var body: some View {
+        let sectionHeight = data?.height ?? 240
+        GeometryReader { geo in
+            if let f = PaywallPhoneFrame.resolve(frame: data?.imageFrame, widthPercent: data?.imageFrameWidth,
+                                                 color: data?.imageFrameColor, columnWidth: Double(geo.size.width)) {
+                let w = CGFloat(f.width), bezel = CGFloat(f.bezel)
+                ZStack(alignment: .top) {
+                    RoundedRectangle(cornerRadius: CGFloat(f.outerRadius), style: .continuous)
+                        .fill(Color(hex: f.color))
+                    BundledAsyncPhaseImage(url: url) { phase in
+                        if case .success(let image) = phase {
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } else {
+                            Color.white
+                        }
+                    }
+                    .frame(width: w - 2 * bezel, height: sectionHeight + CGFloat(f.outerRadius) - bezel, alignment: .top)
+                    .clipShape(RoundedRectangle(cornerRadius: CGFloat(f.screenRadius), style: .continuous))
+                    .padding(.top, bezel)
+                    Capsule().fill(Color(hex: f.color))
+                        .frame(width: CGFloat(f.pillWidth), height: CGFloat(f.pillHeight) * 2)
+                        .offset(y: bezel - CGFloat(f.pillHeight))
+                        .accessibilityIdentifier("paywall.image.phone_pill")
+                }
+                .frame(width: w, height: sectionHeight + CGFloat(f.outerRadius), alignment: .top)
+                .frame(width: geo.size.width, height: sectionHeight, alignment: .top)
+                .clipped()
+            }
+        }
+        .frame(height: sectionHeight)
+    }
+}
+
+/**
+ an image section that BLEEDS: edge to edge, with no side inset and no corner radius, and optionally fading
+ into the page at its foot (`fade_bottom`) so the header after it can overlap the photo. Without `bleed` it is the inset,
+ rounded image it always was (`corner_radius`, default 12). Pinned by `dto_parsing/paywall_rebuild_looks` (Android
+ `PaywallImageBleed`, console `paywall-rebuild-looks.ts`).
+ */
+enum PaywallImageBleed {
+    struct Resolved: Equatable { let outdent: Double; let cornerRadius: Double; let fade: Bool }
+
+    static func resolve(bleed: Bool?, fadeBottom: Bool?, cornerRadius: Double?, layoutPadding: Double) -> Resolved {
+        guard bleed == true else { return Resolved(outdent: 0, cornerRadius: cornerRadius ?? 12, fade: false) }
+        return Resolved(outdent: max(0, layoutPadding), cornerRadius: 0, fade: fadeBottom == true)
     }
 }
 

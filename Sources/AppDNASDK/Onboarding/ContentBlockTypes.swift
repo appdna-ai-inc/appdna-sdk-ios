@@ -24,6 +24,10 @@ public enum ContentBlockType: String, Codable {
     case media_gallery
     /// One long image scrolling in a seamless loop (left / right / up / down).
     case animated_image
+    /// award laurels / big-number stats / a press-logo row (`field_config.sub_type`, `proof_items`).
+    case social_proof
+    /// a line or bar graph of 2–12 labelled points (settings in field_config).
+    case chart
     // EPIC-4b — section background (vertical color zones behind overlaid content)
     case section_background
     // Swipeable carousel (paged content + dot indicator)
@@ -46,6 +50,8 @@ public enum ContentBlockType: String, Codable {
     // rich label with [terms](url)/[privacy](url) links, persisting a Bool to inputValues; its
     // `field_required` gates the CTA via RequiredFieldGate.
     case agreement
+    // a free-vs-premium comparison table (the paywall section's table, keys under `field_config`).
+    case comparison_table
     // Form input block types (22 types)
     case input_text, input_textarea, input_number, input_email, input_phone
     case input_password, input_date, input_time, input_datetime
@@ -438,6 +444,8 @@ public struct FormFieldBlockStyle: Codable {
     public let focused_background_color: String?
     public let label_color: String?
     public let label_font_size: Double?
+    /// flows10 — the label's weight (`regular` … `black`, or `400` … `900`). Read by the toggle's inline label.
+    public let label_font_weight: String?
     // `label_position` has been settable in the console (and honoured by
     // the web preview) since it shipped, but NEITHER native decoded it, so authors were
     // setting a control that did nothing on device. "hidden" is the value with a defined
@@ -463,6 +471,55 @@ public struct FormFieldBlockStyle: Codable {
     public let option_text_wrap: Bool?          // true → option text wraps fully; false → single-line truncate
     public let option_image_scale: String?      // "contain" (default) | "cover" | "fit" for per-option images
     public let checkmark_color: String?         // radio/checkmark indicator color, decoupled from fill/accent
+}
+
+/*
+ * EVERY KEY LENIENT, so one mistyped style key costs that key, not the block.
+ *
+ * The synthesised decode threw on `font_weight: 600` (the generator recipe wrote the number; the key is a
+ * word), and `ContentBlock` let the throw through, so iOS dropped the whole `input_select`: a generated question
+ * rendered its heading and Continue and no options (simulator walk 2026-11-30). Android already reads each key as
+ * `as? String` / `as? Number` and drew the options.
+ *
+ * `font_weight` reads a JSON number as its digits (`600` → `"600"`), which `fieldInputFontWeight` already maps, so
+ * the author's weight is kept rather than dropped. Every other key: a wrong type is nil, as on Android.
+ */
+extension FormFieldBlockStyle {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.background_color = c.lenient(String.self, .background_color)
+        self.border_color = c.lenient(String.self, .border_color)
+        self.border_width = c.lenient(Double.self, .border_width)
+        self.corner_radius = c.lenient(Double.self, .corner_radius)
+        self.height = c.lenient(String.self, .height)
+        self.text_color = c.lenient(String.self, .text_color)
+        self.placeholder_color = c.lenient(String.self, .placeholder_color)
+        self.font_size = c.lenient(Double.self, .font_size)
+        self.font_weight = c.lenientSize(.font_weight)
+        self.focused_border_color = c.lenient(String.self, .focused_border_color)
+        self.focused_background_color = c.lenient(String.self, .focused_background_color)
+        self.label_color = c.lenient(String.self, .label_color)
+        self.label_font_size = c.lenient(Double.self, .label_font_size)
+        self.label_font_weight = c.lenientSize(.label_font_weight)
+        self.label_position = c.lenient(String.self, .label_position)
+        self.label_align = c.lenient(String.self, .label_align)
+        self.label_font_family = c.lenient(String.self, .label_font_family)
+        self.error_border_color = c.lenient(String.self, .error_border_color)
+        self.error_text_color = c.lenient(String.self, .error_text_color)
+        self.valid_border_color = c.lenient(String.self, .valid_border_color)
+        self.checking_border_color = c.lenient(String.self, .checking_border_color)
+        self.valid_text_color = c.lenient(String.self, .valid_text_color)
+        self.track_color = c.lenient(String.self, .track_color)
+        self.fill_color = c.lenient(String.self, .fill_color)
+        self.thumb_color = c.lenient(String.self, .thumb_color)
+        self.toggle_on_color = c.lenient(String.self, .toggle_on_color)
+        self.toggle_off_color = c.lenient(String.self, .toggle_off_color)
+        self.option_font_family = c.lenient(String.self, .option_font_family)
+        self.option_corner_radius = c.lenient(Double.self, .option_corner_radius)
+        self.option_text_wrap = c.lenient(Bool.self, .option_text_wrap)
+        self.option_image_scale = c.lenient(String.self, .option_image_scale)
+        self.checkmark_color = c.lenient(String.self, .checkmark_color)
+    }
 }
 
 /// Option for select, chips, and segmented inputs.
@@ -526,6 +583,9 @@ public struct InputOption: Codable, Identifiable {
     public let leading_text: String?    // small label at the START of the row
     public let trailing_text: String?   // small label at the END of the row (e.g. "Casual")
     public let badge: OptionBadge?      // e.g. a RECOMMENDED chip on the option
+    /// An icon-library glyph for the option (`{ library, name, color? }`), drawn instead of the `icon` emoji
+    /// (`OptionIconLook`).
+    public let icon_ref: IconReference?
 
     public struct OptionBadge: Codable {
         public let text: String?
@@ -573,6 +633,8 @@ public struct InputOption: Codable, Identifiable {
         self.leading_text = container.lenient(String.self, .leading_text)
         self.trailing_text = container.lenient(String.self, .trailing_text)
         self.badge = try container.decodeIfPresent(OptionBadge.self, forKey: .badge)
+        // Lenient: a malformed icon costs the option its icon, never the step.
+        self.icon_ref = try? container.decodeIfPresent(IconReference.self, forKey: .icon_ref)
     }
 
     /// Non-optional value — falls back to id if value is nil.
@@ -599,6 +661,7 @@ public struct InputOption: Codable, Identifiable {
         case bg_color, selected_bg_color, selected_text_color
         case cell_alignment
         case text_alignment, label_markdown, leading_text, trailing_text, badge
+        case icon_ref
     }
 
     /// Resolve which image URL to show for the given selection state.
@@ -1097,6 +1160,20 @@ func relativeWidth(_ fraction: CGFloat, container: CGFloat) -> CGFloat {
     return (screen - (max(24, screen * 0.08) * 2)) * fraction
 }
 
+/// The width a ROW's percentage children are a fraction of. A percentage child of a row is a
+/// fraction of the ROW's inner width (as the console preview's flexbox draws it), not of the step column;
+/// and when the percentages plus the row's fixed children and gaps would not fit (`36%` + `52%` + a 32pt
+/// icon + gaps in a padded card), every percentage shrinks by the same factor, as CSS `flex-shrink` does,
+/// so the row never pushes the step wider than the phone. Returns `inner × scale` (a child of fraction `f`
+/// is `f ×` this), or 0 when the row is not measured yet (the caller falls back as before).
+/// Shared with Android `rowPercentContainer` and the `resolve_row_percent_widths` fixture.
+func rowPercentContainer(inner: CGFloat, reserved: CGFloat, fractionSum: CGFloat) -> CGFloat {
+    guard inner.isFinite, inner > 0 else { return 0 }
+    guard fractionSum > 0 else { return inner }
+    let scale = min(1, max(0, inner - reserved) / (fractionSum * inner))
+    return inner * scale
+}
+
 /// Does this block need an outer full-width box to align inside?
 ///
 /// Mirrors Android `needsOuterAlignmentBox`, and iOS needed it for the same reason Android did:
@@ -1254,6 +1331,16 @@ public struct SocialProviderConfig: Codable {
     /// the colours were there and the size was not, so a provider could be styled to match a brand
     /// everywhere except its type.
     public let font_size: Double?
+    /// the label's weight, 100–900 (a number or numeric string, `SocialLabelWeightLook`); nil draws semibold.
+    public let font_weight: AnyCodable?
+    /// the glyph's size in points, 10–48 (a number or numeric string, `SocialIconSizeLook`); nil keeps today's.
+    public let icon_size: AnyCodable?
+    /// The space between the glyph and the label in points, 0–40 (a number or numeric string, `SocialIconSpacingLook`);
+    /// nil keeps the button's 10.
+    public let icon_spacing: AnyCodable?
+    /// The provider's glyph on or off (`SocialProviderGlyph`): `false` draws none, `true` gives the email
+    /// provider an envelope, nil keeps the default.
+    public let show_icon: Bool?
 }
 
 /// A single item for the `animated_loading` checklist OR for the
@@ -1440,6 +1527,9 @@ public struct ContentBlock: Codable, Identifiable {
     public let dot_size: Double?
     public let dot_spacing: Double?
     public let active_dot_width: Double?
+    /// The width of every dot but the active one; unset = `dot_size` (round dots, as shipped). With the rectangle
+    /// shape it makes equal-width dashes.
+    public var inactive_dot_width: Double? = nil
     public let dot_shape: String?   // "circle" (default) | "triangle" | "rectangle" | "star"
     public let alignment: String?
 
@@ -1735,7 +1825,7 @@ public struct ContentBlock: Codable, Identifiable {
         case zone, vertical_align, horizontal_align, vertical_offset, horizontal_offset
         // Phase A: new block fields
         case dot_count, active_index, active_color, inactive_color
-        case dot_size, dot_spacing, active_dot_width, dot_shape, alignment
+        case dot_size, dot_spacing, active_dot_width, inactive_dot_width, dot_shape, alignment
         case providers, button_style, button_height, spacing
         case show_divider, divider_text
         // Social-Login styling v2
@@ -1869,6 +1959,7 @@ public struct ContentBlock: Codable, Identifiable {
         self.dot_size = c.lenient(Double.self, .dot_size)
         self.dot_spacing = c.lenient(Double.self, .dot_spacing)
         self.active_dot_width = c.lenient(Double.self, .active_dot_width)
+        self.inactive_dot_width = c.lenient(Double.self, .inactive_dot_width)
         self.dot_shape = c.lenient(String.self, .dot_shape)
         self.alignment = c.lenient(String.self, .alignment)
         self.providers = try c.decodeIfPresent([SocialProviderConfig].self, forKey: .providers)
@@ -2036,7 +2127,7 @@ public struct ContentBlock: Codable, Identifiable {
         self.field_label = c.lenient(String.self, .field_label)
         self.field_placeholder = c.lenient(String.self, .field_placeholder)
         self.field_required = c.lenient(Bool.self, .field_required)
-        self.field_style = try c.decodeIfPresent(FormFieldBlockStyle.self, forKey: .field_style)
+        self.field_style = c.lenient(FormFieldBlockStyle.self, .field_style)
         self.field_options = try c.decodeIfPresent([InputOption].self, forKey: .field_options)
         self.multi_select = c.lenient(Bool.self, .multi_select)
         self.field_config = try c.decodeIfPresent([String: AnyCodable].self, forKey: .field_config)

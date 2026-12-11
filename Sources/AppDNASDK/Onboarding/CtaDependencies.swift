@@ -38,6 +38,29 @@ enum CtaDependencies {
         return nil
     }
 
+    /**
+     What the target has picked, and the options it could pick.
+
+     An Agreement holding several consents stores each one FLAT, under `<field_id>.<consent_id>` as a Bool
+     (`AgreementConsents.key`), and nothing under `field_id` itself. Read from `field_id` alone, nothing was ever
+     picked, so `answered`, `all_selected` and `min_selected` never held and a CTA gated on the Agreement stayed
+     inactive with every box ticked. Its picked values are the consent ids that are checked, and its options are all
+     its consent ids. Every other block (a single-consent Agreement included) reads `field_id` as before.
+     */
+    static func answer(of target: ContentBlock, inputValues: [String: Any]) -> (picked: [String], options: [String]) {
+        let fieldId = target.field_id ?? target.id
+        if target.type == .agreement {
+            let consents = AgreementConsents.parse(target.field_config?["consents"]?.value)
+            if !consents.isEmpty {
+                let ids = consents.map { $0.id }
+                let checked = ids.filter { (inputValues[AgreementConsents.key(fieldId: fieldId, consentId: $0)] as? Bool) == true }
+                return (checked, ids)
+            }
+        }
+        let options = (target.field_options ?? []).map { $0.value ?? $0.id ?? "" }.filter { !$0.isEmpty }
+        return (SelectAnswerFeedback.selection(from: inputValues[fieldId]), options)
+    }
+
     /// Whether the button is active: it has no dependencies, or every one holds.
     static func met(button: ContentBlock, blocks: [ContentBlock], inputValues: [String: Any]) -> Bool {
         entries(button).allSatisfy { holds($0, blocks: blocks, inputValues: inputValues) }
@@ -45,12 +68,13 @@ enum CtaDependencies {
 
     private static func holds(_ dep: [String: Any], blocks: [ContentBlock], inputValues: [String: Any]) -> Bool {
         guard let id = dep["block_id"] as? String, let target = find(blocks, id: id) else { return true }
-        let picked = SelectAnswerFeedback.selection(from: inputValues[target.field_id ?? target.id])
+        let answer = Self.answer(of: target, inputValues: inputValues)
+        let picked = answer.picked
         switch dep["condition"] as? String {
         case "answered":
             return !picked.isEmpty
         case "all_selected":
-            let options = (target.field_options ?? []).map { $0.value ?? $0.id ?? "" }.filter { !$0.isEmpty }
+            let options = answer.options
             if options.isEmpty { return !picked.isEmpty }
             return options.allSatisfy { picked.contains($0) }
         case "min_selected":

@@ -67,13 +67,55 @@ public struct IconReference: Codable {
 }
 
 /// 3-tier icon resolution: SF Symbols -> Lucide mapping -> emoji fallback
+/**
+ An icon's own colour, or nothing — so the CALLER's colour reaches the glyph.
+
+ 🔴 `.foregroundColor(nil)` is not "no opinion": the innermost modifier wins, and nil means the
+ environment's default ink. A reference with no colour of its own therefore drew in the system's
+ primary colour and ignored the tint its container set: a paywall's feature icons, which
+ `FeatureList` tints with `icon_color` (else the brand accent), came out black on a dark page.
+ Android passes the same colour into the reference; this lets the container's own modifier apply.
+ */
+struct IconTint: ViewModifier {
+    let color: Color?
+    func body(content: Content) -> some View {
+        if let color { content.foregroundColor(color) } else { content }
+    }
+}
+
+/// Whether a Lucide icon with no solid look on the console draws its OUTLINE symbol. Set by
+/// `ContentBlockRendererView` for onboarding, message and screen blocks: Lucide is an outline set, and the console draws
+/// every Lucide name as strokes except `IconMapping.lucideDrawnSolid`. Paywall components leave it off.
+struct LucideOutlineKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var lucideOutline: Bool {
+        get { self[LucideOutlineKey.self] }
+        set { self[LucideOutlineKey.self] = newValue }
+    }
+}
+
 public struct IconView: View {
     let ref: IconReference
     let defaultSize: CGFloat
+    /// draw a mapped symbol's OUTLINE variant (the SF name without `.fill`) where one exists; false = as mapped.
+    let outline: Bool
+    @SwiftUI.Environment(\.lucideOutline) private var lucideOutline
 
-    init(ref: IconReference, size: CGFloat = 24) {
+    init(ref: IconReference, size: CGFloat = 24, outline: Bool = false) {
         self.ref = ref
         self.defaultSize = size
+        self.outline = outline
+    }
+
+    /// The symbol drawn for a mapped name: its outline variant when `outline` is set and SF Symbols has it, else as mapped.
+    private func symbol(_ sfName: String, lucideName: String? = nil) -> String {
+        let drawsOutline = outline || (lucideOutline && lucideName.map { !IconMapping.lucideDrawnSolid.contains($0) } == true)
+        guard drawsOutline else { return sfName }
+        let bare = IconMapping.outlineSymbolName(sfName)
+        return bare != sfName && UIImage(systemName: bare) != nil ? bare : sfName
     }
 
     private var iconSize: CGFloat {
@@ -91,36 +133,43 @@ public struct IconView: View {
             case "sf-symbols":
                 Image(systemName: iconName)
                     .font(.system(size: iconSize))
-                    .foregroundColor(iconColor)
+                    .modifier(IconTint(color: iconColor))
 
             case "lucide":
+                // In a content block, a Lucide name the console strokes is drawn from Lucide's own vectors (the same
+                // lucide-react paths the console draws), not an SF Symbol stand-in: a toggle, an eye with a ring pupil and
+                // a pencil have no faithful SF twin.
+                if lucideOutline, !IconMapping.lucideDrawnSolid.contains(IconMapping.lucideKey(iconName)),
+                   let nodes = LucideGlyphs.nodes[IconMapping.lucideKey(iconName)] {
+                    LucideGlyphView(nodes: nodes, size: iconSize)
+                        .modifier(IconTint(color: iconColor))
                 // Map common Lucide names to SF Symbols (a component name such as `CheckCircle` reads as `check-circle`)
-                if let sfName = IconMapping.lucideToSFSymbol[IconMapping.lucideKey(iconName)] {
-                    Image(systemName: sfName)
+                } else if let sfName = IconMapping.lucideToSFSymbol[IconMapping.lucideKey(iconName)] {
+                    Image(systemName: symbol(sfName, lucideName: IconMapping.lucideKey(iconName)))
                         .font(.system(size: iconSize))
-                        .foregroundColor(iconColor)
+                        .modifier(IconTint(color: iconColor))
                 } else if let emoji = IconMapping.lucideToEmoji[IconMapping.lucideKey(iconName)] {
                     Text(emoji)
                         .font(.system(size: iconSize))
                 } else {
                     Image(systemName: "questionmark.circle")
                         .font(.system(size: iconSize))
-                        .foregroundColor(iconColor)
+                        .modifier(IconTint(color: iconColor))
                 }
 
             case "material":
                 // Map Material Icons to SF Symbols
                 if let sfName = IconMapping.materialToSFSymbol[iconName] {
-                    Image(systemName: sfName)
+                    Image(systemName: symbol(sfName))
                         .font(.system(size: iconSize))
-                        .foregroundColor(iconColor)
+                        .modifier(IconTint(color: iconColor))
                 } else if let emoji = IconMapping.materialToEmoji[iconName] {
                     Text(emoji)
                         .font(.system(size: iconSize))
                 } else {
                     Image(systemName: "questionmark.circle")
                         .font(.system(size: iconSize))
-                        .foregroundColor(iconColor)
+                        .modifier(IconTint(color: iconColor))
                 }
 
             case "emoji":
@@ -160,6 +209,23 @@ public func resolveIcon(_ value: Any?) -> IconReference? {
 public enum IconMapping {
     /// Lives in `AppDNANotificationExtension` (`SFSymbolTables`) so the push extension maps button icons the same way.
     static var lucideToSFSymbol: [String: String] { SFSymbolTables.lucide }
+
+    /// The Lucide names the console draws SOLID (`lucide-solid.ts`: `LUCIDE_SOLID`, `LUCIDE_BARS` and the keys of
+    /// `LUCIDE_KNOCKOUT`; `bar-chart-2` is an outline, as the source screens draw it). Under `lucideOutline` every other Lucide name draws its outline symbol. Held equal to the
+    /// console's sets by `lucide-solid-ios-parity.test.ts`; the Kotlin twin is `LucideIconMapping.drawnSolid`.
+    static let lucideDrawnSolid: Set<String> = [
+        "star", "heart", "home", "user", "users", "bell", "cloud", "zap", "flag", "bookmark", "moon", "shield", "crown",
+        "tag", "send", "message-circle", "folder", "file", "pie-chart", "trophy", "gift", "thumbs-up", "thumbs-down",
+        "sparkles",
+        "bar-chart",
+        "circle-arrow-right", "arrow-right-circle",
+    ]
+
+    /// an SF Symbol name's outline variant: every `fill` component dropped (`lock.open.fill` -> `lock.open`,
+    /// `hand.thumbsup.fill` -> `hand.thumbsup`, `bell` stays `bell`). `IconView(outline:)` draws it only when SF Symbols has it.
+    static func outlineSymbolName(_ sfName: String) -> String {
+        sfName.split(separator: ".").filter { $0 != "fill" }.joined(separator: ".")
+    }
 
     static let lucideToEmoji: [String: String] = [
         "check": "\u{2713}",
