@@ -52,6 +52,9 @@ struct FeatureList: View {
     /// icon_color / iconColorOverride pattern so a Content-tab value always
     /// wins when both are set.
     var itemTextColorOverride: String? = nil
+    /// The section's `item_font_size` / `item_font_weight`, over the element style like the colour.
+    var itemFontSizeOverride: Double? = nil
+    var itemFontWeightOverride: String? = nil
     /// A feature item's optional second line, and its own type.
     ///
     /// Section-level rather than per-item, exactly like `item_text_color` and `item_font_size`
@@ -80,16 +83,7 @@ struct FeatureList: View {
         // Console saves under "item_text" key; fall back to legacy "item" key for older configs
         let base = sectionStyle?.elements?["item_text"]?.textStyle
             ?? sectionStyle?.elements?["item"]?.textStyle
-        if let hex = itemTextColorOverride, !hex.isEmpty {
-            var merged = base ?? TextStyleConfig(
-                font_family: nil, font_size: nil, font_weight: nil, color: nil,
-                alignment: nil, line_height: nil, letter_spacing: nil,
-                opacity: nil, text_transform: nil
-            )
-            merged.color = hex
-            return merged
-        }
-        return base
+        return PaywallFeatureRow.merge(base, size: itemFontSizeOverride, color: itemTextColorOverride, weight: itemFontWeightOverride)
     }
     private var iconColor: Color? {
         // Priority: section.data.icon_color (Content tab) > style.elements.icon.textStyle.color (Style tab)
@@ -181,6 +175,9 @@ struct FeatureList: View {
                 InlineRichText.text(text).font(.body).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
             }
         }
+        // an unauthored row line is the console's (features.item, text-sm 20/14).
+        .paywallTextPitch("features.item", fontSize: itemTextStyle?.font_size ?? 17, family: itemTextStyle?.font_family,
+                          weight: itemTextStyle?.font_weight ?? 400, authoredLineHeight: itemTextStyle?.line_height)
         .applyElementStyle(itemElementStyle)
     }
 
@@ -233,6 +230,14 @@ struct FeatureList: View {
         let icon: some View = Group {
             if let emoji = item?.emoji, !emoji.isEmpty {
                 Text(emoji).font(.body)
+            } else if let imageUrl = item?.image_url, !imageUrl.isEmpty, let url = URL(string: imageUrl) {
+                BundledAsyncImage(url: url) { img in
+                    img.resizable().scaledToFit()
+                } placeholder: {
+                    Color.clear
+                }
+                .frame(width: 20, height: 20)
+                .clipShape(imageClipShape)
             } else if let ref = NamedIcon.reference(item?.icon) {
                 /*
                  THROUGH THE RESOLVER, not `Image(systemName:)`. The console writes
@@ -245,14 +250,6 @@ struct FeatureList: View {
                     .foregroundColor(iconColor ?? (isIncluded
                         ? Color(hex: (AppDNA.brandAccentHex ?? "#6366F1"))
                         : Color(hex: itemExcludedColor ?? "#EF4444")))
-            } else if let imageUrl = item?.image_url, let url = URL(string: imageUrl) {
-                BundledAsyncImage(url: url) { img in
-                    img.resizable().scaledToFit()
-                } placeholder: {
-                    Color.clear
-                }
-                .frame(width: 20, height: 20)
-                .clipShape(imageClipShape)
             } else {
                 Image(systemName: isIncluded ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .foregroundColor(isIncluded

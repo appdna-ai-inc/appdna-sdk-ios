@@ -79,6 +79,11 @@ struct DateWheelModel {
 /// A date-only answer is the calendar date the user saw, `yyyy-MM-dd`, as Android stores it. It is not a moment: written as
 /// a UTC instant, local midnight east of UTC is the previous day, and every reader of the text got the wrong date.
 enum DateWheelAnswer {
+    /// The Bool a date wheel stores beside its answer while that answer is still the value it opened on (its
+    /// `default_date_value`): the user has not chosen a date yet, so a CTA gated on the wheel stays inactive
+    /// (`CtaDependencies`). Moving the wheel removes it. The answer itself is stored either way.
+    static func untouchedKey(fieldId: String) -> String { "\(fieldId)_untouched" }
+
     static func string(for date: Date, mode: String, calendar: Calendar) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         switch mode {
@@ -129,14 +134,15 @@ enum DateWheelAnswer {
     }
 }
 
-/// The hour and minute columns loop, as the system time wheel's do: their rows repeat, the wheel opens on the middle copy,
-/// and after each settle it moves silently back to the middle copy of the same value, so there are always rows above and
-/// below the band and scrolling past 59 or 12 wraps round. Year, month, day and AM/PM stay finite.
+/// The day, month, hour and minute columns loop, as the system wheels' do: their rows repeat, the wheel opens on the middle
+/// copy, and after each settle it moves silently back to the middle copy of the same value, so there are always rows above
+/// and below the band and scrolling past 31, December, 59 or 12 wraps round (at 1 January the day column shows 29-31 above
+/// the band and the month column Oct-Dec, as the console and the source draw it). Year and AM/PM stay finite.
 enum CyclicWheel {
     /// Rows a looping column holds at least, so no single fling can reach either end before the column recentres.
     static let minimumRows = 240
 
-    static func isCyclic(_ column: DateWheelModel.Column) -> Bool { column == .hour || column == .minute }
+    static func isCyclic(_ column: DateWheelModel.Column) -> Bool { column == .day || column == .month || column == .hour || column == .minute }
 
     /// Copies of a `count`-row cycle: odd, so one sits in the middle, and at least three.
     static func cycles(count: Int) -> Int {
@@ -594,10 +600,11 @@ final class WheelScrollView: UIScrollView, UIScrollViewDelegate {
             if let centreWeight {
                 // an authored weight for the band's row; every other row is regular.
                 label.font = Self.font(size: size, weight: i == centre ? DateWheelWeightLook.uiWeight(centreWeight) : .regular)
-            } else if centreFontSize != nil {
-                label.font = Self.font(size: size, weight: i == centre ? .bold : .regular)
             } else {
-                label.font = label.font.withTraits(bold: i == centre)
+                // unset: the band's row bold (700), as the console and Android draw it. It used to add the bold TRAIT to
+                // the label's font, which the system resolves per device: CI's iPhone 16 drew it ~13% lighter than an
+                // authored 700, so the same unset wheel had two different band weights.
+                label.font = Self.font(size: size, weight: i == centre ? .bold : .regular)
             }
         }
         accessibilityValue = rows.indices.contains(centre) ? rows[centre].label : nil
@@ -699,11 +706,3 @@ private final class SimultaneousTap: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
-private extension UIFont {
-    func withTraits(bold: Bool) -> UIFont {
-        var traits = fontDescriptor.symbolicTraits
-        if bold { traits.insert(.traitBold) } else { traits.remove(.traitBold) }
-        guard let descriptor = fontDescriptor.withSymbolicTraits(traits) else { return self }
-        return UIFont(descriptor: descriptor, size: pointSize)
-    }
-}

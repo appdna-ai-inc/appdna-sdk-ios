@@ -591,107 +591,128 @@ struct ReviewsCarouselView: View {
 
     @State private var currentReview = 0
     @State private var autoScrollTimer: Timer?
+    /// The tallest card's height; nil until measured, then the pager is exactly that tall.
+    @State private var cardHeight: CGFloat?
+
+    /// One review card (also measured off-screen, so the pager is as tall as its tallest card, as the console
+    /// draws the card at its own height with the section's 16 / 16 box, not centred in a fixed 200pt band).
+    @ViewBuilder
+    private func reviewCard(_ review: PaywallReview) -> some View {
+        VStack(spacing: 12) {
+            // Star rating
+            if showRatingStars, let rating = review.rating {
+                HStack(spacing: 2) {
+                    ForEach(0..<5, id: \.self) { star in
+                        Image(systemName: Double(star) < rating ? "star.fill" : "star")
+                            .font(.caption)
+                            .foregroundColor(Color(hex: starColor))
+                    }
+                }
+            }
+
+            // Quote text
+            Group {
+                if let ts = textStyle {
+                    Text("\u{201C}\(review.text ?? "")\u{201D}")
+                        .applyTextStyle(ts, defaults: TextStyleDefaults(
+                            font: .subheadline.italic(), size: 15, weight: 400, alignment: "center",
+                            color: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)))
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text("\u{201C}\(review.text ?? "")\u{201D}")
+                        .font(.subheadline)
+                        .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                        .multilineTextAlignment(.center)
+                        .italic()
+                }
+            }
+            // an unauthored review is on the console's line (review.text, leading-snug 1.375).
+            .paywallTextPitch("review.text", fontSize: textStyle?.font_size ?? 15, family: textStyle?.font_family,
+                              weight: textStyle?.font_weight ?? 400, authoredLineHeight: textStyle?.line_height)
+            .applyElementStyle(textElementStyle)
+
+            // Author
+            HStack(spacing: 8) {
+                if let avatarUrl = review.avatarUrl, let url = URL(string: avatarUrl) {
+                    BundledAsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Circle().fill(Color.gray.opacity(0.3))
+                    }
+                    .frame(width: 28, height: 28)
+                    .clipShape(Circle())
+                } else if let emoji = review.avatarEmoji, !emoji.isEmpty {
+                    // Show emoji avatar (convert descriptive names to actual emoji, or use as-is)
+                    let displayEmoji = Self.emojiFromName(emoji)
+                    Text(displayEmoji)
+                        .font(.system(size: 18))
+                        .frame(width: 28, height: 28)
+                        .background(Color.gray.opacity(0.15))
+                        .clipShape(Circle())
+                } else if let author = review.author, !author.isEmpty {
+                    // Colored circle with initial
+                    let initial = String(author.prefix(1)).uppercased()
+                    Circle()
+                        .fill(Color(hex: (AppDNA.brandAccentHex ?? "#6366F1")).opacity(0.2))
+                        .frame(width: 28, height: 28)
+                        .overlay(
+                            Text(initial)
+                                .font(.caption.bold())
+                                .foregroundColor(Color(hex: (AppDNA.brandAccentHex ?? "#6366F1")))
+                        )
+                }
+
+                Group {
+                    if let as_ = authorStyle {
+                        Text(review.author ?? "").applyTextStyle(as_, defaults: TextStyleDefaults(
+                            font: .caption.weight(.medium), size: 12, weight: 500,
+                            color: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)))
+                    } else {
+                        Text(review.author ?? "")
+                            .font(.caption.weight(.medium))
+                            .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                    }
+                }
+                .applyElementStyle(authorElementStyle)
+
+                if let date = review.date {
+                    Text(date)
+                        .font(.caption2)
+                        .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                }
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color(hex: "#F9FAFB"))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.gray.opacity(0.2), lineWidth: 1)
+        )
+        .padding(.horizontal, 8)
+    }
 
     var body: some View {
         VStack(spacing: 8) {
             TabView(selection: $currentReview) {
                 ForEach(Array(reviews.enumerated()), id: \.offset) { index, review in
-                    VStack(spacing: 12) {
-                        // Star rating
-                        if showRatingStars, let rating = review.rating {
-                            HStack(spacing: 2) {
-                                ForEach(0..<5, id: \.self) { star in
-                                    Image(systemName: Double(star) < rating ? "star.fill" : "star")
-                                        .font(.caption)
-                                        .foregroundColor(Color(hex: starColor))
-                                }
-                            }
-                        }
-
-                        // Quote text
-                        Group {
-                            if let ts = textStyle {
-                                Text("\u{201C}\(review.text ?? "")\u{201D}")
-                                    .applyTextStyle(ts, defaults: TextStyleDefaults(
-                                        font: .subheadline.italic(), size: 15, weight: 400, alignment: "center",
-                                        color: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)))
-                                    .multilineTextAlignment(.center)
-                            } else {
-                                Text("\u{201C}\(review.text ?? "")\u{201D}")
-                                    .font(.subheadline)
-                                    .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                                    .multilineTextAlignment(.center)
-                                    .italic()
-                            }
-                        }
-                        .applyElementStyle(textElementStyle)
-
-                        // Author
-                        HStack(spacing: 8) {
-                            if let avatarUrl = review.avatarUrl, let url = URL(string: avatarUrl) {
-                                BundledAsyncImage(url: url) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
-                                    Circle().fill(Color.gray.opacity(0.3))
-                                }
-                                .frame(width: 28, height: 28)
-                                .clipShape(Circle())
-                            } else if let emoji = review.avatarEmoji, !emoji.isEmpty {
-                                // Show emoji avatar (convert descriptive names to actual emoji, or use as-is)
-                                let displayEmoji = Self.emojiFromName(emoji)
-                                Text(displayEmoji)
-                                    .font(.system(size: 18))
-                                    .frame(width: 28, height: 28)
-                                    .background(Color.gray.opacity(0.15))
-                                    .clipShape(Circle())
-                            } else if let author = review.author, !author.isEmpty {
-                                // Colored circle with initial
-                                let initial = String(author.prefix(1)).uppercased()
-                                Circle()
-                                    .fill(Color(hex: (AppDNA.brandAccentHex ?? "#6366F1")).opacity(0.2))
-                                    .frame(width: 28, height: 28)
-                                    .overlay(
-                                        Text(initial)
-                                            .font(.caption.bold())
-                                            .foregroundColor(Color(hex: (AppDNA.brandAccentHex ?? "#6366F1")))
-                                    )
-                            }
-
-                            Group {
-                                if let as_ = authorStyle {
-                                    Text(review.author ?? "").applyTextStyle(as_, defaults: TextStyleDefaults(
-                                        font: .caption.weight(.medium), size: 12, weight: 500,
-                                        color: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)))
-                                } else {
-                                    Text(review.author ?? "")
-                                        .font(.caption.weight(.medium))
-                                        .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                                }
-                            }
-                            .applyElementStyle(authorElementStyle)
-
-                            if let date = review.date {
-                                Text(date)
-                                    .font(.caption2)
-                                    .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                            }
-                        }
-                    }
-                    .padding(16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(hex: "#F9FAFB"))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(Color.gray.opacity(0.2), lineWidth: 1)
-                    )
-                    .padding(.horizontal, 8)
+                    reviewCard(review)
                     .tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 200)
+            .frame(height: cardHeight ?? 200)
+            // the tallest card at the pager's width, laid out off-screen
+            .background(
+                ZStack { ForEach(Array(reviews.enumerated()), id: \.offset) { _, review in reviewCard(review) } }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .background(GeometryReader { g in Color.clear.onAppear { cardHeight = g.size.height }
+                        .onChange(of: g.size.height) { cardHeight = $0 } })
+                , alignment: .top)
 
             // Page dots
             HStack(spacing: 6) {
@@ -761,8 +782,16 @@ struct PaywallCardPager<Card: View>: View {
     let height: CGFloat
     /// The dots' colour: the page's readable ink, at full strength for the current page and 35% for the others.
     let dotHex: String
+    /// `carousel_card_layout` (`PaywallCarouselLook`): `name_row` cards snap to the leading edge, others to the middle.
+    var layout: String = "stacked"
+    /// Page dots under the cards: only when the section authors `show_page_dots: true`.
+    var showDots: Bool = false
+    /// The space between two pages (`card_gap`); 0 as shipped.
+    var spacing: CGFloat = 0
     @ViewBuilder let card: (Int) -> Card
     @State private var page: Int? = nil
+    /// The tallest card's height; nil until measured.
+    @State private var measured: CGFloat? = nil
 
     private var current: Int { min(max(page ?? initialPage, 0), max(count - 1, 0)) }
 
@@ -771,12 +800,17 @@ struct PaywallCardPager<Card: View>: View {
     var body: some View {
         VStack(spacing: 10) {
             GeometryReader { geo in
-                HStack(spacing: 0) {
+                // Each card is 80% of the column (at least 200, never wider), so the next card peeks at the edge, as
+                // the console previews it; a stacked card is centred, a `name_row` card sits at the leading edge.
+                let look = PaywallCarouselLook.resolve(columnWidth: geo.size.width, layout: layout)
+                let lead = look.snap == "center" ? max(0, (geo.size.width - look.cardWidth) / 2) : 0
+                HStack(spacing: spacing) {
                     ForEach(0..<count, id: \.self) { i in
-                        card(i).frame(width: geo.size.width, height: geo.size.height)
+                        card(i).frame(width: look.cardWidth, height: geo.size.height)
                     }
                 }
-                .offset(x: -CGFloat(current) * geo.size.width)
+                .frame(width: geo.size.width, alignment: .leading)
+                .offset(x: lead - CGFloat(current) * (look.cardWidth + spacing))
                 .animation(.easeInOut(duration: 0.25), value: current)
                 // Horizontal only, and simultaneous with the cards' own taps, so a tap still selects a plan and a
                 // vertical drag still scrolls the page.
@@ -787,9 +821,20 @@ struct PaywallCardPager<Card: View>: View {
                     }
                 )
             }
-            .frame(height: height)
+            // as tall as the tallest card (the console draws each card at its own height), measured
+            // off-screen at the card width; `height` until measured.
+            .frame(height: measured ?? height)
+            .background(GeometryReader { geo in
+                let look = PaywallCarouselLook.resolve(columnWidth: geo.size.width, layout: layout)
+                ZStack { ForEach(0..<count, id: \.self) { i in card(i).frame(width: look.cardWidth) } }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .background(GeometryReader { g in Color.clear.onAppear { measured = g.size.height }
+                        .onChange(of: g.size.height) { measured = $0 } })
+            })
             .clipped()
-            if count > 1 {
+            if showDots && count > 1 {
                 HStack(spacing: 8) {
                     ForEach(0..<count, id: \.self) { i in
                         Circle().fill(Color(hex: dotHex).opacity(i == current ? 1 : 0.35)).frame(width: 7, height: 7)
@@ -810,4 +855,21 @@ struct PaywallCardPager<Card: View>: View {
             }
         }
     }
+}
+
+/**
+ a `carousel_cards` card's width and where a page rests, as the console previews it: 80% of the column, at least 200 and
+ never wider than the column, so the next card peeks; `name_row` (`carouselCardLayout`) snaps to the leading edge
+ (`start`), any other layout to the middle (`center`). Page dots only when `show_page_dots` is exactly `true` (owner
+ decision: the console and the references draw none). Android `PaywallCarouselLook`; fixture `dto_parsing/paywall_carousel_peek`.
+ */
+enum PaywallCarouselLook {
+    struct Resolved: Equatable { let cardWidth: CGFloat; let snap: String }
+
+    static func resolve(columnWidth: CGFloat, layout: String?) -> Resolved {
+        let w = min(max(200, columnWidth * 0.8), columnWidth)
+        return Resolved(cardWidth: w, snap: PaywallPurchaseElements.carouselCardLayout(raw: layout) == "name_row" ? "start" : "center")
+    }
+
+    static func showsDots(_ authored: Bool?) -> Bool { authored == true }
 }

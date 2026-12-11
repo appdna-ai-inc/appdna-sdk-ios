@@ -58,6 +58,8 @@ enum CtaDependencies {
             }
         }
         let options = (target.field_options ?? []).map { $0.value ?? $0.id ?? "" }.filter { !$0.isEmpty }
+        // A date wheel still on the value it opened on has stored it, but the user has not chosen a date yet.
+        if (inputValues[DateWheelAnswer.untouchedKey(fieldId: fieldId)] as? Bool) == true { return ([], options) }
         return (SelectAnswerFeedback.selection(from: inputValues[fieldId]), options)
     }
 

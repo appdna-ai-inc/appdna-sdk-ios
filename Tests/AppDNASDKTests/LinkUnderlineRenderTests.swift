@@ -53,4 +53,15 @@ final class LinkUnderlineRenderTests: XCTestCase {
         XCTAssertFalse(linkUnderlined(try drawn(["text": text, "link_underline": false])), "false underlines nothing")
         XCTAssertFalse(linkUnderlined(try drawn(["text": text, "link_underline": "false"])), "the string \"false\" too")
     }
+    /// A legal / consent line with links and NO other emphasis takes the plain-link path. Red before the fix: that path
+    /// never set an underline, so the unset (underlined) case drew exactly what `false` draws.
+    func testPaywallPlainLegalLinksUnderlineUnlessTurnedOff() throws {
+        guard #available(iOS 15.0, *) else { return }
+        let plain = "I accept the terms of the " + md
+        XCTAssertFalse(legalHasEmphasis(plain), "CONTROL: this line takes the plain-link path")
+        XCTAssertTrue(linkUnderlined(legalMarkdownLinks(plain, linkColor: .red)), "unset underlines the plain legal link")
+        XCTAssertTrue(linkUnderlined(legalMarkdownLinks(plain, linkColor: .red, linkUnderline: true)), "true underlines it")
+        XCTAssertFalse(linkUnderlined(legalMarkdownLinks(plain, linkColor: .red, linkUnderline: false)), "false underlines nothing")
+        XCTAssertNotNil(legalMarkdownLinks(plain, linkColor: .red).runs.first { $0.link != nil }, "CONTROL: the link is still a link")
+    }
 }

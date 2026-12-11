@@ -5,8 +5,9 @@ import XCTest
 
 /// The real time wheel's hour and minute columns loop, as the system time wheel's do: at 12:00 and at 00:00 there are rows
 /// ABOVE the band (11 above 12, 59 above 00), a tap on one of them stores it, and VoiceOver's adjust wraps past the ends.
-/// THE CONTROL: the month column, which stays finite, shows nothing above January through the same reader, so a pass is
-/// not a reader that finds rows above every band.
+/// The day and month columns loop too (owner decision): at 1 January 31 sits above the 1st and December above January.
+/// THE CONTROL: the year column, which stays finite, shows nothing above its first year through the same reader, so a pass
+/// is not a reader that finds rows above every band.
 final class DateWheelLoopRenderTests: XCTestCase {
     private let host = DateWheelTestHost()
     private var savedZone: TimeZone?
@@ -101,10 +102,44 @@ final class DateWheelLoopRenderTests: XCTestCase {
         XCTAssertEqual(store.inputs["born"] as? String, "10:00:00Z")
     }
 
-    func testTheControlTheMonthColumnStaysFinite() throws {
-        let view = host.showWheel(try DateWheelTestHost.block(["default_date_value": "2000-01-15"]), store: .init()).view!
-        let month = try wheel("Month", view)
+    func testAFirstOfJanuaryWheelHasRowsAboveTheDayAndMonthBands() throws {
+        let view = host.showWheel(try DateWheelTestHost.block(["default_date_value": "2000-01-01", "min_date": "1920-01-01", "max_date": "2015-12-31"]),
+                                  store: .init()).view!
+        let day = try wheel("Day", view), month = try wheel("Month", view)
+        XCTAssertEqual(day.accessibilityValue, "1")
         XCTAssertEqual(month.accessibilityValue, "Jan")
-        XCTAssertEqual(above(month), [], "nothing above January")
+        XCTAssertEqual(above(day).last, "31", "31 sits above the 1st: \(above(day))")
+        XCTAssertEqual(above(month).last, "Dec", "December sits above January: \(above(month))")
+    }
+
+    func testTheControlTheYearColumnStaysFinite() throws {
+        let view = host.showWheel(try DateWheelTestHost.block(["default_date_value": "1920-01-15", "min_date": "1920-01-01", "max_date": "2015-12-31"]),
+                                  store: .init()).view!
+        let year = try wheel("Year", view)
+        XCTAssertEqual(year.accessibilityValue, "1920")
+        XCTAssertEqual(above(year), [], "nothing above the first year")
+    }
+
+    /// The wheel stores the date it opened on, but marks it untouched, so a CTA gated on it stays inactive until the user
+    /// moves the wheel (owner decision). THE CONTROL: the same stored answer without the mark holds the gate.
+    func testAnUntouchedDefaultDoesNotSatisfyTheGateUntilTheWheelMoves() throws {
+        let store = DateWheelTestHost.Store()
+        let block = try DateWheelTestHost.block(["default_date_value": "2000-01-01"])
+        let view = host.showWheel(block, store: store).view!
+        host.settle()
+        let button = try JSONDecoder().decode(ContentBlock.self, from: JSONSerialization.data(withJSONObject: [
+            "id": "go", "type": "button", "text": "Continue", "action": "next",
+            "field_config": ["cta_dependencies": [["block_id": "w", "condition": "answered"]]]]))
+        XCTAssertEqual(store.inputs["born"] as? String, "2000-01-01", "the opening date is stored")
+        XCTAssertEqual(store.inputs["born_untouched"] as? Bool, true, "and marked untouched")
+        XCTAssertFalse(CtaDependencies.met(button: button, blocks: [block], inputValues: store.inputs), "an untouched default does not satisfy the gate")
+        var unmarked = store.inputs; unmarked.removeValue(forKey: "born_untouched")
+        XCTAssertTrue(CtaDependencies.met(button: button, blocks: [block], inputValues: unmarked), "control: the same answer, chosen, holds")
+        let day = try wheel("Day", view)
+        day.accessibilityIncrement()
+        host.settle()
+        XCTAssertEqual(store.inputs["born"] as? String, "2000-01-02", "the move is stored")
+        XCTAssertNil(store.inputs["born_untouched"], "a moved wheel is no longer untouched")
+        XCTAssertTrue(CtaDependencies.met(button: button, blocks: [block], inputValues: store.inputs), "the moved wheel satisfies the gate")
     }
 }

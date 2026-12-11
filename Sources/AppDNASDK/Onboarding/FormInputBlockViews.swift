@@ -1978,6 +1978,9 @@ struct FormInputSelectBlock: View {
                                 .lineLimit(optionTextWrap ? nil : 1)
                                 .truncationMode(.tail)
                                 .fixedSize(horizontal: false, vertical: optionTextWrap)
+                                // A wrapped title centres EVERY line (the console's text-align: center), not
+                                // only the first: the VStack's alignment places the text box, not its lines.
+                                .multilineTextAlignment((option.text_alignment ?? globalTextAlignment) == "center" ? .center : .leading)
                                 .accessibilityIdentifier("option.\(oi).title")
                             if let sub = option.subtitle, !sub.isEmpty {
                                 Text(sub)
@@ -1986,6 +1989,7 @@ struct FormInputSelectBlock: View {
                                     .lineLimit(optionTextWrap ? nil : 1)
                                     .truncationMode(.tail)
                                     .fixedSize(horizontal: false, vertical: optionTextWrap)
+                                    .multilineTextAlignment((option.text_alignment ?? globalTextAlignment) == "center" ? .center : .leading)
                                     .accessibilityIdentifier("option.\(oi).subtitle")
                             }
                         }
@@ -2667,6 +2671,9 @@ struct FormInputSliderBlock: View {
                         .font(.system(size: CGFloat(SliderHeadline.valueFontSize(fc)), weight: .bold))
                         .monospacedDigit()
                         .foregroundColor((fc?["value_color"] as? String).map { Color(hex: $0) } ?? .primary)
+                        // `leading-none`, as the console draws the value: one line exactly the font size, the glyphs
+                        // centred in it (the natural line is ~1.19 x the size).
+                        .frame(height: CGFloat(SliderHeadline.valueLineHeight(fc)))
                         .accessibilityIdentifier("slider.headline_value")
                     if !stops.isEmpty {
                         HStack(spacing: 0) {

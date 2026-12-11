@@ -39,6 +39,9 @@ func legalMarkdownLinks(_ text: String, linkColor: Color? = nil, linkUnderline: 
         if let url = URL(string: String(remaining[urlRange])) {
             linkAttr.link = url
         }
+        // A plain-link line underlines its links unless `link_underline: false` says not to, as the emphasis path
+        // above, Android and the console do (SwiftUI draws a `.link` run without an underline of its own).
+        if linkUnderline { linkAttr.underlineStyle = .single }
         attrStr.append(linkAttr)
         remaining = String(remaining[fullRange.upperBound...])
     }

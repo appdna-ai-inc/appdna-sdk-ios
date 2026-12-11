@@ -70,6 +70,7 @@ extension SharedFixtureTests {
         case "resolve_slider_headline": runSliderHeadline(f, h)
         case "resolve_slider_headline_geometry": runSliderHeadlineGeometry(f, h)
         case "resolve_slider_headline_thumb": runSliderHeadlineThumb(f, h)
+        case "resolve_slider_headline_value_line": runSliderHeadlineValueLine(f, h)
         case "resolve_input_trailing_button": runInputTrailingButton(f, h)
         case "resolve_text_gradient": runTextGradient(f, h)
         case "resolve_overlay_gradient": runOverlayGradient(f, h)
@@ -87,6 +88,7 @@ extension SharedFixtureTests {
         case "resolve_image_phone_frame": runImagePhoneFrame(f, h)
         case "resolve_header_badge": runHeaderBadge(f, h)
         case "resolve_image_top_bleed": runImageTopBleed(f, h)
+        case "resolve_feature_row_style": runFeatureRowStyle(f, h)
         case "resolve_store_price": runStorePrice(f, h)
         case "resolve_plan_savings": runPlanSavings(f, h)
         case "resolve_plan_pack": runPlanPack(f, h)
@@ -796,6 +798,7 @@ extension SharedFixtureTests {
                 return "\(g.inline ? "inline" : "stacked")|\(g.symbol)|\(n(g.iconSize))|\(g.iconHex)|\(n(g.fontSize))|\(g.textHex ?? "")"
             }
             if type == "timeline_icon_style" { return E.timelineIconStyle(d) }
+            if type == "timeline_icon_glyph" { return E.timelineIconGlyph(d?.items?.first?.icon, d) }
             if type == "footer_note_icon_style" { return E.footerNoteIconStyle(d) }
             if type == "footer_note_help" {
                 guard let h = E.footerNoteHelp(d) else { return "none" }
@@ -2791,6 +2794,27 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: resolve_slider_headline_value_line
+
+    /// the headline slider value's line height (the font size, `leading-none`) through the REAL `ContentBlock` decode.
+    private func runSliderHeadlineValueLine(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_slider_headline_value_line needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fcIn = o["field_config"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no field_config"); return NSNull()
+            }
+            let json: [String: Any] = ["id": "sl", "type": "input_slider", "field_config": fcIn]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return NSNull()
+            }
+            return SliderHeadline.valueLineHeight(block.field_config?.mapValues { $0.value })
+        }
+    }
+
     // MARK: resolve_animated_loading_percent
 
     /// flows10 — the animated_loading big percentage headline's order / size / colour, the message weight and the
@@ -2997,6 +3021,28 @@ extension SharedFixtureTests {
             }
             return PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: first,
                                                 layoutPadding: padding, statusInset: inset)
+        }
+    }
+
+    // MARK: resolve_feature_row_style
+
+    /// a features row's text style, through the REAL `PaywallSection` decode and the resolver.
+    private func runFeatureRowStyle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_feature_row_style needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let v = c.foundation as? [String: Any], let cfg = v["config"] as? [String: Any], let style = v["style"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "features", "id": "f", "config": cfg, "style": style]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode")
+                return NSNull()
+            }
+            let base = section.style?.elements?["item_text"]?.textStyle ?? section.style?.elements?["item"]?.textStyle
+            guard let s = PaywallFeatureRow.merge(base, size: section.data?.itemFontSize.map { Double($0) }, color: section.data?.itemTextColor,
+                                                  weight: section.data?.itemFontWeight) else { return NSNull() }
+            return [s.font_size as Any? ?? NSNull(), s.color as Any? ?? NSNull(), s.font_weight as Any? ?? NSNull()] as [Any]
         }
     }
 

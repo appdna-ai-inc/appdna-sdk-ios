@@ -419,6 +419,7 @@ struct PaywallRenderer: View {
         // the screens surface once lost its styling.
         content
             .environment(\.paywallBackgroundHex, pageBackgroundHex)
+            .environment(\.drawsTextDecoration, true)
             .environment(\.paywallAccentHex, PaywallAccent.ctaHex(config.cta))
             // The viewport the pinned-zone cap is measured against.
             .background(GeometryReader { geo in
@@ -510,6 +511,10 @@ struct PaywallRenderer: View {
                         }
                     }
                 }
+                // The body is the column's width, whatever its sections measure: a VStack is only as wide as its widest
+                // child, so a page of content-sized sections was a narrow, centred column and a section's own
+                // `maxWidth: .infinity` alignment (a `leading` header image, a left title) had no room to move in.
+                .frame(maxWidth: .infinity)
                 .padding(config.layout?.padding ?? 20)
                 // Where the body ends (window coordinates), for the overflow scroll cue. Read INSIDE the scroll
                 // content; nothing is wrapped around the ScrollView itself, which must stay the direct child of
@@ -549,9 +554,9 @@ struct PaywallRenderer: View {
                     // user actually loses body height to.
                     // The authored bottom-zone sections, above the CTA, in authored order.
                     ForEach(Array(bottomZoneSections.enumerated()), id: \.offset) { n, pinned in
-                        sectionView(for: pinned, after: n > 0 ? bottomZoneSections[n - 1] : nil, gapAbove: config.layout?.spacing ?? 16)
+                        // the pinned group stacks edge to edge too; each section's own box is the space.
+                        sectionView(for: pinned, after: n > 0 ? bottomZoneSections[n - 1] : nil)
                             .padding(.horizontal, config.layout?.padding ?? 20)
-                            .padding(.bottom, config.layout?.spacing ?? 16)
                     }
                     // CTA section from layout — pinned to bottom, outside scroll
                     if let ctaSec = ctaSection {
@@ -575,6 +580,8 @@ struct PaywallRenderer: View {
                             show: showRestore,
                             textColor: ctaSec.data?.restoreTextColor,
                             fontSize: ctaSec.data?.restoreFontSize.map { CGFloat($0) },
+                            // above / below the CTA: 12 unauthored, as the console's line (owner decision 10 Dec).
+                            defaultSize: PaywallPurchaseElements.restoreLineDefaultSize,
                             style: ctaSec.style?.elements?["restore_text"]?.textStyle,
                             // And its container half, so both restore renderers agree.
                             elementStyle: ctaSec.style?.elements?["restore_text"]?.container,
@@ -927,7 +934,8 @@ struct PaywallRenderer: View {
             // reveal is a true hard force-choice. `showDismiss` already flips true after the delay.
             let neverDismissable = !(config.dismiss?.isAllowed ?? true) && (config.dismiss?.delaySeconds ?? 0) <= 0
             if showDismiss && !neverDismissable {
-                let dismissStyle = config.dismiss?.style ?? "x_button"
+                // trimmed and lower-cased, so " Swipe_Down " is the swipe style (as on Android and the console)
+                let dismissStyle = (config.dismiss?.style ?? "x_button").trimmingCharacters(in: .whitespaces).lowercased()
                 switch dismissStyle {
                 case "text_link":
                     // Drawn as the last row of the pinned bottom group (see there), not floated over the CTA zone.
@@ -941,12 +949,14 @@ struct PaywallRenderer: View {
                     // paywalls" — deliberately not built here.
                     backButton
                 case "swipe_down":
+                    if PaywallGrabHandle.shows(style: dismissStyle, show: config.dismiss?.showGrabHandle?.value) {
                     VStack {
                         Capsule()
                             .fill(Color.white.opacity(0.5))
                             .frame(width: 36, height: 5)
                             .padding(.top, 8)
                         Spacer()
+                    }
                     }
                 default: // x_button
                     dismissButton
@@ -1320,18 +1330,60 @@ struct PaywallRenderer: View {
     private func sectionView(for section: PaywallSection, after previous: PaywallSection? = nil, gapAbove: CGFloat = 0) -> some View {
         let staggerDelay = config.animation?.section_stagger_delay_ms ?? 0
         let m = sectionMargins(section)
-        var top = m.top
+        let box = boxPadding(section)
+        var top = m.top + box.top
         if let previous {
-            top += PaywallHeaderInset.stackLift(previousType: previous.type, type: section.type, previousBottom: sectionMargins(previous).bottom,
+            top += PaywallHeaderInset.stackLift(previousType: previous.type, type: section.type,
+                                                previousBottom: sectionMargins(previous).bottom + boxPadding(previous).bottom,
                                                 gapBetween: gapAbove, top: m.top,
                                                 inset: section.type == "header" ? PaywallHeaderInset.topInset(authored: section.data?.topInset) : 0)
         }
+        // the section's container (background, border, shadow, padding) covers its whole box, as the
+        // console draws box padding and container on one element; the margin stays outside. Types whose view applies
+        // its container itself (image, testimonial, card, guarantee, media) keep it on their content.
+        let wrapsBox = PaywallSectionBox.containerWrapsBox(section.type)
         return sectionContent(for: section)
-            .padding(EdgeInsets(top: top, leading: m.left, bottom: m.bottom, trailing: m.right))
+            .padding(EdgeInsets(top: wrapsBox ? box.top : 0, leading: 0, bottom: wrapsBox ? box.bottom : 0, trailing: 0))
+            .applyContainerStyle(wrapsBox ? section.style?.container : nil)
+            .padding(EdgeInsets(top: top - (wrapsBox ? box.top : 0), leading: m.left, bottom: m.bottom + (wrapsBox ? 0 : box.bottom), trailing: m.right))
             .sectionStagger(config.animation?.section_stagger, delayMs: staggerDelay)
     }
 
-    /// A section's outer padding: its authored margin, or (with none authored) `layout.spacing` below it.
+    /**
+     the part of a section's console box (`PaywallSectionBox`) this renderer adds around the section's view.
+     The view already draws some of it itself, so that part is left out: a header's `top_inset` (HeaderSection), a
+     divider's margins, a chart's 8 / 8 and a spacer's height. An authored `style.container.padding` side is drawn
+     inside the container by `applyContainerStyle`, so where the console REPLACES the box side with it, nothing more
+     is added on that side; where it ADDS (chips, banner / boxed countdown, guarantee), the box is added outside.
+     */
+    private func boxPadding(_ section: PaywallSection) -> (top: CGFloat, bottom: CGFloat) {
+        let heroTop = section.type == "image" && section.data?.bleedTop == true && isFirstBodySection(section)
+        guard let p = PaywallSectionBox.parts(section, layoutSpacing: CGFloat(config.layout?.spacing ?? 16), heroTop: heroTop) else { return (0, 0) }
+        switch section.type {
+        case "divider", "chart", "spacer": return (0, 0)
+        default: break
+        }
+        // A plan-bound features list the selected plan leaves empty draws nothing, so it keeps no box either (the console
+        // returns null for it: no wrapper at all).
+        if section.type == "features", section.data?.planFilter != nil {
+            let rows = PaywallPurchaseElements.planFeatureRows(features: section.data?.features ?? [], items: section.data?.items,
+                                                               filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
+            if rows.features.isEmpty && (rows.items ?? []).isEmpty { return (0, 0) }
+        }
+        let pad = section.style?.container?.padding
+        let adds = ["guarantee"].contains(section.type)
+            || (section.type == "features" && section.data?.layoutType == "chips")
+            || (section.type == "countdown" && (section.data?.layout == "banner" || section.data?.layout == "boxed"))
+        // the outer side without the container (adds) or nothing (replaces), plus the layout's inner room.
+        var top = (pad?.top != nil && !adds) ? 0 : (adds ? p.outer.top - CGFloat(pad?.top ?? 0) : p.outer.top)
+        var bottom = (pad?.bottom != nil && !adds) ? 0 : (adds ? p.outer.bottom - CGFloat(pad?.bottom ?? 0) : p.outer.bottom)
+        top += p.inner.top; bottom += p.inner.bottom
+        if section.type == "header" { top = 0 }   // HeaderSection draws its top_inset itself
+        return (max(0, top), max(0, bottom))
+    }
+
+    /// A section's outer margin: its authored `style.margin` only. sections stack edge to edge, so there is
+    /// no default gap below a section any more; the space between two sections is their boxes (`boxPadding`).
     private func sectionMargins(_ section: PaywallSection) -> (top: CGFloat, bottom: CGFloat, left: CGFloat, right: CGFloat) {
         let margin = section.style?.margin
         let hasExplicitMargin = margin != nil && (
@@ -1342,10 +1394,9 @@ struct PaywallRenderer: View {
             (margin?.leading != nil && margin?.leading != 0) ||
             (margin?.trailing != nil && margin?.trailing != 0)
         )
-        let defaultSpacing = config.layout?.spacing ?? 16
-        // Sections with explicit margins use those; others get default layout spacing as bottom gap
+        // Sections with an explicit margin keep it; others take none (no gap between sections).
         let top = CGFloat(margin?.top ?? 0)
-        let bottom = hasExplicitMargin ? CGFloat(margin?.bottom ?? 0) : CGFloat(defaultSpacing)
+        let bottom = hasExplicitMargin ? CGFloat(margin?.bottom ?? 0) : PaywallSectionBox.sectionGap
         let left = CGFloat(margin?.leading ?? margin?.left ?? 0)
         let right = CGFloat(margin?.trailing ?? margin?.right ?? 0)
         return (top, bottom, left, right)
@@ -1461,8 +1512,7 @@ struct PaywallRenderer: View {
         case "header":
             return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
                                          closeInset: headerCloseInset(for: section),
-                                         topInset: PaywallHeaderInset.topInset(authored: section.data?.topInset))
-                .applyContainerStyle(section.style?.container))
+                                         topInset: PaywallHeaderInset.topInset(authored: section.data?.topInset)))
         case "features":
             // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
             let planBound = PaywallPurchaseElements.planFeatureRows(
@@ -1477,8 +1527,7 @@ struct PaywallRenderer: View {
             if PaywallPurchaseElements.isChipsLayout(section.data) {
                 let chipTexts = (planBound.features + (planBound.items ?? []).compactMap(\.displayText)).enumerated().map { i, f in loc("feature.\(i)", f) }
                 return AnyView(PaywallFeatureChips(title: featureTitle, chips: chipTexts, data: section.data, titleStyle: section.data?.title_style,
-                                                   pageBackgroundHex: pageBackgroundHex)
-                    .applyContainerStyle(section.style?.container))
+                                                   pageBackgroundHex: pageBackgroundHex))
             }
             // `layout_type: centered`: every row centred in the section, its text centre-aligned.
             let featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
@@ -1496,6 +1545,8 @@ struct PaywallRenderer: View {
                 sectionStyle: section.style,
                 iconColorOverride: section.data?.iconColor,
                 itemTextColorOverride: section.data?.itemTextColor,
+                itemFontSizeOverride: section.data?.itemFontSize.map { Double($0) },
+                itemFontWeightOverride: section.data?.itemFontWeight,
                 subtitleColorOverride: section.data?.itemSubtitleColor,
                 subtitleFontSize: section.data?.itemSubtitleFontSize,
                 itemImageShape: section.data?.itemImageShape,
@@ -1505,8 +1556,7 @@ struct PaywallRenderer: View {
                 iconBgSize: section.data?.iconBgSize ?? 32,
                 centered: featuresCentered)
             }
-                .frame(maxWidth: featuresCentered ? .infinity : nil)
-                .applyContainerStyle(section.style?.container))
+                .frame(maxWidth: featuresCentered ? .infinity : nil))
         case "plans":
             // Plans can be in section.data.plans OR top-level config.plans
             let sectionPlans = section.data?.plans ?? []
@@ -1527,8 +1577,7 @@ struct PaywallRenderer: View {
              * could not see that no renderer did.
              */
             let effectivePlans = PaywallPlanOrder.sorted(sectionPlans.isEmpty ? (config.plans ?? []) : sectionPlans)
-            return AnyView(plansSection(plans: effectivePlans, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(plansSection(plans: effectivePlans, style: section.style))
         case "cta":
             /*
              * CTA section: top-level cta.text takes priority, then section config text.
@@ -1592,19 +1641,18 @@ struct PaywallRenderer: View {
               }
             })
         case "social_proof":
-            return AnyView(socialProofSection(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(socialProofSection(data: section.data, style: section.style))
         case "guarantee":
             return AnyView(guaranteeSectionView(data: section.data, style: section.style))
         case "image":
             // `bleed_top` on the first body section: up through the page's top padding and the status bar.
-            return AnyView(imageSectionView(data: section.data, style: section.style,
+            return AnyView(imageSectionView(data: section.data, style: section.style?.withoutContainer,
                                             topOutdent: PaywallImageTopBleed.resolve(bleedTop: section.data?.bleedTop, isFirstBodySection: isFirstBodySection(section),
                                                                                      layoutPadding: Double(pagePadding), statusInset: Double(paywallSafeTop))))
         case "spacer":
             return AnyView(Spacer().frame(height: PaywallSpacerHeight.resolve(section.data)))
         case "testimonial":
-            return AnyView(testimonialSectionView(data: section.data, style: section.style))
+            return AnyView(testimonialSectionView(data: section.data, style: section.style?.withoutContainer))
         case "lottie":
             return AnyView(lottieSectionView(data: section.data, style: section.style))
         case "video", "video_background":
@@ -1612,38 +1660,29 @@ struct PaywallRenderer: View {
         case "rive":
             return AnyView(riveSectionView(data: section.data, style: section.style))
         case "countdown":
-            return AnyView(countdownSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(countdownSectionView(data: section.data, style: section.style))
         case "legal":
-            return AnyView(legalSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(legalSectionView(data: section.data, style: section.style))
         case "divider":
             return AnyView(dividerSectionView(data: section.data, style: section.style))
         case "sticky_footer":
             return AnyView(EmptyView()) // Rendered outside ScrollView
         case "card":
-            return AnyView(cardSectionView(data: section.data, style: section.style))
+            return AnyView(cardSectionView(data: section.data, style: section.style?.withoutContainer))
         case "carousel":
-            return AnyView(carouselSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(carouselSectionView(data: section.data, style: section.style))
         case "timeline":
-            return AnyView(timelineSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(timelineSectionView(data: section.data, style: section.style))
         case "icon_grid":
-            return AnyView(iconGridSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(iconGridSectionView(data: section.data, style: section.style))
         case "comparison_table":
-            return AnyView(comparisonTableSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(comparisonTableSectionView(data: section.data, style: section.style))
         case "promo_input":
-            return AnyView(promoInputSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(promoInputSectionView(data: section.data, style: section.style))
         case "toggle":
-            return AnyView(toggleSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(toggleSectionView(data: section.data, style: section.style))
         case "reviews_carousel":
-            return AnyView(reviewsCarouselSectionView(data: section.data, style: section.style)
-                .applyContainerStyle(section.style?.container))
+            return AnyView(reviewsCarouselSectionView(data: section.data, style: section.style))
         case "faq":
             // question rows that expand to their answer (PaywallFaqSection.swift).
             return AnyView(PaywallFaqSection(
@@ -1662,14 +1701,12 @@ struct PaywallRenderer: View {
             if let pair = StackedPairModel.from(section.chartConfig) {
                 return AnyView(StackedPairView(model: pair)
                     .padding(.horizontal, 24)
-                    .padding(.vertical, 8)
-                    .applyContainerStyle(section.style?.container))
+                    .padding(.vertical, 8))
             }
             if let model = ChartModel.from(section.chartConfig) {
                 return AnyView(ChartView(model: model)
                     .padding(.horizontal, 24)
-                    .padding(.vertical, 8)
-                    .applyContainerStyle(section.style?.container))
+                    .padding(.vertical, 8))
             }
             return AnyView(EmptyView())
         default:
@@ -1862,6 +1899,10 @@ struct PaywallRenderer: View {
                         .font(layout == "minimal" ? .caption : .body)
                 }
             }
+            // an unauthored quote is on the console's line (testimonial.quote, per layout).
+            .paywallTextPitch("testimonial.quote@" + layout, fontSize: quoteTextStyle?.font_size ?? (layout == "minimal" ? 12 : 17),
+                              family: quoteTextStyle?.font_family, weight: quoteTextStyle?.font_weight ?? 400,
+                              authoredLineHeight: quoteTextStyle?.line_height)
             .applyElementStyle(quoteElementStyle)
 
             if layout != "minimal" {
@@ -2118,6 +2159,9 @@ struct PaywallRenderer: View {
                             .tint(linkColor)
                     }
                 }
+                // an unauthored legal paragraph is on the console's line (legal.text, leading-tight 1.25).
+                .paywallTextPitch("legal.text", fontSize: textElementStyle?.font_size ?? Double(size), family: textElementStyle?.font_family,
+                                  weight: textElementStyle?.font_weight ?? 400, authoredLineHeight: textElementStyle?.line_height)
                 .applyElementStyle(textElementContainer)
             }
 
@@ -2374,13 +2418,13 @@ struct PaywallRenderer: View {
             let cardRadius = data?.cardBorderRadius ?? radius
             VStack(alignment: .leading, spacing: 12) {
                 if let title = data?.title {
-                    Text(loc("card.title", title)).font(.headline).foregroundColor(cardInk)
+                    Text(loc("card.title", title)).font(.headline).foregroundColor(cardInk).paywallTextPitch("card.title", fontSize: 17, weight: 600)
                 }
                 if let subtitle = data?.subtitle {
                     Text(loc("card.subtitle", subtitle)).font(.subheadline).foregroundColor(cardInk.opacity(0.7))
                 }
                 if let text = data?.text ?? data?.body {
-                    Text(loc("card.body", text)).font(.body).foregroundColor(cardInk.opacity(0.7))
+                    Text(loc("card.body", text)).font(.body).foregroundColor(cardInk.opacity(0.7)).paywallTextPitch("card.body", fontSize: 17)
                 }
             }
             .padding(data?.cardPadding ?? data?.padding ?? 16)
@@ -2507,40 +2551,33 @@ struct PaywallRenderer: View {
         let titleFontSize = CGFloat(data?.fontSize ?? 14)
         let itemSpacing: CGFloat = isCompact ? 12 : 20
 
-        HStack(alignment: .top, spacing: 12) {
-            // Left column: continuous line with dots
-            VStack(spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    let itemColor = item.color.map { Color(hex: $0) } ?? timelineStatusColor(
-                        status: item.status ?? "upcoming",
-                        completedColor: data?.completedColor ?? "#22C55E",
-                        currentColor: data?.currentColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
-                        upcomingColor: data?.upcomingColor ?? "#666666"
-                    )
-
-                    Circle()
-                        .fill(itemColor.opacity(0.6))
-                        .frame(width: 8, height: 8)
-
-                    if showLine && index < items.count - 1 {
-                        Rectangle()
-                            .fill(connectorColor.opacity(0.25))
-                            .frame(width: 1, height: itemSpacing)
+        // one row per item, as tall as its own text (the console's list: each item then `pb-4`, the last one's
+        // inside the section box). The dot sits beside the title; the connector runs from the dot to the row's foot.
+        // It was two columns of fixed 8 + spacing rows, so a title + subtitle overflowed its row and the last one
+        // drew below the section.
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                let itemColor = item.color.map { Color(hex: $0) } ?? timelineStatusColor(
+                    status: item.status ?? "upcoming",
+                    completedColor: data?.completedColor ?? "#22C55E",
+                    currentColor: data?.currentColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
+                    upcomingColor: data?.upcomingColor ?? "#666666"
+                )
+                let last = index == items.count - 1
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 0) {
+                        Circle()
+                            .fill(itemColor.opacity(0.6))
+                            .frame(width: 8, height: 8)
+                            .padding(.top, 5) // align the dot with the title's centre
+                        if showLine && !last {
+                            Rectangle()
+                                .fill(connectorColor.opacity(0.25))
+                                .frame(width: 1)
+                                .frame(maxHeight: .infinity)
+                        }
                     }
-                }
-            }
-            .padding(.top, 5) // Align dots with text center
-
-            // Right column: text labels
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    let itemColor = item.color.map { Color(hex: $0) } ?? timelineStatusColor(
-                        status: item.status ?? "upcoming",
-                        completedColor: data?.completedColor ?? "#22C55E",
-                        currentColor: data?.currentColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
-                        upcomingColor: data?.upcomingColor ?? "#666666"
-                    )
-
+                    .frame(width: 8)
                     VStack(alignment: .leading, spacing: 2) {
                         if let title = item.title {
                             Text(title)
@@ -2553,8 +2590,11 @@ struct PaywallRenderer: View {
                                 .foregroundColor(itemColor.opacity(0.7))
                         }
                     }
-                    .frame(height: 8 + (index < items.count - 1 ? itemSpacing : 0), alignment: .top)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, last ? 0 : itemSpacing)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         } // close else (vertical)
@@ -3453,7 +3493,9 @@ struct PaywallRenderer: View {
                     PaywallCardPager(count: plans.count,
                                      initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
                                      height: 140,
-                                     dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                                     dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex),
+                                     layout: "name_row", showDots: cardStyle.showPageDots,
+                                     spacing: max(0, cardStyle.cardGap ?? 0)) { index in
                         let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             PaywallNameRowPlanCard(plan: plan, index: index, selected: selectedPlanId == plan.id, cardStyle: cardStyle,
@@ -3471,7 +3513,8 @@ struct PaywallRenderer: View {
                 PaywallCardPager(count: plans.count,
                                  initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
                                  height: 200,
-                                 dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex)) { index in
+                                 dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex),
+                                 layout: "stacked", showDots: cardStyle.showPageDots) { index in
                         let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             VStack(spacing: 8) {
@@ -4238,3 +4281,18 @@ enum PaywallImageBleed {
     }
 }
 
+
+
+/**
+ The gap an unmargined paywall section leaves below itself (`layout.spacing`), except around a SPACER, which carries its
+ own height as the whole gap, as the console draws it: a spacer takes no spacing below it, and a section right above a
+ spacer takes none either, unless it is a header (the console's header pads the spacing below itself whatever follows).
+ Owner, 9 Dec: spacers and dividers carry their own spacing. Fixture `paywall_spacer_spacing`.
+ */
+enum PaywallSectionSpacing {
+    /// no gap below any section (a header's spacing is part of its box, `PaywallSectionBox`). Kept as the
+    /// seam `paywall_spacer_spacing` drives; Android `PaywallSectionSpacing.below` returns the same.
+    static func defaultBottom(type: String, nextType: String?, spacing: CGFloat) -> CGFloat {
+        PaywallSectionBox.sectionGap
+    }
+}

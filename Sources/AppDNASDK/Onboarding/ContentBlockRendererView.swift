@@ -453,8 +453,11 @@ struct ContentBlockRendererView: View {
             return ids
         }()
 
-        VStack(spacing: isZoneManaged ? CGFloat(OnboardingSettings.resolvedBlockSpacing(blockSpacing)) : 12) {
-            ForEach(visibleBlocks) { block in
+        // The gap above each block is `StepBlockGap`: 12, except that a spacer or a divider takes none (as the console
+        // draws them), so their own height or margin is the whole gap. An authored `settings.block_spacing` (zone-managed
+        // steps) is every gap after the first block, spacers and dividers included (Android same).
+        VStack(spacing: 0) {
+            ForEach(Array(visibleBlocks.enumerated()), id: \.element.id) { blockIndex, block in
                 let shouldAnimate = animatedBlockIds.contains(block.id)
                 // Fold any host-pushed field_config overrides onto the resolved block
                 // UNCONDITIONALLY (resolveBlockBindings early-returns raw blocks with no bindings/templates —
@@ -493,10 +496,19 @@ struct ContentBlockRendererView: View {
                 // A nested block gets its container style where its container draws it
                 // (`renderBlock(child).applyBlockContainerStyle(child)`), as on Android, where every block,
                 // nested or not, goes through the one wrapper. A top-level block gets it here.
-                renderBlock(resolvedBlock, animate: shouldAnimate)
+                // A block sized in points keeps its vertical margin OUTSIDE that size, as the console's box model draws it.
+                let marginOutside = resolvedBlock.type != .warning_banner
+                    && BlockMarginPlacement.outsideSize(width: resolvedBlock.element_width, height: resolvedBlock.element_height,
+                                                        style: resolvedBlock.block_style)
+                let outsideMargin = marginOutside
+                    ? BlockMarginPlacement.outside(height: resolvedBlock.element_height, style: resolvedBlock.block_style)
+                    : (top: CGFloat(0), bottom: CGFloat(0))
+                renderBlock(resolvedBlock, animate: shouldAnimate, marginOutsideSize: marginOutside)
                     .environment(\.appdnaRawResolved, isRaw)
                     .applyRelativeSizing(width: resolvedBlock.element_width, height: effectiveHeight, useMinHeight: isExpandableBlock)
                     .applyBlockContainerStyle(resolvedBlock)
+                    .padding(.top, outsideMargin.top)
+                    .padding(.bottom, outsideMargin.bottom)
                     // A width-constrained block needs a full-width box OUTSIDE its
                     // sizing frame to align within; the inner `BlockPositionModifier` is resolving
                     // inside the constrained width and has nowhere to move. Same fix, same shape as
@@ -517,6 +529,7 @@ struct ContentBlockRendererView: View {
                             .clipped()
                             .animation(.easeInOut(duration: 0.15), value: collapseProgress >= 1)
                     }
+                    .padding(.top, StepBlockGap.above(index: blockIndex, type: block.type.rawValue, blockSpacing: isZoneManaged ? blockSpacing : nil))
             }
         }
         // A percentage is a fraction of the width OFFERED to the blocks, so a stack holding one fills
@@ -566,11 +579,14 @@ struct ContentBlockRendererView: View {
     }
 
     @ViewBuilder
-    private func renderBlock(_ block: ContentBlock, animate: Bool = false) -> some View {
+    private func renderBlock(_ block: ContentBlock, animate: Bool = false, marginOutsideSize: Bool = false) -> some View {
         let content = renderBlockContent(block)
             // What the block draws behind its own content, for a Google logo inside it.
             .modifier(GoogleAttributionBlockBackdrop(block: block))
-            .applyBlockStyle(block.type == .warning_banner ? WarningBannerChrome.resolve(block: block).wrapper : block.block_style)
+            // A sized block's vertical margins are drawn OUTSIDE its size by the step column (`BlockMarginPlacement`);
+            // its own style keeps only the side margins.
+            .applyBlockStyle(block.type == .warning_banner ? WarningBannerChrome.resolve(block: block).wrapper
+                             : marginOutsideSize ? BlockMarginPlacement.withoutVerticalMargin(block.block_style) : block.block_style)
             // AFTER the background, so the background is what widens. Negative padding is
             // SwiftUI's "extend outward"; Compose has to measure for it instead
             // (`Modifier.fullBleed`), which is why the resolver lives in one shared place
@@ -644,6 +660,12 @@ struct ContentBlockRendererView: View {
     /// Check if a block contains `{{...}}` template patterns in its text fields.
     private func containsTemplates(_ block: ContentBlock) -> Bool { blockContainsTemplates(block) }
 
+    /// Whether a spacer's `block_style` draws anything of its own: a fill, a gradient or a border.
+    static func styledSpacerPaints(_ style: BlockStyle?) -> Bool {
+        guard let s = style else { return false }
+        return s.background_color != nil || s.background_gradient != nil || (s.border_width ?? 0) > 0
+    }
+
     /// Uses AnyView type erasure to avoid exponential Swift type-checking
     /// on the 45-case switch statement (was causing 30+ min compile times).
     private func renderBlockContent(_ block: ContentBlock) -> AnyView {
@@ -679,7 +701,15 @@ struct ContentBlockRendererView: View {
         case .button: return AnyView(buttonBlock(block))
         // Device QA (s20/s22) — CTA-style button that plays `audio_url` on tap.
         case .sound_button: return AnyView(soundButtonBlock(block))
-        case .spacer: return AnyView(Spacer().frame(height: CGFloat(block.spacer_height ?? 24))) // Unset default 24 to match editor+preview (was 16)
+        case .spacer:
+            // Unset default 24 to match editor+preview (was 16)
+            let spacerHeight = CGFloat(block.spacer_height ?? 24)
+            // A `Spacer` in a column has no width, so a `block_style` fill or border on it had no box to draw. One that
+            // paints is as wide as its slot, as Android's is; a plain spacer is unchanged.
+            if Self.styledSpacerPaints(block.block_style) {
+                return AnyView(Color.clear.frame(maxWidth: .infinity).frame(height: spacerHeight).accessibilityHidden(true))
+            }
+            return AnyView(Spacer().frame(height: spacerHeight))
         case .list: return AnyView(listBlock(block))
         case .divider: return AnyView(dividerBlock(block))
         case .badge: return AnyView(badgeBlock(block))
@@ -1144,6 +1174,27 @@ struct ContentBlockRendererView: View {
         }
     }
 
+    /// A plain image: exactly `fixed` (width x height, cropped to fill unless `fit` says otherwise) when the block is a
+    /// fixed box, else `styledImage` with the height as a maximum.
+    @ViewBuilder
+    private func plainImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, fixed: CGSize?) -> some View {
+        if let fixed {
+            Group {
+                if fit == "none" {
+                    image
+                } else if fit == "fill" {
+                    image.resizable()
+                } else {
+                    image.resizable().aspectRatio(contentMode: (fit == "contain" || fit == "fit") ? .fit : .fill)
+                }
+            }
+            .frame(width: fixed.width, height: fixed.height, alignment: alignment)
+            .clipped()
+        } else {
+            styledImage(image, fit: fit, aspect: aspect, maxHeight: maxHeight, alignment: alignment)
+        }
+    }
+
     private func imageBlock(_ block: ContentBlock) -> some View {
         // An image bled to both side edges (`ImageBleed`) has square corners: a radius there would cut the screen edge.
         let bledSides = ImageBleed.sides(block.field_config?.mapValues { $0.value })
@@ -1173,6 +1224,13 @@ struct ContentBlockRendererView: View {
             }
         }()
 
+        // A px width above an icon's with an authored height is a FIXED box of that size (`ImageBlockBox`), as the console
+        // draws it; drawn with the height as a maximum, a landscape photo in a 120 x 120 tile shrank to a strip.
+        let fixedBox: CGSize? = {
+            guard ImageBlockBox.resolve(elementWidth: block.element_width, height: block.height) == "fixed",
+                  case .px(let w)? = SizeValue.parse(block.element_width) else { return nil }
+            return CGSize(width: w, height: imgHeight)
+        }()
         return Group {
             if block.image_frame == "phone" || block.image_frame == "phone_thin",
                let urlString = block.image_url, let url = URL(string: urlString) {
@@ -1227,14 +1285,14 @@ struct ContentBlockRendererView: View {
                         // `field_config.overlay_gradient`: a scrim over the photo, clipped with it.
                         let scrim = OverlayGradientScrim(raw: block.field_config?["overlay_gradient"]?.value)
                         if block.overflow == "visible" {
-                            styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
                                 .overlay(scrim)
                         } else if isCircle {
-                            styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
                                 .overlay(scrim)
                                 .clipShape(Circle())
                         } else {
-                            styledImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment)
+                            plainImage(image, fit: imageFit, aspect: aspectRatioValue, maxHeight: imgHeight, alignment: positionAlignment, fixed: fixedBox)
                                 .overlay(scrim)
                                 .clipShape(RoundedRectangle(cornerRadius: cr))
                         }
@@ -2219,10 +2277,7 @@ struct ContentBlockRendererView: View {
     // MARK: - Divider
 
     private func dividerBlock(_ block: ContentBlock) -> some View {
-        Rectangle()
-            .fill(Color(hex: block.divider_color ?? "#E5E7EB"))
-            .frame(height: CGFloat(block.divider_thickness ?? 1))
-            .padding(.vertical, CGFloat(block.divider_margin_y ?? 16)) // Unset default 16 to match editor+preview (was 8)
+        DividerBlockView(block: block)
     }
 
     // MARK: - Badge
@@ -3442,7 +3497,7 @@ struct ContentBlockRendererView: View {
                         rowLeadingIconView(icon: icon, size: leadingIconSize, color: leadingIconColor, bgColor: leadingIconBgColor, bgSize: leadingIconBgSize)
                     }
                     ForEach(childBlocks) { child in
-                        renderBlock(child).applyBlockContainerStyle(child)
+                        renderBlock(child).environment(\.rowChildFlush, true).applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
                             .zIndex(child.overflow == "visible" ? 1 : 0)
                     }
@@ -3554,7 +3609,7 @@ struct ContentBlockRendererView: View {
                         if useSpacers { Spacer(minLength: 0); if doubleBetweenSpacer { Spacer(minLength: 0) } }
                     }
                     ForEach(Array(childBlocks.enumerated()), id: \.element.id) { idx, child in
-                        renderBlock(child).applyBlockContainerStyle(child)
+                        renderBlock(child).environment(\.rowChildFlush, true).applyBlockContainerStyle(child)
                             .applyRelativeSizing(width: child.element_width, height: child.element_height)
                             .frame(maxWidth: childFill ? .infinity : nil)
                             .zIndex(child.overflow == "visible" ? 1 : 0)
@@ -3579,7 +3634,7 @@ struct ContentBlockRendererView: View {
                     }
                     ProportionalHStack(ratios: ratios, spacing: rowGap, alignment: vAlign) {
                         ForEach(childBlocks) { child in
-                            renderBlock(child).applyBlockContainerStyle(child)
+                            renderBlock(child).environment(\.rowChildFlush, true).applyBlockContainerStyle(child)
                                 .applyRelativeSizing(width: child.element_width, height: child.element_height)
                                 .zIndex(child.overflow == "visible" ? 1 : 0)
                         }
@@ -3600,7 +3655,7 @@ struct ContentBlockRendererView: View {
                         // An `auto` or px child keeps its own width (`RowChildSizing`): it used to share the row
                         // equally under `row_child_fill`, squeezing the text beside a small icon to half the width.
                         let sizing = RowChildSizing.mode(child.element_width, childFill: childFill)
-                        renderBlock(child)
+                        renderBlock(child).environment(\.rowChildFlush, true)
                             // A content-sized text child is as wide as its text (wrapping when the row is too narrow),
                             // as a flex item is in the console: its full-width frame took the row's slack and, with
                             // the text right-aligned, pushed a centred "text + Skip" group to the right edge.
@@ -5102,6 +5157,50 @@ extension BlockFullBleed.Insets {
     }
     var negatedEdgeInsets: EdgeInsets {
         EdgeInsets(top: -CGFloat(top), leading: -CGFloat(left), bottom: -CGFloat(bottom), trailing: -CGFloat(right))
+    }
+}
+
+/// The gap a step's block column leaves above a block: none above the first, none above a `spacer` or a `divider`
+/// (the console gives those no top margin, so their own height or `divider_margin_y` is the whole gap), else 12 (the
+/// console's `mt-3`). Before, every block had 12 above it, so each spacer and step divider stood 12pt lower than in
+/// the console. Twin of Android `StepBlockGap`; shared fixture `dto_parsing/step_block_gap`.
+enum StepBlockGap {
+    static let standard: CGFloat = 12
+
+    /// `blockSpacing` is the flow's authored zone gap (`settings.block_spacing`). Set (finite, >= 0) it is EVERY gap
+    /// after the first block, spacers and dividers included, as the console's flex `gap` draws it. Unset keeps the rule.
+    static func above(index: Int, type: String, blockSpacing: Double? = nil) -> CGFloat {
+        guard index > 0 else { return 0 }
+        if let v = blockSpacing, v.isFinite, v >= 0 { return CGFloat(v) }
+        return type == "spacer" || type == "divider" ? 0 : standard
+    }
+}
+
+/// Whether a block is a child of a row: there its top margin is dropped, as the console's `ROW_CHILD_FLUSH` drops it
+/// (`[&>*]:!mt-0`). Only the divider carries its own vertical margin on iOS, so only the divider reads it.
+private struct RowChildFlushKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var rowChildFlush: Bool {
+        get { self[RowChildFlushKey.self] }
+        set { self[RowChildFlushKey.self] = newValue }
+    }
+}
+
+/// A divider: a `divider_thickness` rule with `divider_margin_y` (unset 16, as the editor and preview) above and below,
+/// and none above as a row's child, where the console draws a list row divider flush under the row before it (a
+/// grouped list's rows were ~16pt further apart than on the console and the source, with a blank band under its header).
+struct DividerBlockView: View {
+    let block: ContentBlock
+    @SwiftUI.Environment(\.rowChildFlush) private var rowChildFlush
+
+    var body: some View {
+        let margin = CGFloat(block.divider_margin_y ?? 16)
+        Rectangle()
+            .fill(Color(hex: block.divider_color ?? "#E5E7EB"))
+            .frame(height: CGFloat(block.divider_thickness ?? 1))
+            .padding(.top, rowChildFlush ? 0 : margin)
+            .padding(.bottom, margin)
     }
 }
 

@@ -206,6 +206,16 @@ enum PaywallPurchaseElements {
         }
     }
 
+    /// The size of a Restore line above / below the CTA when no size is authored (neither `restore_font_size` nor the
+    /// `restore_text` element's `font_size`): 12, the console's `text-xs` (owner decision 10 Dec, "phones adopt
+    /// console"). An authored `restore_font_size` wins. Android same; fixture `dto_parsing/paywall_restore_font_size`.
+    static let restoreLineDefaultSize: CGFloat = 12
+
+    /// The Restore line's size for an above / below placement: the authored `restore_font_size`, else 12.
+    static func restoreLineFontSize(_ d: PaywallSectionData?) -> CGFloat {
+        d?.restoreFontSize.map { CGFloat($0) } ?? restoreLineDefaultSize
+    }
+
     /// The top-corner Restore's distance from the trailing edge: the close button's width beside it when that is
     /// top-right too (its `.padding(16)` + `glyphSize * 2` + an 8pt gap), else the close button's own 16 margin.
     static func topRestoreTrailingInset(closeOnRight: Bool, glyphSize: CGFloat) -> CGFloat {
@@ -378,6 +388,11 @@ enum PaywallPurchaseElements {
 
     /// `carousel_cards` `carousel_card_layout: name_row`: the plan's image (else icon) beside a large name, its description
     /// under them, left-aligned; no price and no selection circle. Anything else is the centred `stacked` card.
+    /// How a plan card's row lines its columns up: `top` when the price is `trailing_stacked` (its column tops out with
+    /// the plan's name, as the console's `items-start` row and Android's `Alignment.Top`), else `center`. Fixture
+    /// `dto_parsing/paywall_plan_price_alignment`.
+    static func planRowAlignment(_ priceLayout: String?) -> String { isTrailingStackedPrice(priceLayout) ? "top" : "center" }
+
     static func carouselCardLayout(raw: String?) -> String {
         raw?.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "-", with: "_") == "name_row" ? "name_row" : "stacked"
     }
@@ -444,6 +459,20 @@ enum PaywallPurchaseElements {
     /// `paywall_purchase_elements` (`timeline_icon_style`).
     static func timelineIconStyle(_ d: PaywallSectionData?) -> String { iconStyle(d?.iconStyle) }
 
+    /// What a timeline disc's icon draws: `lucide` (an `outline` section and a name Lucide has: Lucide's own outline, as
+    /// the console draws it), `outline` (an outline name Lucide lacks: the outlined twin) or `filled` (the default).
+    /// Android same; fixture `dto_parsing/paywall_purchase_elements` (`timeline_icon_glyph`).
+    static func timelineIconGlyph(_ icon: String?, _ d: PaywallSectionData?) -> String {
+        guard timelineIconStyle(d) == "outline" else { return "filled" }
+        return lucideNodes(icon) != nil ? "lucide" : "outline"
+    }
+
+    static func lucideNodes(_ icon: String?) -> [LucideNode]? {
+        guard let name = icon?.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "_", with: "-"),
+              !name.isEmpty else { return nil }
+        return LucideGlyphs.nodes[name]
+    }
+
     /// the cta footer note chip icon, the same choice: `footer_note_icon_style: outline` draws its outline symbol.
     /// Pinned by `paywall_purchase_elements` (`footer_note_icon_style`).
     static func footerNoteIconStyle(_ d: PaywallSectionData?) -> String { iconStyle(d?.footerNoteIconStyle) }
@@ -499,6 +528,10 @@ enum PaywallPurchaseElements {
 
     /// An icon-disc timeline's step gap: `step_gap` clamped 0-48; unset = 18, or 10 with `compact: true`.
     /// Android / console same; pinned by `paywall_purchase_elements` (`timeline_step_gap`).
+    /// The extra leading of a timeline step's subtitle over the system font's natural line (~1.2): the console draws it
+    /// at the body line height 1.5, so each line is 0.3 x its size taller. Fixture `dto_parsing/paywall_timeline_pitch`.
+    static let timelineSubtitleExtraLeading: CGFloat = 0.3
+
     static func timelineStepGap(_ d: PaywallSectionData?) -> CGFloat {
         if let g = d?.stepGap, g.isFinite { return min(max(g, 0), 48) }
         return (d?.compact ?? false) ? 10 : 18
@@ -619,7 +652,12 @@ struct PaywallIconDiscTimeline: View {
                                 Circle().strokeBorder(Color(hex: ring.hex), lineWidth: ring.width)
                                     .accessibilityIdentifier("paywall.timeline.disc_ring")
                             }
-                            if let ref = NamedIcon.reference(item.icon, color: PaywallPurchaseElements.discIconHex(item),
+                            if PaywallPurchaseElements.timelineIconGlyph(item.icon, data) == "lucide",
+                               let nodes = PaywallPurchaseElements.lucideNodes(item.icon) {
+                                LucideGlyphView(nodes: nodes, size: disc * 0.5)
+                                    .foregroundColor(Color(hex: PaywallPurchaseElements.discIconHex(item)))
+                                    .accessibilityIdentifier("paywall.timeline.lucide")
+                            } else if let ref = NamedIcon.reference(item.icon, color: PaywallPurchaseElements.discIconHex(item),
                                                              size: Double(disc * 0.5)) {
                                 IconView(ref: ref, size: disc * 0.5,
                                          outline: PaywallPurchaseElements.timelineIconStyle(data) == "outline")
@@ -658,7 +696,14 @@ struct PaywallIconDiscTimeline: View {
                             }
                         } else {
                             if let titleText { titleText }
-                            if let subtitleText { subtitleText }
+                            // The subtitle is set at the console's (and Android's) body line height, 1.5 x its size: the
+                            // system's natural ~1.2 packed each two-line step ~15pt tighter than the console and the source.
+                            if let subtitleText {
+                                let sub = PaywallPurchaseElements.timelineSubtitleSize(data)
+                                subtitleText
+                                    .lineSpacing(sub * PaywallPurchaseElements.timelineSubtitleExtraLeading)
+                                    .padding(.vertical, sub * PaywallPurchaseElements.timelineSubtitleExtraLeading / 2)
+                            }
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -732,6 +777,9 @@ struct PaywallFeaturesTitle: View {
         Text(text)
             .applyTextStyle(style, defaults: TextStyleDefaults(font: .system(size: 15, weight: .semibold), size: 15, weight: 600,
                                                                alignment: "left", color: ink.opacity(0.7)))
+            // an unauthored heading is on the console's line (features.title, inherited 1.5).
+            .paywallTextPitch("features.title", fontSize: style?.font_size ?? 15, family: style?.font_family,
+                              weight: style?.font_weight ?? 600, authoredLineHeight: style?.line_height)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)
             .accessibilityAddTraits(.isHeader)
@@ -881,6 +929,9 @@ struct PaywallSegmentedControl: View {
 /// A `carousel_cards` card with `carousel_card_layout: name_row`: the plan's image (else its icon) beside a large name,
 /// the description under them, left-aligned, in the card's selected / unselected fill and border. Android / console same.
 struct PaywallNameRowPlanCard: View {
+    /// The name's line, as a multiple of its size: the console's `lineHeight: 1.15` on that span.
+    static let nameLine: CGFloat = 1.15
+
     let plan: PaywallPlan
     let index: Int
     let selected: Bool
@@ -907,9 +958,14 @@ struct PaywallNameRowPlanCard: View {
                     .font(.system(size: nameSize ?? 26, weight: .bold))
                     .foregroundColor(ink)
                     .lineLimit(1)
+                    // the console's own line for the name (`lineHeight: 1.15`), glyphs centred in it as CSS centres
+                    // them, not the font's natural ~1.19 line. Android `NAME_ROW_NAME_LINE`.
+                    .frame(height: (nameSize ?? 26) * PaywallNameRowPlanCard.nameLine)
             }
             if let desc = plan.description, !desc.isEmpty {
+                // on the page's inherited 1.5 (13 -> 19.5), as the console draws it (plan.subtitle).
                 Text(loc("plan.\(index).description", desc)).font(.system(size: 13)).foregroundColor(ink.opacity(0.7))
+                    .paywallTextPitch("plan.subtitle", fontSize: 13)
             }
         }
         .padding(cardStyle.cardPadding ?? 16)

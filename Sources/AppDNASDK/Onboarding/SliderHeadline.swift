@@ -23,6 +23,10 @@ enum SliderHeadline {
         return defaultSize
     }
 
+    /// The value's line height: the font size itself (the console's `leading-none`), so the big value adds no leading
+    /// above the stop icons. Android `SliderHeadline.valueLineHeight`; fixture `dto_parsing/slider_headline_value_line`.
+    static func valueLineHeight(_ fc: [String: Any]?) -> Double { valueFontSize(fc) }
+
     /// The kept stops: a non-blank string, or an object with a string `library` and a non-blank `name`; the first 3.
     static func stopIcons(_ fc: [String: Any]?) -> [IconReference] {
         var out: [IconReference] = []

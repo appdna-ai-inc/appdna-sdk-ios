@@ -262,7 +262,9 @@ struct PlanCard: View {
                     .clipped()
                 }
 
-                HStack {
+                // `price_layout: trailing_stacked`: the price column tops out with the plan's name, as the console's
+                // `items-start` row and Android's `Alignment.Top` draw it; it was centred against a two-line name.
+                HStack(alignment: PaywallPurchaseElements.planRowAlignment(cardStyle.priceLayout) == "top" ? .top : .center) {
                     // `radio_position: leading`: the selection circle before the plan's text (Android / console same).
                     if radioPositionValue == "leading" && plan.packQuantity == nil {
                         selectionCircle
@@ -289,6 +291,10 @@ struct PlanCard: View {
                                         .foregroundColor(effectiveTextColor)
                                 }
                             }
+                            // an unauthored line height is the console's (plan.name, text-sm 20/14).
+                            .paywallTextPitch("plan.name", fontSize: planNameStyleWithPlanLook?.font_size ?? 17,
+                                              family: planNameStyleWithPlanLook?.font_family, weight: planNameStyleWithPlanLook?.font_weight ?? 600,
+                                              authoredLineHeight: planNameStyleWithPlanLook?.line_height)
                             // `plan_name` falls back to `label`, exactly as its text style does.
                             .applyElementStyle(elementStyle("plan_name") ?? elementStyle("label"))
                             }
@@ -340,6 +346,8 @@ struct PlanCard: View {
                                         .foregroundColor(trialLineColor)
                                 }
                             }
+                            .paywallTextPitch("plan.trial", fontSize: trialTextStyle?.font_size ?? 12, family: trialTextStyle?.font_family,
+                                              weight: trialTextStyle?.font_weight ?? 400, authoredLineHeight: trialTextStyle?.line_height)
                             // The trial label's authored container.
                             .applyElementStyle(elementStyle("trial_label"))
                         }
@@ -563,6 +571,8 @@ struct PlanCard: View {
                             ? effectiveTextColor.opacity(0.7) : PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
                 }
             }
+            .paywallTextPitch("plan.period", fontSize: periodTextStyle?.font_size ?? 12, family: periodTextStyle?.font_family,
+                              weight: periodTextStyle?.font_weight ?? 400, authoredLineHeight: periodTextStyle?.line_height)
             .applyElementStyle(elementStyle("period"))
         }
     }
@@ -582,6 +592,8 @@ struct PlanCard: View {
                     .foregroundColor(planPriceColor ?? effectiveTextColor)
             }
         }
+        .paywallTextPitch("plan.price", fontSize: priceTextStyle?.font_size ?? 15, family: priceTextStyle?.font_family,
+                          weight: priceTextStyle?.font_weight ?? 700, authoredLineHeight: priceTextStyle?.line_height)
         .applyElementStyle(elementStyle("price"))
     }
 
@@ -671,12 +683,15 @@ struct PlanCard: View {
             // height, and in a tight card the second line was being clipped away.
             // the struck original price leads the line, in the strikethrough colour (its own colour wins).
             ((struckInline.map { Text($0).strikethrough().foregroundColor(strikeColor) + Text(" ") } ?? Text("")) + Text(text))
-                .font(plan.subtitle_font_size.map { Font.system(size: $0) } ?? .caption)
-                .foregroundColor(
-                    plan.subtitle_color.flatMap { $0.isEmpty ? nil : Color(hex: $0) }
-                        ?? (isSelected && selectedTextColor != nil ? effectiveTextColor.opacity(0.8) : PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
-                )
+                .modifier(PlanSubtitleType(element: sectionStyle?.elements?["description"]?.textStyle, ownSize: plan.subtitle_font_size.map { Double($0) },
+                                           ownColor: plan.subtitle_color.flatMap { $0.isEmpty ? nil : Color(hex: $0) },
+                                           selectedInk: isSelected && selectedTextColor != nil ? effectiveTextColor.opacity(0.8) : nil,
+                                           ink: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7)))
                 .multilineTextAlignment(subtitleAlignment)
+                .paywallTextPitch("plan.subtitle", fontSize: plan.subtitle_font_size.map { Double($0) } ?? sectionStyle?.elements?["description"]?.textStyle?.font_size ?? 12,
+                                  family: sectionStyle?.elements?["description"]?.textStyle?.font_family,
+                                  weight: sectionStyle?.elements?["description"]?.textStyle?.font_weight ?? 400,
+                                  authoredLineHeight: sectionStyle?.elements?["description"]?.textStyle?.line_height)
                 .frame(maxWidth: .infinity, alignment: subtitleFrameAlignment)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -854,6 +869,8 @@ struct PlanCardStyle {
     var indicator: PaywallPlanIndicator? = nil
     // `carousel_card_layout`: `stacked` (default) or `name_row`.
     var carouselCardLayout: String? = nil
+    /// `show_page_dots` on a `carousel_cards` section: dots only when exactly `true`.
+    var showPageDots: Bool = false
     // Show flags
     var showIcon: Bool = false
     var showImage: Bool = false
@@ -903,6 +920,7 @@ struct PlanCardStyle {
         self.radioUnselectedColor = PaywallPurchaseElements.radioColors(data).unselected
         self.indicator = PaywallPlanIndicator.resolve(data)
         self.carouselCardLayout = data?.carouselCardLayout
+        self.showPageDots = PaywallCarouselLook.showsDots(data?.showPageDots?.value)
         self.showIcon = data?.showPlanIcons ?? false
         self.showImage = data?.showPlanImages ?? false
         self.showSubtitle = data?.showPlanSubtitles ?? false
@@ -951,5 +969,25 @@ struct PlanSelectionCircle: View {
             .foregroundColor(isSelected ? selected : unselected)
             .padding(8)
             .accessibilityHidden(true)
+    }
+}
+
+/// A plan subtitle's type: the plans section's `description` element under the plan's own size and colour (Android
+/// `PlanSubtitleText`, the console's `renderSubtitle`). With no element it is the caption it always was.
+struct PlanSubtitleType: ViewModifier {
+    let element: TextStyleConfig?
+    let ownSize: Double?
+    let ownColor: Color?
+    let selectedInk: Color?
+    let ink: Color
+
+    func body(content: Content) -> some View {
+        if let element {
+            var style = element
+            if let ownSize { style.font_size = ownSize }
+            return AnyView(content.applyTextStyle(style, defaults: TextStyleDefaults(font: .caption, size: 12, weight: 400, color: ink),
+                                                  colorOverride: ownColor ?? selectedInk))
+        }
+        return AnyView(content.font(ownSize.map { Font.system(size: $0) } ?? .caption).foregroundColor(ownColor ?? selectedInk ?? ink))
     }
 }

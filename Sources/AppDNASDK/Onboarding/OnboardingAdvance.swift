@@ -576,6 +576,12 @@ enum OnboardingAdvance {
         case "answer_contains":
             // A rating or a slider stores a number and a rule may carry one; read as text they compare as a typed answer does.
             let expected = ConditionEvaluator.text(cond["value"]) ?? ""
+            // A multi-select stores a LIST: "contains" means the list holds the value (or its option id/value alias).
+            // Read as text the list was "" and every such rule was dead, so the flow fell through to `always`.
+            if let list = responses[field] as? [Any] {
+                let items = list.compactMap { ConditionEvaluator.text($0) }
+                return !expected.isEmpty && items.contains { aliasedEquals(expected: expected, actual: $0) }
+            }
             let actual = ConditionEvaluator.text(responses[field]) ?? ""
             if actual.contains(expected) { return true }
             let (idToVal, _) = aliasesForField()

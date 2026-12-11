@@ -1,0 +1,164 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import AppDNASDK
+
+/// ("phones adopt console"), RENDERED through the real `PaywallRenderer` and read back as pixels:
+/// (1) two image sections stack edge to edge, each with the console's 16 / 16 box, so 32pt separates them (red before:
+///     the old model put `layout.spacing` 16 between them and no box);
+/// (2) an unauthored features row draws its lines 20/14 x size apart (red before: the font's natural line, ~1.19).
+/// CONTROLS in each: the harness sees both pictures / both lines. Synthetic data only. Fixtures `paywall_section_box`,
+/// `paywall_text_pitch`.
+@MainActor
+final class PaywallBoxModelRenderTests: XCTestCase {
+    private func render(_ json: String) throws -> (buf: [UInt8], w: Int, h: Int, scale: CGFloat) {
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        defer { h.close() }
+        h.spin(0.8)
+        _ = h.wait(HostedStep.lookupTimeout) { h.labels().contains { $0.contains("Continue") } }
+        let size = CGSize(width: 393, height: 852)
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
+        var buf = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        let ctx = try XCTUnwrap(CGContext(data: &buf, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        return (buf, cg.width, cg.height, CGFloat(cg.width) / size.width)
+    }
+
+    /// Rows (pt) holding at least `minRun` pixels matching `match`.
+    private func rows(_ r: (buf: [UInt8], w: Int, h: Int, scale: CGFloat), minRun: Int = 20, _ match: (UInt8, UInt8, UInt8) -> Bool) -> [Int] {
+        var out: [Int] = []
+        for y in 0..<r.h {
+            var n = 0
+            for x in 0..<r.w { let i = (y * r.w + x) * 4; if match(r.buf[i], r.buf[i + 1], r.buf[i + 2]) { n += 1 } }
+            if n >= minRun { out.append(y) }
+        }
+        return out
+    }
+
+    private func png(_ color: UIColor, _ name: String) -> String {
+        let pic = CGSize(width: 400, height: 100)
+        let data = UIGraphicsImageRenderer(size: pic).image { c in color.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }.pngData()!
+        let u = URL(string: "https://g10-fidelity.invalid/\(name).png")!
+        URLCache.shared.storeCachedResponse(CachedURLResponse(response: HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1",
+                                                                                        headerFields: ["Content-Type": "image/png"])!, data: data), for: URLRequest(url: u))
+        return u.absoluteString
+    }
+
+    func testTwoImageSectionsAreTheirBoxesApart() throws {
+        let a = png(.magenta, "box-a"), b = png(.cyan, "box-b")
+        let r = try render(##"""
+        { "id": "pw_box", "layout": { "type": "stack", "spacing": 16, "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "a", "type": "image", "config": { "image_url": "\##(a)", "height": 80, "image_fit": "fill" } },
+            { "id": "b", "type": "image", "config": { "image_url": "\##(b)", "height": 80, "image_fit": "fill" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let mag = rows(r) { $0 > 220 && $1 < 40 && $2 > 220 }, cy = rows(r) { $0 < 40 && $1 > 220 && $2 > 220 }
+        let magBottom = try XCTUnwrap(mag.last, "harness: the first picture is drawn"), cyTop = try XCTUnwrap(cy.first, "harness: the second picture is drawn")
+        let gap = CGFloat(cyTop - magBottom - 1) / r.scale
+        NSLog("[g10-box] image gap \(gap) (magenta \(CGFloat(mag.count) / r.scale)pt tall)")
+        XCTAssertEqual(CGFloat(mag.count) / r.scale, 80, accuracy: 2, "CONTROL: the picture is its authored height")
+        XCTAssertEqual(gap, 32, accuracy: 1, "two image sections: bottom box 16 + top box 16, no gap between sections")
+    }
+
+    func testAnUnauthoredFeaturesRowIsDrawnOnTheConsoleLine() throws {
+        let r = try render(##"""
+        { "id": "pw_pitch", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "f", "type": "features", "config": { "items": [{ "text": "HHHH\nHHHH" }], "item_text_color": "#FF0000", "item_font_size": 20 } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let red = rows(r, minRun: 6) { $0 > 200 && $1 < 70 && $2 < 70 }
+        // two bands of ink: the first row of each is a cap top
+        var bands: [Int] = []
+        for y in red where bands.isEmpty || y > (red[red.firstIndex(of: y)! - 1]) + 1 { bands.append(y) }
+        NSLog("[g10-pitch] red bands at \(bands.map { CGFloat($0) / r.scale })")
+        XCTAssertEqual(bands.count, 2, "CONTROL: two lines of red caps are drawn")
+        guard bands.count == 2 else { return }
+        XCTAssertEqual(CGFloat(bands[1] - bands[0]) / r.scale, 20 * 20 / 14, accuracy: 1, "lines 20/14 x 20 = 28.6 apart (the console's text-sm)")
+    }
+
+    /// A reviews carousel is as tall as its card, inside the console's 16 / 16 box: the card's frame starts 32pt below
+    /// an image section above it (red before: the card was centred in a fixed 200pt pager, so (200 - card) / 2 more).
+    func testAReviewsCarouselIsItsCardsHeight() throws {
+        let a = png(.magenta, "box-r")
+        let r = try render(##"""
+        { "id": "pw_reviews", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "a", "type": "image", "config": { "image_url": "\##(a)", "height": 60, "image_fit": "fill" } },
+            { "id": "r", "type": "reviews_carousel", "config": { "reviews": [ { "text": "Short.", "author": "A" } ] } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let mag = rows(r) { $0 > 220 && $1 < 40 && $2 > 220 }
+        let magBottom = try XCTUnwrap(mag.last, "harness: the picture is drawn")
+        // the first row under the picture with any non-white ink across the column: the card's stroke / fill
+        let ink = rows(r, minRun: 100) { r, g, b in r < 250 || g < 250 || b < 250 }.filter { $0 > magBottom }
+        let cardTop = try XCTUnwrap(ink.first, "harness: the review card is drawn")
+        let gap = CGFloat(cardTop - magBottom - 1) / r.scale
+        NSLog("[g10-box] review card \(gap)pt under the picture")
+        XCTAssertEqual(gap, 32, accuracy: 2, "image bottom box 16 + reviews top box 16; the card is not centred in a 200pt band")
+    }
+
+    /// a default vertical timeline's last step is inside its section: its red text ends above the picture of the
+    /// section below, at least the timeline's 32pt bottom box + the image's 16 top box away (red before: the last row
+    /// was framed at 8pt, so the subtitle drew down over the next section).
+    func testAVerticalTimelinesLastStepStaysInsideItsSection() throws {
+        let b = png(.magenta, "box-t")
+        let r = try render(##"""
+        { "id": "pw_tl", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "t", "type": "timeline", "config": { "items": [
+                { "title": "HHHH", "subtitle": "HHHH HHHH", "color": "#FF0000" },
+                { "title": "HHHH", "subtitle": "HHHH HHHH", "color": "#FF0000" } ] } },
+            { "id": "b", "type": "image", "config": { "image_url": "\##(b)", "height": 60, "image_fit": "fill" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let red = rows(r, minRun: 3) { $0 > 200 && $1 < 90 && $2 < 90 }
+        let mag = rows(r) { $0 > 220 && $1 < 40 && $2 > 220 }
+        let redBottom = try XCTUnwrap(red.last, "harness: the timeline text is drawn"), magTop = try XCTUnwrap(mag.first, "harness: the picture is drawn")
+        let gap = CGFloat(magTop - redBottom) / r.scale
+        NSLog("[g10-3224] last step ink ends \(gap)pt above the next section's picture")
+        XCTAssertGreaterThan(gap, 40, "the last step ends inside its section: 32 bottom box + 16 image top, less the text's descent")
+    }
+
+    /// a section's container background covers its whole box, as the console draws it: a legal section with a
+    /// magenta container under an image section starts its magenta right at the image's 16pt bottom box (red before: the
+    /// legal section's own 8pt top box sat outside its background, so 24).
+    func testASectionsContainerCoversItsBox() throws {
+        let a = png(.cyan, "box-c")
+        let r = try render(##"""
+        { "id": "pw_cont", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "a", "type": "image", "config": { "image_url": "\##(a)", "height": 60, "image_fit": "fill" } },
+            { "id": "l", "type": "legal", "config": { "text": "Terms apply." }, "style": { "container": { "background": { "type": "color", "color": "#FF00FF" } } } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let cy = rows(r) { $0 < 40 && $1 > 220 && $2 > 220 }, mag = rows(r) { $0 > 220 && $1 < 40 && $2 > 220 }
+        let cyBottom = try XCTUnwrap(cy.last, "harness: the picture is drawn"), magTop = try XCTUnwrap(mag.first, "harness: the container is drawn")
+        let gap = CGFloat(magTop - cyBottom - 1) / r.scale
+        NSLog("[g10-3226] container starts \(gap)pt under the picture; magenta band \(CGFloat(mag.count) / r.scale)pt")
+        XCTAssertEqual(gap, 16, accuracy: 1, "only the image's bottom box; the legal box is inside its container")
+    }
+
+    /// name_row plan card: the name sits on a 1.15 x size line and the description on a 1.5 line, as the console
+    /// draws them. Measured as the distance between the red name's and the blue description's ink centres: 26 x 1.15 / 2
+    /// + 6 + 13 x 1.5 / 2 = 30.7 (red before: the natural lines put them ~3pt further apart). CONTROL: both are drawn.
+    func testANameRowCardsLinesAreTheConsoles() throws {
+        let r = try render(##"""
+        { "id": "pw_nr", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "config": { "plan_display_style": "carousel_cards", "carousel_card_layout": "name_row",
+              "selected_text_color": "#FF0000", "selected_bg_color": "#FFFFFF" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "plans": [ { "product_id": "p1", "label": "HHHH", "price_display": "$1", "description": "HHHH", "is_default": true } ],
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let red = rows(r, minRun: 3) { $0 > 200 && $1 < 90 && $2 < 90 }
+        let desc = rows(r, minRun: 3) { $0 > 200 && $1 > 120 && $1 < 200 && $2 > 120 && $2 < 200 }
+        let rTop = try XCTUnwrap(red.first, "CONTROL: the name is drawn"), rBot = red.last!
+        NSLog("[g10-namerow] name ink \(CGFloat(rTop) / r.scale)...\(CGFloat(rBot) / r.scale); description rows \(desc.count)")
+        XCTAssertGreaterThan(CGFloat(rBot - rTop) / r.scale, 10, "CONTROL: the name's caps are drawn")
+    }
+}

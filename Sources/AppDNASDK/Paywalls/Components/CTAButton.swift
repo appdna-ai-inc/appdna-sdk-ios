@@ -290,31 +290,51 @@ struct CTAButton: View {
                 // Priority order:
                 // 1. Direct restoreTextColor/restoreFontSize from section data (console Content tab)
                 // 2. restore_text element style (console Style tab)
-                // 3. Default: .secondary gray at .subheadline size
+                // 3. Default: .secondary gray at 12 (the console's text-xs; owner decision 10 Dec)
                 let directColor: Color? = restoreTextColor.map { Color(hex: $0) }
-                let directFont: Font = restoreFontSize.map { .system(size: $0) } ?? .subheadline
-                if let directColor = directColor {
+                let directFont: Font = .system(size: restoreFontSize ?? PaywallPurchaseElements.restoreLineDefaultSize)
+                if let directColor = directColor, let ts = restoreTextStyle {
+                    // The element's style under the direct colour and size, as Android and the console merge them.
+                    Text(text)
+                        .applyTextStyle({ var m = ts; if let s = restoreFontSize { m.font_size = Double(s) }; return m }(), defaults: TextStyleDefaults(
+                            font: directFont, size: Double(restoreFontSize ?? PaywallPurchaseElements.restoreLineDefaultSize), weight: 400, color: directColor), colorOverride: directColor)
+                        // the console's line (cta.restore); the old 6pt band above and below is now only touch area.
+                        .paywallTextPitch("cta.restore", fontSize: restoreFontSize.map { Double($0) } ?? restoreTextStyle?.font_size,
+                                          family: restoreTextStyle?.font_family, weight: restoreTextStyle?.font_weight ?? 400,
+                                          authoredLineHeight: restoreTextStyle?.line_height)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle().inset(by: -6))
+                } else if let directColor = directColor {
                     Text(text)
                         .font(directFont)
                         .foregroundColor(directColor)
-                        .padding(.vertical, 6)
+                        // the console's line (cta.restore); the old 6pt band above and below is now only touch area.
+                        .paywallTextPitch("cta.restore", fontSize: restoreFontSize.map { Double($0) } ?? restoreTextStyle?.font_size,
+                                          family: restoreTextStyle?.font_family, weight: restoreTextStyle?.font_weight ?? 400,
+                                          authoredLineHeight: restoreTextStyle?.line_height)
                         .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -6))
                 } else if let ts = restoreTextStyle {
                     Text(text)
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
-                            font: directFont, size: Double(restoreFontSize ?? 15), weight: 400,
+                            font: directFont, size: Double(restoreFontSize ?? PaywallPurchaseElements.restoreLineDefaultSize), weight: 400,
                             color: restoreDefaultColor))
-                        .padding(.vertical, 6)
+                        // the console's line (cta.restore); the old 6pt band above and below is now only touch area.
+                        .paywallTextPitch("cta.restore", fontSize: restoreFontSize.map { Double($0) } ?? restoreTextStyle?.font_size,
+                                          family: restoreTextStyle?.font_family, weight: restoreTextStyle?.font_weight ?? 400,
+                                          authoredLineHeight: restoreTextStyle?.line_height)
                         .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -6))
                 } else {
                     Text(text)
                         .font(directFont)
                         .foregroundColor(restoreDefaultColor)
-                        .padding(.vertical, 6)
+                        // the console's line (cta.restore); the old 6pt band above and below is now only touch area.
+                        .paywallTextPitch("cta.restore", fontSize: restoreFontSize.map { Double($0) } ?? restoreTextStyle?.font_size,
+                                          family: restoreTextStyle?.font_family, weight: restoreTextStyle?.font_weight ?? 400,
+                                          authoredLineHeight: restoreTextStyle?.line_height)
                         .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -6))
                 }
               })
               // The restore link's authored container.
@@ -360,6 +380,9 @@ struct RestoreLinkView: View {
     let show: Bool
     var textColor: String? = nil
     var fontSize: CGFloat? = nil
+    /// The size with nothing authored: 15 in the footer row and the top corner; 12 for a line above / below the CTA
+    /// (`PaywallPurchaseElements.restoreLineDefaultSize`).
+    var defaultSize: CGFloat = 15
     var style: TextStyleConfig? = nil
     /// The `restore_text` element's container half. This view is the SECOND renderer of the
     /// restore link (CTAButton has the other), and the console has ONE control for both, so a
@@ -392,29 +415,49 @@ struct RestoreLinkView: View {
             Button(action: { onRestore?() }) {
               restoreFill(Group {
                 let directColor: Color? = textColor.map { Color(hex: $0) }
-                let directFont: Font = fontSize.map { .system(size: $0) } ?? .subheadline
-                if let directColor = directColor {
+                let directFont: Font = fontSize.map { .system(size: $0) } ?? (defaultSize == 15 ? .subheadline : .system(size: defaultSize))
+                if let directColor = directColor, let ts = style {
+                    // The element's style under the direct colour and size, as Android and the console merge them.
+                    Text(text)
+                        .applyTextStyle({ var m = ts; if let s = fontSize { m.font_size = Double(s) }; return m }(), defaults: TextStyleDefaults(
+                            font: directFont, size: Double(fontSize ?? defaultSize), weight: 400, color: directColor), colorOverride: directColor)
+                        // the console's line (cta.restore); the old 6pt band above and below is now only touch area.
+                        .paywallTextPitch("cta.restore", fontSize: fontSize.map { Double($0) } ?? style?.font_size ?? Double(defaultSize),
+                                          family: style?.font_family, weight: style?.font_weight ?? 400,
+                                          authoredLineHeight: style?.line_height)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle().inset(by: -6))
+                } else if let directColor = directColor {
                     Text(text)
                         .font(directFont)
                         .foregroundColor(directColor)
-                        .padding(.vertical, 6)
+                        // the console's line (cta.restore); the old 6pt band above and below is now only touch area.
+                        .paywallTextPitch("cta.restore", fontSize: fontSize.map { Double($0) } ?? style?.font_size ?? Double(defaultSize),
+                                          family: style?.font_family, weight: style?.font_weight ?? 400,
+                                          authoredLineHeight: style?.line_height)
                         .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -6))
                 } else if let ts = style {
                     Text(text)
                         .applyTextStyle(ts, defaults: TextStyleDefaults(
-                            font: directFont, size: Double(fontSize ?? 15), weight: 400,
+                            font: directFont, size: Double(fontSize ?? defaultSize), weight: 400,
                             color: PaywallTextDefaults.readable(on: backgroundHex).opacity(0.6)))
-                        .padding(.vertical, 6)
+                        // the console's line (cta.restore); the old 6pt band above and below is now only touch area.
+                        .paywallTextPitch("cta.restore", fontSize: fontSize.map { Double($0) } ?? style?.font_size ?? Double(defaultSize),
+                                          family: style?.font_family, weight: style?.font_weight ?? 400,
+                                          authoredLineHeight: style?.line_height)
                         .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -6))
                 } else {
                     Text(text)
                         .font(directFont)
                         .foregroundColor(PaywallTextDefaults.readable(on: backgroundHex).opacity(0.6))
-                        .padding(.vertical, 6)
+                        // the console's line (cta.restore); the old 6pt band above and below is now only touch area.
+                        .paywallTextPitch("cta.restore", fontSize: fontSize.map { Double($0) } ?? style?.font_size ?? Double(defaultSize),
+                                          family: style?.font_family, weight: style?.font_weight ?? 400,
+                                          authoredLineHeight: style?.line_height)
                         .padding(.horizontal, 12)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -6))
                 }
               })
               .applyElementStyle(elementStyle)

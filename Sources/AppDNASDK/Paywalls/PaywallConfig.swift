@@ -687,6 +687,8 @@ struct PaywallSectionData: Codable {
     let cardBorderRadius: CGFloat?
     let body: String?
     let itemFontSize: CGFloat?
+    /// a features row's weight: normal, medium, semibold, bold (`PaywallFeatureRow`).
+    var itemFontWeight: String? = nil
     let footerNoteText: String?
     let footerNoteIcon: String?
     /// `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
@@ -794,6 +796,8 @@ struct PaywallSectionData: Codable {
     let radioSize: CGFloat?
     /// `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name.
     let carouselCardLayout: String?
+    /// `carousel_cards`: page dots under the cards, only when authored exactly `true` (`PaywallCarouselLook.showsDots`).
+    var showPageDots: PaywallLenientFlag? = nil
     let selectedScale: CGFloat?
     /// Color of the struck-through original price (plans[].original_price_display).
     let strikethroughColor: String?
@@ -1014,6 +1018,7 @@ struct PaywallSectionData: Codable {
         case radioUnselectedStyle = "radio_unselected_style"
         case radioSize = "radio_size"
         case carouselCardLayout = "carousel_card_layout"
+        case showPageDots = "show_page_dots"
         case selectedScale = "selected_scale"
         case strikethroughColor = "strikethrough_color"
         case strikethroughFontSize = "strikethrough_font_size"
@@ -1060,6 +1065,7 @@ struct PaywallSectionData: Codable {
         case cardBorderRadius = "card_border_radius"
         case body
         case itemFontSize = "item_font_size"
+        case itemFontWeight = "item_font_weight"
         case footerNoteText = "footer_note_text"
         case footerNoteIcon = "footer_note_icon"
         case footerNoteIconStyle = "footer_note_icon_style"
@@ -1569,6 +1575,9 @@ struct PaywallDismiss: Codable {
     /// translucent default); `PaywallPurchaseElements.dismissCornerRadius` / `dismissFill`.
     let glyphCornerRadius: CGFloat?
     let glyphBgColor: String?
+    /// `show_grab_handle`: a `swipe_down` paywall draws its grab handle unless this is authored `false`
+    /// (`PaywallGrabHandle.shows`); any other value, or none, keeps it on.
+    var showGrabHandle: PaywallLenientFlag? = nil
 
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
@@ -1592,6 +1601,16 @@ struct PaywallDismiss: Codable {
         case _position = "position"
         case _type = "type"
         case delaySeconds = "delay_seconds"
+        case showGrabHandle = "show_grab_handle"
+    }
+}
+
+/// Whether a paywall draws the grab handle at its top centre: only for the `swipe_down` dismiss style (trimmed,
+/// case-insensitive), and unless `show_grab_handle` is authored `false` (owner decision: a setting, default on).
+/// Android `PaywallGrabHandle`; fixture `dto_parsing/paywall_grab_handle`.
+enum PaywallGrabHandle {
+    static func shows(style: String?, show: Bool?) -> Bool {
+        style?.trimmingCharacters(in: .whitespaces).lowercased() == "swipe_down" && show != false
     }
 }
 
@@ -2005,4 +2024,13 @@ enum PaywallTestimonialStyle {
     static func author(elementStyle: TextStyleConfig?, data: PaywallSectionData?) -> TextStyleConfig? {
         elementStyle ?? data?.author_style
     }
+}
+
+/// A boolean that decodes from anything: `true` / `false` as themselves, every other value (a string, a number) as no
+/// value, so one odd key never fails the whole section's decode.
+struct PaywallLenientFlag: Codable, Equatable {
+    let value: Bool?
+    init(_ value: Bool?) { self.value = value }
+    init(from decoder: Decoder) throws { value = try? decoder.singleValueContainer().decode(Bool.self) }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(value) }
 }

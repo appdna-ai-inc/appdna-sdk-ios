@@ -302,6 +302,215 @@ extension SharedFixtureTests {
         }
     }
 
+    /// The gap above each block of a step's column, through the REAL rule the renderer pads with (`StepBlockGap`).
+    func runStepBlockGap(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_step_block_gap needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let types = (c.objectValue?["types"]?.arrayValue ?? []).compactMap { $0.stringValue }
+            return types.enumerated().map { Int(StepBlockGap.above(index: $0.offset, type: $0.element)) }
+        }
+    }
+
+    /// The pitch a styled text lays its lines out at, through the REAL resolvers: a paywall header title authored
+    /// below its font's natural line takes `ExactLineHeightText` at `LineHeightPitch.pitch`; everything else is the
+    /// font's natural line plus the `.lineSpacing` `StyleEngine.resolveTypography` gives it.
+    func runLineHeightPitch(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_line_height_pitch needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let size = (o["font_size"]?.foundation as? NSNumber)?.doubleValue ?? 16
+            let lh = (o["line_height"]?.foundation as? NSNumber)?.doubleValue
+            let title = o["element"]?.stringValue == "paywall_header_title"
+            let weight = title ? 700 : 400
+            let pitch: CGFloat
+            if title, LineHeightPitch.isBelowNatural(lineHeight: lh, family: nil, size: size, weight: weight),
+               let exact = LineHeightPitch.pitch(lineHeight: lh, size: size) {
+                pitch = exact
+            } else {
+                let style = try? JSONDecoder().decode(TextStyleConfig.self, from: JSONSerialization.data(withJSONObject: ["font_size": size, "line_height": lh ?? 1, "font_weight": weight] as [String: Any]))
+                let t = StyleEngine.resolveTypography(style, defaults: .legacy)
+                pitch = LineHeightPitch.natural(family: nil, size: size, weight: weight) + t.lineSpacing
+            }
+            return (Double(pitch) * 10).rounded() / 10
+        }
+    }
+
+    /// Where a sized block draws its vertical margins, through the REAL rule the step column reads (`BlockMarginPlacement`):
+    /// [top, bottom] drawn outside the size, or "inside".
+    func runBlockMarginPlacement(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_block_margin_placement needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            func size(_ k: String) -> String? {
+                if let s = o[k]?.stringValue { return s }
+                if let n = o[k]?.foundation as? NSNumber { return n.stringValue }
+                return nil
+            }
+            func num(_ k: String) -> Double? { (o[k]?.foundation as? NSNumber)?.doubleValue }
+            var style = try! JSONDecoder().decode(BlockStyle.self, from: Data("{}".utf8))
+            style.margin_top = num("margin_top")
+            style.margin_bottom = num("margin_bottom")
+            guard BlockMarginPlacement.outsideSize(width: size("element_width"), height: size("element_height"), style: style) else { return "inside" }
+            let m = BlockMarginPlacement.outside(height: size("element_height"), style: style)
+            return [Int(m.top), Int(m.bottom)]
+        }
+    }
+
+    /// How an image block sizes its picture, through the REAL resolver the image block reads (`ImageBlockBox`).
+    func runImageBlockBox(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_image_block_box needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            return ImageBlockBox.resolve(elementWidth: o["element_width"]?.stringValue,
+                                  height: (o["height"]?.foundation as? NSNumber)?.doubleValue)
+        }
+    }
+
+    /// The gap below the section above a paywall spacer, and below the spacer, through the REAL rule (`PaywallSectionSpacing`).
+    func runPaywallSpacerSpacing(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_spacer_spacing needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let types = (o["types"]?.arrayValue ?? []).compactMap { $0.stringValue }
+            let spacing = CGFloat((o["spacing"]?.foundation as? NSNumber)?.doubleValue ?? 16)
+            guard let i = types.firstIndex(of: "spacer") else { return NSNull() }
+            func bottom(_ j: Int) -> Int {
+                Int(PaywallSectionSpacing.defaultBottom(type: types[j], nextType: j + 1 < types.count ? types[j + 1] : nil, spacing: spacing))
+            }
+            let above: Any = i > 0 ? bottom(i - 1) : NSNull()
+            return [above, bottom(i)] as [Any]
+        }
+    }
+
+    /// A Restore line's size above / below the CTA, through the REAL `PaywallSection` decode and the resolver both
+    /// restore renderers read (`PaywallPurchaseElements.restoreLineFontSize`).
+    func runPaywallRestoreFontSize(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_restore_font_size needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let cfg = (c.foundation as? [String: Any])?["config"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: ["type": "cta", "id": "c", "config": cfg] as [String: Any]),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode"); return NSNull()
+            }
+            return Double(PaywallPurchaseElements.restoreLineFontSize(section.data))
+        }
+    }
+
+    /// a section's box, through the REAL `PaywallSection` decode and `PaywallSectionBox` (the renderer's own).
+    func runPaywallSectionBox(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_section_box needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let sec = o["section"] as? [String: Any],
+                  let data = try? JSONSerialization.data(withJSONObject: sec),
+                  let section = try? JSONDecoder().decode(PaywallSection.self, from: data) else {
+                XCTFail("[\(f.id)] a case did not decode"); return NSNull()
+            }
+            let ctx = o["context"] as? [String: Any]
+            let spacing = (ctx?["layout_spacing"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 16
+            guard let b = PaywallSectionBox.box(section, layoutSpacing: spacing, heroTop: (ctx?["hero_top"] as? Bool) ?? false) else { return NSNull() }
+            return [Double(b.top), Double(b.bottom)] as [Any]
+        }
+    }
+
+    /// an unauthored paywall text's line height by role, through `PaywallTextPitch`.
+    func runPaywallTextPitch(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_text_pitch needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.foundation as? [String: Any] ?? [:]
+            return PaywallTextPitch.lineHeight(o["role"] as? String ?? "", fontSize: (o["font_size"] as? NSNumber)?.doubleValue) ?? NSNull()
+        }
+    }
+
+    /// The progress indicator's side inset by style, through `ProgressBarInset` (the renderer's own).
+    func runProgressBarInset(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_progress_bar_inset needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            Double(ProgressBarInset.inset((c.foundation as? [String: Any])?["progress_style"] as? String))
+        }
+    }
+
+    /// A carousel card's width, its snap and whether page dots draw, through the REAL look the pager reads.
+    func runPaywallCarousel(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_carousel needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let width = CGFloat((o["column_width"]?.foundation as? NSNumber)?.doubleValue ?? 0)
+            let look = PaywallCarouselLook.resolve(columnWidth: width, layout: o["carousel_card_layout"]?.stringValue)
+            // the raw value decoded as the section decodes it: only a JSON boolean is a flag
+            let raw = o["show_page_dots"].map { try? JSONSerialization.data(withJSONObject: [$0.foundation], options: [.fragmentsAllowed]) } ?? nil
+            let flag = raw.flatMap { try? JSONDecoder().decode([PaywallLenientFlag].self, from: $0) }?.first?.value
+            return [Int(look.cardWidth.rounded()), look.snap, PaywallCarouselLook.showsDots(flag)] as [Any]
+        }
+    }
+
+    /// A plan card row's alignment, through the REAL rule the card reads (`PaywallPurchaseElements.planRowAlignment`).
+    func runPlanRowAlignment(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_plan_row_alignment needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in PaywallPurchaseElements.planRowAlignment(c.objectValue?["price_layout"]?.stringValue) }
+    }
+
+    /// A timeline step subtitle's size and its extra leading, through the REAL rules the step reads.
+    func runTimelinePitch(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_timeline_pitch needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            var raw: [String: Any] = [:]
+            if let v = c.objectValue?["item_subtitle_font_size"]?.foundation { raw["item_subtitle_font_size"] = v }
+            let data = (try? JSONSerialization.data(withJSONObject: raw)).flatMap { try? JSONDecoder().decode(PaywallSectionData.self, from: $0) }
+            let size = PaywallPurchaseElements.timelineSubtitleSize(data)
+            func r(_ v: CGFloat) -> Double { (Double(v) * 10).rounded() / 10 }
+            return [r(size), r(size * PaywallPurchaseElements.timelineSubtitleExtraLeading)]
+        }
+    }
+
+    /// Whether a paywall draws its grab handle, through the REAL rule and the REAL lenient decode of `show_grab_handle`.
+    func runGrabHandle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_grab_handle needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            var raw: [String: Any] = [:]
+            if let s = o["style"]?.foundation { raw["style"] = s }
+            if let g = o["show_grab_handle"]?.foundation { raw["show_grab_handle"] = g }
+            let d = (try? JSONSerialization.data(withJSONObject: raw)).flatMap { try? JSONDecoder().decode(PaywallDismiss.self, from: $0) }
+            return PaywallGrabHandle.shows(style: d?.style, show: d?.showGrabHandle?.value)
+        }
+    }
+
     func runDateWheel(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_date_wheel needs action.cases")
@@ -374,6 +583,27 @@ extension SharedFixtureTests {
                 guard let read = DateWheelAnswer.date(from: o["saved"]?.stringValue ?? "", calendar: zoned) else { return NSNull() }
                 let p = zoned.dateComponents([.year, .month, .day], from: read)
                 return String(format: "%04d-%02d-%02d", p.year ?? 0, p.month ?? 0, p.day ?? 0)
+            case "cyclic_column":
+                guard let column = DateWheelModel.Column(rawValue: o["column"]?.stringValue ?? "") else { return NSNull() }
+                return CyclicWheel.isCyclic(column)
+            case "cyclic_date_rows":
+                // The day or month column's cycle (the days of that month; en_US short month names), drawn by the real
+                // CyclicWheel as the column opens on the date.
+                let year = (o["year"]?.foundation as? Int) ?? 2000, month = (o["month"]?.foundation as? Int) ?? 1
+                let isMonth = o["column"]?.stringValue == "month"
+                let m = DateWheelModel(calendar: calendar, minimum: wide.lowerBound, maximum: wide.upperBound)
+                let f = DateFormatter(); f.locale = Locale(identifier: "en_US")
+                let names = f.shortStandaloneMonthSymbols ?? []
+                let items: [WheelItem] = isMonth
+                    ? m.months(inYear: year).map { WheelItem(value: $0, label: names[$0 - 1]) }
+                    : m.days(inYear: year, month: month).map { WheelItem(value: $0, label: String($0)) }
+                guard CyclicWheel.isCyclic(isMonth ? .month : .day) else { return NSNull() }
+                let value = isMonth ? month : ((o["day"]?.foundation as? Int) ?? 1)
+                guard let index = items.firstIndex(where: { $0.value == value }) else { return NSNull() }
+                let rows = CyclicWheel.rows(items)
+                let opening = CyclicWheel.middleRow(forValueIndex: index, count: items.count)
+                let radius = (o["radius"]?.foundation as? Int) ?? 3
+                return (opening - radius...opening + radius).map { rows[$0].label }
             case "cyclic_rows", "cyclic_layout", "cyclic_recentre":
                 // One cycle of the column as ThemedDateWheel builds it, and the rows the looping column draws from it.
                 let column: DateWheelModel.Column = o["column"]?.stringValue == "minute" ? .minute : .hour

@@ -24,12 +24,13 @@ final class FloatingBottomZoneRenderTests: XCTestCase {
         let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
                                       onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
             .frame(width: size.width, height: size.height).background(Color.white)
-        var image: UIImage?
-        let done = expectation(description: "snapshot")
-        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(userInterfaceStyle: .light))
-            .snapshot(AnyView(view)).run { image = $0; done.fulfill() }
-        wait(for: [done], timeout: 10)
-        let cg = try XCTUnwrap(image?.cgImage)
+        // Hosted in a real window and read once the step has SETTLED: a single synchronous snapshot raced the flow
+        // host's first frames, and on a slower simulator (CI's iPhone 16) the step content was not drawn yet while the
+        // chrome already was.
+        let h = HostedStep(view.environment(\.colorScheme, .light))
+        defer { h.close() }
+        h.spin(0.8)
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
         var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
         _ = px.withUnsafeMutableBytes { buf in
             CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
@@ -59,9 +60,15 @@ final class FloatingBottomZoneRenderTests: XCTestCase {
     }
 
     func testTheContentRunsUnderAFloatingCtaWithItsFade() throws {
+        // The rows under the CTA are counted on a floating zone WITHOUT a fade: the fade is drawn over the content it
+        // runs under (that is what it is for), so with it the rows beside the CTA are tinted towards the fade colour and
+        // no longer read as blue. Settled frames on iPhone 16, 10 Dec: rows drawn to the screen's foot beside the CTA,
+        // magenta-tinted under the fade.
+        let bare = try pixels(layoutExtra: ##","bottom_zone_floats":true"##)
+        let bareBand = try XCTUnwrap(ctaBand(bare), "the CTA is drawn")
+        XCTAssertGreaterThan(blueBeside(bare, bareBand), 50, "rows are drawn in the CTA's band")
         let floating = try pixels(layoutExtra: ##","bottom_zone_floats":true,"bottom_zone_fade":{"color":"#FF00FF","height":80}"##)
         let band = try XCTUnwrap(ctaBand(floating), "the CTA is drawn")
-        XCTAssertGreaterThan(blueBeside(floating, band), 50, "rows are drawn in the CTA's band")
         let y = band.top - Int(6 * floating.scale)
         let i = (y * floating.w + 2) * 4
         XCTAssertTrue(floating.px[i] > 200 && floating.px[i + 2] > 200 && floating.px[i + 1] < 200, "the fade tints the edge above the CTA")
