@@ -134,7 +134,7 @@ final class SurveyLongQuestionScrollRenderTests: XCTestCase {
     }
 
     /// Where a question that FITS sits is `survey_question_alignment` (shared fixture): vertically centred with no header
-    /// and no progress bar, at the TOP under a progress bar or header (the console's rule, #2574). Two options in a tall
+    /// and no progress bar, at the TOP under a progress bar or header (the console's rule). Two options in a tall
     /// frame; the title's red ink in the top third of the frame tells which.
     func testAShortQuestionStillSitsInTheMiddle() throws {
         let height: CGFloat = 900
