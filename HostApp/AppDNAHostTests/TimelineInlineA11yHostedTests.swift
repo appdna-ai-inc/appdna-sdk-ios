@@ -9,7 +9,17 @@ import UIKit
 /// THE CONTROL: unset, the title is a text of its own.
 @MainActor
 final class TimelineInlineA11yHostedTests: XCTestCase {
+    /// Turns the accessibility runtime's automation switch on in this process, as a VoiceOver or XCUITest client does;
+    /// with it off, nothing is published to read (the package suite's `A11yAutomation` does the same).
+    private static func enableAccessibility() {
+        typealias SetEnabled = @convention(c) (Int32) -> Void
+        guard let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW),
+              let sym = dlsym(lib, "_AXSSetAutomationEnabled") else { return }
+        unsafeBitCast(sym, to: SetEnabled.self)(1)
+    }
+
     private func labels(titleInline: Bool) throws -> [String] {
+        Self.enableAccessibility()
         let extra = titleInline ? ##""title_inline": true,"## : ""
         let timeline = ##"{ "id": "t", "type": "timeline", "config": { "marker_style": "icon_disc", "## + extra
             + ##" "items": [ { "title": "Today:", "subtitle": "Everything opens.", "icon": "lock" } ] } }"##
@@ -26,6 +36,7 @@ final class TimelineInlineA11yHostedTests: XCTestCase {
         var found: [String] = []
         let end = Date().addingTimeInterval(8)
         repeat {
+            Self.enableAccessibility()
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
             found = Self.tree(host.view).compactMap(\.accessibilityLabel)
         } while Date() < end && !found.contains(where: { $0.contains("Today") })
