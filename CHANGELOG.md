@@ -19,6 +19,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `segmented_toggle` plans section can set `segment_contents: "full"`. Each segment is then a card holding the plan's name, its struck-through original price, its price, its trial and its savings (with `show_savings`) and its subtitle (with `show_plan_subtitles`), as the console preview draws it, and no price line is drawn under the control. Unset keeps the plan names with the selected price under them. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 
 ### Fixed
+- A block with an `element_width` / `element_height` in points draws its `block_style` box over the whole sized box: the background, border and padding fill the size, as the console draws it. A 160 × 160 text tile with a background was drawn 160 wide and only as tall as its text, centred in the size. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A paywall `image` section draws its authored `image_fit`: `contain` draws the whole picture, centred, in a box that hugs it at the column width up to the section's `height`; `fill` stretches it; `none` draws it at its own size. It always filled and cropped, so a short strip authored `contain` (a row of rating stars 16 high) was blown up to the column width and only the middle slice of each star showed. `cover` and unset draw as before. Android already honours it; fixture `dto_parsing/paywall_image_fit` now runs on iOS too.
 
 ### Changed
