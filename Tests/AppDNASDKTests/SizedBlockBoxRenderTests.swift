@@ -31,10 +31,10 @@ final class SizedBlockBoxRenderTests: G10RenderCase {
         let b1 = try XCTUnwrap(box(margined, magenta), "the bar is drawn")
         let t1 = try XCTUnwrap(box(margined, cyan), "the margined tile is drawn")
         NSLog("[g10-sized-margin] plain bar=\(b0) tile=\(t0) margined bar=\(b1) tile=\(t1)")
-        // #3267: a sized TEXT block does not yet fill its element_height on iOS (draws ~35 tall). The fix lands on the
-        // follow-up line with its console and Android halves. Strict: this goes RED the moment the tile draws 160, so
-        // the follow-up merge must delete this wrapper along with the fix.
-        XCTExpectFailure("#3267: a sized text tile ignores element_height on iOS until the follow-up fix lands") {
+        // A sized TEXT block does not yet fill its element_height on iOS (it draws ~35 tall); the fix ships in a later
+        // release with its console and Android halves. Strict: this goes RED the moment the tile draws 160, so the
+        // change that lands the fix must delete this wrapper with it.
+        XCTExpectFailure("a sized text tile does not yet fill its element_height on iOS") {
             XCTAssertEqual(t0.height, 160, accuracy: 1.5, "control: an unmargined 160 tile is 160 tall")
             XCTAssertEqual(t0.minY - b0.maxY, 12, accuracy: 1.5, "control: 12 between the blocks")
             XCTAssertEqual(t1.height, 160, accuracy: 1.5, "the margin does not eat the tile: still 160 tall")
