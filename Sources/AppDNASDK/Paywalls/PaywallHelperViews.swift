@@ -834,6 +834,15 @@ struct PaywallCardPager<Card: View>: View {
                         .onChange(of: g.size.height) { measured = $0 } })
             })
             .clipped()
+            // With no dots drawn the pager still needs its page control for VoiceOver: an accessibility-only element
+            // (nothing drawn, no layout) carries the same "n of m" value and pages the cards with a swipe up / down.
+            .background(alignment: .bottom) {
+                if !showDots && count > 1 {
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .pagerAccessibility(current: current, count: count, go: go)
+                }
+            }
             if showDots && count > 1 {
                 HStack(spacing: 8) {
                     ForEach(0..<count, id: \.self) { i in
@@ -841,19 +850,28 @@ struct PaywallCardPager<Card: View>: View {
                     }
                 }
                 // The dots are a page control, as UIKit's is: adjustable, so VoiceOver pages the cards with a swipe.
-                .accessibilityElement()
-                .accessibilityLabel("Plan")
-                .accessibilityValue("\(current + 1) of \(count)")
-                .accessibilityIdentifier("paywall.plans.card_pager")
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: go(1)
-                    case .decrement: go(-1)
-                    @unknown default: break
-                    }
-                }
+                .pagerAccessibility(current: current, count: count, go: go)
             }
         }
+    }
+}
+
+private extension View {
+    /// The card pager's page control for VoiceOver: one adjustable element, "Plan", valued "n of m", whose increment and
+    /// decrement page the cards.
+    func pagerAccessibility(current: Int, count: Int, go: @escaping (Int) -> Void) -> some View {
+        self
+            .accessibilityElement()
+            .accessibilityLabel("Plan")
+            .accessibilityValue("\(current + 1) of \(count)")
+            .accessibilityIdentifier("paywall.plans.card_pager")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: go(1)
+                case .decrement: go(-1)
+                @unknown default: break
+                }
+            }
     }
 }
 
