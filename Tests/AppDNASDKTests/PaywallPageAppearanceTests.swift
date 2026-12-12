@@ -147,7 +147,7 @@ final class PaywallPageAppearanceTests: XCTestCase {
         // At zero the digits read 00:00:00 and stay there, so the two renders cannot straddle a tick: a running timer
         // changes its digits between the light and the dark render whenever a second passes, which is the clock, not
         // the appearance (`testTheCountdownFixtureDoesNotTick` holds both halves of that).
-        ("countdown", Self.stillCountdown),
+        ("countdown", PaywallPageAppearanceTests.stillCountdown),
         ("divider", #"{ "type": "divider", "id": "s", "config": { "label_text": "or", "style": "solid" } }"#),
         ("timeline", #"{ "type": "timeline", "id": "s", "config": { "items": [{ "title": "Today", "subtitle": "Full access" }, { "title": "Day 7", "subtitle": "Billing starts" }] } }"#),
         ("icon_grid", #"{ "type": "icon_grid", "id": "s", "config": { "items": [{ "icon": "star", "title": "First", "subtitle": "One" }, { "icon": "bolt", "title": "Second", "subtitle": "Two" }] } }"#),
