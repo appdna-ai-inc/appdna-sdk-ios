@@ -106,6 +106,35 @@ final class PaywallPageAppearanceTests: XCTestCase {
         return n
     }
 
+    /// A countdown already at zero: it draws its digits, in the default layout, and never ticks.
+    private static let stillCountdown = #"{ "type": "countdown", "id": "s", "config": { "countdown_seconds": 0, "title": "Offer ends in" } }"#
+    /// A running countdown: its digits change every second.
+    private static let runningCountdown = #"{ "type": "countdown", "id": "s", "config": { "countdown_seconds": 3725, "title": "Offer ends in" } }"#
+
+    /// Pixels that differ between two renders of the same document in the SAME appearance, `gap` seconds apart.
+    private func clockDrift(_ sectionJSON: String, gap: TimeInterval) throws -> Int {
+        let first = try pixels(try render(try paywall(page: "#FFFFFF", sections: sectionJSON), appearance: .light))
+        RunLoop.current.run(until: Date().addingTimeInterval(gap))
+        let second = try pixels(try render(try paywall(page: "#FFFFFF", sections: sectionJSON), appearance: .light))
+        var n = 0
+        for i in stride(from: 0, to: min(first.count, second.count), by: 4) {
+            if abs(Int(first[i]) - Int(second[i])) > 8
+                || abs(Int(first[i + 1]) - Int(second[i + 1])) > 8
+                || abs(Int(first[i + 2]) - Int(second[i + 2])) > 8 { n += 1 }
+        }
+        return n
+    }
+
+    /**
+     The appearance test compares two renders, so any section that changes with TIME reads as appearance drift. A
+     running countdown is such a section. THE CONTROL: two renders of a running countdown, in one appearance, more than
+     a second apart, differ, so this harness sees a tick. The still countdown the appearance test uses does not.
+     */
+    func testTheCountdownFixtureDoesNotTick() throws {
+        XCTAssertGreaterThan(try clockDrift(Self.runningCountdown, gap: 1.2), 0, "CONTROL: a running countdown's digits move between renders")
+        XCTAssertEqual(try clockDrift(Self.stillCountdown, gap: 1.2), 0, "a countdown at zero draws the same digits every time")
+    }
+
     private let sections: [(String, String)] = [
         ("header", #"{ "type": "header", "id": "s", "config": { "title": "Go Premium", "subtitle": "Everything, unlocked" } }"#),
         ("features", #"{ "type": "features", "id": "s", "config": { "features": ["First benefit", "Second benefit", "Third benefit"] } }"#),
@@ -115,7 +144,10 @@ final class PaywallPageAppearanceTests: XCTestCase {
         ("card", #"{ "type": "card", "id": "s", "config": { "title": "Card title", "subtitle": "Its subtitle", "text": "A short body." } }"#),
         ("testimonial", #"{ "type": "testimonial", "id": "s", "config": { "quote": "It changed how we work.", "author_name": "A. Reader", "author_role": "Designer" } }"#),
         ("guarantee", #"{ "type": "guarantee", "id": "s", "config": { "guarantee_text": "30-day money back" } }"#),
-        ("countdown", #"{ "type": "countdown", "id": "s", "config": { "countdown_seconds": 3725, "title": "Offer ends in" } }"#),
+        // At zero the digits read 00:00:00 and stay there, so the two renders cannot straddle a tick: a running timer
+        // changes its digits between the light and the dark render whenever a second passes, which is the clock, not
+        // the appearance (`testTheCountdownFixtureDoesNotTick` holds both halves of that).
+        ("countdown", Self.stillCountdown),
         ("divider", #"{ "type": "divider", "id": "s", "config": { "label_text": "or", "style": "solid" } }"#),
         ("timeline", #"{ "type": "timeline", "id": "s", "config": { "items": [{ "title": "Today", "subtitle": "Full access" }, { "title": "Day 7", "subtitle": "Billing starts" }] } }"#),
         ("icon_grid", #"{ "type": "icon_grid", "id": "s", "config": { "items": [{ "icon": "star", "title": "First", "subtitle": "One" }, { "icon": "bolt", "title": "Second", "subtitle": "Two" }] } }"#),
