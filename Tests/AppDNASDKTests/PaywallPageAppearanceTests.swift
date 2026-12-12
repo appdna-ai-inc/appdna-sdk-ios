@@ -111,11 +111,23 @@ final class PaywallPageAppearanceTests: XCTestCase {
     /// A running countdown: its digits change every second.
     private static let runningCountdown = #"{ "type": "countdown", "id": "s", "config": { "countdown_seconds": 3725, "title": "Offer ends in" } }"#
 
-    /// Pixels that differ between two renders of the same document in the SAME appearance, `gap` seconds apart.
+    /// Pixels that differ between two captures of ONE rendered page, `gap` seconds apart: what a timer that ticks while
+    /// the page is on screen moves.
     private func clockDrift(_ sectionJSON: String, gap: TimeInterval) throws -> Int {
-        let first = try pixels(try render(try paywall(page: "#FFFFFF", sections: sectionJSON), appearance: .light))
+        let view = PaywallRenderer(
+            config: try paywall(page: "#FFFFFF", sections: sectionJSON), onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in }
+        ).frame(width: size.width, height: size.height)
+        let host = UIHostingController(rootView: view)
+        host.view.bounds = CGRect(origin: .zero, size: size)
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        window.overrideUserInterfaceStyle = .light
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        let first = try pixels(SettledRender.image(of: host.view, size: size, minimum: 0.6))
         RunLoop.current.run(until: Date().addingTimeInterval(gap))
-        let second = try pixels(try render(try paywall(page: "#FFFFFF", sections: sectionJSON), appearance: .light))
+        let second = try pixels(SettledRender.image(of: host.view, size: size, minimum: 0.6))
         var n = 0
         for i in stride(from: 0, to: min(first.count, second.count), by: 4) {
             if abs(Int(first[i]) - Int(second[i])) > 8
@@ -127,12 +139,12 @@ final class PaywallPageAppearanceTests: XCTestCase {
 
     /**
      The appearance test compares two renders, so any section that changes with TIME reads as appearance drift. A
-     running countdown is such a section. THE CONTROL: two renders of a running countdown, in one appearance, more than
-     a second apart, differ, so this harness sees a tick. The still countdown the appearance test uses does not.
+     running countdown is such a section. THE CONTROL: two renders of one page holding a running countdown, captured more
+     than a second apart, differ, so this harness sees a tick. The still countdown the appearance test uses does not.
      */
     func testTheCountdownFixtureDoesNotTick() throws {
-        XCTAssertGreaterThan(try clockDrift(Self.runningCountdown, gap: 1.2), 0, "CONTROL: a running countdown's digits move between renders")
-        XCTAssertEqual(try clockDrift(Self.stillCountdown, gap: 1.2), 0, "a countdown at zero draws the same digits every time")
+        XCTAssertGreaterThan(try clockDrift(Self.runningCountdown, gap: 1.2), 0, "CONTROL: a running countdown's digits move while it is on screen")
+        XCTAssertEqual(try clockDrift(Self.stillCountdown, gap: 1.2), 0, "a countdown at zero draws the same digits the whole time")
     }
 
     private let sections: [(String, String)] = [
