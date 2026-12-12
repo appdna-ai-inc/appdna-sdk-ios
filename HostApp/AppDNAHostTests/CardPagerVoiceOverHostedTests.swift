@@ -41,7 +41,7 @@ final class CardPagerVoiceOverHostedTests: XCTestCase {
         window.rootViewController = host
         window.makeKeyAndVisible()
         let find = { () -> NSObject? in
-            Self.tree(host.view).first { ($0.accessibilityIdentifier as String?) == "paywall.plans.card_pager" || ($0.accessibilityLabel == "Plan" && ($0.accessibilityValue ?? "").contains(" of ")) }
+            Self.tree(host.view).first { ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == "paywall.plans.card_pager" || ($0.accessibilityLabel == "Plan" && ($0.accessibilityValue ?? "").contains(" of ")) }
         }
         return (window, find)
     }
