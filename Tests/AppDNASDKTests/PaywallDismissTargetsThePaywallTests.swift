@@ -15,6 +15,7 @@ import XCTest
 import UIKit
 @testable import AppDNASDK
 
+@MainActor
 final class PaywallDismissTargetsThePaywallTests: XCTestCase {
     private func spin(_ s: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
 
@@ -24,14 +25,14 @@ final class PaywallDismissTargetsThePaywallTests: XCTestCase {
     /// root → modal host screen → paywall in a real key window. A window with no scene runs no transition animation, so
     /// animations are off and the live `animated: true` calls complete at once (as ConfigMessageBackgroundLaunchTests).
     private func stack() throws -> (UIWindow, root: UIViewController, modal: UIViewController, paywall: UIViewController) {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = SceneWindow.make()
         let root = UIViewController(); window.rootViewController = root; window.makeKeyAndVisible()
         let modal = UIViewController(); modal.modalPresentationStyle = .pageSheet
         root.present(modal, animated: true); spin(0.6)
         let paywall = UIViewController(); paywall.modalPresentationStyle = .fullScreen
         modal.present(paywall, animated: true); spin(0.6)
         try XCTSkipUnless(root.presentedViewController === modal && modal.presentedViewController === paywall,
-            "this host cannot build a present stack; the simulator walk covers the real close")
+            "this host has no scene, so it cannot build a present stack. The same tests run inside the host app (HostApp, AppDNAHostTests), where they do not skip")
         return (window, root, modal, paywall)
     }
 

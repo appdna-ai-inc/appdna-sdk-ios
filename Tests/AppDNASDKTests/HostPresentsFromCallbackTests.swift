@@ -26,7 +26,7 @@ final class HostPresentsFromCallbackTests: XCTestCase {
     // queue from there, so the message's present hop and UIKit's dismissal completions never ran (first iOS hold).
     override func setUpWithError() throws {
         root = UIViewController()
-        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        window = SceneWindow.make(width: 393, height: 852)
         window.rootViewController = root
         window.makeKeyAndVisible()
         // A window with no scene (the package test host has none) runs no transition animation, so an ANIMATED present
@@ -39,7 +39,7 @@ final class HostPresentsFromCallbackTests: XCTestCase {
         // and on the integration hold even the negative control's plain dismiss never completed, so every assertion below
         // would only measure the harness. `ConfigMessageBackgroundLaunchTests` skips on the same control. Where it cannot,
         // the order is proven by the fixture `host_callbacks_after_surface_closed` (the SDK's real completion path, red on
-        // the old order) and by the device walk of a host that presents from both callbacks. A skip here is not a pass.
+        // the old order), and this class runs inside the host app, which has a scene. A skip here is not a pass.
         var presented = false, dismissed = false
         root.present(UIViewController(), animated: false) { presented = true }
         spin(0.3)
@@ -51,7 +51,8 @@ final class HostPresentsFromCallbackTests: XCTestCase {
     private var harnessCompletesPresentAndDismiss = false
     private func requireHarness() throws {
         try XCTSkipUnless(harnessCompletesPresentAndDismiss,
-            "this host cannot complete a UIKit present/dismiss; the fixture host_callbacks_after_surface_closed and the device walk cover the order")
+            "this host has no scene, so it cannot complete a UIKit present/dismiss. The same tests run inside the host app (HostApp, AppDNAHostTests); "
+            + "here only the order is checked, by the fixture host_callbacks_after_surface_closed")
     }
 
     override func tearDownWithError() throws { window.isHidden = true; window = nil; UIView.setAnimationsEnabled(true) }
