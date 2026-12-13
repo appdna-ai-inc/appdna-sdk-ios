@@ -139,7 +139,7 @@ enum PaywallPurchaseElements {
     /// Android `PaywallPurchaseElements.ctaHeight`, console `ctaHeight`.
     /// An unauthored CTA button's height: 56, as the console draws it (16px padding around a 24px label line) and
     /// Android's 56dp (owner, 13 Dec: phones adopt the console paywall model; it was 16pt padding around a 17pt label
-    /// here, ~52pt). Console `CTA_DEFAULT_HEIGHT` (#3303).
+    /// here, ~52pt). Console `CTA_DEFAULT_HEIGHT`.
     static let ctaDefaultHeight: CGFloat = 56
 
     static func ctaHeight(_ d: PaywallSectionData?) -> CGFloat? {
