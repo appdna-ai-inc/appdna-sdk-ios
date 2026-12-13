@@ -19,7 +19,7 @@ struct SurveyChrome {
     /// (default the derived INK-2, so it reads quieter than the question on any surface).
     var subtitleFont: Font = .system(size: 15)
     var subtitleColor: Color? = nil
-    /// #2704 — `theme.text_wrap: "balance"`: the question title wraps balanced (`BalancedWrap`).
+    /// `theme.text_wrap: "balance"`: the question title wraps balanced (`BalancedWrap`).
     var balancedTitle: Bool = false
 
     static let fallback = SurveyChrome(

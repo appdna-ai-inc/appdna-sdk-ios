@@ -700,7 +700,7 @@ extension SharedFixtureTests {
 
     // MARK: resolve_text_wrap
 
-    /** #2704 — `text_wrap` on each surface, through the REAL decoders and the shared `TextWrap` rule. */
+    /** `text_wrap` on each surface, through the REAL decoders and the shared `TextWrap` rule. */
     private func runTextWrap(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] needs action.cases"); return }
         h.state["results"] = cases.map { c -> Any in

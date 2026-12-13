@@ -219,7 +219,7 @@ struct PlanCard: View {
     }
 
     /// The trial / savings colours (`PlanOfferColours`): the authored ones, else the accent and the savings default that
-    /// reads at AA on THIS card (#2913).
+    /// reads at AA on THIS card.
     private var offerColours: (trial: String, savings: String) {
         PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: cardStyle.savingsTextColor,
                                  accent: paywallAccentHex ?? (AppDNA.brandAccentHex ?? "#6366F1"),
@@ -229,7 +229,7 @@ struct PlanCard: View {
     }
 
     /**
-     The card a savings line is judged against (#2913): the authored `selected_bg_color` / `unselected_bg_color`, else the
+     The card a savings line is judged against: the authored `selected_bg_color` / `unselected_bg_color`, else the
      page's readable ink at 16% / 10% over the page. That is Android's tile (`selectedTileHex` / `unselectedTileHex`) and
      the console's; on a light page it is darker than this card's own white-10% fill, so a colour that reads on it reads
      here too, and all three renderers pick the same colour.
@@ -244,7 +244,7 @@ struct PlanCard: View {
     /// `selected_text_color`; unauthored, the accent (the selected card keeps its text colour, as before).
     private var trialLineColor: Color {
         if isSelected && (selectedTextColor != nil || cardStyle.trialTextColor == nil) { return effectiveTextColor }
-        // #2914: read off the card as it is drawn here: an unselected card is white at 10% over the page. (A selected card
+        // read off the card as it is drawn here: an unselected card is white at 10% over the page. (A selected card
         // reaches this line only with an authored colour, so its tile decides nothing.)
         let tile = cardStyle.unselectedBgColor ?? PaywallTextDefaults.composite(PaywallTextDefaults.light, over: pageBackgroundHex, alpha: 0.1)
         return Color(hex: PlanOfferColours.resolve(trialTextColor: cardStyle.trialTextColor, savingsTextColor: nil,

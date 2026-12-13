@@ -460,8 +460,8 @@ final class PendingMessageListener {
                     "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",
                     "source": "pending_messages",
                 ])
-                // onMessageAction (#2767), a link, and a `share` CTA's share sheet all run once the message is GONE
-                // (#3001, as `MessageManager` does): a host that answers by presenting a screen would otherwise lose it
+                // onMessageAction, a link, and a `share` CTA's share sheet all run once the message is GONE
+                // (as `MessageManager` does): a host that answers by presenting a screen would otherwise lose it
                 // when the message is dismissed.
                 let action = config.content?.cta_action
                 let share = MessageCTAShare.payload(action)

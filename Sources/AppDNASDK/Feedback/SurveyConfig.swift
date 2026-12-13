@@ -442,7 +442,7 @@ public struct SurveyTheme: Codable, SparseMergeable {
     public let input_text_color: String?
     public let input_placeholder_color: String?
     public let input_corner_radius: Double?
-    /// #2704 — the question titles' line breaks: `balance` wraps them balanced (`TextWrap`); unset is the greedy wrap.
+    /// the question titles' line breaks: `balance` wraps them balanced (`TextWrap`); unset is the greedy wrap.
     public let text_wrap: String?
 
     /// The question subtitle's point size: the authored size clamped to 10...24, else 15.

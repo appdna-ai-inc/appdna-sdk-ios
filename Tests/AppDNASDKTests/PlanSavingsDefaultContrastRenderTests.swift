@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2913: an unauthored savings line reads at WCAG AA on the card it sits on, RENDERED through the real `PaywallRenderer`
+ an unauthored savings line reads at WCAG AA on the card it sits on, RENDERED through the real `PaywallRenderer`
  in a key window and read back as pixels. A plans section with no `savings_text_color`, on a white page, drew the
  unselected plan's "Save 53%" in #22C55E, 2.3:1 on white. Now the ladder (`PlanOfferColours`) gives #166534 there.
 

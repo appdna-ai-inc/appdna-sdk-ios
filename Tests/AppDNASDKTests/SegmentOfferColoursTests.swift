@@ -1,7 +1,7 @@
 import XCTest
 @testable import AppDNASDK
 
-/// #3299: a `segment_contents: full` segment's trial / savings line reads off the track it sits on (as Android + console).
+/// a `segment_contents: full` segment's trial / savings line reads off the track it sits on (as Android + console).
 final class SegmentOfferColoursTests: XCTestCase {
     private func data(_ extra: String = "") throws -> PaywallSectionData? {
         let json = #"{ "plan_display_style": "segmented_toggle" \#(extra) }"#

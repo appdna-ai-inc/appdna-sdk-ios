@@ -22,7 +22,7 @@ enum PlanPriceLines {
 /**
  The colours of a plan's trial line and savings line (shared fixture `dto_parsing/plan_offer_colours`): the plans
  section's `trial_text_color` / `savings_text_color`, else the brand accent for the trial and, for the savings, a green
- that reads at WCAG AA on `tile`, the card the line sits on (#2913).
+ that reads at WCAG AA on `tile`, the card the line sits on.
 
  The savings ladder: `defaultSavings` when it reads (every dark tile, so nothing that read before moves); else the
  accent when it reads; else `darkSavings`; when none reads, the one that contrasts most. An unknown tile (a gradient or
@@ -61,7 +61,7 @@ enum PlanOfferColours {
         return String(format: "#%02X%02X%02X", mix(16), mix(8), mix(0))
     }
 
-    /// #2914: the trial line's colour when nobody authored one: the accent when it reads at AA on `tile`; on a light tile
+    /// the trial line's colour when nobody authored one: the accent when it reads at AA on `tile`; on a light tile
     /// (one #111827 reads on) an accent that does not is darkened, every channel scaled by the largest whole percentage
     /// that reaches 4.5:1. A dark or unknown tile, or an accent that is not a colour, keeps the accent.
     static func defaultTrialColour(accent: String, tile: String?) -> String {

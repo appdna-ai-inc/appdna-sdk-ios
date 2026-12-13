@@ -99,7 +99,7 @@ public struct MessageContent: Codable {
     @LenientScalar public var close_button_style: String?
     /// Which top corner the close control sits in: `leading` (top left), else trailing (top right).
     @LenientScalar public var close_button_position: String?
-    /// #2704 — the title's line breaks: `balance` wraps it balanced (`TextWrap`); unset is the greedy wrap.
+    /// the title's line breaks: `balance` wraps it balanced (`TextWrap`); unset is the greedy wrap.
     @LenientScalar public var text_wrap: String?
     // Dark-mode overrides (sparse). When rendering in dark
     // appearance any field set here wins over the matching light field

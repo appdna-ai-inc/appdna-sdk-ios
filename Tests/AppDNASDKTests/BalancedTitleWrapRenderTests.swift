@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2704 — the survey question title (`theme.text_wrap`) and the modal message title (`content.text_wrap`), rendered through
+ the survey question title (`theme.text_wrap`) and the modal message title (`content.text_wrap`), rendered through
  the same harness and its greedy-orphan control (`BalancedWrapHarness`), plus each surface's decode of the key.
 */
 @MainActor

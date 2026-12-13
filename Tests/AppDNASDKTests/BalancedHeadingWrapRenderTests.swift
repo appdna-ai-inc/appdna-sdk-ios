@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2704 — RENDERED in the phone-shaped host: a two-line title that the greedy wrap leaves with one word alone on its
+ RENDERED in the phone-shaped host: a two-line title that the greedy wrap leaves with one word alone on its
  second line comes out balanced with `text_wrap: "balance"`, on the onboarding heading, a survey question title and a
  modal message title. Read off the pixels: each ink band is one line, and its horizontal extent is that line's width.
 
@@ -108,7 +108,7 @@ class BalancedWrapHarness: XCTestCase {
     }
 }
 
-/// The onboarding heading (`field_config.text_wrap`). Decodes from JSON only, so it also runs, red, on the code before #2704.
+/// The onboarding heading (`field_config.text_wrap`). Decodes from JSON only, so it also runs, red, on the code before.
 @MainActor
 final class BalancedHeadingWrapRenderTests: BalancedWrapHarness {
     func testAnOnboardingHeadingBalancesItsTwoLines() throws {

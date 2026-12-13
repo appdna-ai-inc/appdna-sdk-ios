@@ -3626,7 +3626,7 @@ struct PaywallRenderer: View {
                                         Text(desc).font(.caption).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
                                     }
                                     if let savings = plan.savings_text, !savings.isEmpty {
-                                        // #2913: `savings_text_color`, else the default that reads on this clear row
+                                        // `savings_text_color`, else the default that reads on this clear row
                                         // (the selected one on `selected_bg_color`); it was #22C55E, 2.3:1 on white.
                                         Text(savings).font(.caption.bold()).foregroundColor(Color(hex: PlanOfferColours.resolve(
                                             trialTextColor: nil, savingsTextColor: cardStyle.savingsTextColor,

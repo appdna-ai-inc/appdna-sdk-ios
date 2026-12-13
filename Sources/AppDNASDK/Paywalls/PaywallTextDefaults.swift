@@ -88,7 +88,7 @@ enum PaywallTextDefaults {
 
     // MARK: - WCAG
 
-    /// The WCAG contrast ratio of two hex colours, or nil when either does not parse (#2913, `PlanOfferColours`).
+    /// The WCAG contrast ratio of two hex colours, or nil when either does not parse (`PlanOfferColours`).
     static func contrastRatio(_ a: String, _ b: String) -> Double? {
         guard let x = luminance(a.trimmingCharacters(in: .whitespaces)),
               let y = luminance(b.trimmingCharacters(in: .whitespaces)) else { return nil }

@@ -1161,9 +1161,9 @@ enum PaywallSegmentContents {
         d?.segmentContents?.trimmingCharacters(in: .whitespaces).lowercased() == "full"
     }
 
-    /// #3299 — the trial and savings colours of an UNSELECTED segment: the authored ones, else read off the track the
+    /// the trial and savings colours of an UNSELECTED segment: the authored ones, else read off the track the
     /// segment sits on (`unselected_bg_color`, else the page's readable ink at 8% over the page), as a plan card's are
-    /// (`PlanOfferColours`, #2913). Console `segmentOfferColours`, Android `PaywallSegmentContents.offer`.
+    /// (`PlanOfferColours`). Console `segmentOfferColours`, Android `PaywallSegmentContents.offer`.
     static func offer(_ d: PaywallSectionData?, accentHex: String, pageBackgroundHex: String?) -> (trial: String, savings: String) {
         let own = d?.unselectedBgColor?.trimmingCharacters(in: .whitespaces)
         let track = (own?.isEmpty == false ? own : nil)
@@ -1202,7 +1202,7 @@ struct PaywallSegmentedFullRow: View {
         let inkHex = PaywallTextDefaults.readableHex(on: pageBackgroundHex)
         let fillHex = nonBlank(data?.selectedBgColor) ?? accentHex
         let onFillHex = nonBlank(data?.selectedTextColor) ?? PaywallTextDefaults.readableHex(on: fillHex)
-        // #3299: an unselected segment's trial / savings lines are read off the track they sit on.
+        // an unselected segment's trial / savings lines are read off the track they sit on.
         let offer = PaywallSegmentContents.offer(data, accentHex: accentHex, pageBackgroundHex: pageBackgroundHex)
         let trialHex = offer.trial
         let savingsHex = offer.savings

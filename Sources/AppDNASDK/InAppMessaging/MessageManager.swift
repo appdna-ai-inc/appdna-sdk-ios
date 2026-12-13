@@ -408,8 +408,8 @@ final class MessageManager {
                     guard let cta = config.content?.cta_action, let url = cta.url else { return nil }
                     return ["url": url]
                 }()
-                // The CTA's link (SPEC-561: in-process to the host's deep-link handler) and onMessageAction both wait
-                // until the message is gone (#3001): see `closeOnScreen`.
+                // The CTA's link (in-process to the host's deep-link handler) and onMessageAction both wait
+                // until the message is gone: see `closeOnScreen`.
                 // A `share` CTA opens the share sheet once the message is gone, from the
                 // screen underneath; a blank share is a plain dismiss.
                 self?.closeOnScreen(topVC, messageId: messageId, share: MessageCTAShare.payload(config.content?.cta_action),
@@ -429,7 +429,7 @@ final class MessageManager {
         surface.show(messageId, topVC, hostingVC)
     }
 
-    /// onMessageAction and a link CTA both run once the message is GONE (#3001, SPEC-561): a host that answers either by
+    /// onMessageAction and a link CTA both run once the message is GONE: a host that answers either by
     /// presenting a screen would otherwise present it on the message, and lose it when the message is dismissed.
     private func closeOnScreen(_ host: UIViewController, messageId: String, share: SharePayload? = nil,
                                action: (type: String, data: [String: Any]?)? = nil, cta: CTAAction? = nil) {

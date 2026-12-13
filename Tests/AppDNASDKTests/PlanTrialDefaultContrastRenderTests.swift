@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #2914: an unauthored trial line reads at WCAG AA on a light card, RENDERED through the real `PaywallRenderer` in a key
+ an unauthored trial line reads at WCAG AA on a light card, RENDERED through the real `PaywallRenderer` in a key
  window and read back as pixels, with a light orange accent (#FF8800, 2.4:1 on white): the accent darkened to #B35F00 on
  white (iOS's unselected card there), the accent itself on a dark page, and an authored colour drawn as authored. The
  CTA is drawn in the accent too, so the trial line's own accent ink is the frame's minus the same frame's with the trial

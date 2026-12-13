@@ -85,7 +85,7 @@ enum OnboardingCompletion {
             //
             // Through `URLSafety`, like every other config-driven open: the string comes from remote
             // config, and a tested guard nothing calls is not a guard.
-            // SPEC-561: through the link router (the host's deep-link handler, else the OS), marked
+            // through the link router (the host's deep-link handler, else the OS), marked
             // `appdna_source: onboarding`; `ConfigLink` keeps `URLSafety`'s refusals.
             if let route { ConfigLink.open(route, source: "onboarding") }
         }
