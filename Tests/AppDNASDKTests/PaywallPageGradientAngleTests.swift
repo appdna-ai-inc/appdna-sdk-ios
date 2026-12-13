@@ -72,6 +72,33 @@ final class PaywallPageGradientAngleTests: XCTestCase {
         XCTAssertLessThan(r(0.02, 0.45), -240, "blue from 30%")
     }
 
+    /// The same through a real survey: its theme gradient is drawn by `StyleEngine.linearGradient(from:)`, another path than
+    /// the shared background view. Sampled at the screen's edge, clear of the question. RED before: 45% was a blend.
+    func testASurveysBackgroundMiddleStopSitsAtItsPercentage() throws {
+        let json = ##"""
+        { "id": "s", "name": "synthetic", "survey_type": "custom",
+          "questions": [ { "id": "q1", "type": "free_text", "text": "What went well?", "required": false } ],
+          "appearance": { "presentation": "fullscreen", "theme": { "text_color": "#FFFFFF", "gradient": { "type": "linear", "angle": 180,
+            "stops": [ {"color":"#FF0000","position":0}, {"color":"#FF0000","position":30}, {"color":"#0000FF","position":30}, {"color":"#0000FF","position":100} ] } } } }
+        """##
+        let r = try sample(SurveyContainerView(config: JSONDecoder().decode(SurveyConfig.self, from: Data(json.utf8)), completion: { _ in }))
+        print("[page-gradient] survey at20=\(r(0.01, 0.2)) at45=\(r(0.01, 0.45))")
+        XCTAssertGreaterThan(r(0.01, 0.2), 240, "red up to 30%")
+        XCTAssertLessThan(r(0.01, 0.45), -240, "blue from 30%")
+    }
+
+    /// A radial background's middle stop: red holds to 30% of the radius, blue from there on. Sampled 40pt and 155pt below the
+    /// centre. RED before: 155pt was a blend of the two.
+    func testARadialBackgroundsMiddleStopSitsAtItsPercentage() throws {
+        let json = ##"{"type":"gradient","gradient":{"type":"radial","stops":[{"color":"#FF0000","position":0},{"color":"#FF0000","position":30},{"color":"#0000FF","position":30},{"color":"#0000FF","position":100}]}}"##
+        let bg = try JSONDecoder().decode(BackgroundStyleConfig.self, from: Data(json.utf8))
+        let r = try sample(StyleEngine.backgroundView(bg).ignoresSafeArea())
+        let h = 852.0, near = r(0.5, (h / 2 + 40) / h), far = r(0.5, (h / 2 + 155) / h)
+        print("[page-gradient] radial near=\(near) far=\(far)")
+        XCTAssertGreaterThan(near, 240, "red inside 30% of the radius")
+        XCTAssertLessThan(far, -240, "blue outside it")
+    }
+
     func testTheStopsLocations() {
         func at(_ p: [Double?]) -> [Double] {
             StyleEngine.gradientLocations(p.map { GradientStopConfig(color: "#000000", position: $0) })

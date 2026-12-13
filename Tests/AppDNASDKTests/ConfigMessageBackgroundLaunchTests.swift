@@ -110,7 +110,7 @@ final class ConfigMessageBackgroundLaunchTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         try XCTSkipUnless(controlPresented && controlDismissed && root.presentedViewController == nil,
             "this host cannot complete a UIKit present/dismiss (presented=\(controlPresented) dismissed=\(controlDismissed)); "
-            + "the device walk covers the real close")
+            + "no run of this package covers it. Closing a message for real is covered inside the host app (HostPresentsFromCallbackTests)")
 
         var foreground = false
         var onActive: (() -> Void)?

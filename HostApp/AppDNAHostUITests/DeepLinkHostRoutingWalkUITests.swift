@@ -81,10 +81,16 @@ final class DeepLinkHostRoutingWalkUITests: XCTestCase {
         let app = launch(delegate: "now")
         openFlow(app)
         app.buttons["Read the terms"].tap()
-        // SFSafariViewController's own Done button: the in-app browser is up.
-        // Dumped, not assumed: what the in-app browser's controls are called on this iOS version.
-        let done = app.buttons["Done"]
-        let up = done.waitForExistence(timeout: 8)
+        // The in-app browser is up when its web page is. It may live in its own process (iOS 27), and its close control is
+        // "Done" on some versions and an unnamed-to-the-app "×" on others, so neither the app's tree alone nor a button
+        // name is the test.
+        let browser = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
+        let deadline = Date().addingTimeInterval(12)
+        var up = false
+        while !up && Date() < deadline {
+            up = app.webViews.firstMatch.exists || browser.webViews.firstMatch.exists
+            if !up { RunLoop.current.run(until: Date().addingTimeInterval(0.5)) }
+        }
         shot(app, self, "4-onboarding-web-page")
         // One snapshot of the whole tree: indexing live buttons fails while the page is still drawing.
         let tree = app.debugDescription

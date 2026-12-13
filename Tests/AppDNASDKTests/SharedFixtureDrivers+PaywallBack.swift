@@ -111,10 +111,12 @@ extension SharedFixtureTests {
         while !h.events[start...].contains(where: { $0.event_name == "paywall_view" }) && Date() < deadline {
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
-        guard let paywall = (presenter.captured as? UIHostingController<PresentedSurface<PaywallRenderer>>)?.rootView.content() else {
+        // The paywall is drawn inside the appearance resolver (the dark variant in dark mode); this harness runs light.
+        guard let wrapper = (presenter.captured as? UIHostingController<PresentedSurface<PaywallAppearanceResolved<PaywallRenderer>>>)?.rootView.content() else {
             AppDNA.paywall.setDelegate(nil)
             return XCTFail("[\(f.id)] paywall '\(id)' was not presented")
         }
+        let paywall = wrapper.content(wrapper.config)
         // Back is authored and on: the renderer's own resolution of `dismiss.back`.
         XCTAssertEqual(paywall.config.dismiss?.back?.isEnabled, true, "[\(f.id)] dismiss.back is not enabled")
 

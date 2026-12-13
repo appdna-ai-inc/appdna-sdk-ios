@@ -205,8 +205,10 @@ enum Launch {
     static func seedPaywallCacheIfAsked() {
         guard let name = arg("appdnaSeedPaywalls"),
               let url = Bundle.main.url(forResource: name, withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return }
-        UserDefaults(suiteName: "ai.appdna.sdk.config")?.set(data, forKey: "paywalls")
+              var text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        // `walk-bundle:<file>` names a file in this app's bundle, so a page can play a real video with no server.
+        text = text.replacingOccurrences(of: "walk-bundle:", with: Bundle.main.bundleURL.absoluteString)
+        UserDefaults(suiteName: "ai.appdna.sdk.config")?.set(Data(text.utf8), forKey: "paywalls")
         NSLog("AppDNA-E2E seeded the paywall cache from \(name).json")
     }
 

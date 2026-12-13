@@ -248,11 +248,16 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         let green = rows(r, minRun: 100) { $0 < 60 && $1 > 200 && $2 < 60 }, blue = rows(r, minRun: 100) { $0 < 60 && $1 < 60 && $2 > 200 }
         let gTop = try XCTUnwrap(green.first, "CONTROL: the selected border is drawn"), gBot = green.last!
         let bTop = try XCTUnwrap(blue.first, "CONTROL: the unselected border is drawn"), bBot = blue.last!
-        let sel = CGFloat(gBot - gTop + 1) / r.scale, unsel = CGFloat(bBot - bTop + 1) / r.scale
+        let selRows: Int = gBot - gTop + 1
+        let unselRows: Int = bBot - bTop + 1
+        let sel: CGFloat = CGFloat(selRows) / r.scale
+        let unsel: CGFloat = CGFloat(unselRows) / r.scale
         // the selected card's radio: red ink inside the green box
         let red = rows(r, minRun: 4) { $0 > 200 && $1 < 60 && $2 < 60 }.filter { $0 > gTop && $0 < gBot }
         let rTop = try XCTUnwrap(red.first, "CONTROL: the selected card's radio is drawn"), rBot = red.last!
-        let off = (CGFloat(rTop + rBot) / 2 - CGFloat(gTop + gBot) / 2) / r.scale
+        let radioMid: CGFloat = CGFloat(rTop + rBot) / 2
+        let cardMid: CGFloat = CGFloat(gTop + gBot) / 2
+        let off: CGFloat = (radioMid - cardMid) / r.scale
         NSLog("[g10-plancard-box] selected \(sel) unselected \(unsel) radio centre offset \(off)")
         XCTAssertEqual(sel - unsel, 2, accuracy: 0.75, "border outside the padding: 2 + 2 vs 1 + 1")
         XCTAssertEqual(off, 0, accuracy: 2, "the leading radio is centred on the card's row")

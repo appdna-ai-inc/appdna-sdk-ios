@@ -3645,11 +3645,12 @@ struct PaywallRenderer: View {
                                     if let savings = plan.savings_text, !savings.isEmpty {
                                         // `savings_text_color`, else the default that reads on this clear row
                                         // (the selected one on `selected_bg_color`); it was #22C55E, 2.3:1 on white.
-                                        Text(savings).font(.caption.bold()).foregroundColor(Color(hex: PlanOfferColours.resolve(
-                                            trialTextColor: nil, savingsTextColor: cardStyle.savingsTextColor,
-                                            accent: PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1",
-                                            tile: (selectedPlanId == plan.id ? cardStyle.selectedBgColor : nil) ?? pageBackgroundHex,
-                                            page: pageBackgroundHex).savings))
+                                        let accent: String = PaywallAccent.ctaHex(config.cta) ?? AppDNA.brandAccentHex ?? "#6366F1"
+                                        let selectedTile: String? = selectedPlanId == plan.id ? cardStyle.selectedBgColor : nil
+                                        let savingsHex: String = PlanOfferColours.resolve(
+                                            trialTextColor: nil, savingsTextColor: cardStyle.savingsTextColor, accent: accent,
+                                            tile: selectedTile ?? pageBackgroundHex, page: pageBackgroundHex).savings
+                                        Text(savings).font(.caption.bold()).foregroundColor(Color(hex: savingsHex))
                                     }
                                     if let features = plan.features, !features.isEmpty {
                                         ForEach(features, id: \.self) { f in

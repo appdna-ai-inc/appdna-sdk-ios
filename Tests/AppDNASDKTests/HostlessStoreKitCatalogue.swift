@@ -42,7 +42,7 @@ enum HostlessStoreKitCatalogue {
         guard served == false, ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 else { return }
         throw XCTSkip(
             "iOS 27's storekitd serves no SKTestSession catalogue to the hostless package test target "
-            + "(it cannot read com.apple.dt.xctest.tool's entitlements); StoreKit runs app-hosted on this release"
+            + "(it cannot read com.apple.dt.xctest.tool's entitlements). The same tests run inside the host app (HostApp, AppDNAHostTests)"
         )
     }
 }
