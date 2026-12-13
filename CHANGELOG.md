@@ -6,6 +6,15 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (source-breaking)
+- **The paywall's Back button (`dismiss.back`) is its own action, not the close.** A Back tap emits `paywall_back`
+  (no `paywall_close`), calls the new `AppDNAPaywallDelegate.onPaywallBack(paywallId:)` before `onPaywallDismissed`, and
+  VoiceOver announces the chevron and arrow as "Back"; a text link is announced by its visible text. Shown on its own the paywall still closes; shown from an onboarding flow it returns
+  the user to the step that opened it instead of taking the flow's `on_dismiss_target`. `DismissReason` gains a
+  `.back` case (wire value `"back"`): **a `switch` over `DismissReason` with no `default` no longer compiles** until it
+  handles `.back`. `onPaywallBack` has a default empty implementation, so existing delegates compile unchanged. The
+  paywall's close control, including its `back_button` (chevron) style, is unchanged and still reports a close.
+
 ### Added
 - `AppDNADeepLinkDelegate.shouldOpen(url:params:)` (optional, default `true`): veto a link before it is delivered, for
   every link. The native SDK never asked it before.
@@ -221,6 +230,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade used to be drawn whether or not anything was below.
 
 ### Fixed
+- **A flow step that opens a paywall is reported as viewed once, not again when the paywall closes.** Closing a
+  full-screen paywall over a step re-ran the step's appear work, so `onboarding_step_viewed`, `onOnboardingStepChanged`
+  and `onBeforeStepRender` fired a second time for a step the user never left. Android already reported one view.
 - A server-driven screen's CTA footer (`cta_footer` / `sticky_footer`) authored in the console drew no button: the
   console wrote `text` and colours at the top of the section and the SDK read only `primary_button`. A top-level
   `text` now draws as a `next` button, and the main button's `bg_color` / `text_color` / `corner_radius` are drawn.

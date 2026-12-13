@@ -1834,6 +1834,10 @@ public enum DismissReason: String {
     case dismissed
     case tappedOutside
     case programmatic
+    /// The paywall's separate Back button (`dismiss.back`), which is not its close. It emits
+    /// `paywall_back` instead of `paywall_close` and calls `onPaywallBack` before `onPaywallDismissed`.
+    /// Inside an onboarding flow it returns the user to the step that opened the paywall.
+    case back
 }
 
 /// Action taken by the user on a paywall.
@@ -1866,6 +1870,11 @@ public protocol AppDNAPaywallDelegate: AnyObject {
     /// original two-argument method — so every existing conformer keeps compiling and keeps working.
     func onPaywallPurchaseFailed(paywallId: String, error: Error, errorType: String, productId: String?)
     func onPaywallDismissed(paywallId: String)
+    /// The user tapped the paywall's Back button (`dismiss.back`), not its close. Fires BEFORE
+    /// `onPaywallDismissed`, which still follows because the paywall still leaves the screen. Inside
+    /// an onboarding flow the user returns to the step that opened the paywall (the flow's
+    /// `on_dismiss_target` is not taken); shown on its own, the paywall closes.
+    func onPaywallBack(paywallId: String)
     /// Validate a promo code entered by the user. Call the completion handler with `true` if valid, `false` otherwise.
     func onPromoCodeSubmit(paywallId: String, code: String, completion: @escaping (Bool) -> Void)
     /// Post-purchase: SDK wants the host app to open a deep link URL.
@@ -1899,6 +1908,7 @@ public extension AppDNAPaywallDelegate {
         onPaywallPurchaseFailed(paywallId: paywallId, error: error, errorType: errorType)
     }
     func onPaywallDismissed(paywallId: String) {}
+    func onPaywallBack(paywallId: String) {}
     func onPromoCodeSubmit(paywallId: String, code: String, completion: @escaping (Bool) -> Void) { completion(false) }
     func onPostPurchaseDeepLink(paywallId: String, url: String) {}
     func onPostPurchaseNextStep(paywallId: String) {}

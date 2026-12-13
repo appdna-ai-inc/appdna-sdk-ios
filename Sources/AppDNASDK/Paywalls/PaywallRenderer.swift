@@ -1239,16 +1239,30 @@ struct PaywallRenderer: View {
         }
     }
 
-    private func triggerDismiss() {
+    private func triggerDismiss(_ reason: DismissReason = .dismissed) {
         if config.animation?.dismiss_animation != nil {
             isDismissing = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                onDismiss(.dismissed)
+                onDismiss(reason)
             }
         } else {
-            onDismiss(.dismissed)
+            onDismiss(reason)
         }
     }
+
+    /// What the separate Back button (`dismiss.back`) does when tapped. It leaves the paywall as the
+    /// close does, but as `.back`: the manager emits `paywall_back` (not `paywall_close`) and calls
+    /// `onPaywallBack`, and an onboarding flow returns the user to the step that opened the paywall
+    /// instead of taking its dismiss route. Internal, not private, so a test drives the same action
+    /// the button runs.
+    func tapBack() {
+        triggerDismiss(.back)
+    }
+
+    /// The accessibility label of the Back glyph (chevron / arrow): VoiceOver says "Back", never "Close". The text-link
+    /// style is announced by its own visible text.
+    static let backAccessibilityLabel = "Back"
+
 
     /// `dismiss.glyph: ellipsis` draws three dots instead of the X.
     private var dismissButton: some View {
@@ -1263,18 +1277,20 @@ struct PaywallRenderer: View {
         switch back.resolvedStyle {
         case "text_link":
             VStack {
-                Button { triggerDismiss() } label: {
+                Button { tapBack() } label: {
                     Text(loc("back.text", back.text ?? "Back"))
                         .font(.system(size: glyphSize))
                         .foregroundColor(glyphColor)
                 }
+                // No label override: the text link is announced by its visible text ("Back" by default), so a
+                // custom "Not now" is read as "Not now".
                 .padding(16)
                 Spacer()
             }
             .frame(maxWidth: .infinity, alignment: back.position == "top_right" ? .trailing : .leading)
             .transition(.opacity)
         default:
-            Button { triggerDismiss() } label: {
+            Button { tapBack() } label: {
                 Image(systemName: back.resolvedStyle == "arrow" ? "arrow.left" : "chevron.left")
                     .font(.system(size: glyphSize, weight: .semibold))
                     .foregroundColor(glyphColor)
@@ -1282,6 +1298,7 @@ struct PaywallRenderer: View {
                     .background(Color.black.opacity(0.3))
                     .clipShape(Circle())
             }
+            .accessibilityLabel(Self.backAccessibilityLabel)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: back.position == "top_right" ? .trailing : .leading)
             .transition(.opacity)

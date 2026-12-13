@@ -1,0 +1,124 @@
+{
+ "flows": {
+  "back_walk_flow": {
+   "id": "back_walk_flow",
+   "name": "Back walk flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": true,
+    "allow_back": true
+   },
+   "steps": [
+    {
+     "id": "back_one",
+     "name": "First",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#FFFFFF"
+      },
+      "content_blocks": [
+       {
+        "id": "back_one_head",
+        "type": "heading",
+        "level": 1,
+        "text": "Step one"
+       },
+       {
+        "id": "back_one_text",
+        "type": "text",
+        "text": "A synthetic first step."
+       },
+       {
+        "id": "back_one_btn",
+        "type": "button",
+        "text": "Go to step two",
+        "action": "next",
+        "zone": "bottom"
+       }
+      ]
+     }
+    },
+    {
+     "id": "back_two",
+     "name": "Second",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#FFFFFF"
+      },
+      "content_blocks": [
+       {
+        "id": "back_two_head",
+        "type": "heading",
+        "level": 1,
+        "text": "Step two"
+       },
+       {
+        "id": "back_two_text",
+        "type": "text",
+        "text": "The next tap opens the paywall."
+       },
+       {
+        "id": "back_two_btn",
+        "type": "button",
+        "text": "Open the paywall",
+        "action": "next",
+        "zone": "bottom"
+       }
+      ]
+     },
+     "next_step_rules": [
+      {
+       "target_step_id": "paywall_trigger_back"
+      }
+     ]
+    },
+    {
+     "id": "back_winback",
+     "name": "Winback",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#FFFFFF"
+      },
+      "content_blocks": [
+       {
+        "id": "back_winback_head",
+        "type": "heading",
+        "level": 1,
+        "text": "Winback step"
+       },
+       {
+        "id": "back_winback_text",
+        "type": "text",
+        "text": "Reached only by closing the paywall."
+       },
+       {
+        "id": "back_winback_btn",
+        "type": "button",
+        "text": "Finish",
+        "action": "next",
+        "zone": "bottom"
+       }
+      ]
+     }
+    }
+   ],
+   "graph_nodes": {
+    "paywall_trigger_back": {
+     "type": "paywall_trigger",
+     "paywall_id": "back_walk_pw",
+     "on_dismiss_target": "back_winback",
+     "on_success_target": "back_winback",
+     "skip_if_subscribed": false
+    }
+   }
+  }
+ }
+}

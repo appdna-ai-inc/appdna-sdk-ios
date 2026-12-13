@@ -55,6 +55,10 @@ struct OnboardingFlowHost: View {
     /// When the current step's auto-advance timer started, the clock its countdown draws from.
     @State private var autoAdvanceStartedAt = Date()
     @State private var presentationSerial = 0
+    /// The step view last reported (`onboarding_step_viewed`, `onOnboardingStepChanged`, the host-data hook, a store
+    /// review prompt). The container's `onAppear` fires again when a modal it presented (a paywall) is dismissed;
+    /// the step under it was never left, so that is not a new view. Android reports on `currentIndex` changes only.
+    @State private var lastViewedStepKey: String?
     /// The per-step interaction data layer, its stamps, the flow-level
     /// `callSeq`, the current presentation and one `InteractionCoordinator` per presentation. The SAME
     /// instance is handed to the step router (`@ObservedObject`), so a `dataContext`-only reply
@@ -954,6 +958,11 @@ struct OnboardingFlowHost: View {
                 advanceOrComplete()
             }
         }
+        // A step that is still the one last viewed is not viewed again: the container re-appears when a paywall it
+        // presented closes, and also when that paywall routed to a new step whose `onChange` already reported it.
+        let viewKey = "\(presentationSerial):\(currentIndex):\(step.id)"
+        if lastViewedStepKey == viewKey { return }
+        lastViewedStepKey = viewKey
         // 🔴 BOUNDED. This `await` used to have no timeout at all, which was mostly harmless
         // while few hosts did real work in this hook — every host is now asked to FETCH
         // DATA here, so a customer awaiting their own backend on a bad connection, with no
@@ -1873,7 +1882,11 @@ struct OnboardingFlowHost: View {
                 },
                 onDismissedWithoutPurchase: {
                     routeOutcome(onDismissTarget, legacyDismissDefault, "paywall_dismissed")
-                }
+                },
+                // Back returns the user to the step that opened the paywall. That step never left the
+                // screen (the paywall is presented OVER the onboarding host, and presenting it pushed no
+                // history on iOS), so there is nothing to navigate: the dismiss route is simply not taken.
+                onBack: {}
             )
             AppDNA.presentPaywall(id: paywallId, from: presenter, delegate: bridge)
         }
@@ -3661,22 +3674,27 @@ enum OtpChannelResolver {
 /// Each instance handles exactly one paywall presentation; flags
 /// initialize to false on every fresh init so no manual reset is
 /// needed between paywall opens.
-private class OnboardingPaywallBridge: AppDNAPaywallDelegate {
+final class OnboardingPaywallBridge: AppDNAPaywallDelegate {
     private let onPurchased: () -> Void
     private let onFailed: () -> Void
     private let onDismissedWithoutPurchase: () -> Void
+    private let onBack: () -> Void
     // Per-instance state (one bridge per paywall presentation).
     private var didPurchase = false
     private var didFail = false
+    // The paywall's Back button was tapped: the dismissal that follows returns to the step.
+    private var didGoBack = false
 
     init(
         onPurchased: @escaping () -> Void,
         onFailed: @escaping () -> Void,
-        onDismissedWithoutPurchase: @escaping () -> Void
+        onDismissedWithoutPurchase: @escaping () -> Void,
+        onBack: @escaping () -> Void = {}
     ) {
         self.onPurchased = onPurchased
         self.onFailed = onFailed
         self.onDismissedWithoutPurchase = onDismissedWithoutPurchase
+        self.onBack = onBack
     }
 
     // MARK: - AppDNAPaywallDelegate (forward then route)
@@ -3732,10 +3750,21 @@ private class OnboardingPaywallBridge: AppDNAPaywallDelegate {
         onFailed()
     }
 
+    /// The paywall reports Back BEFORE its dismissal, so the dismissal below knows not to take the
+    /// dismiss route.
+    func onPaywallBack(paywallId: String) {
+        forwardOnMain { $0.onPaywallBack(paywallId: paywallId) }
+        didGoBack = true
+    }
+
     func onPaywallDismissed(paywallId: String) {
         forwardOnMain { $0.onPaywallDismissed(paywallId: paywallId) }
         if didPurchase {
             onPurchased()
+        } else if didGoBack {
+            // Back is not the close: the user returns to the step that opened the paywall, whatever
+            // `on_dismiss_target` says.
+            onBack()
         } else {
             // A failed purchase is NOT the same as a dismiss. If the
             // paywall stays visible after a failure and the user later
