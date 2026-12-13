@@ -1,0 +1,406 @@
+{
+ "paywalls": {
+  "pinned_cta_image": {
+   "id": "pinned_cta_image",
+   "name": "Pinned CTA walk, image page",
+   "placement": "pinned_cta_image",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "image",
+     "value": "appdna-assets/duo-hero.png"
+    },
+    "sections": [
+     {
+      "id": "sp",
+      "type": "spacer",
+      "config": {
+       "height": 320
+      }
+     },
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "A synthetic headline\nacross two lines",
+       "subtitle": "A synthetic subtitle sentence that is long enough to wrap onto a second line",
+       "title_style": {
+        "font_size": 32,
+        "font_weight": 700,
+        "color": "#FFFFFF",
+        "alignment": "left"
+       },
+       "subtitle_style": {
+        "font_size": 14,
+        "font_weight": 600,
+        "color": "#FFFFFF",
+        "alignment": "left"
+       }
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "grouped_list",
+       "show_radio": true,
+       "selected_bg_color": "#3A3A55",
+       "unselected_bg_color": "#22223A",
+       "selected_text_color": "#FFFFFF",
+       "unselected_text_color": "#FFFFFF",
+       "card_corner_radius": 14
+      }
+     },
+     {
+      "id": "inc",
+      "type": "features",
+      "config": {
+       "title": "Included",
+       "layout_type": "chips",
+       "items": [
+        {
+         "text": "Chart reading"
+        },
+        {
+         "text": "Round-the-clock chat"
+        },
+        {
+         "text": "Personal programme"
+        },
+        {
+         "text": "Night readings"
+        }
+       ],
+       "item_text_color": "#FFFFFF",
+       "item_font_size": 14,
+       "title_style": {
+        "color": "#D0D0E0",
+        "font_size": 17
+       }
+      }
+     },
+     {
+      "id": "gt",
+      "type": "guarantee",
+      "zone": "bottom",
+      "config": {
+       "guarantee_text": "No commitment. Cancel any time.",
+       "text_color": "#FFFFFF"
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "zone": "bottom",
+      "config": {
+       "show_restore": true,
+       "restore_text": "Restore"
+      }
+     }
+    ]
+   },
+   "plans": [
+    {
+     "id": "m",
+     "product_id": "premium_monthly",
+     "label": "Monthly",
+     "price_display": "$4.99",
+     "period": "per month",
+     "use_store_price": false,
+     "sort_order": 0
+    },
+    {
+     "id": "y",
+     "product_id": "premium_annual",
+     "label": "Annually",
+     "price_display": "$28.99",
+     "period": "per year",
+     "badge": "BEST",
+     "use_store_price": false,
+     "is_default": true,
+     "sort_order": 1
+    }
+   ],
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#6D28D9",
+     "text_color": "#FFFFFF",
+     "corner_radius": 30
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button"
+   }
+  },
+  "pinned_cta_video": {
+   "id": "pinned_cta_video",
+   "name": "Pinned CTA walk, video page",
+   "placement": "pinned_cta_video",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "video",
+     "video_url": "file:///nonexistent/pinned-cta-walk.mp4"
+    },
+    "sections": [
+     {
+      "id": "sp",
+      "type": "spacer",
+      "config": {
+       "height": 320
+      }
+     },
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "A synthetic headline\nacross two lines",
+       "subtitle": "A synthetic subtitle sentence that is long enough to wrap onto a second line",
+       "title_style": {
+        "font_size": 32,
+        "font_weight": 700,
+        "color": "#FFFFFF",
+        "alignment": "left"
+       },
+       "subtitle_style": {
+        "font_size": 14,
+        "font_weight": 600,
+        "color": "#FFFFFF",
+        "alignment": "left"
+       }
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "grouped_list",
+       "show_radio": true,
+       "selected_bg_color": "#3A3A55",
+       "unselected_bg_color": "#22223A",
+       "selected_text_color": "#FFFFFF",
+       "unselected_text_color": "#FFFFFF",
+       "card_corner_radius": 14
+      }
+     },
+     {
+      "id": "inc",
+      "type": "features",
+      "config": {
+       "title": "Included",
+       "layout_type": "chips",
+       "items": [
+        {
+         "text": "Chart reading"
+        },
+        {
+         "text": "Round-the-clock chat"
+        },
+        {
+         "text": "Personal programme"
+        },
+        {
+         "text": "Night readings"
+        }
+       ],
+       "item_text_color": "#FFFFFF",
+       "item_font_size": 14,
+       "title_style": {
+        "color": "#D0D0E0",
+        "font_size": 17
+       }
+      }
+     },
+     {
+      "id": "gt",
+      "type": "guarantee",
+      "zone": "bottom",
+      "config": {
+       "guarantee_text": "No commitment. Cancel any time.",
+       "text_color": "#FFFFFF"
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "zone": "bottom",
+      "config": {
+       "show_restore": true,
+       "restore_text": "Restore"
+      }
+     }
+    ]
+   },
+   "plans": [
+    {
+     "id": "m",
+     "product_id": "premium_monthly",
+     "label": "Monthly",
+     "price_display": "$4.99",
+     "period": "per month",
+     "use_store_price": false,
+     "sort_order": 0
+    },
+    {
+     "id": "y",
+     "product_id": "premium_annual",
+     "label": "Annually",
+     "price_display": "$28.99",
+     "period": "per year",
+     "badge": "BEST",
+     "use_store_price": false,
+     "is_default": true,
+     "sort_order": 1
+    }
+   ],
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#6D28D9",
+     "text_color": "#FFFFFF",
+     "corner_radius": 30
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button"
+   }
+  },
+  "pinned_cta_colour": {
+   "id": "pinned_cta_colour",
+   "name": "Pinned CTA walk, colour page",
+   "placement": "pinned_cta_colour",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#1B1B3A"
+    },
+    "sections": [
+     {
+      "id": "sp",
+      "type": "spacer",
+      "config": {
+       "height": 320
+      }
+     },
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "A synthetic headline\nacross two lines",
+       "subtitle": "A synthetic subtitle sentence that is long enough to wrap onto a second line",
+       "title_style": {
+        "font_size": 32,
+        "font_weight": 700,
+        "color": "#FFFFFF",
+        "alignment": "left"
+       },
+       "subtitle_style": {
+        "font_size": 14,
+        "font_weight": 600,
+        "color": "#FFFFFF",
+        "alignment": "left"
+       }
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "grouped_list",
+       "show_radio": true,
+       "selected_bg_color": "#3A3A55",
+       "unselected_bg_color": "#22223A",
+       "selected_text_color": "#FFFFFF",
+       "unselected_text_color": "#FFFFFF",
+       "card_corner_radius": 14
+      }
+     },
+     {
+      "id": "inc",
+      "type": "features",
+      "config": {
+       "title": "Included",
+       "layout_type": "chips",
+       "items": [
+        {
+         "text": "Chart reading"
+        },
+        {
+         "text": "Round-the-clock chat"
+        },
+        {
+         "text": "Personal programme"
+        },
+        {
+         "text": "Night readings"
+        }
+       ],
+       "item_text_color": "#FFFFFF",
+       "item_font_size": 14,
+       "title_style": {
+        "color": "#D0D0E0",
+        "font_size": 17
+       }
+      }
+     },
+     {
+      "id": "gt",
+      "type": "guarantee",
+      "zone": "bottom",
+      "config": {
+       "guarantee_text": "No commitment. Cancel any time.",
+       "text_color": "#FFFFFF"
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "zone": "bottom",
+      "config": {
+       "show_restore": true,
+       "restore_text": "Restore"
+      }
+     }
+    ]
+   },
+   "plans": [
+    {
+     "id": "m",
+     "product_id": "premium_monthly",
+     "label": "Monthly",
+     "price_display": "$4.99",
+     "period": "per month",
+     "use_store_price": false,
+     "sort_order": 0
+    },
+    {
+     "id": "y",
+     "product_id": "premium_annual",
+     "label": "Annually",
+     "price_display": "$28.99",
+     "period": "per year",
+     "badge": "BEST",
+     "use_store_price": false,
+     "is_default": true,
+     "sort_order": 1
+    }
+   ],
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#6D28D9",
+     "text_color": "#FFFFFF",
+     "corner_radius": 30
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button"
+   }
+  }
+ }
+}
