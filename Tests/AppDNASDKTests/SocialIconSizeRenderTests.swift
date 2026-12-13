@@ -54,4 +54,11 @@ final class SocialIconSizeRenderTests: XCTestCase {
         NSLog("[social-icon-size] unset=\(unset) big=\(big)")
         XCTAssertGreaterThan(Double(big), Double(unset) * 1.15, "a 40pt envelope (a numeric string) lays down more ink than the default")
     }
+
+    /// CONTROL, standalone: an unreadable `icon_size` draws exactly the default envelope, and the harness sees it.
+    func testControlUnreadableIconSizeDrawsTheDefaultGlyph() throws {
+        let unset = try ink(nil)
+        XCTAssertGreaterThan(unset, 200, "harness: the magenta label and envelope are visible")
+        XCTAssertEqual(try ink("large"), unset, "an unreadable icon_size is the unset look")
+    }
 }

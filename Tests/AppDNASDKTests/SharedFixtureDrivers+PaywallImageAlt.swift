@@ -359,6 +359,8 @@ extension SharedFixtureTests {
             var style = try! JSONDecoder().decode(BlockStyle.self, from: Data("{}".utf8))
             style.margin_top = num("margin_top")
             style.margin_bottom = num("margin_bottom")
+            style.signed_margin_top = num("signed_margin_top")
+            style.signed_margin_bottom = num("signed_margin_bottom")
             guard BlockMarginPlacement.outsideSize(width: size("element_width"), height: size("element_height"), style: style) else { return "inside" }
             let m = BlockMarginPlacement.outside(height: size("element_height"), style: style)
             return [Int(m.top), Int(m.bottom)]

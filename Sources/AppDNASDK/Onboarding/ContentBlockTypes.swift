@@ -119,6 +119,11 @@ public struct BlockStyle: Codable {
     public var margin_left: Double?
     public var margin_right: Double?
     public var opacity: Double?
+    // A published copy carries a negative margin here and 0 under `margin_*` (an older Android SDK cannot lay out a negative one).
+    public var signed_margin_top: Double?
+    public var signed_margin_bottom: Double?
+    public var signed_margin_left: Double?
+    public var signed_margin_right: Double?
 }
 
 /// Shadow definition for block_style.
@@ -194,10 +199,10 @@ struct BlockStyleModifier: ViewModifier {
                 // Opacity
                 .opacity(s.opacity ?? 1.0)
                 // Outer margin
-                .padding(.top, CGFloat(s.margin_top ?? 0))
-                .padding(.bottom, CGFloat(s.margin_bottom ?? 0))
-                .padding(.leading, CGFloat(s.margin_left ?? 0))
-                .padding(.trailing, CGFloat(s.margin_right ?? 0))
+                .padding(.top, CGFloat(s.signed_margin_top ?? s.margin_top ?? 0))
+                .padding(.bottom, CGFloat(s.signed_margin_bottom ?? s.margin_bottom ?? 0))
+                .padding(.leading, CGFloat(s.signed_margin_left ?? s.margin_left ?? 0))
+                .padding(.trailing, CGFloat(s.signed_margin_right ?? s.margin_right ?? 0))
         } else {
             content
         }
@@ -759,14 +764,18 @@ public struct InputOption: Codable, Identifiable {
 enum BlockMarginPlacement {
     static func outsideSize(width: String?, height: String?, style: BlockStyle?) -> Bool {
         guard let style else { return false }
-        let hasMargin = (style.margin_top ?? 0) != 0 || (style.margin_bottom ?? 0) != 0
+        // A published mixed-sign margin's negative side is `signed_margin_*` (with 0 under `margin_*`): the drawn value.
+        let top: Double = style.signed_margin_top ?? style.margin_top ?? 0
+        let bottom: Double = style.signed_margin_bottom ?? style.margin_bottom ?? 0
+        let hasMargin = top != 0 || bottom != 0
         return hasMargin && (isPx(width) || isPx(height))
     }
 
     /// The (top, bottom) drawn outside the size: the top always; the bottom only when the height is not fixed (a
     /// fixed-height wrapper keeps it inside, where it moves nothing). The side margins stay inside the width.
     static func outside(height: String?, style: BlockStyle?) -> (top: CGFloat, bottom: CGFloat) {
-        (CGFloat(style?.margin_top ?? 0), isPx(height) ? 0 : CGFloat(style?.margin_bottom ?? 0))
+        (CGFloat(style?.signed_margin_top ?? style?.margin_top ?? 0),
+         isPx(height) ? 0 : CGFloat(style?.signed_margin_bottom ?? style?.margin_bottom ?? 0))
     }
 
     /// The block's own style with its vertical margins taken out (they are drawn outside the size).
@@ -774,6 +783,8 @@ enum BlockMarginPlacement {
         guard var s = style else { return nil }
         s.margin_top = nil
         s.margin_bottom = nil
+        s.signed_margin_top = nil
+        s.signed_margin_bottom = nil
         return s
     }
 
@@ -852,11 +863,18 @@ enum ImageRatioBox {
 /// side is in points. Input blocks size their field inside; rows and selects take a minimum height (not a box).
 enum BlockBorderBox {
     static func resolve(width: String?, height: String?, style: BlockStyle?, marginOutside: Bool) -> (width: CGFloat?, height: CGFloat?)? {
-        guard style != nil else { return nil }
+        guard let style else { return nil }
         var w: CGFloat? = nil, h: CGFloat? = nil
-        if case .px(let v)? = SizeValue.parse(width) { w = max(0, v - CGFloat((style?.margin_left ?? 0) + (style?.margin_right ?? 0))) }
+        // One typed value per side: the whole sum in one expression is too slow for Xcode 16's type checker.
+        if case .px(let v)? = SizeValue.parse(width) {
+            let left: Double = style.signed_margin_left ?? style.margin_left ?? 0
+            let right: Double = style.signed_margin_right ?? style.margin_right ?? 0
+            w = max(0, v - CGFloat(left + right))
+        }
         if case .px(let v)? = SizeValue.parse(height) {
-            h = max(0, v - (marginOutside ? 0 : CGFloat((style?.margin_top ?? 0) + (style?.margin_bottom ?? 0))))
+            let top: Double = style.signed_margin_top ?? style.margin_top ?? 0
+            let bottom: Double = style.signed_margin_bottom ?? style.margin_bottom ?? 0
+            h = marginOutside ? max(0, v) : max(0, v - CGFloat(top + bottom))
         }
         return (w == nil && h == nil) ? nil : (w, h)
     }

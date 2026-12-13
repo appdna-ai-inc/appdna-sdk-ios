@@ -268,6 +268,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A paywall features item that has both an `icon` and an `image_url` draws the image, as in the console and on Android.
 - A plan card's subtitle takes the plans section's `description` element style (the plan's own size and colour win), and `carousel_cards` with `name_row` spaces its pages by `card_gap`. Unset is unchanged.
 - A paywall `features` section's rows take `item_font_size` and `item_font_weight` in every layout, as in the console. Unset is unchanged.
+- A published onboarding block or message block whose `block_style` mixes negative and positive margins carries each negative side under `signed_margin_*` (with `0` under `margin_*` for older SDKs); the signed value is drawn where present.
 - A paywall `header` section's image takes alt text (`alt`, the Console's **Alt Text** under **Header Image**), read by the same rule as an image section's: VoiceOver reads it as the image's description, and a blank or absent value makes the header image decorative and skipped. A header image used to have no description at all, so words drawn in it (a tier wordmark) were lost to screen readers. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 - New: a paywall header's `text_wrap: "balance"` wraps its title and subtitle balanced (no orphan word).
 - The `text_link` dismiss ("No thanks") is inked for what it is drawn on: an authored `pinned_panel_color` panel (it was

@@ -169,6 +169,8 @@ extension SharedFixtureTests {
         }
         defer { NotificationCenter.default.removeObserver(failureObserver) }
 
+        Self.purchaseTimingStart = Date()
+        Self.purchaseTiming("\(f.id): handlePurchase called")
         await MainActor.run {
             manager.handlePurchase(
                 paywallId: paywallId,
@@ -178,12 +180,17 @@ extension SharedFixtureTests {
                 viewController: UIViewController()
             )
         }
-        // The terminal delegate call is dispatched to the main queue; wait for it (bounded).
+        Self.purchaseTiming("\(f.id): handlePurchase returned")
+        // The terminal delegate call is dispatched to the main queue; wait for it (bounded at 15 s: a cold simulator
+        // can stall the main actor for seconds, and the loop exits on the first terminal call anyway).
         // (`onPaywallPurchaseStarted` is synchronous and is not terminal.)
-        for _ in 0..<150 where !h.delegateCalls.contains(where: { $0.name != "onPaywallPurchaseStarted" }) {
+        var waited = 0
+        for _ in 0..<750 where !h.delegateCalls.contains(where: { $0.name != "onPaywallPurchaseStarted" }) {
+            waited += 1
             try? await Task.sleep(nanoseconds: 20_000_000)
             await MainActor.run {}
         }
+        Self.purchaseTiming("\(f.id): wait ended after \(waited) polls; events=\(h.events.map(\.event_name)) delegate=\(h.delegateCalls.map(\.name))")
         // The failure route runs in the same main-queue block as the delegate call, after it — drain
         // that block so a reader of the delegate call cannot race ahead of the route.
         await MainActor.run {}
@@ -227,6 +234,13 @@ extension SharedFixtureTests {
 
     /// The fixture's host controller: answers from `session_data.purchase_controller` and records every call
     /// into `state.controller_calls`.
+    /// Diagnostics for the purchase-under-provider path: elapsed time since `handlePurchase`, so a slow step
+    /// in a cold run shows where the time went.
+    static var purchaseTimingStart = Date()
+    static func purchaseTiming(_ label: String) {
+        print(String(format: "[SharedFixtureTests][purchase-timing] +%.3fs %@", Date().timeIntervalSince(purchaseTimingStart), label))
+    }
+
     final class FixturePurchaseController: AppDNAPurchaseController {
         let spec: [String: AnyJSON]
         private weak var harness: Harness?
@@ -245,6 +259,8 @@ extension SharedFixtureTests {
         }
 
         func purchase(productId: String, context: AppDNAPurchaseContext) async -> AppDNAPurchaseOutcome {
+            SharedFixtureTests.purchaseTiming("controller.purchase entered")
+            defer { SharedFixtureTests.purchaseTiming("controller.purchase returning") }
             await MainActor.run {
                 record(["method": "purchase", "product_id": productId, "paywall_id": SharedFixtureTests.orNull(context.paywallId)])
             }
@@ -324,7 +340,7 @@ extension SharedFixtureTests {
         )
         let delegate = TapPathPaywallDelegateSpy(harness: h)
         manager.handleRestore(paywallId: paywallId, delegate: delegate, viewController: UIViewController(), dismissGuard: PaywallDismissGuard())
-        for _ in 0..<150 where !h.delegateCalls.contains(where: { $0.name == "onPaywallRestoreCompleted" || $0.name == "onPaywallRestoreFailed" }) {
+        for _ in 0..<750 where !h.delegateCalls.contains(where: { $0.name == "onPaywallRestoreCompleted" || $0.name == "onPaywallRestoreFailed" }) {
             try? await Task.sleep(nanoseconds: 20_000_000)
             await MainActor.run {}
         }
