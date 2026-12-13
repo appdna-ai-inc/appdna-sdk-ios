@@ -935,7 +935,7 @@ struct PaywallNameRowPlanCard: View {
     /// The page's inherited line (CSS `line-height: 1.5` on the paywall), which the name takes in the console once the
     /// section styles its `label`: the console spreads the label's text style over the span's own `lineHeight: 1.15`,
     /// and an unauthored `line_height` arrives as `undefined`, so the span inherits the page's 1.5 (26 -> 39). Unauthored
-    /// line heights follow the console (owner, 10 Dec, SPEC-569); an authored `line_height` wins.
+    /// line heights follow the console; an authored `line_height` wins.
     static let inheritedLine: CGFloat = 1.5
     /// The selected card's border width, kept outside the card's padding on every card.
     static let borderBox: CGFloat = 2
