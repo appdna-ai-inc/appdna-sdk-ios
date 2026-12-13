@@ -67,7 +67,10 @@ targets:
         # simulator refuses it: "Unable to launch … because this app doesn't declare the proper
         # UIBackgroundMode" (FBSOpenApplicationErrorDomain 5, "Disabled"), and the app never starts.
         # Measured 2026-11-13.
-        UIBackgroundModes: [remote-notification, fetch]
+        # `processing` and the identifier: what an app adds for the SDK's background event upload. This host never calls
+        # `registerBackgroundTasks()`, so it is also the app that used to end when it went to the background with events queued.
+        UIBackgroundModes: [remote-notification, fetch, processing]
+        BGTaskSchedulerPermittedIdentifiers: [ai.appdna.sdk.eventUpload]
     settings:
       base:
         # The Firebase project already has an iOS app registered for exactly this purpose

@@ -11,13 +11,37 @@ final class BackgroundUploader {
     /// Shared instance, set during SDK init (after registration).
     static var shared: BackgroundUploader?
 
-    /// Tracks whether BGTaskScheduler.register has been called successfully.
+    /// Whether iOS ACCEPTED the registration (`BGTaskScheduler.register` answered true). Only then may a request be
+    /// submitted: submitting without a launch handler raises an Objective-C exception, which Swift's `do/catch`
+    /// does not catch, so it ends the app.
     /// Apple requires this to happen BEFORE application(_:didFinishLaunchingWithOptions:)
     /// returns — calling it later crashes with "All launch handlers must be registered
     /// before application finishes launching".
     private static var didRegister = false
 
-    /// Returns true once `registerBackgroundTaskIdentifier()` has completed.
+    /// What iOS did with a registration.
+    enum Registration: Equatable {
+        case accepted
+        /// The identifier is not in Info.plist.
+        case refused
+        /// iOS raised an exception, caught in `AppDNASDKLoader`: too late, or registered twice.
+        case raised(String)
+    }
+
+    /// iOS raised once: never ask again in this process.
+    private static var registrationRaised = false
+
+    // Test seams over the system calls: a unit-test host has no permitted identifier to register.
+    static var registerForTesting: (() -> Registration)?
+    static var submitForTesting: (() throws -> Void)?
+    static func resetRegistrationForTesting() {
+        didRegister = false
+        registrationRaised = false
+        registerForTesting = nil
+        submitForTesting = nil
+    }
+
+    /// Returns true once iOS has accepted the registration.
     static var isRegistered: Bool { didRegister }
 
     private weak var apiClient: APIClient?
@@ -37,30 +61,47 @@ final class BackgroundUploader {
     /// the method returns.** The host app should call `AppDNA.registerBackgroundTasks()`
     /// which delegates here.
     ///
-    /// Safe to call multiple times — subsequent calls are no-ops.
+    /// Safe to call multiple times — subsequent calls are no-ops. A call iOS does not accept (too late on some iOS
+    /// versions, or no identifier in Info.plist) changes nothing and logs why; it never ends the app.
     static func registerBackgroundTaskIdentifier() {
-        guard !didRegister else { return }
-        if #available(iOS 13.0, *) {
-            BGTaskScheduler.shared.register(
-                forTaskWithIdentifier: taskIdentifier,
-                using: nil
-            ) { task in
-                guard let processingTask = task as? BGProcessingTask else {
-                    task.setTaskCompleted(success: false)
-                    return
-                }
-                // Forward to the live BackgroundUploader instance if configured.
-                // If configure() hasn't run yet, there's nothing to upload — complete cleanly.
-                if let shared = BackgroundUploader.shared {
-                    shared.handleBackgroundTask(processingTask)
-                } else {
-                    Log.warning("Background task fired but AppDNA SDK not configured — skipping upload")
-                    processingTask.setTaskCompleted(success: false)
-                }
-            }
+        guard !didRegister, !registrationRaised else { return }
+        switch registerForTesting?() ?? registerLaunchHandler() {
+        case .accepted:
             didRegister = true
             Log.debug("Registered background upload task: \(taskIdentifier)")
+        case .refused:
+            Log.warning("registerBackgroundTasks() had no effect: add \(taskIdentifier) to BGTaskSchedulerPermittedIdentifiers in Info.plist. Queued events are sent the next time the app is open.")
+        case .raised(let reason):
+            registrationRaised = true
+            Log.warning("registerBackgroundTasks() had no effect: iOS did not accept it (\(reason)). Call it in application(_:didFinishLaunchingWithOptions:), before that method returns. Queued events are sent the next time the app is open.")
         }
+    }
+
+    private static func registerLaunchHandler() -> Registration {
+        let handler: @convention(block) (BGTask) -> Void = { task in
+            guard let processingTask = task as? BGProcessingTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            // Forward to the live BackgroundUploader instance if configured.
+            // If configure() hasn't run yet, there's nothing to upload — complete cleanly.
+            if let shared = BackgroundUploader.shared {
+                shared.handleBackgroundTask(processingTask)
+            } else {
+                Log.warning("Background task fired but AppDNA SDK not configured — skipping upload")
+                processingTask.setTaskCompleted(success: false)
+            }
+        }
+        // Through the Objective-C loader, which catches what iOS raises. Reached by name, as its `+load` hook is.
+        let selector = NSSelectorFromString("registerTask:handler:")
+        if let loader = NSClassFromString(NotificationProxyBootstrap.loaderClassName) as? NSObject.Type, loader.responds(to: selector) {
+            let answer = loader.perform(selector, with: taskIdentifier, with: unsafeBitCast(handler, to: AnyObject.self))?.takeUnretainedValue()
+            if let reason = answer as? String { return .raised(reason) }
+            return (answer as? NSNumber)?.boolValue == true ? .accepted : .refused
+        }
+        // The loader is not linked (an unusual static link): straight to iOS, as before.
+        let accepted: Bool = BGTaskScheduler.shared.register(forTaskWithIdentifier: taskIdentifier, using: nil, launchHandler: handler)
+        return accepted ? .accepted : .refused
     }
 
     /// Whether a background run may upload now: not while the queue's failure pause holds.
@@ -82,12 +123,18 @@ final class BackgroundUploader {
             return
         }
 
+        guard Self.isRegistered else {
+            // The events stay in the store: the queue sends them on the next foreground or launch.
+            Log.info("Background upload not scheduled: iOS has no accepted registration (AppDNA.registerBackgroundTasks()). \(pendingCount) event(s) stay queued and are sent the next time the app is open.")
+            return
+        }
+
         let request = BGProcessingTaskRequest(identifier: Self.taskIdentifier)
         request.requiresNetworkConnectivity = true
         request.requiresExternalPower = false
 
         do {
-            try BGTaskScheduler.shared.submit(request)
+            if let submit = Self.submitForTesting { try submit() } else { try BGTaskScheduler.shared.submit(request) }
             Log.info("Scheduled background upload for \(pendingCount) pending events")
         } catch {
             Log.warning("Failed to schedule background upload: \(error.localizedDescription)")

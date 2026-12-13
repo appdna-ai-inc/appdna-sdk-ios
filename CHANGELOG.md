@@ -42,6 +42,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `segmented_toggle` plans section can set `segment_contents: "full"`. Each segment is then a card holding the plan's name, its struck-through original price, its price, its trial and its savings (with `show_savings`) and its subtitle (with `show_plan_subtitles`), as the console preview draws it, and no price line is drawn under the control. Unset keeps the plan names with the selected price under them. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 
 ### Fixed
+- **No crash in the background without a registered upload task.** An app that lists `ai.appdna.sdk.eventUpload` in
+  `BGTaskSchedulerPermittedIdentifiers` and never calls `AppDNA.registerBackgroundTasks()` could crash when it went to the
+  background with events queued. The SDK now asks iOS for a background upload only after iOS accepted the registration.
+  A registration iOS refuses, or answers with an exception, is logged with its reason and changes nothing else. Queued
+  events are sent the next time the app is open. Versions 1.0.38 to 1.0.94 have this, from comparing the code of the
+  released versions; on those, call `registerBackgroundTasks()` at launch or remove the identifier.
 - A `segmented_toggle` with `segment_contents: "full"`: an unselected segment's unauthored savings and trial lines are read off the control's track, as a plan card's are, so they reach 4.5:1 there; the savings line was `#22C55E` on any track (2.3:1 on a light one) and the trial line the plain accent.
 - A paywall `image` section's `aspect_ratio` (`16:9`, `4:3`, `1:1`) is drawn: the box keeps the ratio and `height` (240 when unset) is a maximum, centred, as the console previews it. It was ignored, so every phone drew a column-wide band at the height. A `bleed` image, a `bleed_top` hero and a phone frame are unchanged. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 - An onboarding `image` with both an `aspect_ratio` and a `height` keeps its ratio, with the height as a maximum (200 when unset): the box is `min(column, height × ratio)` wide, `width / ratio` tall, and centred. A `1:1` image with `height` 120 was drawn column-wide and 120 tall; it is a 120 square. The loading placeholder takes the same box. A set `element_width` caps the width with the ratio kept (120 wide + `16:9` + height 120 is 120 × 67.5); an `image_frame` keeps its own sizing. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
