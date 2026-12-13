@@ -153,6 +153,24 @@ final class BlockLooksRenderTests: XCTestCase {
         XCTAssertGreaterThan(topX - apexX, 8, "the apex sticks out left of the bubble")
     }
 
+    /// `bubble_corner_radius` off pixels: how far in the fill starts 3 under the bubble's top, for a circle of that radius
+    /// (16 unset: 6.7; 30: 16.9; 0: 0). Four lines, so half the height does not cap the 30. Mirrors Android.
+    func testABubblesCornerRadiusIsDrawnAndUnsetKeeps16() throws {
+        func inset(_ radius: Int?) throws -> CGFloat {
+            var b: [String: Any] = ["id": "p", "type": "speech_bubble", "text": "One\nTwo\nThree\nFour", "bg_color": "#0000FF", "text_color": "#FFFFFF"]
+            if let radius { b["field_config"] = ["bubble_corner_radius": radius] }
+            let r = try pixels(render([b]))
+            let edge = try XCTUnwrap(box(r, blue), "harness: the bubble fill is visible")
+            let x = try XCTUnwrap(leftmost(r, y: edge.minY + 3, blue))
+            return x - edge.minX
+        }
+        let unset = try inset(nil), thirty = try inset(30), zero = try inset(0)
+        NSLog("[bubble-corner] unset=\(unset) 30=\(thirty) 0=\(zero)")
+        XCTAssertEqual(unset, 6.7, accuracy: 1.2, "unset keeps 16")
+        XCTAssertEqual(thirty, 16.9, accuracy: 1.5, "30 is drawn")
+        XCTAssertEqual(zero, 0, accuracy: 0.7, "0 is square")
+    }
+
     // MARK: stacked option row
 
     func testAChevronAccessoryDrawsAtTheTrailingEdgeInTheTitleColour() throws {
