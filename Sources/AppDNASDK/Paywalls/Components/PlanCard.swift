@@ -285,13 +285,16 @@ struct PlanCard: View {
 
                 // `price_layout: trailing_stacked`: the price column tops out with the plan's name, as the console's
                 // `items-start` row and Android's `Alignment.Top` draw it; it was centred against a two-line name.
-                HStack(alignment: PaywallPurchaseElements.planRowAlignment(cardStyle.priceLayout) == "top" ? .top : .center) {
+                // a LEADING selection circle is centred on the whole row (the console's `self-center`), also when a
+                // `trailing_stacked` row tops its name and price out together (G10 round F: it sat on the name's line).
+                HStack(alignment: .center) {
                     // `radio_position: leading`: the selection circle before the plan's text (Android / console same).
                     if radioPositionValue == "leading" && plan.packQuantity == nil {
                         selectionCircle
                             .padding(.trailing, 4)
                             .accessibilityIdentifier("paywall.plan.selection_circle.leading")
                     }
+                HStack(alignment: PaywallPurchaseElements.planRowAlignment(cardStyle.priceLayout) == "top" ? .top : .center) {
                     VStack(alignment: .leading, spacing: 4) {
                         // Row 1: Name + inline badge. a PACK leads with its count, large, and its unit.
                         HStack(spacing: 8) {
@@ -456,6 +459,7 @@ struct PlanCard: View {
                         selectionCircle
                     }
                 }
+                }
                 .padding(cardPadding)
                 .contentShape(Rectangle()) // Make entire card area tappable including Spacer gaps
 
@@ -463,6 +467,9 @@ struct PlanCard: View {
                     bottomBanner(badge)
                 }
             }
+            // the border sits OUTSIDE the padding, as the console's border-box card draws it (border + card_padding +
+            // content + card_padding + border; 2 selected, 1 not); `.strokeBorder` below draws in this band.
+            .padding(isSelected ? 2 : 1)
             .frame(maxWidth: .infinity, alignment: .leading)
             // console card_height → minimum card height (matches Android heightIn(min:)
             // + PaywallPreview minHeight). nil param is unspecified, so it never forces a 0 floor.

@@ -162,6 +162,118 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         XCTAssertGreaterThan(CGFloat(rBot - rTop) / r.scale, 10, "CONTROL: the name's caps are drawn")
     }
 
+    /// name_row card BOX, as the console draws it (G10 iOS round F: a styled-label name_row card was 80pt on iOS, 92 on
+    /// the console and ~90 in the reference). The console spreads the label's text style over the name's own 1.15 line,
+    /// so a label styled without `line_height` takes the page's 1.5; and the card's border sits outside its padding.
+    /// Measured as the green selected border's outer box: styled = 2 + 12 + 26 x 1.5 + 6 + 13 x 1.5 + 12 + 2 = 92.5,
+    /// unstyled = 2 + 12 + 26 x 1.15 + 6 + 19.5 + 12 + 2 = 83.4. RED before: 79.4 for BOTH (name on 1.15, border inside).
+    /// CONTROL: the border is drawn (its rows are found) and the two renders differ only in the label style.
+    func testANameRowCardsBoxIsTheConsoles() throws {
+        func cardHeight(_ labelStyle: String) throws -> CGFloat {
+            let r = try render(##"""
+            { "id": "pw_nrbox", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+                { "id": "p", "type": "plans", \##(labelStyle) "config": { "plan_display_style": "carousel_cards", "carousel_card_layout": "name_row",
+                  "card_padding": 12, "selected_border_color": "#00FF00", "unselected_border_color": "#00FF00",
+                  "selected_text_color": "#222222", "selected_bg_color": "#FFFFFF" } },
+                { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+              "plans": [ { "product_id": "p1", "label": "Plan", "price_display": "$1", "description": "Billed yearly", "is_default": true } ],
+              "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+            """##)
+            // the border's horizontal edges: long runs of pure green
+            let green = rows(r, minRun: 100) { $0 < 60 && $1 > 200 && $2 < 60 }
+            let top = try XCTUnwrap(green.first, "CONTROL: the card's border is drawn"), bottom = green.last!
+            return CGFloat(bottom - top + 1) / r.scale
+        }
+        let styled = try cardHeight(#""style": { "elements": { "label": { "text_style": { "font_size": 26, "font_weight": 700 } } } },"#)
+        let plain = try cardHeight("")
+        NSLog("[g10-namerow-box] styled \(styled) plain \(plain)")
+        XCTAssertEqual(styled, 92.5, accuracy: 1.5, "a styled label without line_height: the page's 1.5 line, border outside")
+        XCTAssertEqual(plain, 83.4, accuracy: 1.5, "no label style: the name's own 1.15 line, border outside")
+    }
+
+    /// vertical_stack plan card: (1) the border sits OUTSIDE `card_padding`, as the console's border-box card draws it, so
+    /// the selected card (2pt border) is 2pt taller than an identical unselected one (1pt); RED before: equal (the stroke
+    /// was drawn inside the padding). (2) a LEADING radio is centred on its row, also with `price_layout: trailing_stacked`
+    /// (console `self-center`); RED before: it sat on the name's line, ~10pt above the card's centre. Synthetic data.
+    /// CONTROL: both borders and the radio are found.
+    func testAPlanCardsBorderIsOutsideItsPaddingAndTheLeadingRadioIsCentred() throws {
+        let r = try render(##"""
+        { "id": "pw_vs", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "config": { "plan_display_style": "vertical_stack", "card_padding": 12, "card_gap": 40,
+              "show_radio": true, "radio_position": "leading", "radio_style": "dot", "radio_size": 20, "price_layout": "trailing_stacked",
+              "radio_color": "#FF0000", "radio_unselected_color": "#FF0000", "show_plan_subtitles": true,
+              "selected_border_color": "#00FF00", "unselected_border_color": "#0000FF",
+              "selected_bg_color": "#FFFFFF", "unselected_bg_color": "#FFFFFF", "selected_text_color": "#222222" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "plans": [ { "product_id": "p1", "label": "Plan", "price_display": "$1", "description": "Billed yearly", "is_default": true },
+                     { "product_id": "p2", "label": "Plan", "price_display": "$1", "description": "Billed yearly" } ],
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let green = rows(r, minRun: 100) { $0 < 60 && $1 > 200 && $2 < 60 }, blue = rows(r, minRun: 100) { $0 < 60 && $1 < 60 && $2 > 200 }
+        let gTop = try XCTUnwrap(green.first, "CONTROL: the selected border is drawn"), gBot = green.last!
+        let bTop = try XCTUnwrap(blue.first, "CONTROL: the unselected border is drawn"), bBot = blue.last!
+        let sel = CGFloat(gBot - gTop + 1) / r.scale, unsel = CGFloat(bBot - bTop + 1) / r.scale
+        // the selected card's radio: red ink inside the green box
+        let red = rows(r, minRun: 4) { $0 > 200 && $1 < 60 && $2 < 60 }.filter { $0 > gTop && $0 < gBot }
+        let rTop = try XCTUnwrap(red.first, "CONTROL: the selected card's radio is drawn"), rBot = red.last!
+        let off = (CGFloat(rTop + rBot) / 2 - CGFloat(gTop + gBot) / 2) / r.scale
+        NSLog("[g10-plancard-box] selected \(sel) unselected \(unsel) radio centre offset \(off)")
+        XCTAssertEqual(sel - unsel, 2, accuracy: 0.75, "border outside the padding: 2 + 2 vs 1 + 1")
+        XCTAssertEqual(off, 0, accuracy: 2, "the leading radio is centred on the card's row")
+    }
+
+    /// icon_disc timeline row pitch, as the console draws it: disc top to the next disc top = (32 - 16 x 1.25) / 2 + the
+    /// title on a 16 x 1.25 = 20 line + 2 + a one-line 15pt subtitle on 22.5 + the compact gap 10 = 60.5. RED before: 60.0 measured
+    /// (the title on the font's natural line). CONTROL: both discs are found. Synthetic data.
+    func testAnIconDiscTimelineRowIsTheConsoles() throws {
+        let r = try render(##"""
+        { "id": "pw_tl", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "t", "type": "timeline", "config": { "marker_style": "icon_disc", "disc_size": 32, "show_line": false, "compact": true,
+              "title_font_size": 16, "item_subtitle_font_size": 15,
+              "items": [ { "title": "One", "subtitle": "Short line", "icon": "star", "icon_bg_color": "#FF0000", "icon_color": "#FF0000" },
+                         { "title": "Two", "subtitle": "Short line", "icon": "star", "icon_bg_color": "#FF0000", "icon_color": "#FF0000" } ] } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let red = rows(r, minRun: 20) { $0 > 200 && $1 < 60 && $2 < 60 }
+        let first = try XCTUnwrap(red.first, "CONTROL: the first disc is drawn")
+        // the second disc: the first red row after a break of more than 5 rows
+        var second: Int?
+        for (a, b) in zip(red, red.dropFirst()) where b - a > 5 { second = b; break }
+        let s2 = try XCTUnwrap(second, "CONTROL: the second disc is drawn")
+        let pitch = CGFloat(s2 - first) / r.scale
+        NSLog("[g10-tl-pitch] \(pitch)")
+        // 0.3: the step is ~2/3 pt (h3 on the Mac mini: 60.67 after, 60.0 before), at 1/3 pt pixel resolution
+        XCTAssertEqual(pitch, 60.5, accuracy: 0.3, "6 + 20 + 2 + 22.5 + 10")
+    }
+
+    /// An unauthored CTA label is BOLD (700), as the console's `font-bold` button draws it (owner, 13 Dec). Measured as the
+    /// white label ink on the dark #222222 button: the unauthored render's ink equals an authored `cta_font_weight: bold`
+    /// render's, within 2%. RED before: the unauthored label was semibold, ~8% less ink than bold. CONTROL: an authored
+    /// `semibold` draws measurably less ink than `bold` (the harness can see a weight step). Synthetic data.
+    func testAnUnauthoredCtaLabelIsBold() throws {
+        func ink(_ weight: String?) throws -> Int {
+            let w = weight.map { #", "cta_font_weight": "\#($0)""# } ?? ""
+            let r = try render(##"""
+            { "id": "pw_ctaw", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+                { "id": "c", "type": "cta", "config": { "cta_action": "purchase"\##(w) } } ] },
+              "plans": [ { "product_id": "p1", "label": "Plan", "price_display": "$1", "is_default": true } ],
+              "cta": { "text": "Continue Now", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+            """##)
+            // the button's rows: long dark runs (a plan is selected, so the CTA is enabled and drawn at full strength);
+            // count near-white pixels inside them (the label)
+            let dark = rows(r, minRun: 200) { $0 < 60 && $1 < 60 && $2 < 60 }
+            let top = try XCTUnwrap(dark.first, "CONTROL: the button is drawn"), bot = dark.last!
+            var n = 0
+            for y in top...bot { for x in 0..<r.w { let i = (y * r.w + x) * 4; if r.buf[i] > 200 && r.buf[i + 1] > 200 && r.buf[i + 2] > 200 { n += 1 } } }
+            return n
+        }
+        let plain = try ink(nil), bold = try ink("bold"), semi = try ink("semibold")
+        NSLog("[g10-cta-weight] unauthored \(plain) bold \(bold) semibold \(semi)")
+        XCTAssertLessThan(Double(semi), Double(bold) * 0.97, "CONTROL: semibold draws less ink than bold")
+        XCTAssertEqual(Double(plain), Double(bold), accuracy: Double(bold) * 0.02, "an unauthored CTA label is bold")
+    }
+
     /// The pinned CTA keeps its section's 16 box above it, also as the first pinned section: with an opaque pinned panel
     /// (`pinned_panel_top_inset: 0`), the button's dark face starts 16pt below the panel's green top. RED before: the
     /// first pinned CTA took no box, so the face started at the panel's top edge (0).

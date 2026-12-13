@@ -2802,7 +2802,7 @@ struct PaywallRenderer: View {
                 } else {
                     Text(loc("promo.button", data?.buttonText ?? "Apply"))
                         .font((field.buttonFontSize.map { Font.system(size: $0) } ?? .subheadline)
-                            .weight(resolveCTAFontWeight(field.buttonFontWeight)))
+                            .weight(resolvePaywallFontWeight(field.buttonFontWeight, default: .semibold)))  // the promo button keeps its semibold (not a CTA)
                         // the label reads on the BUTTON's fill, not the page's.
                         .foregroundColor(Color(hex: field.buttonInk))
                 }
@@ -3528,7 +3528,9 @@ struct PaywallRenderer: View {
         // Carousel cards: horizontally swipeable rich cards
         case "carousel_cards":
             if PaywallPurchaseElements.carouselCardLayout(raw: cardStyle.carouselCardLayout) == "name_row" {
-                let nameSize = style?.elements?["label"]?.textStyle?.font_size.map { CGFloat($0) }
+                let labelText = style?.elements?["label"]?.textStyle
+                let nameSize = labelText?.font_size.map { CGFloat($0) }
+                let nameLine = PaywallNameRowPlanCard.nameLineMultiple(labelStyled: labelText != nil, labelLineHeight: labelText?.line_height)
                 // The same drag-paged pager as the stacked carousel (a `TabView` did not page from a drag on a device).
                 return AnyView(
                     PaywallCardPager(count: plans.count,
@@ -3540,7 +3542,7 @@ struct PaywallRenderer: View {
                         let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             PaywallNameRowPlanCard(plan: plan, index: index, selected: selectedPlanId == plan.id, cardStyle: cardStyle,
-                                                   nameSize: nameSize, pageBackgroundHex: pageBackgroundHex, loc: loc)
+                                                   nameSize: nameSize, nameLineMultiple: nameLine, pageBackgroundHex: pageBackgroundHex, loc: loc)
                                 .padding(.horizontal, 8)
                         }
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
