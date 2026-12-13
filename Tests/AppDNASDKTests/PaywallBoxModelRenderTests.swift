@@ -162,6 +162,35 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         XCTAssertGreaterThan(CGFloat(rBot - rTop) / r.scale, 10, "CONTROL: the name's caps are drawn")
     }
 
+    /// name_row card BOX, as the console draws it (G10 iOS round F: a styled-label name_row card was 80pt on iOS, 92 on
+    /// the console and ~90 in the reference). The console spreads the label's text style over the name's own 1.15 line,
+    /// so a label styled without `line_height` takes the page's 1.5; and the card's border sits outside its padding.
+    /// Measured as the green selected border's outer box: styled = 2 + 12 + 26 x 1.5 + 6 + 13 x 1.5 + 12 + 2 = 92.5,
+    /// unstyled = 2 + 12 + 26 x 1.15 + 6 + 19.5 + 12 + 2 = 83.4. RED before: 79.4 for BOTH (name on 1.15, border inside).
+    /// CONTROL: the border is drawn (its rows are found) and the two renders differ only in the label style.
+    func testANameRowCardsBoxIsTheConsoles() throws {
+        func cardHeight(_ labelStyle: String) throws -> CGFloat {
+            let r = try render(##"""
+            { "id": "pw_nrbox", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+                { "id": "p", "type": "plans", \##(labelStyle) "config": { "plan_display_style": "carousel_cards", "carousel_card_layout": "name_row",
+                  "card_padding": 12, "selected_border_color": "#00FF00", "unselected_border_color": "#00FF00",
+                  "selected_text_color": "#222222", "selected_bg_color": "#FFFFFF" } },
+                { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+              "plans": [ { "product_id": "p1", "label": "Plan", "price_display": "$1", "description": "Billed yearly", "is_default": true } ],
+              "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+            """##)
+            // the border's horizontal edges: long runs of pure green
+            let green = rows(r, minRun: 100) { $0 < 60 && $1 > 200 && $2 < 60 }
+            let top = try XCTUnwrap(green.first, "CONTROL: the card's border is drawn"), bottom = green.last!
+            return CGFloat(bottom - top + 1) / r.scale
+        }
+        let styled = try cardHeight(#""style": { "elements": { "label": { "text_style": { "font_size": 26, "font_weight": 700 } } } },"#)
+        let plain = try cardHeight("")
+        NSLog("[g10-namerow-box] styled \(styled) plain \(plain)")
+        XCTAssertEqual(styled, 92.5, accuracy: 1.5, "a styled label without line_height: the page's 1.5 line, border outside")
+        XCTAssertEqual(plain, 83.4, accuracy: 1.5, "no label style: the name's own 1.15 line, border outside")
+    }
+
     /// The pinned CTA keeps its section's 16 box above it, also as the first pinned section: with an opaque pinned panel
     /// (`pinned_panel_top_inset: 0`), the button's dark face starts 16pt below the panel's green top. RED before: the
     /// first pinned CTA took no box, so the face started at the panel's top edge (0).

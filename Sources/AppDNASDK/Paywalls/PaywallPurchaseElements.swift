@@ -931,12 +931,29 @@ struct PaywallSegmentedControl: View {
 struct PaywallNameRowPlanCard: View {
     /// The name's line, as a multiple of its size: the console's `lineHeight: 1.15` on that span.
     static let nameLine: CGFloat = 1.15
+    /// The page's inherited line (CSS `line-height: 1.5` on the paywall), which the name takes in the console once the
+    /// section styles its `label`: the console spreads the label's text style over the span's own `lineHeight: 1.15`,
+    /// and an unauthored `line_height` arrives as `undefined`, so the span inherits the page's 1.5 (26 -> 39). Unauthored
+    /// line heights follow the console (owner, 10 Dec, SPEC-569); an authored `line_height` wins.
+    static let inheritedLine: CGFloat = 1.5
+    /// The selected card's border width, kept outside the card's padding on every card.
+    static let borderBox: CGFloat = 2
+
+    /// The name's line multiple as the console draws it: 1.15 with no `label` text style, the authored `line_height`
+    /// when the label sets one, else the page's 1.5.
+    static func nameLineMultiple(labelStyled: Bool, labelLineHeight: Double?) -> CGFloat {
+        guard labelStyled else { return nameLine }
+        if let lh = labelLineHeight, lh > 0 { return CGFloat(lh) }
+        return inheritedLine
+    }
 
     let plan: PaywallPlan
     let index: Int
     let selected: Bool
     let cardStyle: PlanCardStyle
     let nameSize: CGFloat?
+    /// `nameLineMultiple(labelStyled:labelLineHeight:)`; 1.15 when the caller does not say.
+    var nameLineMultiple: CGFloat = PaywallNameRowPlanCard.nameLine
     let pageBackgroundHex: String?
     let loc: (String, String) -> String
 
@@ -960,7 +977,7 @@ struct PaywallNameRowPlanCard: View {
                     .lineLimit(1)
                     // the console's own line for the name (`lineHeight: 1.15`), glyphs centred in it as CSS centres
                     // them, not the font's natural ~1.19 line. Android `NAME_ROW_NAME_LINE`.
-                    .frame(height: (nameSize ?? 26) * PaywallNameRowPlanCard.nameLine)
+                    .frame(height: (nameSize ?? 26) * nameLineMultiple)
             }
             if let desc = plan.description, !desc.isEmpty {
                 // on the page's inherited 1.5 (13 -> 19.5), as the console draws it (plan.subtitle).
@@ -969,7 +986,12 @@ struct PaywallNameRowPlanCard: View {
             }
         }
         .padding(cardStyle.cardPadding ?? 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // the border sits OUTSIDE the padding, as the console's border-box card draws it (2 + 12 + content + 12 + 2);
+        // the selected card's 2 on every card, so a 1pt unselected border keeps the same box, as the console's
+        // stretched flex row does.
+        .padding(PaywallNameRowPlanCard.borderBox)
+        // every card in the pager is as tall as the tallest one (the console's flex row stretches them)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: radius).fill(fillHex.map { Color(hex: $0) } ?? Color.clear))
         .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: selected ? 2 : 1))
         .accessibilityElement(children: .combine)
