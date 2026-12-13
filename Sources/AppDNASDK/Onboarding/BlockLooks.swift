@@ -1292,7 +1292,7 @@ enum SegmentedBarLook {
  so every label starts on one line. Each glyph sits centred in it, and a button with no glyph leaves it empty. `gap` is the
  space to the label for a provider that sets no `icon_spacing`: 10 when a Facebook mark is in the block (its clear space),
  else nil and this surface keeps its own. Android `SocialIconColumn`, console `resolveSocialIconColumn`; fixture
- `dto_parsing/social_icon_column`.
+ `dto_parsing/block_look_social_icon_column`.
  */
 struct SocialIconColumn: Equatable {
     let width: Double

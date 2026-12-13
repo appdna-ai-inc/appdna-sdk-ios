@@ -4,7 +4,7 @@ import SwiftUI
  A text style's `text_decoration`: `underline` and / or `line-through` (`strikethrough` too), space or comma separated, in any
  case; anything else draws none. One rule on every surface that takes a text style (onboarding, paywalls, surveys, message
  blocks), as the console's text style panel draws it. Android `StyleEngine.textDecoration`; fixture
- `dto_parsing/text_decoration`.
+ `dto_parsing/authored_text_decoration`.
  */
 struct AuthoredTextDecoration: Equatable {
     let underline: Bool

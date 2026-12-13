@@ -394,6 +394,8 @@ struct StepPresentation: Equatable {
 
     /// the bottom zone floats over the scrolling content (which runs on under it), and the fade behind it.
     var bottomZoneFloats: Bool = false
+    /// The centre zone is centred in the space between the top zone and the bottom zone (unset: 32 under the top zone).
+    var centerZoneFill: Bool = false
     var bottomZoneFade: Fade? = nil
 
     struct Fade: Equatable {
@@ -495,6 +497,7 @@ struct StepPresentation: Equatable {
             contentOnNavRow: step?.content_on_nav_row == true,
             navDivider: dividerColor.map { NavLine(color: $0, thickness: dividerThickness) },
             bottomZoneFloats: zone.floats,
+            centerZoneFill: step?.center_zone_fill == true,
             bottomZoneFade: zone.fade,
             bottomZoneEdge: zoneEdge(settings: settings, step: step)
         )
@@ -520,7 +523,8 @@ struct StepPresentation: Equatable {
             let shade = z.shade.map { "\($0.color)@\(fmt($0.height))" } ?? "-"
             return "|edge:\(line)/\(shade)/\(z.fill ?? "-")/pad:\(fmt(z.topPadding))"
         } ?? ""
-        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)\(fl)\(e)"
+        let centre: String = centerZoneFill ? "|centerfill" : ""
+        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)\(fl)\(e)\(centre)"
     }
 }
 

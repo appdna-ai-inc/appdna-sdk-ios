@@ -2677,7 +2677,8 @@ struct OnboardingStepRouter: View {
             gateBlocks: withSheets(r.blocks),
             // a floating bottom zone and its fade (`StepPresentation.bottomZone`).
             bottomZoneFloats: StepPresentation.bottomZone(step: step).floats,
-            bottomZoneFade: StepPresentation.bottomZone(step: step).fade
+            bottomZoneFade: StepPresentation.bottomZone(step: step).fade,
+            centerZoneFill: step.center_zone_fill == true
         )
     }
 

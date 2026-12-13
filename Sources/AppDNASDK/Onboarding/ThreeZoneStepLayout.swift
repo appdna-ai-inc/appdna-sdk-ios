@@ -53,6 +53,8 @@ struct ThreeZoneStepLayout: View {
     /// floating draws the fade behind it. Nil fade = none.
     var bottomZoneFloats: Bool = false
     var bottomZoneFade: StepPresentation.Fade? = nil
+    /// `center_zone_fill`: the centre zone is centred in the space between the top zone and the bottom zone.
+    var centerZoneFill: Bool = false
     /// `bottom_zone_edge`: the zone's fill, the line along its top and the shade above it. Nil = none, and no gap.
     @SwiftUI.Environment(\.appdnaBottomZoneEdge) private var bottomZoneEdge
 
@@ -136,58 +138,16 @@ struct ThreeZoneStepLayout: View {
                     }
                 }
             } else {
-                // Normal: top content scrollable, center below it
-                // The reader publishes "bring this into view" to the blocks (a Location field holding a
-                // Google answer uses it to keep its logo on screen above the pinned zone).
-                ScrollViewReader { scrollProxy in
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 12) {
-                        if !topBlocks.isEmpty {
-                            zoneRenderer(blocks: topBlocks, scrollOffset: scrollOffset)
-                                .padding(.top, 16)
-                        }
-                        if !centerBlocks.isEmpty {
-                            zoneRenderer(blocks: centerBlocks, scrollOffset: scrollOffset)
-                                .padding(.top, 20)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: PlacementRules.centres(placementRules) ? .center : .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        UIApplication.shared.sendAction(
-                            #selector(UIResponder.resignFirstResponder),
-                            to: nil, from: nil, for: nil
-                        )
-                        // This handler is what a tap ON CONTENT reaches; the renderer's
-                        // own gesture only ever saw the taps that missed it.
-                        onContentTap()
-                    }
-                    .appdnaStepScrollContent(stepScroll)
-                    // Room under the content while the keyboard is up: the scroll view ignores the keyboard (so a
-                    // focused field never moves the form), so without it a Continue under the keyboard could not be
-                    // scrolled into view and the user was stuck on the step.
-                    .padding(.bottom, keyboard.height)
-                }
-                .appdnaStepScroll(stepScroll, scrollProxy)
-                }
-                .coordinateSpace(name: "stepScroll")
-                // Scroll offset tracker as overlay — doesn't participate in
-                // VStack layout, so it can't push content or interfere with
-                // keyboard avoidance scroll positioning.
-                .overlay(alignment: .top) {
+                if centerZoneFill && !centerBlocks.isEmpty {
+                    // The space above the bottom zone (its `safeAreaInset` is already out of this height), read without the
+                    // keyboard, which the scroll ignores too: opening it must not move the group.
                     GeometryReader { geo in
-                        Color.clear.preference(
-                            key: ScrollOffsetPrefKey.self,
-                            value: -geo.frame(in: .named("stepScroll")).minY
-                        )
+                        topAndCenterScroll(top: topBlocks, center: centerBlocks, fillHeight: geo.size.height)
                     }
-                    .frame(height: 0)
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                } else {
+                    topAndCenterScroll(top: topBlocks, center: centerBlocks, fillHeight: nil)
                 }
-                .onPreferenceChange(ScrollOffsetPrefKey.self) { value in
-                    scrollOffset = value
-                }
-                .scrollDismissesKeyboardCompat()
-                .ignoresSafeArea(.keyboard, edges: .bottom)
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -214,6 +174,70 @@ struct ThreeZoneStepLayout: View {
             }
         }
         }
+    }
+
+    /// Top content scrollable, the centre zone below it: 32 under it, or with `fillHeight` in the middle of what it leaves.
+    @ViewBuilder
+    private func topAndCenterScroll(top: [ContentBlock], center: [ContentBlock], fillHeight: CGFloat?) -> some View {
+        // Normal: top content scrollable, center below it
+        // The reader publishes "bring this into view" to the blocks (a Location field holding a
+        // Google answer uses it to keep its logo on screen above the pinned zone).
+        ScrollViewReader { scrollProxy in
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: fillHeight == nil ? 12 : 0) {
+                if !top.isEmpty {
+                    zoneRenderer(blocks: top, scrollOffset: scrollOffset)
+                        .padding(.top, 16)
+                }
+                if !center.isEmpty {
+                    if fillHeight != nil {
+                        // Two spacers share the slack equally; the upper one never goes under the gap drawn unset.
+                        Spacer(minLength: top.isEmpty ? 20 : 32)
+                        zoneRenderer(blocks: center, scrollOffset: scrollOffset)
+                        Spacer(minLength: 0)
+                    } else {
+                        zoneRenderer(blocks: center, scrollOffset: scrollOffset)
+                            .padding(.top, 20)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: fillHeight, alignment: PlacementRules.centres(placementRules) ? .top : .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                UIApplication.shared.sendAction(
+                    #selector(UIResponder.resignFirstResponder),
+                    to: nil, from: nil, for: nil
+                )
+                // This handler is what a tap ON CONTENT reaches; the renderer's
+                // own gesture only ever saw the taps that missed it.
+                onContentTap()
+            }
+            .appdnaStepScrollContent(stepScroll)
+            // Room under the content while the keyboard is up: the scroll view ignores the keyboard (so a
+            // focused field never moves the form), so without it a Continue under the keyboard could not be
+            // scrolled into view and the user was stuck on the step.
+            .padding(.bottom, keyboard.height)
+        }
+        .appdnaStepScroll(stepScroll, scrollProxy)
+        }
+        .coordinateSpace(name: "stepScroll")
+        // Scroll offset tracker as overlay — doesn't participate in
+        // VStack layout, so it can't push content or interfere with
+        // keyboard avoidance scroll positioning.
+        .overlay(alignment: .top) {
+            GeometryReader { geo in
+                Color.clear.preference(
+                    key: ScrollOffsetPrefKey.self,
+                    value: -geo.frame(in: .named("stepScroll")).minY
+                )
+            }
+            .frame(height: 0)
+        }
+        .onPreferenceChange(ScrollOffsetPrefKey.self) { value in
+            scrollOffset = value
+        }
+        .scrollDismissesKeyboardCompat()
+        .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 
     @ViewBuilder
