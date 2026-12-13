@@ -49,6 +49,33 @@ final class PaywallPinnedCtaScrollWalkUITests: XCTestCase {
         return (under, above)
     }
 
+    /// The page's video (two colours, two seconds each) is on screen and moving. Without this the page is plain black when
+    /// the clip does not load, and the walk would prove nothing about a video behind the paywall.
+    private func assertTheVideoPlays(_ app: XCUIApplication) {
+        var seen: Set<String> = []
+        for _ in 0..<16 where seen.count < 2 {
+            switch pageColour(app.screenshot().image) {
+            case let c where abs(c.r - 0xB4) < 40 && abs(c.g - 0x53) < 40 && abs(c.b - 0x09) < 40: seen.insert("orange")
+            case let c where abs(c.r - 0x7C) < 40 && abs(c.g - 0x2D) < 40 && abs(c.b - 0x9B) < 40: seen.insert("purple")
+            default: break
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        NSLog("[pinned-cta-walk] pinned_cta_video frames seen: \(seen.sorted())")
+        XCTAssertEqual(seen, ["orange", "purple"], "CONTROL: the page's video plays behind the paywall")
+    }
+
+    /// The colour of one point of the bare page, a quarter of the way down, left of every element.
+    private func pageColour(_ image: UIImage) -> (r: Int, g: Int, b: Int) {
+        guard let cg = image.cgImage else { return (0, 0, 0) }
+        var px: [UInt8] = [0, 0, 0, 0]
+        let x = CGFloat(cg.width) * 0.03, y = CGFloat(cg.height) * 0.25
+        guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (0, 0, 0) }
+        ctx.draw(cg, in: CGRect(x: -x, y: y - CGFloat(cg.height) + 1, width: CGFloat(cg.width), height: CGFloat(cg.height)))
+        return (Int(px[0]), Int(px[1]), Int(px[2]))
+    }
+
     private func f(_ v: CGFloat) -> String { String(format: "%.1f", v) }
 
     /// Swipes in `direction` until the headline's y stops changing (or 8 swipes); returns how many moved it.
@@ -95,6 +122,7 @@ final class PaywallPinnedCtaScrollWalkUITests: XCTestCase {
         let lastChip = element(app, "Night readings")
         let cta = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Continue")).firstMatch
         XCTAssertTrue(guarantee.exists && cta.exists, "[\(paywallId)] CONTROL: the pinned guarantee row and the CTA are drawn")
+        if paywallId == "pinned_cta_video" { assertTheVideoPlays(app) }
         let window = app.windows.firstMatch.frame
         let rest = (headline: headline.frame, guarantee: guarantee.frame, chip: lastChip.exists ? lastChip.frame : .zero, cta: cta.frame)
         NSLog("[pinned-cta-walk] \(paywallId) rest: window=\(window) headline=\(rest.headline) guarantee=\(rest.guarantee) lastChip=\(rest.chip) cta=\(rest.cta)")

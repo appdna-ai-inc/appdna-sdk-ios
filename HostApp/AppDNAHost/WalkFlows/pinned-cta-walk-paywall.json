@@ -142,7 +142,7 @@
     "type": "stack",
     "background": {
      "type": "video",
-     "video_url": "file:///nonexistent/pinned-cta-walk.mp4"
+     "video_url": "walk-bundle:pinned-cta-clip.mp4"
     },
     "sections": [
      {
