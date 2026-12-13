@@ -159,6 +159,18 @@ final class OnboardingFlowManager {
                 ], contentStamp))
                 delegate?.onOnboardingDismissed(flowId: flow.id, atStep: lastStepIndex)
                 viewController.dismiss(animated: true)
+            },
+            // SPEC-571: a `sign_in` press ends the flow. The exit is counted as a dismissal with `reason: sign_in`;
+            // the host hears `onOnboardingDismissed` only when it did not take the user to its own sign-in.
+            onSignInExit: { [weak self] lastStepId, lastStepIndex, hostTookIt in
+                self?.eventTracker.track(event: "onboarding_flow_dismissed", properties: ContentStamp.stamped([
+                    "flow_id": flow.id,
+                    "last_step_id": lastStepId,
+                    "last_step_index": lastStepIndex,
+                    "reason": SignInRequest.dismissReason,
+                ], contentStamp))
+                if !hostTookIt { delegate?.onOnboardingDismissed(flowId: flow.id, atStep: lastStepIndex) }
+                viewController.dismiss(animated: true)
             }
         ) }
 

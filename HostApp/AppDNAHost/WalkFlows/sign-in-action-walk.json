@@ -1,0 +1,238 @@
+{
+ "flows": {
+  "sign_in_action_flow": {
+   "id": "sign_in_action_flow",
+   "name": "Sign-in action walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "welcome",
+     "name": "Welcome",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "w_head",
+        "type": "heading",
+        "text": "Welcome to the sample app",
+        "level": 1
+       },
+       {
+        "id": "get_started",
+        "type": "button",
+        "text": "Get started",
+        "action": "next"
+       },
+       {
+        "id": "have_account",
+        "type": "button",
+        "variant": "text",
+        "text": "I already have an account",
+        "action": "sign_in",
+        "action_value": "sign_in"
+       }
+      ],
+      "next_step_rules": [
+       {
+        "logic": "and",
+        "condition": {
+         "type": "answer_equals",
+         "answer_key": "__button_pressed",
+         "value": "have_account"
+        },
+        "conditions": [
+         {
+          "type": "answer_equals",
+          "answer_key": "__button_pressed",
+          "value": "have_account"
+         }
+        ],
+        "target_step_id": "sign_in"
+       },
+       {
+        "logic": "and",
+        "condition": {
+         "type": "answer_equals",
+         "answer_key": "__button_pressed",
+         "value": "get_started"
+        },
+        "conditions": [
+         {
+          "type": "answer_equals",
+          "answer_key": "__button_pressed",
+          "value": "get_started"
+         }
+        ],
+        "target_step_id": "name"
+       }
+      ]
+     }
+    },
+    {
+     "id": "name",
+     "name": "Name",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "n_head",
+        "type": "heading",
+        "text": "First, what should we call you?",
+        "level": 1
+       },
+       {
+        "id": "n_cta",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ],
+      "next_step_rules": [
+       {
+        "condition": "always",
+        "target_step_id": "end_node"
+       }
+      ]
+     }
+    },
+    {
+     "id": "sign_in",
+     "name": "Sign in",
+     "type": "custom",
+     "config": {
+      "layout": {
+       "hide_progress": true
+      },
+      "content_blocks": [
+       {
+        "id": "si_head",
+        "type": "heading",
+        "text": "Welcome back",
+        "level": 1
+       },
+       {
+        "id": "si_email",
+        "type": "input_email",
+        "field_id": "email",
+        "field_label": "Email",
+        "field_placeholder": "you@example.com",
+        "field_required": true
+       },
+       {
+        "id": "si_password",
+        "type": "input_password",
+        "field_id": "password",
+        "field_label": "Password",
+        "field_placeholder": "Password",
+        "field_required": true
+       },
+       {
+        "id": "si_button",
+        "type": "button",
+        "text": "Sign in",
+        "action": "login",
+        "auth_success_link": "appdnasample://home"
+       }
+      ],
+      "next_step_rules": [
+       {
+        "condition": "always",
+        "target_step_id": "end_node"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "sign_in_action_end_flow": {
+   "id": "sign_in_action_end_flow",
+   "name": "Sign-in action walk (no fallback step)",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "welcome",
+     "name": "Welcome",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "w_head",
+        "type": "heading",
+        "text": "Welcome to the sample app",
+        "level": 1
+       },
+       {
+        "id": "get_started",
+        "type": "button",
+        "text": "Get started",
+        "action": "next"
+       },
+       {
+        "id": "have_account",
+        "type": "button",
+        "variant": "text",
+        "text": "I already have an account",
+        "action": "sign_in"
+       }
+      ],
+      "next_step_rules": [
+       {
+        "logic": "and",
+        "condition": {
+         "type": "answer_equals",
+         "answer_key": "__button_pressed",
+         "value": "get_started"
+        },
+        "conditions": [
+         {
+          "type": "answer_equals",
+          "answer_key": "__button_pressed",
+          "value": "get_started"
+         }
+        ],
+        "target_step_id": "name"
+       }
+      ]
+     }
+    },
+    {
+     "id": "name",
+     "name": "Name",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "n_head",
+        "type": "heading",
+        "text": "First, what should we call you?",
+        "level": 1
+       },
+       {
+        "id": "n_cta",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ],
+      "next_step_rules": [
+       {
+        "condition": "always",
+        "target_step_id": "end_node"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

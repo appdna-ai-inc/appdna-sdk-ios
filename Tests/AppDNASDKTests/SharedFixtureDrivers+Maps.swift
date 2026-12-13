@@ -62,6 +62,8 @@ extension SharedFixtureTests {
         // (SharedFixtureDrivers+SignIn.swift).
         case "auth_step_redaction":       runAuthStepRedaction(f, h)
         case "forgot_password_target":    runForgotPasswordTarget(f, h)
+        case "sign_in_decision":          runSignInDecision(f, h)
+        case "decode_sign_in_reply":      runDecodeSignInReply(f, h)
         case "auth_unhandled_decision":   runAuthUnhandledDecision(f, h)
         case "step_self_advance":         runStepSelfAdvance(f, h)
         case "sign_in_test_mode":         runSignInTestMode(f, h)
