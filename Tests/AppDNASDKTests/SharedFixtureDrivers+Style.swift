@@ -3201,7 +3201,8 @@ extension SharedFixtureTests {
             let o = c.objectValue
             let r = PlanOfferColours.resolve(trialTextColor: o?["trial_text_color"]?.stringValue,
                                              savingsTextColor: o?["savings_text_color"]?.stringValue,
-                                             accent: o?["accent"]?.stringValue ?? "")
+                                             accent: o?["accent"]?.stringValue ?? "",
+                                             tile: o?["tile"]?.stringValue, page: o?["page"]?.stringValue)
             return ["trial": r.trial, "savings": r.savings] as [String: Any]
         }
     }

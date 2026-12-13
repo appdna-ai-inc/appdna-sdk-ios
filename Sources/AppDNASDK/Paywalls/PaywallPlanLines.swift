@@ -21,17 +21,76 @@ enum PlanPriceLines {
 
 /**
  The colours of a plan's trial line and savings line (shared fixture `dto_parsing/plan_offer_colours`): the plans
- section's `trial_text_color` / `savings_text_color`, else the brand accent and green.
+ section's `trial_text_color` / `savings_text_color`, else the brand accent for the trial and, for the savings, a green
+ that reads at WCAG AA on `tile`, the card the line sits on (#2913).
+
+ The savings ladder: `defaultSavings` when it reads (every dark tile, so nothing that read before moves); else the
+ accent when it reads; else `darkSavings`; when none reads, the one that contrasts most. An unknown tile (a gradient or
+ image page) keeps `defaultSavings`, as the unselected ink assumes a dark page there. Android and the console same.
  */
 enum PlanOfferColours {
     static let defaultSavings = "#22C55E"
+    static let darkSavings = "#166534"
 
-    static func resolve(trialTextColor: String?, savingsTextColor: String?, accent: String) -> (trial: String, savings: String) {
+    static func resolve(trialTextColor: String?, savingsTextColor: String?, accent: String, tile: String? = nil, page: String? = nil) -> (trial: String, savings: String) {
         func pick(_ v: String?) -> String? {
             guard let t = v?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return nil }
             return t
         }
-        return (pick(trialTextColor) ?? accent, pick(savingsTextColor) ?? defaultSavings)
+        let t = opaqueTile(tile, over: page)
+        return (pick(trialTextColor) ?? defaultTrialColour(accent: accent, tile: t),
+                pick(savingsTextColor) ?? defaultSavingsColour(accent: accent, tile: t))
+    }
+
+    /// A tile as it is seen: `#RRGGBBAA` composited over `page`, or nil (unknown) when the page has no flat colour.
+    static func opaqueTile(_ tile: String?, over page: String?) -> String? {
+        func hexOf(_ s: String) -> String {
+            let t = s.trimmingCharacters(in: .whitespaces)
+            return t.hasPrefix("#") ? String(t.dropFirst()) : t
+        }
+        guard let tile else { return nil }
+        let hex = hexOf(tile)
+        guard hex.count == 8 else { return tile }
+        guard let v = UInt32(hex, radix: 16) else { return nil }
+        let a = Int(v & 0xFF)
+        if a == 255 { return "#" + String(hex.prefix(6)) }
+        guard let page, hexOf(page).count >= 6, let p = UInt32(hexOf(page).prefix(6), radix: 16) else { return nil }
+        func mix(_ shift: UInt32) -> Int {
+            (Int((v >> (shift + 8)) & 0xFF) * a + Int((p >> shift) & 0xFF) * (255 - a) + 127) / 255
+        }
+        return String(format: "#%02X%02X%02X", mix(16), mix(8), mix(0))
+    }
+
+    /// #2914: the trial line's colour when nobody authored one: the accent when it reads at AA on `tile`; on a light tile
+    /// (one #111827 reads on) an accent that does not is darkened, every channel scaled by the largest whole percentage
+    /// that reaches 4.5:1. A dark or unknown tile, or an accent that is not a colour, keeps the accent.
+    static func defaultTrialColour(accent: String, tile: String?) -> String {
+        guard let t = tile, let r = PaywallTextDefaults.contrastRatio(accent, t), r < 4.5,
+              (PaywallTextDefaults.contrastRatio(PaywallTextDefaults.dark, t) ?? 0) >= 4.5 else { return accent }
+        var h = accent.trimmingCharacters(in: .whitespaces)
+        if h.hasPrefix("#") { h = String(h.dropFirst()) }
+        if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
+        guard let v = UInt32(h.prefix(6), radix: 16) else { return accent }
+        for k in stride(from: 99, through: 0, by: -1) {
+            func ch(_ shift: UInt32) -> Int { (Int((v >> shift) & 0xFF) * k + 50) / 100 }
+            let hex = String(format: "#%02X%02X%02X", ch(16), ch(8), ch(0))
+            if (PaywallTextDefaults.contrastRatio(hex, t) ?? 0) >= 4.5 { return hex }
+        }
+        return accent
+    }
+
+    /// The savings line's colour when nobody authored one, read off `tile`.
+    static func defaultSavingsColour(accent: String, tile: String?) -> String {
+        guard let t = tile?.trimmingCharacters(in: .whitespaces), !t.isEmpty,
+              PaywallTextDefaults.contrastRatio(defaultSavings, t) != nil else { return defaultSavings }
+        var best = defaultSavings
+        var bestRatio = -1.0
+        for c in [defaultSavings, accent, darkSavings] {
+            guard let r = PaywallTextDefaults.contrastRatio(c, t) else { continue }
+            if r >= 4.5 { return c }
+            if r > bestRatio { best = c; bestRatio = r }
+        }
+        return best
     }
 }
 
