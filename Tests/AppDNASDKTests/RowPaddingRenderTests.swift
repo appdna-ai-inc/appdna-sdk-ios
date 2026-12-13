@@ -68,4 +68,16 @@ final class RowPaddingRenderTests: XCTestCase {
         XCTAssertEqual(flush.width - inset.width, 24, accuracy: 2, "12pt either side is gone")
         XCTAssertEqual(inset.minX - flush.minX, 12, accuracy: 1.5)
     }
+
+    /// CONTROL, standalone: an unset bordered row and one whose `row_padding` is not a number draw the same band,
+    /// inset inside the card (narrower than the card's inside). The `row_padding` path is never taken, so a red on the
+    /// test above cannot come from a harness that has stopped seeing the band.
+    func testControlUnsetAndUnreadableRowPaddingDrawTheSameInsetBand() throws {
+        let unset = try XCTUnwrap(magentaBox(try pixels([:])), "the unset band is drawn")
+        let unreadable = try XCTUnwrap(magentaBox(try pixels(["row_padding": "wide"])), "the unreadable band is drawn")
+        XCTAssertGreaterThan(unset.width, 200, "harness: the band spans most of the card")
+        XCTAssertLessThan(unset.width, 345 - 20, "the unset bordered row insets its children")
+        XCTAssertEqual(unreadable.width, unset.width, accuracy: 1, "an unreadable row_padding is the unset look")
+        XCTAssertEqual(unreadable.minX, unset.minX, accuracy: 1)
+    }
 }

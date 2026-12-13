@@ -136,6 +136,38 @@ final class StackedPairRenderTests: XCTestCase {
         XCTAssertEqual(StackedPairModel.from(pair)?.titleWeights, [500, 500], "control: unset is medium on both lines")
     }
 
+    /// Panel 0 titled on two lines in black, and the ink (how much darker than white, summed) of each title row:
+    /// line 1 sits in y 0…22, line 2 in y 22…44, over panel 0's x 0…94.
+    private func titleInk(_ weights: [Int]?) throws -> (line1: Int, line2: Int) {
+        var fc = pair
+        fc["title_color"] = "#000000"
+        if let weights { fc["title_font_weights"] = weights }
+        var panels = fc["panels"] as! [[String: Any]]
+        panels[0]["title"] = "MMM\nMMM"
+        fc["panels"] = panels
+        let f = try render(try block(fc))
+        func ink(_ y0: Int, _ y1: Int) -> Int {
+            var n = 0
+            for x in 0..<94 { for y in y0..<y1 { n += 255 - rgb(f, CGFloat(x), CGFloat(y)).0 } }
+            return n
+        }
+        return (ink(0, 22), ink(22, 44))
+    }
+
+    /// RENDERED: `title_font_weights` [200, 900] draws the same word light on line 1 and heavy on line 2.
+    func testEachTitleLineIsDrawnAtItsOwnWeight() throws {
+        let t = try titleInk([200, 900])
+        NSLog("[pair-title-weights] line1=\(t.line1) line2=\(t.line2)")
+        XCTAssertGreaterThan(Double(t.line2), Double(t.line1) * 1.15, "line 2 at 900 lays down more ink than line 1 at 200")
+    }
+
+    /// CONTROL, standalone: unset draws both title lines at the same (medium) weight, and the harness sees them.
+    func testControlUnsetTitleLinesAreDrawnAlike() throws {
+        let t = try titleInk(nil)
+        XCTAssertGreaterThan(t.line1, 1_000, "harness: line 1 is drawn")
+        XCTAssertEqual(Double(t.line2), Double(t.line1), accuracy: Double(t.line1) * 0.05, "unset: both lines at one weight")
+    }
+
     /// panel 1's average at 8 of 10 sits at y 26; the longest dark run along it, x 110…196 in 0.5pt steps
     /// (in points), and how many points are inked.
     private func averageRun(_ f: Frame) -> (longest: Double, inked: Double) {

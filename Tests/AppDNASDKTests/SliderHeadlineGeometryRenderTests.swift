@@ -54,4 +54,12 @@ final class SliderHeadlineGeometryRenderTests: XCTestCase {
         XCTAssertEqual(SliderHeadline.stopSize(["stop_icon_size": "56"]), 56)
         XCTAssertEqual(SliderHeadline.stopSize([:]), 32)
     }
+
+    /// CONTROL, standalone: the full-width track is visible, and a zero or unreadable inset draws exactly that track.
+    func testControlZeroOrUnreadableInsetDrawsTheFullTrack() throws {
+        let full = try ink([:])
+        XCTAssertGreaterThan(full, 200, "harness: the red track is visible")
+        XCTAssertEqual(try ink(["slider_track_inset": 0]), full, "a zero inset is the unset look")
+        XCTAssertEqual(try ink(["slider_track_inset": "edge"]), full, "an unreadable inset is the unset look")
+    }
 }
