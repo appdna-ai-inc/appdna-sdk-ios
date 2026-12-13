@@ -647,6 +647,7 @@ struct PaywallRenderer: View {
                                 disabledLook: consentLine != nil && !consentGiven && selectedPlanId != nil
                                     ? PaywallPurchaseElements.ctaDisabledLook(ctaSec.data) : nil,
                                 shape: PaywallPurchaseElements.ctaShape(ctaSec.data),
+                                pointCornerRadius: PaywallPurchaseElements.ctaPointCornerRadius(ctaSec.data),
                                 shadow: PaywallPurchaseElements.ctaShadow(ctaSec.data)
                             )
                             .ctaAnimation(config.animation?.cta_animation)
@@ -1676,6 +1677,7 @@ struct PaywallRenderer: View {
                 bottomEdgeColor: section.data?.borderBottomColor,
                 faceHeight: PaywallPurchaseElements.ctaHeight(section.data),
                 shape: PaywallPurchaseElements.ctaShape(section.data),
+                pointCornerRadius: PaywallPurchaseElements.ctaPointCornerRadius(section.data),
                 shadow: PaywallPurchaseElements.ctaShadow(section.data)
               )
               .ctaAnimation(config.animation?.cta_animation)

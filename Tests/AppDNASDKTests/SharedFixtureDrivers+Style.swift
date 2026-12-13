@@ -899,7 +899,9 @@ extension SharedFixtureTests {
             if type == "cta_shape" {
                 let w = CGFloat((o["width"]?.foundation as? NSNumber)?.doubleValue ?? 0)
                 let hgt = CGFloat((o["height"]?.foundation as? NSNumber)?.doubleValue ?? 0)
-                return "\(E.ctaShape(d))|\(n(E.ctaPointDepth(width: w, height: hgt)))"
+                let round: CGFloat = E.roundableCorner(E.ctaPointCornerRadius(d), width: w, height: hgt)
+                let corner: String = round > 0 ? "|\(n((round * 100).rounded() / 100))" : ""
+                return "\(E.ctaShape(d))|\(n(E.ctaPointDepth(width: w, height: hgt)))\(corner)"
             }
             if type == "text_weight" {
                 let fallback = (o["fallback"]?.foundation as? NSNumber)?.intValue ?? 400

@@ -98,6 +98,22 @@ enum PaywallPurchaseElements {
     static func ctaPointDepth(width: CGFloat, height: CGFloat) -> CGFloat {
         max(0, min(ctaPointDepthMax, height / 2, width / 4))
     }
+    /// How far a pointed button's six corners are rounded: `cta_point_corner_radius` (0-24); 0 = sharp (unset, or not a pointed
+    /// button). `PaywallCTAShape` caps it at what the slanted edges have room for. Android / console same.
+    static func ctaPointCornerRadius(_ d: PaywallSectionData?) -> CGFloat {
+        guard ctaShape(d) == "pointed", let r = d?.ctaPointCornerRadius, r.isFinite, r > 0 else { return 0 }
+        return min(r, 24)
+    }
+    /// `radius`, or the most a hexagon of this size can round its corners by.
+    static func roundableCorner(_ radius: CGFloat, width: CGFloat, height: CGFloat) -> CGFloat {
+        let d: CGFloat = ctaPointDepth(width: width, height: height)
+        guard d > 0, radius > 0 else { return 0 }
+        let half: CGFloat = height / 2
+        let slope: CGFloat = atan2(half, d)
+        let taken: CGFloat = d / half + tan(slope / 2)
+        let edge: CGFloat = hypot(d, half)
+        return min(radius, edge / taken)
+    }
     /// the close / back control's backing shape: `ring` or `none` (trimmed, any case), else `disc` (today's).
     /// Android `PaywallPurchaseElements.dismissGlyphBackground`, console `dismissGlyphBackground`.
     static func dismissGlyphBackground(_ raw: String?) -> String {
@@ -1011,10 +1027,14 @@ struct PaywallNameRowPlanCard: View {
 struct PaywallCTAShape: Shape {
     let pointed: Bool
     let cornerRadius: CGFloat
+    /// rounds the pointed outline's corners (`cta_point_corner_radius`); 0 = sharp.
+    var pointCornerRadius: CGFloat = 0
 
     func path(in r: CGRect) -> Path {
         guard pointed else { return RoundedRectangle(cornerRadius: cornerRadius).path(in: r) }
         let d = PaywallPurchaseElements.ctaPointDepth(width: r.width, height: r.height)
+        let round = PaywallPurchaseElements.roundableCorner(pointCornerRadius, width: r.width, height: r.height)
+        if round > 0 { return roundedPath(in: r, depth: d, radius: round) }
         var p = Path()
         p.move(to: CGPoint(x: r.minX + d, y: r.minY))
         p.addLine(to: CGPoint(x: r.maxX - d, y: r.minY))
@@ -1022,6 +1042,22 @@ struct PaywallCTAShape: Shape {
         p.addLine(to: CGPoint(x: r.maxX - d, y: r.maxY))
         p.addLine(to: CGPoint(x: r.minX + d, y: r.maxY))
         p.addLine(to: CGPoint(x: r.minX, y: r.midY))
+        p.closeSubpath()
+        return p
+    }
+
+    /// The same hexagon with every corner an arc of `radius`.
+    private func roundedPath(in r: CGRect, depth d: CGFloat, radius: CGFloat) -> Path {
+        let corners: [CGPoint] = [
+            CGPoint(x: r.maxX - d, y: r.minY), CGPoint(x: r.maxX, y: r.midY), CGPoint(x: r.maxX - d, y: r.maxY),
+            CGPoint(x: r.minX + d, y: r.maxY), CGPoint(x: r.minX, y: r.midY), CGPoint(x: r.minX + d, y: r.minY),
+        ]
+        var p = Path()
+        // Starts midway along the top edge, so each corner is reached on a straight line.
+        p.move(to: CGPoint(x: r.midX, y: r.minY))
+        for (i, corner) in corners.enumerated() {
+            p.addArc(tangent1End: corner, tangent2End: corners[(i + 1) % corners.count], radius: radius)
+        }
         p.closeSubpath()
         return p
     }

@@ -11,6 +11,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - `settings.progress_highlight_color` draws a lighter strip inside the fill of an onboarding flow's continuous progress bar, along its top, with `progress_highlight_height` and `progress_highlight_top` to size and place it. Unset draws the bar as before. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - A paywall's close control takes `dismiss.inset_top` (its distance below the status bar), `dismiss.inset_side` (from the screen's side) and `dismiss.tile_size` (the size its background is drawn at), and the separate Back button takes the same three under `dismiss.back`. The tap area stays at least 44 points around a smaller background. A header's reserved space and a first section's top margin follow the control. Unset keeps today's placement. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 - A paywall's `plans` section takes `selected_border_width` and `unselected_border_width` (0 to 8) for the plan cards' borders, drawn outside `card_padding`. Unset keeps 2 on the selected card and 1 on the others. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
+- A paywall's pointed CTA button (`cta_shape: "pointed"`) can have rounded corners: `cta_point_corner_radius`, 0 to 24. Unset keeps them sharp; the button's own corner radius still applies only to a rounded button. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 
 ## [Unreleased]
 

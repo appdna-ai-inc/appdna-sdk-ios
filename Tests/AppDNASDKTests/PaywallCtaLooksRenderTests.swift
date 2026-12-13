@@ -176,6 +176,21 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertEqual(Double(e.top - e.mid) / scale, 14, accuracy: 2, "the top edge starts ~14pt in from the point (top \(e.top), mid \(e.mid))")
     }
 
+    /// `cta_point_corner_radius` starts the top edge later than a sharp point does (16 x 0.618 = 9.9 points at radius 16).
+    func testAPointedButtonsCornersAreRoundedOnlyByTheirOwnRadius() throws {
+        func gap(_ radius: CGFloat) throws -> Double {
+            let button = CTAButton(cta: try cta(##"{ "text": " ", "style": { "bg_color": "#000000", "text_color": "#000000", "corner_radius": 12 } }"##),
+                                   isPurchasing: false, onTap: {}, shape: "pointed", pointCornerRadius: radius)
+            let px = pixels(button)
+            let e = try XCTUnwrap(ends(px), "the harness saw no button")
+            return Double(e.top - e.mid) / (Double(px.h) / 852)
+        }
+        let sharp = try gap(0), round = try gap(16)
+        NSLog("[cta-point] sharp=\(sharp) rounded=\(round)")
+        XCTAssertEqual(sharp, 14, accuracy: 2, "CONTROL: the button's own corner radius leaves the points sharp")
+        XCTAssertGreaterThan(round, sharp + 3, "the corners are rounded")
+    }
+
     func testControlARoundedSquareButtonHasStraightEnds() throws {
         let px = pixels(try shapedButton("rounded"))
         guard let e = ends(px) else { return XCTFail("the harness saw no button") }

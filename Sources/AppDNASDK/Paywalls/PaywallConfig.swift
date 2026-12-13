@@ -727,6 +727,8 @@ struct PaywallSectionData: Codable {
     let borderBottomColor: String?
     /// `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`).
     let ctaShape: String?
+    /// rounds a pointed button's corners, in points (`PaywallPurchaseElements.ctaPointCornerRadius`); unset = sharp.
+    var ctaPointCornerRadius: CGFloat? = nil
     /// a soft shadow / glow under the CTA, the onboarding button's keys (`PaywallPurchaseElements.ctaShadow`).
     let buttonShadowColor: String?
     let buttonShadowBlur: Double?
@@ -1101,6 +1103,7 @@ struct PaywallSectionData: Codable {
         case borderBottomWidth = "border_bottom_width"
         case borderBottomColor = "border_bottom_color"
         case ctaShape = "cta_shape"
+        case ctaPointCornerRadius = "cta_point_corner_radius"
         case buttonShadowColor = "button_shadow_color"
         case buttonShadowBlur = "button_shadow_blur"
         case buttonShadowX = "button_shadow_x"

@@ -130,9 +130,11 @@ struct CTAButton: View {
     var disabledLook: PaywallPurchaseElements.CtaDisabledLook? = nil
     /// `pointed` draws the button as a hexagon (`PaywallCTAShape`); anything else is its rounded rectangle.
     var shape: String = "rounded"
+    /// rounds a pointed button's corners (`PaywallPurchaseElements.ctaPointCornerRadius`); 0 = sharp.
+    var pointCornerRadius: CGFloat = 0
     /// a soft shadow / glow under the button's own shape (`PaywallPurchaseElements.ctaShadow`); nil = none.
     var shadow: ButtonShadowLook? = nil
-    private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius) }
+    private var outline: PaywallCTAShape { PaywallCTAShape(pointed: shape == "pointed", cornerRadius: buttonCornerRadius, pointCornerRadius: pointCornerRadius) }
 
     private var buttonElement: SectionElementConfig? {
         sectionStyle?.ctaButton
