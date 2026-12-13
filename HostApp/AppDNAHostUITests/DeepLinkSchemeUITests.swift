@@ -6,6 +6,8 @@ import XCTest
 final class DeepLinkSchemeUITests: XCTestCase {
     func testASampleSchemeURLReachesTheDeepLinkHandler() throws {
         let app = XCUIApplication()
+        // Said, not assumed: the host remembers the last walk's answer, and one that ran with no delegate left it at none.
+        app.launchArguments += ["-appdnaDeepLinkDelegate", "now"]
         app.launch()
         XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 15))
         /*
