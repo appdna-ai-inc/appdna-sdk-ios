@@ -2700,7 +2700,8 @@ struct FormInputSliderBlock: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, 4)
+                // 6 here + the column's 6 = the console's 12 from the stops to the track.
+                .padding(.bottom, SliderHeadline.trackGap - 6)
             } else {
             HStack {
                 formFieldLabel(block)
@@ -2727,6 +2728,11 @@ struct FormInputSliderBlock: View {
                 ? block.field_config?.mapValues { $0.value } : nil
             let thumbD: CGFloat = SliderHeadline.thumbSize(headlineFc) ?? 24
             let thumbShadow = SliderHeadline.thumbShadow(headlineFc)
+            // A headline slider's track takes only its own 4 points of layout (as the console lays it out): the thumb and a
+            // 44-point touch area overhang it. Every other slider keeps its row.
+            let isHeadline: Bool = headlineFc != nil
+            let rowHeight: CGFloat = max(isHeadline ? SliderHeadline.touchHeight : 24, thumbD)
+            let overhang: CGFloat = isHeadline ? (rowHeight - SliderHeadline.trackHeight) / 2 : 0
             GeometryReader { geo in
                 let w = max(geo.size.width, 1)
                 let frac = maxVal > minVal ? CGFloat((value - minVal) / (maxVal - minVal)) : 0
@@ -2740,10 +2746,11 @@ struct FormInputSliderBlock: View {
                                 radius: thumbShadow.map { CGFloat($0.blur / 2) } ?? 2,
                                 x: thumbShadow.map { CGFloat($0.x) } ?? 0,
                                 y: thumbShadow.map { CGFloat($0.y) } ?? 1)
-                        .offset(x: max(0, min(w - thumbD, w * clampedFrac - thumbD / 2)))
+                        // the headline thumb is centred on its value at both ends too, past the track's end, as in the console.
+                        .offset(x: isHeadline ? w * clampedFrac - thumbD / 2 : max(0, min(w - thumbD, w * clampedFrac - thumbD / 2)))
                         .accessibilityIdentifier("slider.thumb")
                 }
-                .frame(height: max(24, thumbD))
+                .frame(height: rowHeight)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
@@ -2765,7 +2772,7 @@ struct FormInputSliderBlock: View {
                         }
                 )
             }
-            .frame(height: max(24, thumbD))
+            .frame(height: rowHeight)
             // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             .padding(.horizontal, SliderHeadline.isHeadline(block.field_config?.mapValues { $0.value })
                      ? SliderHeadline.trackInset(block.field_config?.mapValues { $0.value }) : 0)
@@ -2773,6 +2780,7 @@ struct FormInputSliderBlock: View {
             .accessibilityRepresentation {
                 Slider(value: $value, in: minVal...maxVal, step: stepVal)
             }
+            .padding(.vertical, -overhang)
             }
         }
         // Single persistence sink — catches drag AND the VoiceOver accessibility

@@ -12,6 +12,12 @@ enum SliderHeadline {
     static let defaultSize: Double = 36
     static let stopIconSize: CGFloat = 32
     static let inactiveOpacity: Double = 0.35
+    /// the layout height of a headline slider's track, as the console lays it out: the track itself. The thumb overhangs it.
+    static let trackHeight: CGFloat = 4
+    /// the space between the row above the track and the track (`space-y-3` in the console).
+    static let trackGap: CGFloat = 12
+    /// the touch area's least height, centred on the track and taking no layout.
+    static let touchHeight: CGFloat = 44
 
     static func isHeadline(_ fc: [String: Any]?) -> Bool { (fc?["slider_style"] as? String) == "headline" }
 
