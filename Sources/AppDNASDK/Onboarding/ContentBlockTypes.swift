@@ -764,7 +764,7 @@ public struct InputOption: Codable, Identifiable {
 enum BlockMarginPlacement {
     static func outsideSize(width: String?, height: String?, style: BlockStyle?) -> Bool {
         guard let style else { return false }
-        // #2904: a published mixed-sign margin's negative side is `signed_margin_*` (with 0 under `margin_*`): the drawn value.
+        // A published mixed-sign margin's negative side is `signed_margin_*` (with 0 under `margin_*`): the drawn value.
         let hasMargin = (style.signed_margin_top ?? style.margin_top ?? 0) != 0 || (style.signed_margin_bottom ?? style.margin_bottom ?? 0) != 0
         return hasMargin && (isPx(width) || isPx(height))
     }
