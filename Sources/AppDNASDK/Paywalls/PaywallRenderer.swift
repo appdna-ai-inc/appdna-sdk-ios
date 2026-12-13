@@ -463,7 +463,7 @@ struct PaywallRenderer: View {
                             sectionView(for: orderedSections[idx], after: n > 0 ? orderedSections[paywallSplit.pitch[n - 1]] : nil)
                         }
                     }
-                    .padding(config.layout?.padding ?? 20)
+                    .padding(config.layout?.padding ?? PaywallPage.defaultPadding)
                 }
             } main: { splits in
             ScrollView(showsIndicators: false) {
@@ -482,7 +482,7 @@ struct PaywallRenderer: View {
                     // the top (a plan card first, on a sheet), the body starts below the control, not under it.
                     if !splits, PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, firstSectionType: firstBodySectionType(splits: splits)) {
                         Color.clear
-                            .frame(height: max(0, PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout?.padding ?? 20)))
+                            .frame(height: max(0, PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout?.padding ?? PaywallPage.defaultPadding)))
                     }
 
                     // CTA and sticky_footer are pinned outside scroll via safeAreaInset.
@@ -515,7 +515,7 @@ struct PaywallRenderer: View {
                 // child, so a page of content-sized sections was a narrow, centred column and a section's own
                 // `maxWidth: .infinity` alignment (a `leading` header image, a left title) had no room to move in.
                 .frame(maxWidth: .infinity)
-                .padding(config.layout?.padding ?? 20)
+                .padding(config.layout?.padding ?? PaywallPage.defaultPadding)
                 // Where the body ends (window coordinates), for the overflow scroll cue. Read INSIDE the scroll
                 // content; nothing is wrapped around the ScrollView itself, which must stay the direct child of
                 // `.safeAreaInset` below or it stops insetting the scroll content for the pinned group.
@@ -556,7 +556,7 @@ struct PaywallRenderer: View {
                     ForEach(Array(bottomZoneSections.enumerated()), id: \.offset) { n, pinned in
                         // the pinned group stacks edge to edge too; each section's own box is the space.
                         sectionView(for: pinned, after: n > 0 ? bottomZoneSections[n - 1] : nil)
-                            .padding(.horizontal, config.layout?.padding ?? 20)
+                            .padding(.horizontal, config.layout?.padding ?? PaywallPage.defaultPadding)
                     }
                     // CTA section from layout — pinned to bottom, outside scroll
                     if let ctaSec = ctaSection {
@@ -700,7 +700,7 @@ struct PaywallRenderer: View {
                         .frame(height: CGFloat(cta.resolvedHeight))
                         .background(Color(hex: cta.resolvedBgColor))
                         .cornerRadius(CGFloat(cta.resolvedCornerRadius))
-                        .padding(.horizontal, config.layout?.padding ?? 20)
+                        .padding(.horizontal, config.layout?.padding ?? PaywallPage.defaultPadding)
                         .padding(.bottom, 8)
                         .disabled(isPurchasing || selectedPlanId == nil)
                     }
@@ -717,7 +717,7 @@ struct PaywallRenderer: View {
                                     .applyContainerStyle(legalSec.style?.container)
                             }
                         }
-                        .padding(.horizontal, CGFloat(config.layout?.padding ?? 20))
+                        .padding(.horizontal, CGFloat(config.layout?.padding ?? PaywallPage.defaultPadding))
                         .padding(.top, 4)
                     }
 
@@ -1477,7 +1477,7 @@ struct PaywallRenderer: View {
         return first.map { $0.id == section.id && $0.type == section.type } ?? true
     }
     /// the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels.
-    private var pagePadding: CGFloat { config.layout?.padding ?? 20 }
+    private var pagePadding: CGFloat { config.layout?.padding ?? PaywallPage.defaultPadding }
 
     /**
      The page's own background, so text nobody authored can be read against IT rather than
@@ -4004,6 +4004,13 @@ private struct PaywallScrollOffsetPrefKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
     }
+}
+
+/// The paywall page's own padding.
+enum PaywallPage {
+    /// Around the body on every side, and beside the pinned group, when `layout.padding` is unset. Android
+    /// `PAYWALL_PAGE_PADDING`, console `PAYWALL_LAYOUT_PADDING`: one figure on the three surfaces.
+    static let defaultPadding: CGFloat = 24
 }
 
 /**
