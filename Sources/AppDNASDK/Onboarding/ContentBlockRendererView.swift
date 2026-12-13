@@ -891,6 +891,9 @@ struct ContentBlockRendererView: View {
             // nil → no limit (unchanged). Parity with Android maxLines.
             .lineLimit(block.max_lines)
             .fixedSize(horizontal: false, vertical: true)
+            // `text_wrap: "balance"`: the lines come out close to equal (no word alone on the last). Before the frame,
+            // so the narrower box is placed by the heading's own alignment. Unset: the greedy wrap, as shipped.
+            .balancedWrap(TextWrap.isBalanced(block.textWrap))
             .frame(maxWidth: .infinity, alignment: frameAlignment)
         }
         }

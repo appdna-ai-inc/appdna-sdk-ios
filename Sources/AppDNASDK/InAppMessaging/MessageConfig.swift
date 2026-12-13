@@ -99,6 +99,8 @@ public struct MessageContent: Codable {
     @LenientScalar public var close_button_style: String?
     /// Which top corner the close control sits in: `leading` (top left), else trailing (top right).
     @LenientScalar public var close_button_position: String?
+    /// #2704 — the title's line breaks: `balance` wraps it balanced (`TextWrap`); unset is the greedy wrap.
+    @LenientScalar public var text_wrap: String?
     // Dark-mode overrides (sparse). When rendering in dark
     // appearance any field set here wins over the matching light field
     // above; unset fields fall back to the light value. Callers should
@@ -123,7 +125,8 @@ public struct MessageContent: Codable {
         cta_height: Double? = nil, close_button_style: String? = nil, close_button_position: String? = nil,
         presentation: SurfacePresentationConfig? = nil,
         content_blocks: [ContentBlock]? = nil,
-        content_blocks_dark: [ContentBlock]? = nil
+        content_blocks_dark: [ContentBlock]? = nil,
+        text_wrap: String? = nil
     ) {
         self.presentation = presentation
         self.content_blocks = content_blocks
@@ -144,6 +147,7 @@ public struct MessageContent: Codable {
         self.dark = dark
         self.cta_height = cta_height; self.close_button_style = close_button_style
         self._close_button_position = LenientScalar(wrappedValue: close_button_position)
+        self._text_wrap = LenientScalar(wrappedValue: text_wrap)
     }
 }
 
@@ -184,6 +188,9 @@ extension MessageContentDark {
 
 extension MessageContent {
     /// `plain` drops the close disc; anything else (absent, unknown) draws it.
+    /// `text_wrap: "balance"`: the title wraps balanced.
+    var balancedTitle: Bool { TextWrap.isBalanced(text_wrap) }
+
     var closeButtonIsPlain: Bool {
         close_button_style?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "plain"
     }
@@ -272,7 +279,8 @@ extension MessageContent {
             close_button_style: close_button_style,
             close_button_position: close_button_position,
             presentation: presentation,
-            content_blocks: content_blocks_dark ?? content_blocks
+            content_blocks: content_blocks_dark ?? content_blocks,
+            text_wrap: text_wrap
         )
     }
 }

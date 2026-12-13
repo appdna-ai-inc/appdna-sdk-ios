@@ -95,6 +95,7 @@ struct FullscreenView: View {
                                         defaultSize: RenderDefaults.messageTitleFontSize))
                 .foregroundColor(content.text_color.map { Color(hex: $0) } ?? .primary)
                 .multilineTextAlignment(.center)
+                .balancedWrap(content.balancedTitle)
                 .padding(.horizontal, 32)
         }
 

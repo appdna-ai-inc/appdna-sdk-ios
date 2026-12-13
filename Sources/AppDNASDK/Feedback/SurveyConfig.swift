@@ -442,6 +442,8 @@ public struct SurveyTheme: Codable, SparseMergeable {
     public let input_text_color: String?
     public let input_placeholder_color: String?
     public let input_corner_radius: Double?
+    /// #2704 — the question titles' line breaks: `balance` wraps them balanced (`TextWrap`); unset is the greedy wrap.
+    public let text_wrap: String?
 
     /// The question subtitle's point size: the authored size clamped to 10...24, else 15.
     public var resolvedSubtitleFontSize: Double {
@@ -485,7 +487,8 @@ public struct SurveyTheme: Codable, SparseMergeable {
         input_focus_color: String? = nil,
         input_text_color: String? = nil,
         input_placeholder_color: String? = nil,
-        input_corner_radius: Double? = nil
+        input_corner_radius: Double? = nil,
+        text_wrap: String? = nil
     ) {
         self.background_color = background_color
         self.text_color = text_color
@@ -520,6 +523,7 @@ public struct SurveyTheme: Codable, SparseMergeable {
         self.input_text_color = input_text_color
         self.input_placeholder_color = input_placeholder_color
         self.input_corner_radius = input_corner_radius
+        self.text_wrap = text_wrap
     }
 
     /// Sparse-merge self (overrides) onto baseline. Any field
@@ -558,7 +562,8 @@ public struct SurveyTheme: Codable, SparseMergeable {
             input_focus_color: input_focus_color ?? baseline.input_focus_color,
             input_text_color: input_text_color ?? baseline.input_text_color,
             input_placeholder_color: input_placeholder_color ?? baseline.input_placeholder_color,
-            input_corner_radius: input_corner_radius ?? baseline.input_corner_radius
+            input_corner_radius: input_corner_radius ?? baseline.input_corner_radius,
+            text_wrap: text_wrap ?? baseline.text_wrap
         )
     }
 }

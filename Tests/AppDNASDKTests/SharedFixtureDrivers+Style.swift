@@ -107,6 +107,7 @@ extension SharedFixtureTests {
         case "resolve_paywall_purchase_elements": runPaywallPurchaseElements(f, h)
         case "resolve_comparison_table_block": runComparisonTableBlock(f, h)
         case "resolve_message_close_button_position": runMessageCloseButtonPosition(f, h)
+        case "resolve_text_wrap": runTextWrap(f, h)
         case "resolve_survey_pages": runSurveyPages(f, h)
         case "resolve_inline_rich_text": runInlineRichText(f, h)
         case "resolve_surface_presentation": runSurfacePresentation(f, h)
@@ -694,6 +695,37 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] did not decode"); return ""
             }
             return mc.closeButtonAlignment == .topLeading ? "leading" : "trailing"
+        }
+    }
+
+    // MARK: resolve_text_wrap
+
+    /** #2704 — `text_wrap` on each surface, through the REAL decoders and the shared `TextWrap` rule. */
+    private func runTextWrap(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] needs action.cases"); return }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            guard let config = o["config"]?.foundation, let surface = o["surface"]?.stringValue else {
+                XCTFail("[\(f.id)] a case needs surface + config"); return ""
+            }
+            let raw: String?
+            switch surface {
+            case "onboarding_heading":
+                guard let data = try? JSONSerialization.data(withJSONObject: config),
+                      let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else { XCTFail("[\(f.id)] block"); return "" }
+                raw = block.textWrap
+            case "survey_theme":
+                guard let data = try? JSONSerialization.data(withJSONObject: config),
+                      let theme = try? JSONDecoder().decode(SurveyTheme.self, from: data) else { XCTFail("[\(f.id)] theme"); return "" }
+                raw = theme.merged(onto: SurveyTheme()).text_wrap
+            case "message_content":
+                guard let data = try? JSONSerialization.data(withJSONObject: ["name": "m", "message_type": "modal", "content": config, "trigger_rules": ["event": "e"]]),
+                      let mc = (try? JSONDecoder().decode(MessageConfig.self, from: data))?.content else { XCTFail("[\(f.id)] message"); return "" }
+                raw = mc.text_wrap
+            default:
+                XCTFail("[\(f.id)] unknown surface \(surface)"); return ""
+            }
+            return TextWrap.resolve(raw)
         }
     }
 

@@ -2342,3 +2342,8 @@ extension ContentBlock {
         AuthoredImageAccessibility.label(alt)
     }
 }
+
+extension ContentBlock {
+    /// #2704 — a heading's `field_config.text_wrap`: `balance` wraps its lines balanced (`TextWrap`); unset is greedy.
+    var textWrap: String? { field_config?["text_wrap"]?.value as? String }
+}

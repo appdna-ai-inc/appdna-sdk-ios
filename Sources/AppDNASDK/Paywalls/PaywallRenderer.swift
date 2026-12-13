@@ -4013,9 +4013,7 @@ enum PaywallHeaderInset {
     }
 
     /// Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default.
-    static func textWrap(_ raw: String?) -> String {
-        raw?.trimmingCharacters(in: .whitespaces).lowercased() == "balance" ? "balance" : "greedy"
-    }
+    static func textWrap(_ raw: String?) -> String { TextWrap.resolve(raw) }
 
     /// The extra room a header needs above it so its title never draws on the header right above it. Everything
     /// between the two boxes is composed: the previous header's bottom margin, any gap the stack adds, this header's top

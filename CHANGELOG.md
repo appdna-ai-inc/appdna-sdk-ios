@@ -16,6 +16,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   paywall's close control, including its `back_button` (chevron) style, is unchanged and still reports a close.
 
 ### Added
+- Balanced title line breaks (#2704): an onboarding `heading` with `field_config.text_wrap: "balance"`, a survey whose `theme.text_wrap` is `"balance"` (its question titles) and an in-app message with `content.text_wrap: "balance"` (its title, every message type) wrap a two-line title close to equal length, so no word is left alone on the last line (`TextWrap` / `BalancedWrap`, shared with the paywall header). Unset is the standard wrap.
 - `AppDNADeepLinkDelegate.shouldOpen(url:params:)` (optional, default `true`): veto a link before it is delivered, for
   every link. The native SDK never asked it before.
 - Links to screens in your own app, the same on every surface. A push `deep_link` / URL, an in-app message
