@@ -39,6 +39,7 @@ extension SharedFixtureTests {
         case "resolve_paywall_container_radius": runPaywallContainerRadius(f, h)
         case "resolve_close_first_section": runCloseFirstSection(f, h)
         case "resolve_close_geometry": runCloseGeometry(f, h)
+        case "resolve_text_decoration": runTextDecoration(f, h)
         case "resolve_plan_border_width": runPlanBorderWidth(f, h)
         case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
@@ -3508,6 +3509,26 @@ extension SharedFixtureTests {
     }
 
     /// whether the body reserves room for the close control, through the REAL dismiss decode and rule.
+    /// `text_decoration` through the REAL text style decoder and the REAL resolver.
+    private func runTextDecoration(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_text_decoration needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let raw: Any = c.objectValue?["value"]?.foundation ?? NSNull()
+            do {
+                let data = try JSONSerialization.data(withJSONObject: ["font_size": 20, "text_decoration": raw])
+                let style = try JSONDecoder().decode(TextStyleConfig.self, from: data)
+                guard let look = AuthoredTextDecoration.resolve(style.text_decoration) else { return "-" }
+                return [look.underline ? "underline" : "", look.strike ? "strike" : ""].filter { !$0.isEmpty }.joined(separator: "+")
+            } catch {
+                XCTFail("[\(f.id)] a case did not decode: \(error)")
+                return NSNull()
+            }
+        }
+    }
+
     /// The plan cards' border widths, through the REAL section decoder and the REAL resolver.
     private func runPlanBorderWidth(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {

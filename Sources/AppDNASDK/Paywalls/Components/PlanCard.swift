@@ -64,6 +64,7 @@ struct PlanCard: View {
             opacity: b?.opacity, text_transform: b?.text_transform
         )
         if let c = lk.color { m.color = c }
+        m.text_decoration = b?.text_decoration
         return m
     }
     /// The section's price style with this plan's own price weight (`price_font_weight`) merged over it. Unset: the
@@ -71,11 +72,13 @@ struct PlanCard: View {
     private var priceTextStyle: TextStyleConfig? {
         let b = sectionStyle?.elements?["price"]?.textStyle
         guard let w = PaywallPurchaseElements.planPriceWeight(plan) else { return b }
-        return TextStyleConfig(
+        var m = TextStyleConfig(
             font_family: b?.font_family, font_size: b?.font_size, font_weight: w,
             color: b?.color, alignment: b?.alignment, line_height: b?.line_height, letter_spacing: b?.letter_spacing,
             opacity: b?.opacity, text_transform: b?.text_transform
         )
+        m.text_decoration = b?.text_decoration
+        return m
     }
     private var periodTextStyle: TextStyleConfig? {
         sectionStyle?.elements?["period"]?.textStyle

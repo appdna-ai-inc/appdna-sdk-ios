@@ -419,7 +419,6 @@ struct PaywallRenderer: View {
         // the screens surface once lost its styling.
         content
             .environment(\.paywallBackgroundHex, pageBackgroundHex)
-            .environment(\.drawsTextDecoration, true)
             .environment(\.paywallAccentHex, PaywallAccent.ctaHex(config.cta))
             // The viewport the pinned-zone cap is measured against.
             .background(GeometryReader { geo in

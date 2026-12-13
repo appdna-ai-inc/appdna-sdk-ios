@@ -22,7 +22,7 @@ public struct TextStyleConfig: Codable {
     public let text_transform: String?  // "none", "uppercase", "lowercase"
     /// flows10 — `{ type, angle, stops: [{ color, position }] }`, read by `TextGradient.resolve` (heading / text blocks).
     public var text_gradient: AnyCodable? = nil
-    /// `underline` or `line-through`; anything else draws none. Drawn on paywalls only (`PaywallTextDecoration`).
+    /// `underline` and / or `line-through`; anything else draws none (`AuthoredTextDecoration`).
     public var text_decoration: String? = nil
 }
 
@@ -312,11 +312,8 @@ extension View {
             return AnyView(base)
         }()
         let kerned: AnyView = {
-            switch s.text_decoration?.trimmingCharacters(in: .whitespaces).lowercased() {
-            case "underline": return AnyView(tracked.modifier(PaywallTextDecoration(strikes: false)))
-            case "line-through": return AnyView(tracked.modifier(PaywallTextDecoration(strikes: true)))
-            default: return tracked
-            }
+            guard let look = AuthoredTextDecoration.resolve(s.text_decoration) else { return tracked }
+            return AnyView(tracked.modifier(DrawsTextDecoration(look: look)))
         }()
         // Apply text_transform (uppercase/lowercase)
         switch s.text_transform {

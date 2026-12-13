@@ -116,8 +116,12 @@ struct HeaderSection: View {
         let attributed: NSAttributedString = InlineRichText.has(shown)
             ? JustifiedText.nsAttributed(InlineRichText.attributed(shown, linkColor: InlineRichText.defaultLinkColor), base: font)
             : NSAttributedString(string: shown)
+        let decorated = NSMutableAttributedString(attributedString: attributed)
+        if let look = AuthoredTextDecoration.resolve(ts.text_decoration) {
+            decorated.addAttributes(look.attributes, range: NSRange(location: 0, length: decorated.length))
+        }
         return AnyView(
-            ExactLineHeightText(text: attributed, font: font, color: UIColor(ink), pitch: pitch,
+            ExactLineHeightText(text: decorated, font: font, color: UIColor(ink), pitch: pitch,
                                 alignment: t.alignment, kern: ts.letter_spacing.map { CGFloat($0) })
                 .opacity(ts.opacity ?? 1.0)
         )
