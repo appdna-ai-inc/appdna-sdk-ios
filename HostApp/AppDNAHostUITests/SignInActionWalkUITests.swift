@@ -77,10 +77,17 @@ final class SignInActionWalkUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Welcome back"].waitForExistence(timeout: 10), "the fallback step must open")
         shot(app, self, "03-fallback-step")
         XCTAssertFalse(app.staticTexts["First, what should we call you?"].exists, "never into onboarding")
-        let log = authLog(app, containing: "outcome=step")
+        // The host's log lives on the host screen under the flow (not in the accessibility tree while the flow is up), so
+        // the flow is closed with its own ✕ first. That close is an ordinary dismissal: no `reason`.
+        let close = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "xmark", "close"))
+            .allElementsBoundByIndex.filter { $0.isHittable }.last
+        XCTAssertNotNil(close, "the sign-in step draws a close control")
+        close?.tap()
+        let log = authLog(app, containing: "onboarding dismissed")
         XCTAssertTrue(log.contains("answer=false"), log)
         XCTAssertTrue(log.contains("outcome=step"), log)
-        XCTAssertFalse(log.contains("onboarding_flow_dismissed") || log.contains("onboarding dismissed"), "the flow stays: \(log)")
+        XCTAssertFalse(log.contains("reason=sign_in"), "the sign-in press did not end the flow: \(log)")
+        XCTAssertTrue(log.contains("onboarding dismissed flow=sign_in_action_flow at_step=2"), "closed later, from the sign-in step: \(log)")
     }
 
     /// The app answers false and the button names no step: the flow ends as a dismissal, the host hears it.
