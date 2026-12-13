@@ -786,7 +786,7 @@ struct PaywallCardPager<Card: View>: View {
     var layout: String = "stacked"
     /// Page dots under the cards: only when the section authors `show_page_dots: true`.
     var showDots: Bool = false
-    /// The space between two pages (`card_gap`); 0 as shipped.
+    /// The space between two pages (`PaywallCarouselLook.cardGap`).
     var spacing: CGFloat = 0
     @ViewBuilder let card: (Int) -> Card
     @State private var page: Int? = nil
@@ -888,6 +888,10 @@ enum PaywallCarouselLook {
         let w = min(max(200, columnWidth * 0.8), columnWidth)
         return Resolved(cardWidth: w, snap: PaywallPurchaseElements.carouselCardLayout(raw: layout) == "name_row" ? "start" : "center")
     }
+
+    /// The space between two cards: the authored `card_gap`, 12 when unset, as the console and Android space them. A card
+    /// fills its page, so this is the whole gap.
+    static func cardGap(_ authored: CGFloat?) -> CGFloat { max(0, authored ?? 12) }
 
     static func showsDots(_ authored: Bool?) -> Bool { authored == true }
 }
