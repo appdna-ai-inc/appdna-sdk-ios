@@ -66,7 +66,7 @@ enum PaywallDismissal {
     static func dismiss(paywall: UIViewController?, presenter: UIViewController, animated: Bool = true, completion: (() -> Void)? = nil) {
         if let paywall {
             if isStillPresented(paywall), let presenting = paywall.presentingViewController {
-                presenting.dismiss(animated: animated, completion: completion)
+                SurfaceClosing.close({ done in presenting.dismiss(animated: animated, completion: done) }, then: { completion?() })
             } else {
                 completion?()
             }
@@ -91,6 +91,20 @@ enum PaywallDismissal {
  onboarding flow on to its `on_success_target`. An AUTHORED action keeps its own branch. Shared fixture
  `billing/paywall_success_absent_closes_if_presented`.
  */
+/// Where a paywall's post-purchase link goes. ONE destination, never two, so nothing navigates twice:
+/// - a paywall delegate is set → `onPostPurchaseDeepLink` ONLY (the contract every existing integrator relies on);
+/// - no paywall delegate → the deep-link router: the host's `AppDNADeepLinkDelegate` with `appdna_source = paywall`,
+///   else the system. Before this, the link was simply lost when no paywall delegate was set.
+enum PostPurchaseLink {
+    static func deliver(paywallId: String, url: String, to delegate: AppDNAPaywallDelegate?) {
+        if let delegate {
+            delegate.onPostPurchaseDeepLink(paywallId: paywallId, url: url)
+        } else {
+            AppDNA.deepLinks.route(url, source: "paywall")
+        }
+    }
+}
+
 struct PostPurchaseSuccessPlan: Equatable {
     let closes: Bool
     let delayMs: Int
@@ -724,7 +738,7 @@ final class PaywallManager {
                 PaywallDismissal.dismiss(paywall: paywall, presenter: viewController) {
                     delegate?.onPaywallDismissed(paywallId: paywallId)
                     if let url = config.deep_link_url {
-                        delegate?.onPostPurchaseDeepLink(paywallId: paywallId, url: url)
+                        PostPurchaseLink.deliver(paywallId: paywallId, url: url, to: delegate)
                     }
                 }
             }

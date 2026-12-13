@@ -66,11 +66,15 @@ public extension AppDNASurveyDelegate {
 
 /// Delegate for deep link events.
 public protocol AppDNADeepLinkDelegate: AnyObject {
+    /// Veto: return `false` to suppress a link before it is delivered (for example, defer it until the user has
+    /// signed in). Asked for every link, the host's own `handleURL` ones too; the default allows.
+    func shouldOpen(url: URL, params: [String: String]) -> Bool
     func onDeepLinkReceived(url: URL, params: [String: String])
 }
 
 /// Default implementations — all methods optional.
 public extension AppDNADeepLinkDelegate {
+    func shouldOpen(url: URL, params: [String: String]) -> Bool { true }
     func onDeepLinkReceived(url: URL, params: [String: String]) {}
 }
 

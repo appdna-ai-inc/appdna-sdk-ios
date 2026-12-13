@@ -1,0 +1,98 @@
+{
+ "flows": {
+  "deeplink_walk_flow": {
+   "id": "deeplink_walk_flow",
+   "name": "Deep link walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "links",
+     "name": "Links",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "dl_head",
+        "type": "heading",
+        "text": "Open a screen in the app"
+       },
+       {
+        "id": "dl_body",
+        "type": "text",
+        "text": "Synthetic step: one button opens a screen of the host app, one opens a web page."
+       },
+       {
+        "id": "cta_app",
+        "type": "button",
+        "text": "Open settings in the app",
+        "action": "link",
+        "action_value": "appdnasample://settings?tab=account"
+       },
+       {
+        "id": "cta_web",
+        "type": "button",
+        "text": "Read the terms",
+        "action": "link",
+        "action_value": "https://example.com/terms",
+        "variant": "outline"
+       },
+       {
+        "id": "cta_other",
+        "type": "button",
+        "text": "Open another app's link",
+        "action": "link",
+        "action_value": "otherapp://promo",
+        "variant": "outline"
+       },
+       {
+        "id": "cta_next",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     },
+     "next_step_rules": [
+      {
+       "condition": "always",
+       "target_step_id": "finish"
+      }
+     ]
+    },
+    {
+     "id": "finish",
+     "name": "Finish",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "fin_head",
+        "type": "heading",
+        "text": "Book a session when you finish"
+       },
+       {
+        "id": "cta_later",
+        "type": "button",
+        "text": "Book after onboarding",
+        "action": "link_on_complete",
+        "action_value": "appdnasample://booking"
+       },
+       {
+        "id": "cta_done",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     },
+     "next_step_rules": []
+    }
+   ]
+  }
+ }
+}

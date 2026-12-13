@@ -128,10 +128,16 @@ final class FlowActionRoutingTests: XCTestCase {
         let router = ScreenManager()
         let opened = expectation(description: "deep link opened")
         var openedURLs: [URL] = []
-        router.urlOpener = { url in
+        // A deep link goes through the deep-link router; with no host delegate and outside the cold-start
+        // window it reaches the system opener.
+        let realSystemOpen = AppDNA.deepLinks.systemOpen
+        let realConfiguredAt = AppDNA.deepLinks.configuredAt
+        AppDNA.deepLinks.configuredAt = nil
+        AppDNA.deepLinks.systemOpen = { url in
             openedURLs.append(url)
             opened.fulfill()
         }
+        defer { AppDNA.deepLinks.systemOpen = realSystemOpen; AppDNA.deepLinks.configuredAt = realConfiguredAt }
         flowManager.router = router
 
         flowManager.handleAction(.deepLink(url: "myapp://upgrade"))

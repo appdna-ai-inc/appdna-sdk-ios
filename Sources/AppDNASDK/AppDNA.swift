@@ -2179,6 +2179,9 @@ public final class AppDNA: @unchecked Sendable {
         // to be installed here because no launch-time observer was ever registered (table).
         // Epoch-scoped: a `shutdown()` that already ended this configure (it can land between the
         // superseded check above and this line) keeps the gate closed.
+        // A link an SDK surface routes in the next few seconds (a push that launched the app) waits a
+        // short grace for the host's deep-link delegate before it falls back to the OS.
+        AppDNA.deepLinks.configuredAt = Date()
         PushGate.shared.markConfigured(epoch: epoch)
         DispatchQueue.main.async {
             NotificationProxyBootstrap.configureFallback(plist: Bundle.main.infoDictionary ?? [:])

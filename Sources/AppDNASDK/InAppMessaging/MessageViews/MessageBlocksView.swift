@@ -27,7 +27,7 @@ struct MessageBlocksView: View {
         case .dismiss: onDismiss()
         case .link:
             if let url = value.flatMap({ URLSafety.sanitized($0) }) {
-                DispatchQueue.main.async { InAppBrowser.present(url: url) }
+                DispatchQueue.main.async { InAppBrowser.present(url: url, source: "in_app_message") }
             }
         case .ignored: break
         }

@@ -43,7 +43,11 @@ struct AppDNAHostApp: App {
             Group { if WalkMenu.isActive { WalkMenuView() } else { ContentView() } }
                 // `appdnasample://…` (declared in Info.plist) — a custom-scheme CTA or push deep link
                 // opened by the OS comes back here, and the SDK hands it to the deep-link delegate.
-                .onOpenURL { url in AppDNA.deepLinks.handleURL(url) }
+                .onOpenURL { url in
+                    // Deep-link walks: mirrored, so a walk sees the SDK's system fallback reach the app.
+                    TrackedEventLog.shared.onOpenURLFromSystem(url)
+                    AppDNA.deepLinks.handleURL(url)
+                }
         }
     }
 }
@@ -329,15 +333,44 @@ enum Launch {
 
     #endif
 
+    private static var autoPresented = false
+
     /// Present a surface without a tap, after giving the SDK time to fetch its config.
     static func autoPresentIfAsked() {
-        guard let what = arg("appdnaAutoPresent") else { return }
+        // Once per launch: the host's main view "appears" again whenever a full-screen page over it closes.
+        guard !autoPresented, let what = arg("appdnaAutoPresent") else { return }
+        autoPresented = true
         let delay = Double(arg("appdnaAutoPresentDelay") ?? "") ?? 8
         NSLog("AppDNA-E2E auto-presenting \(what) in \(delay)s")
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { present(what) }
     }
 
+    /*
+     Deep-link walks: WHEN the host sets its deep-link delegate. `-appdnaDeepLinkDelegate now` (the default) sets it as the
+     main screen appears; `none` never sets it (the SDK's system fallback is what reaches the app); `late:<seconds>` sets
+     it that long after the screen appears (a cold-start link must be held for it). PERSISTED, because a push tapped
+     while the app is not running launches it with no arguments at all.
+    */
+    static func installDeepLinkDelegate() {
+        let key = "appdnaWalkDeepLinkDelegate"
+        if let given = arg("appdnaDeepLinkDelegate") { UserDefaults.standard.set(given, forKey: key) }
+        let mode = UserDefaults.standard.string(forKey: key) ?? "now"
+        NSLog("AppDNA-E2E deep-link delegate mode \(mode)")
+        if mode == "none" { AppDNA.deepLinks.setDelegate(nil); return }
+        if mode.hasPrefix("late:"), let s = Double(mode.dropFirst(5)) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + s) {
+                NSLog("AppDNA-E2E deep-link delegate set late (\(s)s)")
+                AppDNA.deepLinks.setDelegate(TrackedEventLog.shared)
+            }
+            return
+        }
+        AppDNA.deepLinks.setDelegate(TrackedEventLog.shared)
+    }
+
     static func present(_ what: String) {
+        // Deep-link walks: `track:<event>` fires a seeded message's trigger; `push` asks for notification permission.
+        if what.hasPrefix("track:") { AppDNA.track(event: String(what.dropFirst(6))); return }
+        if what == "push" { Task { let ok = await AppDNA.registerForPush(); TrackedEventLog.shared.note("notification permission → \(ok ? "granted" : "denied")") }; return }
         switch what {
         case "paywall": AppDNA.showPaywall(paywallId)
         case "onboarding": AppDNA.presentOnboarding(flowId: flowId)

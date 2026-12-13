@@ -193,7 +193,10 @@ struct ContentView: View {
             // The paywall delegate is a SEPARATE registration, and the action it carries
             // is the only report of a CTA tap that could not become a purchase.
             AppDNA.paywall.setDelegate(TrackedEventLog.shared)
-            AppDNA.deepLinks.setDelegate(TrackedEventLog.shared)
+            // Deep-link walks: `-appdnaPaywallDelegate none` leaves the host with NO paywall delegate, so a post-purchase
+            // link goes through the deep-link router instead of `onPostPurchaseDeepLink`.
+            if Launch.arg("appdnaPaywallDelegate") == "none" { AppDNA.paywall.setDelegate(nil) }
+            Launch.installDeepLinkDelegate()
             // `-appdnaSignInHandler 1` installs the synthetic sign-in handler (`onBeforeStepAdvance`).
             if Launch.arg("appdnaSignInHandler") == "1" { AppDNA.onboarding.setDelegate(TrackedEventLog.shared) }
             // `silent` sets a delegate that does NOT implement `onBeforeStepAdvance`.

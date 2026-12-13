@@ -253,7 +253,8 @@ enum PushTapRouter {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 routeSink?("deep_link", urlString)
-                AppDNA.deepLinks.handleURL(url)
+                // The host's deep-link delegate first; with none, held through a cold start, else the OS.
+                AppDNA.deepLinks.route(url, source: "push")
             }
         case .ignored:
             break

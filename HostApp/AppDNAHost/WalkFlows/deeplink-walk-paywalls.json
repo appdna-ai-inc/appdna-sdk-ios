@@ -1,0 +1,135 @@
+{
+ "paywalls": {
+  "dl_walk_cta": {
+   "id": "dl_walk_cta",
+   "name": "Walk paywall link",
+   "version": 1,
+   "placement": "dl_walk_cta",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "hd",
+      "type": "header",
+      "config": {
+       "title": "Walk paywall link"
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "grouped_list"
+      }
+     },
+     {
+      "id": "sec_cta",
+      "type": "cta",
+      "config": {
+       "cta_text": "Open settings from the paywall",
+       "cta_action": "link",
+       "cta_url": "appdnasample://settings?from=paywall-cta"
+      },
+      "zone": "bottom"
+     }
+    ]
+   },
+   "plans": [
+    {
+     "product_id": "premium_monthly",
+     "label": "Monthly",
+     "price_display": "$4.99",
+     "is_default": true,
+     "sort_order": 0
+    }
+   ],
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#4F46E5",
+     "text_color": "#FFFFFF",
+     "corner_radius": 28
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "position": "top_right"
+   },
+   "post_purchase": null,
+   "default_locale": "en"
+  },
+  "dl_walk_buy": {
+   "id": "dl_walk_buy",
+   "name": "Walk paywall purchase",
+   "version": 1,
+   "placement": "dl_walk_buy",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "hd",
+      "type": "header",
+      "config": {
+       "title": "Walk paywall purchase"
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "grouped_list"
+      }
+     },
+     {
+      "id": "sec_cta",
+      "type": "cta",
+      "config": {
+       "cta_text": "Buy and open welcome",
+       "cta_action": "purchase"
+      },
+      "zone": "bottom"
+     }
+    ]
+   },
+   "plans": [
+    {
+     "product_id": "premium_monthly",
+     "label": "Monthly",
+     "price_display": "$4.99",
+     "is_default": true,
+     "sort_order": 0
+    }
+   ],
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#4F46E5",
+     "text_color": "#FFFFFF",
+     "corner_radius": 28
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "position": "top_right"
+   },
+   "post_purchase": {
+    "on_success": {
+     "action": "deep_link",
+     "deep_link_url": "appdnasample://welcome?from=purchase",
+     "delay_ms": 0
+    }
+   },
+   "default_locale": "en"
+  }
+ }
+}

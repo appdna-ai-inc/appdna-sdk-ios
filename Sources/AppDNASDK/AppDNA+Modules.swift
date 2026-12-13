@@ -1418,33 +1418,177 @@ extension AppDNA {
             AppDNA.track(event: name, properties: props)
         }
 
+        /// A link that arrived while no host handler was set, oldest first.
+        ///
+        /// 🔴 The cold-start case: a push tapped while the app is not running launches it, the SDK holds the tap
+        /// until `configure`, then routes it 0.5 s later — and a host that sets its deep-link delegate from its
+        /// first screen's `onAppear`, or a Flutter / RN app whose listener attaches after `configure`, had nobody
+        /// there yet. `delegate?.onDeepLinkReceived` went to nil and the link was gone. Now it is held, and
+        /// delivered the moment a delegate is set.
+        private struct Held {
+            let url: URL
+            let at: Date
+            /// `appdna_source` of an SDK-routed link (`route`); nil for the host's own `handleURL`.
+            let source: String?
+            /// Open with the OS when the grace runs out with still nobody to receive it (SDK-routed links only:
+            /// the host's own `handleURL` link came FROM the OS, and handing it back would loop).
+            let fallsBackToSystem: Bool
+        }
+        private var pending: [Held] = []
+        private let pendingLock = NSLock()
+        /// How many held links are kept (the newest win) and for how long. A link older than this is not
+        /// delivered: navigating to it minutes later, from some unrelated screen, is not what the tap asked for.
+        static let pendingCapacity = 4
+        static let pendingMaxAge: TimeInterval = 60
+        /// An SDK-routed link with no receiver, inside the cold-start window, waits this long for the
+        /// host to set its delegate before it is opened with the OS.
+        static let coldStartGrace: TimeInterval = 2
+        /// How long after `configure` a link counts as a cold-start link (a push that launched the app is routed
+        /// within about a second of `configure`).
+        static let coldStartWindow: TimeInterval = 10
+        /// The reserved param that tells the host which surface a routed link came from.
+        public static let sourceParam = "appdna_source"
+
+        /// Clock seam for the max-age and grace tests.
+        internal var now: () -> Date = Date.init
+        /// When `configure` reached its configured point; nil before.
+        internal var configuredAt: Date?
+        /// How the grace timer is scheduled. A seam: tests fire it by hand.
+        internal var schedule: (_ after: TimeInterval, _ work: @escaping () -> Void) -> Void = { after, work in
+            DispatchQueue.main.asyncAfter(deadline: .now() + after, execute: work)
+        }
+        /// How a link reaches the OS. Production: `URLSafety.opener` (`UIApplication.open`).
+        internal var systemOpen: (URL) -> Void = { url in URLSafety.opener(url) }
+
         init() {}
 
-        /// Handle an incoming URL.
+        /// Whether anyone can receive a link right now: a host delegate, or a wrapper's veto (which forwards
+        /// to Dart / JS and so stands for a listener).
+        private var hasReceiver: Bool { delegate != nil || asyncShouldOpen != nil }
+
+        /// Handle an incoming URL — the HOST's entry point, for a link the OS gave the host.
         ///
-        /// Emits `deep_link_handled` — iOS never did, while Android always has
-        /// (`AppDNAModules.kt:676`), so every deep-link-attributed session was invisible in iOS
-        /// analytics. Event name and props (`{"url": <absolute string>}`) are Android's, verbatim.
-        /// A vetoed URL (`asyncShouldOpen` → false) emits nothing, exactly as on Android.
+        /// Emits `deep_link_handled` when the link is DELIVERED (Android's name and props, `{"url": ...}`).
+        /// A vetoed URL (`asyncShouldOpen` → false) emits nothing. A URL that arrives with no receiver is held
+        /// (see `pending`) and emits when it is delivered. It is never handed back to the OS.
         public func handleURL(_ url: URL) {
-            let params = url.queryParameters
+            guard hasReceiver else {
+                hold(Held(url: url, at: now(), source: nil, fallsBackToSystem: false))
+                return
+            }
+            deliver(url, source: nil)
+        }
+
+        /// The one way an author-configured link from an SDK surface reaches the host.
+        ///
+        /// 1. a receiver exists → `onDeepLinkReceived(url, params + appdna_source)`, through the veto;
+        /// 2. none, inside the cold-start window → held; delivered when a delegate is set, else opened with the OS
+        ///    after `coldStartGrace`;
+        /// 3. none otherwise → opened with the OS now (scheme-checked), so a host scheme lands in the host app.
+        internal func route(_ url: URL, source: String) {
+            if let scheme = url.scheme?.lowercased(), InAppBrowser.neverSchemes.contains(scheme) {
+                Log.warning("[DeepLinks] refusing a \(source) link with scheme '\(scheme)'")
+                return
+            }
+            SurfaceClosing.whenClear { [weak self] in self?.routeNow(url, source: source) }
+        }
+
+        private func routeNow(_ url: URL, source: String) {
+            if hasReceiver {
+                deliver(url, source: source)
+                return
+            }
+            let t = now()
+            if let configuredAt, t.timeIntervalSince(configuredAt) <= Self.coldStartWindow {
+                hold(Held(url: url, at: t, source: source, fallsBackToSystem: true))
+                schedule(Self.coldStartGrace) { [weak self] in self?.fallBackExpired() }
+                return
+            }
+            openWithSystem(url)
+        }
+
+        /// `route` for a raw config string. A string that is not a URL at all goes nowhere, and says so.
+        internal func route(_ raw: String, source: String) {
+            guard let url = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                Log.warning("[DeepLinks] a \(source) link is not a URL; nothing opened")
+                return
+            }
+            route(url, source: source)
+        }
+
+        private func openWithSystem(_ url: URL) {
+            guard URLSafety.isAllowed(url) else {
+                Log.warning("[DeepLinks] no deep-link delegate, and the link's scheme '\(url.scheme ?? "none")' may not be opened")
+                return
+            }
+            Log.info("[DeepLinks] no deep-link delegate; opening the link with the system")
+            systemOpen(url)
+        }
+
+        private func hold(_ entry: Held) {
+            pendingLock.lock()
+            pending.append(entry)
+            if pending.count > Self.pendingCapacity { pending.removeFirst(pending.count - Self.pendingCapacity) }
+            pendingLock.unlock()
+            Log.info("[DeepLinks] no deep-link delegate yet; holding the link until one is set")
+        }
+
+        /// The grace ran out: SDK-routed links still held, with still nobody to receive them, go to the OS.
+        private func fallBackExpired() {
+            guard !hasReceiver else { drainPending(); return }
+            let cutoff = now().addingTimeInterval(-Self.coldStartGrace)
+            pendingLock.lock()
+            let due = pending.filter { $0.fallsBackToSystem && $0.at <= cutoff }
+            pending.removeAll { $0.fallsBackToSystem && $0.at <= cutoff }
+            pendingLock.unlock()
+            due.forEach { openWithSystem($0.url) }
+        }
+
+        private func deliver(_ url: URL, source: String?) {
+            var params = url.queryParameters
+            if let source { params[Self.sourceParam] = source }
             if let asyncVeto = asyncShouldOpen {
                 Task { @MainActor [weak self] in
                     let allow = await asyncVeto(url, params)
                     guard allow else { return }
-                    self?.delegate?.onDeepLinkReceived(url: url, params: params)
-                    self?.trackEvent(DeepLinkAnalytics.event, DeepLinkAnalytics.props(url: url))
+                    self?.deliverToDelegate(url, params: params, source: source)
                 }
                 return
             }
-            delegate?.onDeepLinkReceived(url: url, params: params)
-            trackEvent(DeepLinkAnalytics.event, DeepLinkAnalytics.props(url: url))
+            deliverToDelegate(url, params: params, source: source)
         }
 
-        /// Set a delegate for deep link events.
+        /// The host's own sync veto, then the delegate and the event. A vetoed link emits nothing.
+        private func deliverToDelegate(_ url: URL, params: [String: String], source: String?) {
+            if let delegate, !delegate.shouldOpen(url: url, params: params) {
+                Log.debug("[DeepLinks] the host's shouldOpen vetoed a link")
+                return
+            }
+            delegate?.onDeepLinkReceived(url: url, params: params)
+            trackEvent(DeepLinkAnalytics.event, DeepLinkAnalytics.props(url: url, source: source))
+        }
+
+        /// Set a delegate for deep link events. A link held because nobody was listening is delivered now.
         public func setDelegate(_ delegate: AppDNADeepLinkDelegate?) {
             self.delegate = delegate
+            drainPending()
         }
+
+        /// Delivers held links once a receiver exists. Called by `setDelegate`, and by a wrapper after it
+        /// sets `asyncShouldOpen`.
+        public func drainPending() {
+            guard hasReceiver else { return }
+            pendingLock.lock()
+            let cutoff = now().addingTimeInterval(-Self.pendingMaxAge)
+            let held = pending.filter { $0.at >= cutoff }
+            pending.removeAll()
+            pendingLock.unlock()
+            held.forEach { deliver($0.url, source: $0.source) }
+        }
+
+        /// Test seams.
+        internal var pendingCount: Int { pendingLock.lock(); defer { pendingLock.unlock() }; return pending.count }
+        internal func resetPendingForTesting() { pendingLock.lock(); pending.removeAll(); pendingLock.unlock() }
     }
 
     // MARK: - Experiments Module
@@ -1557,6 +1701,14 @@ enum DeepLinkAnalytics {
 
     static func props(url: URL) -> [String: Any] {
         ["url": url.absoluteString]
+    }
+
+    /// A link an SDK surface routed also says which surface (`source`), the same value the host gets as
+    /// `appdna_source`. A link the host passed to `handleURL` keeps the single `url` prop.
+    static func props(url: URL, source: String?) -> [String: Any] {
+        var p = props(url: url)
+        if let source { p["source"] = source }
+        return p
     }
 }
 

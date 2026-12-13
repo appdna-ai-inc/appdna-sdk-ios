@@ -388,10 +388,14 @@ final class MessageManager {
             AppDNA.inAppMessages.delegate?.onMessageShown(messageId: messageId, trigger: triggerEvent)
         }
 
+        // One tap is one action: a second tap while the message animates away does nothing.
+        var tapped = false
         let messageView = MessageRenderer(
             messageId: messageId,
             config: config,
             onCTATap: { [weak self] in
+                guard !tapped else { return }
+                tapped = true
                 self?.eventTracker.track(event: "in_app_message_clicked", properties: ContentStamp.stamped([
                     "message_id": messageId,
                     "cta_action": config.content?.cta_action?.type?.rawValue ?? "dismiss",
@@ -404,11 +408,12 @@ final class MessageManager {
                     guard let cta = config.content?.cta_action, let url = cta.url else { return nil }
                     return ["url": url]
                 }()
-                self?.handleCTAAction(config.content?.cta_action)
+                // The CTA's link (SPEC-561: in-process to the host's deep-link handler) and onMessageAction both wait
+                // until the message is gone (#3001): see `closeOnScreen`.
                 // A `share` CTA opens the share sheet once the message is gone, from the
                 // screen underneath; a blank share is a plain dismiss.
                 self?.closeOnScreen(topVC, messageId: messageId, share: MessageCTAShare.payload(config.content?.cta_action),
-                                    action: (ctaActionType, ctaData))
+                                    action: (ctaActionType, ctaData), cta: config.content?.cta_action)
             },
             onDismiss: { [weak self] in
                 self?.eventTracker.track(event: "in_app_message_dismissed", properties: ContentStamp.stamped([
@@ -424,20 +429,26 @@ final class MessageManager {
         surface.show(messageId, topVC, hostingVC)
     }
 
+    /// onMessageAction and a link CTA both run once the message is GONE (#3001, SPEC-561): a host that answers either by
+    /// presenting a screen would otherwise present it on the message, and lose it when the message is dismissed.
     private func closeOnScreen(_ host: UIViewController, messageId: String, share: SharePayload? = nil,
-                               action: (type: String, data: [String: Any]?)? = nil) {
+                               action: (type: String, data: [String: Any]?)? = nil, cta: CTAAction? = nil) {
         dismissOnScreen = nil
         ctaOnScreen = nil
+        // Any other link that arrives meanwhile (a push tapped during the animation) also waits (`SurfaceClosing`).
+        var gone: () -> Void = {}
+        SurfaceClosing.close({ gone = $0 }, then: { [weak self] in self?.handleCTAAction(cta) })
         surface.close(host) { [weak self] in
             self?.isPresenting = false
             if let share { ShareAction.present(share) }
             // The CTA's onMessageAction, now that the message is off the screen (the host may present from it), then
-            // onMessageDismissed.
+            // its link (after the host's own callback, on the next main-queue turn), then onMessageDismissed.
             if let action {
                 DispatchQueue.main.async {
                     AppDNA.inAppMessages.delegate?.onMessageAction(messageId: messageId, action: action.type, data: action.data)
                 }
             }
+            DispatchQueue.main.async { gone() }
             DispatchQueue.main.async {
                 AppDNA.inAppMessages.delegate?.onMessageDismissed(messageId: messageId)
             }
@@ -483,10 +494,11 @@ final class MessageManager {
 
     private func handleCTAAction(_ action: CTAAction?) {
         // dismiss / unknown / a link type with no link: nothing extra (the caller dismisses).
-        // Config-driven URL — scheme-checked before it reaches the OS.
-        guard let urlString = action?.linkToOpen, let url = URLSafety.sanitized(urlString) else { return }
+        // A `deep_link` (or any non-web link) goes to the host's deep-link delegate first, else the OS; a
+        // web page opens with the system as before. Either way, scheme-checked before the OS sees it.
+        guard let urlString = action?.linkToOpen else { return }
         DispatchQueue.main.async {
-            UIApplication.shared.open(url)
+            ConfigLink.open(urlString, source: "in_app_message", forceRouter: action?.type == .deep_link)
         }
     }
 }

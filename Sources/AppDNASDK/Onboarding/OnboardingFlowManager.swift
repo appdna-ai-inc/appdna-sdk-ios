@@ -173,12 +173,21 @@ final class OnboardingFlowManager {
     /// wait for (and UIKit's completion is not a promise there): the call is made as before and `notify` runs at once.
     static func afterDismissal(of presenter: UIViewController) -> (@escaping () -> Void) -> Void {
         { notify in
-            guard presenter.presentedViewController != nil else {
-                presenter.dismiss(animated: true)
-                notify()
-                return
-            }
-            presenter.dismiss(animated: true, completion: notify)
+            // SPEC-561: through `SurfaceClosing`, so any other link that arrives during the dismissal (a push tapped
+            // during the animation) also waits until the flow is gone, and an interrupted dismissal cannot hold
+            // `notify` for ever (its 2 s limit).
+            SurfaceClosing.close({ done in
+                let shown = presenter.presentedViewController
+                if let shown, !shown.isBeingDismissed {
+                    presenter.dismiss(animated: true, completion: done)
+                } else if let inFlight = shown?.transitionCoordinator {
+                    // Already closing (the host did it): wait for the dismissal in flight.
+                    inFlight.animate(alongsideTransition: nil) { _ in done() }
+                } else {
+                    presenter.dismiss(animated: true)
+                    done()
+                }
+            }, then: notify)
         }
     }
 

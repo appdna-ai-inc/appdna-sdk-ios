@@ -232,33 +232,79 @@ internal enum DividerSectionRenderer: SectionRenderer {
 
 // MARK: - CTA Footer Section
 
+/// What a CTA footer draws, resolved once from its section data (pinned by the shared fixtures
+/// `dto_parsing/screen_cta_footer_*`, which Android resolves identically).
+///
+/// The renderer read only `primary_button` / `secondary_button`, while the console wrote `text`, `bg_color`,
+/// `text_color` and `corner_radius` at the top of the section, so a footer authored in the console drew NOTHING on a
+/// device. Now: `primary_button` wins; without one, a top-level `text` is the primary button (action `next`). Colours
+/// and radius come from the button, else the section, else the defaults the renderer always drew.
+struct CTAFooterModel: Equatable {
+    struct Button: Equatable {
+        let text: String
+        let action: String
+        let actionValue: String?
+        let bgColor: String?
+        let textColor: String?
+        let cornerRadius: Double
+    }
+    let primary: Button?
+    let secondary: Button?
+    let disclaimer: String?
+
+    static func resolve(_ data: [String: Any]) -> CTAFooterModel {
+        func str(_ d: [String: Any], _ k: String) -> String? {
+            guard let v = d[k] as? String, !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return v
+        }
+        func num(_ d: [String: Any], _ k: String) -> Double? { (d[k] as? NSNumber)?.doubleValue }
+        func button(_ b: [String: Any], defaultText: String, inherit: Bool) -> Button {
+            Button(
+                text: str(b, "text") ?? defaultText,
+                action: str(b, "action") ?? "next",
+                actionValue: str(b, "action_value"),
+                bgColor: str(b, "bg_color") ?? (inherit ? str(data, "bg_color") : nil),
+                textColor: str(b, "text_color") ?? (inherit ? str(data, "text_color") : nil),
+                cornerRadius: num(b, "corner_radius") ?? (inherit ? num(data, "corner_radius") : nil) ?? 12
+            )
+        }
+        var primary: Button?
+        if let p = data["primary_button"] as? [String: Any] {
+            primary = button(p, defaultText: "Continue", inherit: true)
+        } else if str(data, "text") != nil {
+            primary = button(["text": data["text"] as Any], defaultText: "Continue", inherit: true)
+        }
+        let secondary = (data["secondary_button"] as? [String: Any]).map { button($0, defaultText: "Skip", inherit: false) }
+        return CTAFooterModel(primary: primary, secondary: secondary, disclaimer: str(data, "disclaimer_text"))
+    }
+}
+
 internal enum CTAFooterSectionRenderer: SectionRenderer {
     static func render(section: ScreenSection, context: SectionContext) -> AnyView {
-        let primaryButton = section.data?["primary_button"]?.value as? [String: Any]
-        let secondaryButton = section.data?["secondary_button"]?.value as? [String: Any]
-        let disclaimerText = section.data?["disclaimer_text"]?.value as? String
+        let model = CTAFooterModel.resolve((section.data ?? [:]).mapValues { $0.value })
+        let disclaimerText = model.disclaimer
 
         return AnyView(
             VStack(spacing: 12) {
-                if let primary = primaryButton {
+                if let primary = model.primary {
                     Button(action: {
                         handleButtonAction(primary, context: context)
                     }) {
-                        Text(primary["text"] as? String ?? "Continue")
+                        Text(primary.text)
                             .font(.headline)
-                            .foregroundColor(.white)
+                            .foregroundColor(primary.textColor.map { Color(hex: $0) } ?? .white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
-                            .background(Color.blue)
-                            .cornerRadius(12)
+                            .background(primary.bgColor.map { Color(hex: $0) } ?? Color.blue)
+                            .cornerRadius(CGFloat(primary.cornerRadius))
                     }
                 }
 
-                if let secondary = secondaryButton {
+                if let secondary = model.secondary {
                     Button(action: {
                         handleButtonAction(secondary, context: context)
                     }) {
-                        Text(secondary["text"] as? String ?? "Skip")
+                        Text(secondary.text)
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                     }
@@ -276,9 +322,9 @@ internal enum CTAFooterSectionRenderer: SectionRenderer {
         )
     }
 
-    private static func handleButtonAction(_ button: [String: Any], context: SectionContext) {
-        let action = button["action"] as? String ?? "next"
-        let actionValue = button["action_value"] as? String
+    private static func handleButtonAction(_ button: CTAFooterModel.Button, context: SectionContext) {
+        let action = button.action
+        let actionValue = button.actionValue
 
         switch action {
         case "next": context.onAction(.next)
