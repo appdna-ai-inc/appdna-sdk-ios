@@ -1962,8 +1962,8 @@ struct ContentBlockRendererView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(bubbleColor)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .overlay(border > 0 ? RoundedRectangle(cornerRadius: 16).strokeBorder(borderColor, lineWidth: border) : nil)
+            .clipShape(RoundedRectangle(cornerRadius: CGFloat(look.cornerRadius)))
+            .overlay(border > 0 ? RoundedRectangle(cornerRadius: CGFloat(look.cornerRadius)).strokeBorder(borderColor, lineWidth: border) : nil)
         let tail = SpeechBubbleTail(
             leading: tailPos == "leading", tailWidth: tailWidth, tailLength: tailLength,
             border: border, fill: bubbleColor, stroke: borderColor)
@@ -1978,8 +1978,8 @@ struct ContentBlockRendererView: View {
                 bubble
                     .overlay(alignment: tailPos == "center" ? .bottom : tailPos == "right" ? .bottomTrailing : .bottomLeading) {
                         tail
-                            .padding(.leading, tailPos == "left" ? 24 : 0)
-                            .padding(.trailing, tailPos == "right" ? 24 : 0)
+                            .padding(.leading, tailPos == "left" ? CGFloat(look.tailInset) : 0)
+                            .padding(.trailing, tailPos == "right" ? CGFloat(look.tailInset) : 0)
                             .offset(y: tailLength)
                     }
                     .padding(.bottom, tailLength)
@@ -1987,10 +1987,10 @@ struct ContentBlockRendererView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     bubble
                     HStack(spacing: 0) {
-                        if tailPos == "left" { Spacer().frame(width: 24) }
+                        if tailPos == "left" { Spacer().frame(width: CGFloat(look.tailInset)) }
                         if tailPos == "center" || tailPos == "right" { Spacer() }
                         tail
-                        if tailPos == "right" { Spacer().frame(width: 24) }
+                        if tailPos == "right" { Spacer().frame(width: CGFloat(look.tailInset)) }
                         if tailPos == "center" || tailPos == "left" { Spacer() }
                     }
                     .padding(.top, -border)

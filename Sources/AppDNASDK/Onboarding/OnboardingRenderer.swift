@@ -466,6 +466,7 @@ struct OnboardingFlowHost: View {
         let flashCol = flow.settings.progress_flash_color.map { Color(hex: $0) }
         let fillColor: Color = (progressFlashing && flashCol != nil) ? flashCol! : normalFill
         let style = flow.settings.progress_style ?? "continuous_bar"
+        let inNavRow: Bool = flow.settings.progress_placement == "nav_row"
         let total = flow.steps.count
         let current = currentIndex
         // Thin sizing (custom height) + multiple colors at once (gradient), flow-level progress.
@@ -487,7 +488,7 @@ struct OnboardingFlowHost: View {
                 }
             }
             .frame(height: 12)
-            .padding(.horizontal, ProgressBarInset.inset(style))
+            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
 
         case "segmented_bar":
             HStack(spacing: 4) {
@@ -499,7 +500,7 @@ struct OnboardingFlowHost: View {
                 }
             }
             .frame(height: barHeight)
-            .padding(.horizontal, ProgressBarInset.inset(style))
+            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
 
         case "fraction":
             Text("\(current + 1)/\(total)")
@@ -522,7 +523,7 @@ struct OnboardingFlowHost: View {
                 highlight: NavChrome.resolveHighlight(flow.settings, barHeight: barHeight)
             )
             .animation(.easeInOut(duration: 0.3), value: currentIndex)
-            .padding(.horizontal, ProgressBarInset.inset(style))
+            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
         }
             }
             .frame(maxWidth: .infinity)
@@ -572,7 +573,9 @@ struct OnboardingFlowHost: View {
         // back⇄X switch: show the dismiss in the leading slot on the first/no-history step.
         let leadingIsClose = !hasBack && dismissAllowed && (backStyle?.close_on_first == true)
 
-        return HStack {
+        // No stack spacing: each part brings its own (the bar 8 on either side, an accessory 8 after it), as the console and
+        // Android lay the row out. The default spacing put another 8 between every two parts.
+        return HStack(spacing: 0) {
             let _ = Log.debug("[Onboarding] Nav bar: allow_back=\(flow.settings.allow_back), currentIndex=\(currentIndex), isProcessing=\(isProcessing)")
             if hasBack {
                 Button {

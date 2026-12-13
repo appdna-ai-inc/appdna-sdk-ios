@@ -5,11 +5,13 @@ import UIKit
 import SnapshotTesting
 
 /*
- Two onboarding looks, RENDERED through the real `OnboardingFlowHost` and read back as pixels:
+ Onboarding looks, RENDERED through the real `OnboardingFlowHost` and read back as pixels:
    - `bottom_zone_edge`: the fill from the edge to the screen's foot, a line on the edge, a shade above it, and the button
      `top_padding` under it. THE CONTROL: unset, the screen's left edge is one colour from the button's row to the foot.
    - `progress_highlight_color`: a strip inside the continuous bar's fill. THE CONTROL: unset, no strip pixel is drawn.
- RED before: neither was drawn whatever was authored. Mirrors Android `BottomZoneEdgeRenderTest` / `ProgressHighlightHostTest`.
+ - a headline slider's track takes 4 points: the next block starts 12 under it.
+   - left-aligned sign-in labels start on one line; THE CONTROL: the same labels centred do not.
+ RED before: none of it. Mirrors Android `BottomZoneEdgeRenderTest` / `ProgressHighlightHostTest`.
 */
 @MainActor
 final class OnboardingChromeLooksRenderTests: XCTestCase {
@@ -33,8 +35,8 @@ final class OnboardingChromeLooksRenderTests: XCTestCase {
         }
     }
 
-    private func frame(settings: String, layout: String = "", steps: Int = 1) throws -> Frame {
-        let blocks = ##"[{"id":"r","type":"text","text":"Row"},{"id":"go","type":"button","text":"Go","action":"next","zone":"bottom","bg_color":"#222222"}]"##
+    private func frame(settings: String, layout: String = "", steps: Int = 1, content: String? = nil) throws -> Frame {
+        let blocks = content ?? ##"[{"id":"r","type":"text","text":"Row"},{"id":"go","type":"button","text":"Go","action":"next","zone":"bottom","bg_color":"#222222"}]"##
         let list = (0..<steps).map { ##"{"id":"s\##($0)","type":"custom","layout":{"content_blocks":"## + blocks + layout + "}}" }.joined(separator: ",")
         let json = ##"{"id":"f","name":"f","version":1,"settings":{"dismiss_allowed":false,"allow_back":false"## + settings + ##"},"steps":["## + list + "]}"
         let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
@@ -97,5 +99,48 @@ final class OnboardingChromeLooksRenderTests: XCTestCase {
         XCTAssertEqual(CGFloat(blue.count), 4 * f.scale, accuracy: 1.5)
         let plain = try frame(settings: bar, steps: 2)
         XCTAssertFalse((0..<plain.h / 3).contains { plain.kind(x, $0) == "b" }, "CONTROL: unset draws a flat fill")
+    }
+
+    func testAHeadlineSlidersTrackTakesOnlyItsOwnHeight() throws {
+        let blocks = ##"[{"id":"sl","type":"input_slider","field_id":"sl","field_config":{"slider_style":"headline","min_value":0,"max_value":10,"step":1,"default_value":10},"field_style":{"fill_color":"#FF0000","track_color":"#FF0000"}},{"id":"n","type":"text","text":"Next","block_style":{"background_color":"#00FF00"}}]"##
+        let f = try frame(settings: ##","show_progress":false"##, content: blocks)
+        // A quarter in: the thumb is at the far end.
+        let x = f.w / 4
+        let column = (0..<f.h).map { f.kind(x, $0) }
+        let track = column.indices.filter { column[$0] == "r" }
+        let next = try XCTUnwrap(column.firstIndex(of: "g"), "the next block is drawn")
+        let last = try XCTUnwrap(track.last, "the track is drawn")
+        NSLog("[slider-row] track=\(track.count) px next starts \(CGFloat(next - last - 1) / f.scale) under it")
+        XCTAssertEqual(CGFloat(track.count), 4 * f.scale, accuracy: 1.5, "the track is 4 points")
+        XCTAssertEqual(CGFloat(next - last - 1), 12 * f.scale, accuracy: 1.5, "12 to the next block (it was 22)")
+    }
+
+    /// Where each button's label starts, in points: the leftmost label-coloured pixel of each run of rows.
+    private func labelStarts(align: String) throws -> [CGFloat] {
+        let providers = ["apple", "google", "facebook", "email"].map { ##"{"type":"\##($0)","enabled":true,"show_icon":true,"label":"N\##($0)","bg_color":"#FFFFFF","text_color":"#0000FF","icon_style":"monochrome_dark"}"## }.joined(separator: ",")
+        let blocks = ##"[{"id":"so","type":"social_login","button_text_align":"\##(align)","field_config":{"button_text_align":"\##(align)"},"providers":["## + providers + "]}]"
+        let f = try frame(settings: ##","show_progress":false"##, content: blocks)
+        var starts: [CGFloat] = []
+        var current: Int?
+        var gap = 0
+        for y in 0..<f.h {
+            if let x = (0..<f.w).first(where: { f.kind($0, y) == "b" }) {
+                current = min(current ?? x, x); gap = 0
+            } else if let c = current {
+                gap += 1
+                if gap > Int(12 * f.scale) { starts.append(CGFloat(c) / f.scale); current = nil }
+            }
+        }
+        NSLog("[social-column] \(align) labels start at \(starts)")
+        return starts
+    }
+
+    func testLeftAlignedSignInLabelsStartOnOneLine() throws {
+        let leading = try labelStarts(align: "leading")
+        XCTAssertEqual(leading.count, 4, "harness: four labels")
+        for x in leading { XCTAssertEqual(x, leading[0], accuracy: 0.7) }
+        let centred = try labelStarts(align: "center")
+        XCTAssertEqual(centred.count, 4, "harness: four labels")
+        XCTAssertGreaterThan((centred.max() ?? 0) - (centred.min() ?? 0), 2, "CONTROL: centred labels of different lengths start apart")
     }
 }

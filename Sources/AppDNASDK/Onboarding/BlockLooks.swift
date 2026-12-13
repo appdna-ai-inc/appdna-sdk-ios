@@ -180,6 +180,10 @@ enum SpeechBubbleLook {
         let borderColor: String
         let fontSize: Double
         let fontWeight: Int
+        /// `bubble_corner_radius` (0–40, default 16).
+        let cornerRadius: Double
+        /// How far from the side a tail under the bubble starts: 24, or past a larger corner, so it hangs from the straight edge.
+        var tailInset: Double { max(24, cornerRadius) }
     }
 
     static func resolve(_ fc: [String: Any]?) -> Resolved {
@@ -190,10 +194,11 @@ enum SpeechBubbleLook {
         let bw = BlockLooks.number(fc?["bubble_border_width"]).map { BlockLooks.clamp($0, 0, 8) } ?? 0
         let size = BlockLooks.number(fc?["bubble_font_size"]).map { BlockLooks.clamp($0, 8, 48) } ?? 15
         let weight = BlockLooks.number(fc?["bubble_font_weight"]).map { Int((BlockLooks.clamp($0, 100, 900) / 100).rounded()) * 100 } ?? 500
+        let radius: Double = BlockLooks.number(fc?["bubble_corner_radius"]).map { BlockLooks.clamp($0, 0, 40) } ?? 16
         return Resolved(
             tail: tail, tailWidth: tw, tailLength: tl, borderWidth: bw,
             borderColor: BlockLooks.string(fc?["bubble_border_color"]) ?? "#E5E5E5",
-            fontSize: size, fontWeight: weight
+            fontSize: size, fontWeight: weight, cornerRadius: radius
         )
     }
 }

@@ -2316,7 +2316,7 @@ extension SharedFixtureTests {
                 return [
                     "tail": r.tail, "tail_width": r.tailWidth, "tail_length": r.tailLength,
                     "border_width": r.borderWidth, "border_color": r.borderColor,
-                    "font_size": r.fontSize, "font_weight": r.fontWeight,
+                    "font_size": r.fontSize, "font_weight": r.fontWeight, "corner_radius": r.cornerRadius,
                     "color_runs": HeadingColorRuns.has(block.text ?? ""),
                     "rich": BubbleRuns.has(block.text ?? ""),
                 ] as [String: Any]
