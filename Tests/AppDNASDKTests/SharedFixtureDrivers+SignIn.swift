@@ -138,7 +138,7 @@ extension SharedFixtureTests {
         }
     }
 
-    /// SPEC-571 — REAL: `SignInRequest.submission` (what the renderer hands up) → `isRequest` → `decide`, the calls the
+    /// REAL: `SignInRequest.submission` (what the renderer hands up) → `isRequest` → `decide`, the calls the
     /// flow host makes for a `sign_in` press, with the host's answer and the delegate's presence scripted per case.
     func runSignInDecision(_ f: Fixture, _ h: Harness) {
         guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue else {
@@ -168,7 +168,7 @@ extension SharedFixtureTests {
         h.state["target_step_ids"] = targets
     }
 
-    /// SPEC-571 — REAL: `SignInRequest.decodeBridgeReply`, the one decoder the Flutter and RN bridges call.
+    /// REAL: `SignInRequest.decodeBridgeReply`, the one decoder the Flutter and RN bridges call.
     func runDecodeSignInReply(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             return XCTFail("[\(f.id)] decode_sign_in_reply needs action.cases")

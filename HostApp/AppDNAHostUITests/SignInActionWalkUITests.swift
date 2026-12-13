@@ -1,4 +1,4 @@
-// SignInActionWalkUITests.swift — SPEC-571 (#2864): the `sign_in` action ("I already have an account"), OPERATED.
+// SignInActionWalkUITests.swift — the `sign_in` action ("I already have an account"), OPERATED.
 //
 // Synthetic and serverless: `WalkFlows/sign-in-action-walk.json` is seeded into the SDK's cache before `configure`.
 //   sign_in_action_flow      welcome: "Get started" (next) + "I already have an account" (sign_in, action_value

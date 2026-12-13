@@ -15,7 +15,7 @@ struct OnboardingFlowHost: View {
     let onStepSkipped: (_ stepId: String, _ stepIndex: Int) -> Void
     let onFlowCompleted: (_ responses: [String: Any]) -> Void
     let onFlowDismissed: (_ lastStepId: String, _ lastStepIndex: Int) -> Void
-    /// SPEC-571 — the flow ends from a `sign_in` press: `hostTookIt` = the app answered `onSignInRequested` with
+    /// the flow ends from a `sign_in` press: `hostTookIt` = the app answered `onSignInRequested` with
     /// `true` (then `onOnboardingDismissed` is not called). Nil (a render harness): `onFlowDismissed` runs instead.
     var onSignInExit: ((_ lastStepId: String, _ lastStepIndex: Int, _ hostTookIt: Bool) -> Void)? = nil
 
@@ -36,7 +36,7 @@ struct OnboardingFlowHost: View {
 
     // Hook state
     @State private var isProcessing = false
-    /// SPEC-571 — a `sign_in` press is with the app; a second press is not asked again.
+    /// a `sign_in` press is with the app; a second press is not asked again.
     @State private var signInPending = false
     /// A step submission whose completion event is waiting on the hook's verdict. See
     /// `PendingStepCompletion` and `applyOutcome`.
@@ -1021,7 +1021,7 @@ struct OnboardingFlowHost: View {
         )
     }
 
-    /// SPEC-571 — a `sign_in` press: ask the app, then close the flow, open the named step, or end as a dismiss
+    /// a `sign_in` press: ask the app, then close the flow, open the named step, or end as a dismiss
     /// (`SignInRequest.decide`). One press is asked once; a press whose step the flow has since left does nothing.
     private func handleSignInRequest(step: OnboardingStep, data: [String: Any]?) {
         OnboardingPressedButton.shared.clear()
@@ -1072,7 +1072,7 @@ struct OnboardingFlowHost: View {
         // A completion for a step that is no longer on screen is dropped: one tap can reach both a
         // control and the step's tap-anywhere handler, and the step must move once.
         guard currentIndex < flow.steps.count, flow.steps[currentIndex].id == step.id else { return }
-        // SPEC-571: a `sign_in` press. Nothing is stored and no step event fires: the user did not answer this step.
+        // a `sign_in` press. Nothing is stored and no step event fires: the user did not answer this step.
         if SignInRequest.isRequest(rawData) {
             handleSignInRequest(step: step, data: rawData)
             return
@@ -2896,7 +2896,7 @@ struct OnboardingStepRouter: View {
         case "skip":
             onSkip()
         case SignInRequest.actionName:
-            // SPEC-571: "I already have an account". Handed up at once, ungated, nothing collected: the flow host
+            // "I already have an account". Handed up at once, ungated, nothing collected: the flow host
             // asks the app (`onSignInRequested`) and closes the flow, opens the named in-flow sign-in step, or
             // ends the flow as a dismiss.
             onNext(SignInRequest.submission(actionValue: actionValue, blockId: OnboardingPressedButton.shared.peek()))

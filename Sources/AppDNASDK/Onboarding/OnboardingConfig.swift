@@ -1750,7 +1750,7 @@ public protocol AppDNAOnboardingDelegate: AnyObject {
     // Observe-only result callback after the permission is resolved (host, status, or prompt).
     func onPermissionResult(flowId: String, stepId: String, permissionType: String, granted: Bool)
 
-    // SPEC-571: a `sign_in` button ("I already have an account") was pressed. Return `true` when your app takes the
+    // a `sign_in` button ("I already have an account") was pressed. Return `true` when your app takes the
     // user to its own sign-in: the SDK closes the flow and does not call `onOnboardingDismissed`. Return `false` (the
     // default) and the SDK opens the in-flow sign-in step the button names, or else ends the flow as a dismiss.
     func onSignInRequested(flowId: String, stepId: String) async -> Bool
@@ -1811,7 +1811,7 @@ public extension AppDNAOnboardingDelegate {
     func onPermissionRequest(_ permissionType: String) async -> PermissionHandling? { nil }
     func onPermissionResult(flowId: String, stepId: String, permissionType: String, granted: Bool) {}
 
-    /// Default: the app does not handle sign-in itself (SPEC-571). The flow opens the button's in-flow sign-in step,
+    /// Default: the app does not handle sign-in itself. The flow opens the button's in-flow sign-in step,
     /// or ends as a dismiss.
     func onSignInRequested(flowId: String, stepId: String) async -> Bool { false }
 }

@@ -48,7 +48,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
     /// What `checkDeferredDeepLink` answered, when `-appdnaCheckDeferredLink` asked for it.
     @Published var deferredLink: String = ""
 
-    /// SPEC-571 walk: the host "opened its sign-in" (the screen a `sign_in` press asked for), shown by ContentView.
+    /// Walk: the host "opened its sign-in" (the screen a `sign_in` press asked for), shown by ContentView.
     @Published var signInScreen = false
 
     func note(_ line: String) {
@@ -162,7 +162,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
     }
 
     /*
-     SPEC-571 walk: the `sign_in` action ("I already have an account"). `-appdnaSignInAction host` answers `true` and the
+     Walk: the `sign_in` action ("I already have an account"). `-appdnaSignInAction host` answers `true` and the
      host "opens its sign-in" (`host.signInScreen`) once the flow has closed; anything else answers `false`, so the SDK
      opens the button's in-flow sign-in step or ends the flow as a dismissal.
      */

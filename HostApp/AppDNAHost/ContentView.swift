@@ -178,7 +178,7 @@ struct ContentView: View {
                     .font(.caption.monospaced())
                     .accessibilityIdentifier("host.deepLinkUrl")
             }
-            // SPEC-571 walk: the host's own sign-in screen, shown when it answered `onSignInRequested` with true.
+            // Walk: the host's own sign-in screen, shown when it answered `onSignInRequested` with true.
             if events.signInScreen {
                 Text("Host sign-in screen")
                     .font(.title3.bold())
