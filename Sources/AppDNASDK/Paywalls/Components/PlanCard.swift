@@ -469,7 +469,7 @@ struct PlanCard: View {
             }
             // the border sits OUTSIDE the padding, as the console's border-box card draws it (border + card_padding +
             // content + card_padding + border; 2 selected, 1 not); `.strokeBorder` below draws in this band.
-            .padding(isSelected ? 2 : 1)
+            .padding(PlanBorderWidth.width(cardStyle, selected: isSelected))
             .frame(maxWidth: .infinity, alignment: .leading)
             // console card_height → minimum card height (matches Android heightIn(min:)
             // + PaywallPreview minHeight). nil param is unspecified, so it never forces a 0 floor.
@@ -497,7 +497,7 @@ struct PlanCard: View {
                 // `.stroke` drew centered on the edge (half outside), which
                 // showed up as thicker-looking corners than straight sides.
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(isSelected ? selectedBorder : unselectedBorder, lineWidth: isSelected ? 2 : 1)
+                    .strokeBorder(isSelected ? selectedBorder : unselectedBorder, lineWidth: PlanBorderWidth.width(cardStyle, selected: isSelected))
             )
             .shadow(
                 color: (cardStyle.cardShadow != nil && cardStyle.cardShadow != "none" && cardStyle.cardShadow != "false")
@@ -871,6 +871,9 @@ struct PlanCardStyle {
     // Badge enhancements (#12)
     var badgeBorderColor: String? = nil
     var badgeBorderWidth: CGFloat? = nil
+    /// the cards' border widths (`PlanBorderWidth`); unset = 2 selected, 1 not.
+    var selectedBorderWidth: CGFloat? = nil
+    var unselectedBorderWidth: CGFloat? = nil
     var badgeIcon: String? = nil      // SF Symbol or emoji before badge text
     // Badge font size (pt). Authored flat in the console; the SDK also
     // honors `sectionStyle.elements.badge.textStyle.font_size` via
@@ -933,6 +936,8 @@ struct PlanCardStyle {
         self.selectedScale = data?.selectedScale
         self.badgeBorderColor = data?.badgeBorderColor
         self.badgeBorderWidth = data?.badgeBorderWidth
+        self.selectedBorderWidth = data?.selectedBorderWidth
+        self.unselectedBorderWidth = data?.unselectedBorderWidth
         self.badgeIcon = data?.badgeIcon
         self.badgeFontSize = data?.badgeFontSize
         self.subtitlePosition = data?.subtitlePosition

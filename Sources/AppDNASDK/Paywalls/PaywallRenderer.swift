@@ -1264,6 +1264,14 @@ struct PaywallRenderer: View {
     static let backAccessibilityLabel = "Back"
 
 
+    /// The border colour of the plan styles that read no authored unselected colour: the accent, else grey at 20%. With an
+    /// authored unselected width the authored unselected colour is drawn too.
+    private func planEdgeColor(_ style: PlanCardStyle, selected: Bool) -> Color {
+        if selected { return Color(hex: style.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) }
+        if PlanBorderWidth.authored(style, selected: false) != nil, let hex = style.unselectedBorderColor { return Color(hex: hex) }
+        return Color.gray.opacity(0.2)
+    }
+
     /// `dismiss.glyph: ellipsis` draws three dots instead of the X.
     private var dismissButton: some View {
         dismissGlyph(PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis" ? "ellipsis" : "xmark")
@@ -3006,8 +3014,9 @@ struct PaywallRenderer: View {
                 }
             }
             .padding(cardStyle.cardPadding ?? 12)
+            .planEdgeBand(cardStyle, selected: selected)
             .background(RoundedRectangle(cornerRadius: radius).fill(fill))
-            .overlay(RoundedRectangle(cornerRadius: radius).stroke(border, lineWidth: selected ? 2 : 1))
+            .planEdge(cardStyle, selected: selected, radius: radius, color: border)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -3352,15 +3361,14 @@ struct PaywallRenderer: View {
                                 }
                             }
                             .padding(16)
+                            .planEdgeBand(cardStyle, selected: selectedPlanId == plan.id)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
                                 RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 12)
                                     .fill(selectedPlanId == plan.id ? (cardStyle.selectedBgColor.flatMap { Color(hex: $0) } ?? Color.clear) : Color.clear)
                             )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 12)
-                                    .stroke(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : Color.gray.opacity(0.2), lineWidth: selectedPlanId == plan.id ? 2 : 1)
-                            )
+                            .planEdge(cardStyle, selected: selectedPlanId == plan.id, radius: cardStyle.cardCornerRadius ?? 12,
+                                      color: planEdgeColor(cardStyle, selected: selectedPlanId == plan.id))
                         }
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
                         .contentShape(Rectangle())
@@ -3581,13 +3589,14 @@ struct PaywallRenderer: View {
                                 }
                             }
                             .padding(20)
+                            .planEdgeBand(cardStyle, selected: selectedPlanId == plan.id)
                             .frame(maxWidth: .infinity)
                             .background(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 16)
                                 .fill(selectedPlanId == plan.id ? (cardStyle.selectedBgColor.flatMap { Color(hex: $0) } ?? Color.clear) : Color.clear))
                             // the border sits inside the card's own edge, as the console's border-box card and the name_row card draw it; a centred
                             // stroke reached 1pt past the edge and ate into `card_gap`
                             .overlay(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 16)
-                                .strokeBorder(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : Color.gray.opacity(0.2), lineWidth: selectedPlanId == plan.id ? 2 : 1))
+                                .strokeBorder(planEdgeColor(cardStyle, selected: selectedPlanId == plan.id), lineWidth: PlanBorderWidth.width(cardStyle, selected: selectedPlanId == plan.id)))
                             .overlay(alignment: .topTrailing) { PlanSelectionCircle(isSelected: selectedPlanId == plan.id, cardStyle: cardStyle) }
                         }
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
@@ -3654,10 +3663,11 @@ struct PaywallRenderer: View {
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                             }
                         }
+                        .planEdgeBand(cardStyle, selected: isExpanded)
                         .background(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 10)
                             .fill(isExpanded ? (cardStyle.selectedBgColor.flatMap { Color(hex: $0) } ?? Color.clear) : Color.clear))
-                        .overlay(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 10)
-                            .stroke(isExpanded ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : Color.gray.opacity(0.2), lineWidth: isExpanded ? 2 : 1))
+                        .planEdge(cardStyle, selected: isExpanded, radius: cardStyle.cardCornerRadius ?? 10,
+                                  color: planEdgeColor(cardStyle, selected: isExpanded))
                     }
                     .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
                     .contentShape(Rectangle())

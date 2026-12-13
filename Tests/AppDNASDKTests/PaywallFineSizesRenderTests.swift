@@ -5,6 +5,8 @@ import UIKit
 
 /*
  Small paywall sizes an author sets, RENDERED through the real `PaywallRenderer` in a key window and read back as pixels.
+   - `selected_border_width` / `unselected_border_width`: both plan cards' borders at their authored width, the card grown
+     around its padding. THE CONTROL: unset, 2 and 1.
    - `dismiss.inset_top` / `inset_side` / `tile_size`: the close control's background is drawn at its authored size and
      distance. THE CONTROL: unset, it sits 16 in from the side at twice the glyph.
  Positions are compared between two renders with one key changed, so the status bar's height does not matter. Mirrors
@@ -62,5 +64,35 @@ final class PaywallFineSizesRenderTests: XCTestCase {
         XCTAssertEqual(set.height, 34, accuracy: 1)
         XCTAssertEqual(393 - set.maxX, 20, accuracy: 1)
         XCTAssertEqual(unset.minY - set.minY, 14, accuracy: 1, "2 from the status bar instead of 16")
+    }
+
+    /// The thickness of each card's top border in points, read down the page 40 points in from the card's leading edge.
+    private func planBorders(_ keys: String, style: String) throws -> [CGFloat] {
+        let plans = ##"[{"id":"a","product_id":"app.synthetic.a","label":"Alpha","price_display":"$5","use_store_price":false,"is_default":true},{"id":"b","product_id":"app.synthetic.b","label":"Bravo","price_display":"$5","use_store_price":false}]"##
+        let json = ##"{"id":"p","name":"p","layout":{"type":"stack","padding":20,"background":{"type":"color","value":"#FFFFFF"},"sections":[{"id":"s","type":"spacer","config":{"spacer_height":80}},{"id":"pl","type":"plans","config":{"plan_display_style":""## + style + ##"","card_padding":24,"card_corner_radius":0,"selected_bg_color":"#FFFFFF","unselected_bg_color":"#FFFFFF","selected_border_color":"#FF00FF","unselected_border_color":"#FF00FF","plans":"## + plans + keys + "}}]}}"
+        let shot = try Self.shot(json)
+        let x = Int(60 * shot.scale)
+        // Every run of magenta down that column: a card gives two (its top and its bottom edge).
+        var runs: [CGFloat] = []
+        var length = 0
+        for y in 0..<shot.h {
+            let i = (y * shot.w + x) * 4
+            let hit = shot.px[i] > 220 && shot.px[i + 1] < 60 && shot.px[i + 2] > 220
+            if hit { length += 1 } else if length > 0 { runs.append(CGFloat(length) / shot.scale); length = 0 }
+        }
+        NSLog("[plan-border] \(style) \(keys) runs=\(runs)")
+        return runs
+    }
+
+    func testThePlanCardsBordersTakeTheirAuthoredWidths() throws {
+        for style in ["vertical_stack", "radio_list"] {
+            let unset = try planBorders("", style: style)
+            let set = try planBorders(##","selected_border_width":5,"unselected_border_width":3"##, style: style)
+            guard unset.count >= 3, set.count >= 3 else { XCTFail("harness: both cards are drawn (\(unset) \(set))"); continue }
+            XCTAssertEqual(unset[0], 2, accuracy: 0.5, "CONTROL \(style): the selected card")
+            XCTAssertEqual(unset[2], 1, accuracy: 0.5, "CONTROL \(style): the other card")
+            XCTAssertEqual(set[0], 5, accuracy: 0.5, style)
+            XCTAssertEqual(set[2], 3, accuracy: 0.5, style)
+        }
     }
 }

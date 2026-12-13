@@ -995,11 +995,11 @@ struct PaywallNameRowPlanCard: View {
         // the border sits OUTSIDE the padding, as the console's border-box card draws it (2 + 12 + content + 12 + 2);
         // the selected card's 2 on every card, so a 1pt unselected border keeps the same box, as the console's
         // stretched flex row does.
-        .padding(PaywallNameRowPlanCard.borderBox)
+        .padding(PlanBorderWidth.nameRowBox(cardStyle))
         // every card in the pager is as tall as the tallest one (the console's flex row stretches them)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: radius).fill(fillHex.map { Color(hex: $0) } ?? Color.clear))
-        .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: selected ? 2 : 1))
+        .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: PlanBorderWidth.width(cardStyle, selected: selected)))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("paywall.plans.carousel_name_row")
     }
@@ -1281,5 +1281,45 @@ struct PaywallSegmentedFullRow: View {
     private func nonBlank(_ s: String?) -> String? {
         guard let s = s?.trimmingCharacters(in: .whitespaces), !s.isEmpty else { return nil }
         return s
+    }
+}
+
+/**
+ A plan card's border width: `selected_border_width` / `unselected_border_width` on the plans section (clamped 0-8), else
+ 2 on the selected card and 1 on the others. Android / console same; fixture `dto_parsing/paywall_plan_border_width`.
+ */
+enum PlanBorderWidth {
+    static func authored(_ style: PlanCardStyle, selected: Bool) -> CGFloat? {
+        let raw: CGFloat? = selected ? style.selectedBorderWidth : style.unselectedBorderWidth
+        guard let raw, raw.isFinite else { return nil }
+        return min(max(raw, 0), 8)
+    }
+
+    static func width(_ style: PlanCardStyle, selected: Bool) -> CGFloat {
+        authored(style, selected: selected) ?? (selected ? 2 : 1)
+    }
+
+    /// The band every `name_row` card keeps for its border: the selected card's width, or the wider authored one.
+    static func nameRowBox(_ style: PlanCardStyle) -> CGFloat {
+        let own: CGFloat = authored(style, selected: true) ?? PaywallNameRowPlanCard.borderBox
+        return max(own, authored(style, selected: false) ?? 0)
+    }
+}
+
+extension View {
+    /// The plan styles whose border is stroked on the card's edge. An authored width is drawn inside the edge (its band
+    /// added by `planEdgeBand`); unset keeps the centred 2 / 1 stroke as it shipped.
+    @ViewBuilder
+    func planEdge(_ style: PlanCardStyle, selected: Bool, radius: CGFloat, color: Color) -> some View {
+        if let w = PlanBorderWidth.authored(style, selected: selected) {
+            overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(color, lineWidth: w))
+        } else {
+            overlay(RoundedRectangle(cornerRadius: radius).stroke(color, lineWidth: selected ? 2 : 1))
+        }
+    }
+
+    /// Room for an authored border outside the card's padding; none when unset.
+    func planEdgeBand(_ style: PlanCardStyle, selected: Bool) -> some View {
+        padding(PlanBorderWidth.authored(style, selected: selected) ?? 0)
     }
 }

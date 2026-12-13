@@ -39,6 +39,7 @@ extension SharedFixtureTests {
         case "resolve_paywall_container_radius": runPaywallContainerRadius(f, h)
         case "resolve_close_first_section": runCloseFirstSection(f, h)
         case "resolve_close_geometry": runCloseGeometry(f, h)
+        case "resolve_plan_border_width": runPlanBorderWidth(f, h)
         case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
         case "resolve_surface_column": runSurfaceColumn(f, h)
@@ -3477,6 +3478,27 @@ extension SharedFixtureTests {
     }
 
     /// whether the body reserves room for the close control, through the REAL dismiss decode and rule.
+    /// The plan cards' border widths, through the REAL section decoder and the REAL resolver.
+    private func runPlanBorderWidth(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_plan_border_width needs action.cases")
+            return
+        }
+        func fmt(_ v: CGFloat) -> String { Double(v) == Double(v).rounded() ? String(Int(v)) : String(Double(v)) }
+        h.state["results"] = cases.map { c -> Any in
+            let value = c.objectValue?["value"]?.foundation as? [String: Any] ?? [:]
+            do {
+                let data = try JSONSerialization.data(withJSONObject: ["id": "p", "type": "plans", "config": value])
+                let section = try JSONDecoder().decode(PaywallSection.self, from: data)
+                let style = PlanCardStyle(from: section.data)
+                return "\(fmt(PlanBorderWidth.width(style, selected: true)))/\(fmt(PlanBorderWidth.width(style, selected: false)))"
+            } catch {
+                XCTFail("[\(f.id)] a case did not decode: \(error)")
+                return NSNull()
+            }
+        }
+    }
+
     /// The close control's place and box through the REAL decoder and resolver, as `dismiss` and as `dismiss.back`.
     private func runCloseGeometry(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {

@@ -773,6 +773,9 @@ struct PaywallSectionData: Codable {
     let badgeTextColor: String?
     let badgeBorderColor: String?    // Border color for badge
     let badgeBorderWidth: CGFloat?   // Border width for badge
+    /// the plan cards' border widths (`PlanBorderWidth`); unset = each plan style's own (2 selected, 1 not).
+    var selectedBorderWidth: CGFloat? = nil
+    var unselectedBorderWidth: CGFloat? = nil
     let badgeIcon: String?           // SF Symbol or emoji before badge text
     let badgeFontSize: CGFloat?      // Badge text size in pt (default 11 = .caption2)
     /// a header's tier badge words (`PaywallHeaderBadge`); with `badge_italic` / `badge_gap`.
@@ -1005,6 +1008,8 @@ struct PaywallSectionData: Codable {
         case badgeTextColor = "badge_text_color"
         case badgeBorderColor = "badge_border_color"
         case badgeBorderWidth = "badge_border_width"
+        case selectedBorderWidth = "selected_border_width"
+        case unselectedBorderWidth = "unselected_border_width"
         case badgeIcon = "badge_icon"
         case badgeFontSize = "badge_font_size"
         case badgeText = "badge_text"
