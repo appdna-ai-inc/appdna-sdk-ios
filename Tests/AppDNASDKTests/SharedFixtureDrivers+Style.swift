@@ -2416,6 +2416,8 @@ extension SharedFixtureTests {
             case "social_provider_icon":
                 let glyphs = (block.providers ?? []).map { SocialProviderGlyph.resolve(type: $0.type ?? "", showIcon: $0.show_icon) }
                 return ["glyphs": glyphs] as [String: Any]
+            case "orbit_icon":
+                return ["kind": OrbitIcon.kind(block.loading_items?.first?.icon)]
             case "orbit_spacing":
                 let r = OrbitSpacing.resolve(cfg)
                 return ["line_gap": r.lineGap, "ring_opacity": r.ringOpacity] as [String: Any]
