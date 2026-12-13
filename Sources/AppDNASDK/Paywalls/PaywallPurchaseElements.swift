@@ -222,9 +222,9 @@ enum PaywallPurchaseElements {
     }
 
     /// The top-corner Restore's distance from the trailing edge: the close button's width beside it when that is
-    /// top-right too (its `.padding(16)` + `glyphSize * 2` + an 8pt gap), else the close button's own 16 margin.
-    static func topRestoreTrailingInset(closeOnRight: Bool, glyphSize: CGFloat) -> CGFloat {
-        closeOnRight ? 16 + glyphSize * 2 + 8 : 16
+    /// top-right too (its side inset + its box + an 8pt gap), else 16.
+    static func topRestoreTrailingInset(closeOnRight: Bool, close: PaywallCloseGeometry) -> CGFloat {
+        closeOnRight ? close.side + close.box + 8 : 16
     }
 
     /// The footer note chip's text ("Pay with qualifying FSA/HSA"), or nil for none.

@@ -198,19 +198,19 @@ struct PaywallRenderer: View {
 
     /// Restore in the top corner, at the close button's height; just left of the close when that is top-right too.
     private func topRestoreLink(_ data: PaywallSectionData?) -> some View {
-        let glyph: CGFloat = config.dismiss?.size ?? 16
+        let close = PaywallCloseGeometry.of(config.dismiss)
         let style = config.dismiss?.style ?? "x_button"
         let neverDismissable = !(config.dismiss?.isAllowed ?? true) && (config.dismiss?.delaySeconds ?? 0) <= 0
         let closeOnRight = showDismiss && !neverDismissable && (style == "x_button" || style == "back_button")
             && (config.dismiss?.position ?? "top_right") != "top_left"
         return VStack {
             restoreLink(data)
-                .frame(height: glyph * 2)
+                .frame(height: close.box)
                 .accessibilityIdentifier("paywall.restore.top")
             Spacer()
         }
-        .padding(.top, 16)
-        .padding(.trailing, PaywallPurchaseElements.topRestoreTrailingInset(closeOnRight: closeOnRight, glyphSize: glyph) - 12)
+        .padding(.top, close.top)
+        .padding(.trailing, PaywallPurchaseElements.topRestoreTrailingInset(closeOnRight: closeOnRight, close: close) - 12)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
@@ -482,7 +482,7 @@ struct PaywallRenderer: View {
                     // the top (a plan card first, on a sheet), the body starts below the control, not under it.
                     if !splits, PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, firstSectionType: firstBodySectionType(splits: splits)) {
                         Color.clear
-                            .frame(height: max(0, PaywallHeaderInset.resolve(config.dismiss) + 8 - (config.layout?.padding ?? 20)))
+                            .frame(height: max(0, PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout?.padding ?? 20)))
                     }
 
                     // CTA and sticky_footer are pinned outside scroll via safeAreaInset.
@@ -1273,6 +1273,7 @@ struct PaywallRenderer: View {
     @ViewBuilder
     private func backAffordance(_ back: PaywallBackButton) -> some View {
         let glyphSize: CGFloat = back.size ?? 16
+        let place = PaywallCloseGeometry.of(back)
         let glyphColor: Color = back.color.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex)
         switch back.resolvedStyle {
         case "text_link":
@@ -1284,7 +1285,7 @@ struct PaywallRenderer: View {
                 }
                 // No label override: the text link is announced by its visible text ("Back" by default), so a
                 // custom "Not now" is read as "Not now".
-                .padding(16)
+                .paywallControlPlace(place)
                 Spacer()
             }
             .frame(maxWidth: .infinity, alignment: back.position == "top_right" ? .trailing : .leading)
@@ -1294,12 +1295,13 @@ struct PaywallRenderer: View {
                 Image(systemName: back.resolvedStyle == "arrow" ? "arrow.left" : "chevron.left")
                     .font(.system(size: glyphSize, weight: .semibold))
                     .foregroundColor(glyphColor)
-                    .frame(width: glyphSize * 2, height: glyphSize * 2)
+                    .frame(width: place.box, height: place.box)
                     .background(Color.black.opacity(0.3))
                     .clipShape(Circle())
+                    .paywallControlTouch(place)
             }
             .accessibilityLabel(Self.backAccessibilityLabel)
-            .padding(16)
+            .paywallControlPlace(place)
             .frame(maxWidth: .infinity, alignment: back.position == "top_right" ? .trailing : .leading)
             .transition(.opacity)
         }
@@ -1313,6 +1315,7 @@ struct PaywallRenderer: View {
     /// 16pt / `.primary` / 32×32 circle exactly.
     private func dismissGlyph(_ systemName: String) -> some View {
         let glyphSize: CGFloat = config.dismiss?.size ?? 16
+        let place = PaywallCloseGeometry.of(config.dismiss)
         let glyphColor: Color = config.dismiss?.color.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex)
         return Button {
             triggerDismiss()
@@ -1320,14 +1323,15 @@ struct PaywallRenderer: View {
             Image(systemName: systemName)
                 .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundColor(glyphColor)
-                .frame(width: glyphSize * 2, height: glyphSize * 2)
+                .frame(width: place.box, height: place.box)
                 // the shape behind the glyph: the disc (unset, today's), a ring in the glyph's colour, or none.
                 .paywallDismissBacking(PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyphBackground), ink: glyphColor,
                                        cornerRadius: PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyphCornerRadius),
                                        fill: PaywallPurchaseElements.dismissFill(config.dismiss?.glyphBgColor))
+                .paywallControlTouch(place)
         }
         .accessibilityIdentifier("paywall.dismiss.glyph")
-        .padding(16)
+        .paywallControlPlace(place)
         // The authored side. The enclosing ZStack is `.topTrailing`, so a
         // full-width frame with an explicit alignment is what lets the glyph move to the left.
         .frame(maxWidth: .infinity, alignment: (config.dismiss?.position ?? "top_right") == "top_left" ? .leading : .trailing)
@@ -4050,9 +4054,16 @@ enum PaywallHeaderInset {
         let reservesTopCorner = !neverDismissable
             && style != "text_link" && style != "swipe" && style != "swipe_down"
         guard reservesTopCorner else { return 0 }
-        let glyphSize: CGFloat = dismiss?.size ?? 16
-        // Mirrors the control itself: `.padding(16)` + `.frame(width: glyphSize * 2)`.
-        return 16 + glyphSize * 2
+        // Mirrors the control itself: its side inset + its box.
+        let g = PaywallCloseGeometry.of(dismiss)
+        return g.side + g.box
+    }
+
+    /// How far below the safe area's top the close control ends; 0 when it is not in a top corner.
+    static func closeControlBottom(_ dismiss: PaywallDismiss?) -> CGFloat {
+        guard resolve(dismiss) > 0 else { return 0 }
+        let g = PaywallCloseGeometry.of(dismiss)
+        return g.top + g.box
     }
 
     /// The sections that own the top of the page: the close control floats over them by design.
@@ -4063,11 +4074,66 @@ enum PaywallHeaderInset {
      the top of the page. A `header` reserves its own inset beside the title, and a hero image / video / animation is
      meant to sit under a floating ✕; anything else (a plan card first, on a sheet) would have the ✕ drawn over its
      corner. Pinned by `dto_parsing/paywall_close_first_section` on both platforms. The height is this platform's
-     control bottom: `.padding(16)` + the `glyphSize * 2` frame, which is `resolve`'s figure.
+     control bottom (`closeControlBottom`).
      */
     static func reservesTopForFirstSection(_ dismiss: PaywallDismiss?, firstSectionType: String?) -> Bool {
         guard resolve(dismiss) > 0, let t = firstSectionType else { return false }
         return !topOwningSections.contains(t)
+    }
+}
+
+/**
+ Where the close (or the separate Back) control's box sits and how big it is, in points: `top` below the status bar's foot,
+ `side` in from the screen's edge, `box` square. Unset keys keep the shipped 16 / 16 / twice the glyph; authored ones are
+ clamped (`inset_top` 0-120, `inset_side` 0-60, `tile_size` 16-96). `authored` = any of the three is set: the touch area
+ is then grown to at least 44 around the box. Android / console same; fixture `dto_parsing/paywall_close_geometry`.
+ */
+struct PaywallCloseGeometry: Equatable {
+    let top: CGFloat
+    let side: CGFloat
+    let box: CGFloat
+    let authored: Bool
+
+    /// How far the touch area reaches past the box on every side (0 when unset, as shipped).
+    var touchGrow: CGFloat { authored ? max(0, (44 - box) / 2) : 0 }
+
+    static func of(_ d: PaywallDismiss?) -> PaywallCloseGeometry {
+        resolve(size: d?.size, top: d?.insetTop, side: d?.insetSide, tile: d?.tileSize)
+    }
+
+    static func of(_ b: PaywallBackButton) -> PaywallCloseGeometry {
+        resolve(size: b.size, top: b.insetTop, side: b.insetSide, tile: b.tileSize)
+    }
+
+    private static func clamped(_ v: CGFloat?, _ range: ClosedRange<CGFloat>) -> CGFloat? {
+        guard let v, v.isFinite else { return nil }
+        return min(max(v, range.lowerBound), range.upperBound)
+    }
+
+    private static func resolve(size: CGFloat?, top: CGFloat?, side: CGFloat?, tile: CGFloat?) -> PaywallCloseGeometry {
+        let t: CGFloat? = clamped(top, 0...120)
+        let s: CGFloat? = clamped(side, 0...60)
+        let b: CGFloat? = clamped(tile, 16...96)
+        let glyphBox: CGFloat = (size ?? 16) * 2
+        let isSet: Bool = t != nil || s != nil || b != nil
+        return PaywallCloseGeometry(top: t ?? 16, side: s ?? 16, box: b ?? glyphBox, authored: isSet)
+    }
+}
+
+extension View {
+    /// A top-corner control at its place: its touch area, then its distance from the top and the side.
+    func paywallControlPlace(_ g: PaywallCloseGeometry) -> some View {
+        padding(.top, g.top).padding(.horizontal, g.side).padding(.bottom, 16)
+    }
+
+    /// The button label's touch area, grown past a small box without moving anything. Unset: the label's own, as shipped.
+    @ViewBuilder
+    func paywallControlTouch(_ g: PaywallCloseGeometry) -> some View {
+        if g.touchGrow > 0 {
+            contentShape(Rectangle().inset(by: -g.touchGrow))
+        } else {
+            self
+        }
     }
 }
 

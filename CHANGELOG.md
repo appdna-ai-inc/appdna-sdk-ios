@@ -9,6 +9,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - An onboarding flow or step takes `bottom_zone_edge`: a full-width line along the top of the pinned button's area, a soft shade above it, the area's own fill down to the screen's bottom edge, and the space from the edge to the first button. A step's own replaces the flow's and `{ "hidden": true }` removes it there. Unset draws nothing and moves nothing. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 - `settings.progress_highlight_color` draws a lighter strip inside the fill of an onboarding flow's continuous progress bar, along its top, with `progress_highlight_height` and `progress_highlight_top` to size and place it. Unset draws the bar as before. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- A paywall's close control takes `dismiss.inset_top` (its distance below the status bar), `dismiss.inset_side` (from the screen's side) and `dismiss.tile_size` (the size its background is drawn at), and the separate Back button takes the same three under `dismiss.back`. The tap area stays at least 44 points around a smaller background. A header's reserved space and a first section's top margin follow the control. Unset keeps today's placement. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 
 ## [Unreleased]
 

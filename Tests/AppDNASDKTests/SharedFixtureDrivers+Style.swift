@@ -38,6 +38,7 @@ extension SharedFixtureTests {
         case "resolve_paywall_cta_button_element": runPaywallCtaButtonElement(f, h)
         case "resolve_paywall_container_radius": runPaywallContainerRadius(f, h)
         case "resolve_close_first_section": runCloseFirstSection(f, h)
+        case "resolve_close_geometry": runCloseGeometry(f, h)
         case "resolve_paywall_rebuild_looks": runPaywallRebuildLooks(f, h)
         case "resolve_page_gradient": runPageGradient(f, h)
         case "resolve_surface_column": runSurfaceColumn(f, h)
@@ -3476,6 +3477,30 @@ extension SharedFixtureTests {
     }
 
     /// whether the body reserves room for the close control, through the REAL dismiss decode and rule.
+    /// The close control's place and box through the REAL decoder and resolver, as `dismiss` and as `dismiss.back`.
+    private func runCloseGeometry(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_close_geometry needs action.cases")
+            return
+        }
+        func fmt(_ v: CGFloat) -> String { Double(v) == Double(v).rounded() ? String(Int(v)) : String(Double(v)) }
+        func text(_ g: PaywallCloseGeometry) -> String { "\(fmt(g.top))/\(fmt(g.side))/\(fmt(g.box))\(g.authored ? "|set" : "")" }
+        h.state["results"] = cases.map { c -> Any in
+            guard let value = c.objectValue?["value"]?.foundation as? [String: Any] else { return text(PaywallCloseGeometry.of(nil)) }
+            do {
+                let data = try JSONSerialization.data(withJSONObject: ["dismiss": value.merging(["back": value]) { a, _ in a }, "id": "p", "name": "p"])
+                let config = try JSONDecoder().decode(PaywallConfig.self, from: data)
+                let own = text(PaywallCloseGeometry.of(config.dismiss))
+                let back = try XCTUnwrap(config.dismiss?.back)
+                XCTAssertEqual(text(PaywallCloseGeometry.of(back)), own, "[\(f.id)] Back reads the same keys")
+                return own
+            } catch {
+                XCTFail("[\(f.id)] a case did not decode: \(error)")
+                return NSNull()
+            }
+        }
+    }
+
     private func runCloseFirstSection(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_close_first_section needs action.cases")

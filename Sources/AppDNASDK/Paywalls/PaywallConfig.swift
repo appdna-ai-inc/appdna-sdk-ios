@@ -1587,6 +1587,10 @@ struct PaywallDismiss: Codable {
     /// `show_grab_handle`: a `swipe_down` paywall draws its grab handle unless this is authored `false`
     /// (`PaywallGrabHandle.shows`); any other value, or none, keeps it on.
     var showGrabHandle: PaywallLenientFlag? = nil
+    /// where the control sits and how big its box is (`PaywallCloseGeometry`); unset = 16 / 16 / twice the glyph.
+    var insetTop: CGFloat? = nil
+    var insetSide: CGFloat? = nil
+    var tileSize: CGFloat? = nil
 
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
@@ -1611,6 +1615,9 @@ struct PaywallDismiss: Codable {
         case _type = "type"
         case delaySeconds = "delay_seconds"
         case showGrabHandle = "show_grab_handle"
+        case insetTop = "inset_top"
+        case insetSide = "inset_side"
+        case tileSize = "tile_size"
     }
 }
 
@@ -1634,6 +1641,10 @@ struct PaywallBackButton: Codable {
     let delaySeconds: Int?
     /// Label for `text_link`; ignored by the glyph styles.
     let text: String?
+    /// as the close's own (`PaywallCloseGeometry`).
+    var insetTop: CGFloat? = nil
+    var insetSide: CGFloat? = nil
+    var tileSize: CGFloat? = nil
 
     var isEnabled: Bool { enabled ?? false }
     /// Back defaults to the LEFT — the side a back affordance is expected on, and the side the
@@ -1645,6 +1656,9 @@ struct PaywallBackButton: Codable {
         case enabled, style, color, size, text
         case _position = "position"
         case delaySeconds = "delay_seconds"
+        case insetTop = "inset_top"
+        case insetSide = "inset_side"
+        case tileSize = "tile_size"
     }
 }
 
