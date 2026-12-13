@@ -624,7 +624,12 @@ struct MeasurementWheelBlockView: View {
         max(56, CGFloat(config.rulerTicks.majorHeight) + (config.rulerLabels ? 16 : 0), rulerNeedleHeight)
     }
 
-    private var rulerNeedleHeight: CGFloat { CGFloat(config.rulerNeedle.height ?? 46) }
+    /// The authored length, else 46; with numbers on, an unset needle stops at the ticks' foot, clear of the number under it.
+    private var rulerNeedleHeight: CGFloat {
+        if let height = config.rulerNeedle.height { return CGFloat(height) }
+        let foot: CGFloat = max(56, CGFloat(config.rulerTicks.majorHeight) + 16) - 16
+        return config.rulerLabels ? min(46, foot) : 46
+    }
 
     /// One tick column's width: the authored pitch, else the tick itself (the 12pt gap sits between columns).
     private var rulerColumnWidth: CGFloat { config.rulerTicks.spacing.map { CGFloat($0) } ?? CGFloat(config.rulerTicks.width) }
@@ -701,24 +706,29 @@ struct MeasurementWheelBlockView: View {
     private func rulerTick(index i: Int, values vals: [Double]) -> some View {
         let sel = nearestIndex(to: currentDisplay, in: vals)
         let isMajor = i % max(1, config.majorTickInterval) == 0
-        // As the console's column: the tick, and under a major one its number (4 + 12). A column with no number is the
-        // tick alone, standing on the band's foot (a 12pt spacer under every tick floated them above it).
+        // As the console's column: the tick, and with numbers on a 4 + 12 row under EVERY tick, holding the number under a
+        // major one. So all ticks stand on one foot and no tick stands between the numbers: with the row under the major
+        // ticks only, the short ones stood beside the numbers. Numbers off: the tick alone, on the band's foot.
         VStack(spacing: 4) {
             Rectangle()
                 .fill(i == sel ? accentColor : (isMajor ? majorTickColor : tickColor))
                 .frame(width: CGFloat(config.rulerTicks.width),
                        height: CGFloat(isMajor ? config.rulerTicks.majorHeight : config.rulerTicks.height))
-            if isMajor && config.rulerLabels {
-                Text(formattedDisplay(vals[i]))
-                    .font(.system(size: 10))
-                    .foregroundColor(tickColor)
-                    .fixedSize()
-                    .frame(height: 12)
+            if config.rulerLabels {
+                if isMajor {
+                    Text(formattedDisplay(vals[i]))
+                        .font(.system(size: 10))
+                        .foregroundColor(tickColor)
+                        .fixedSize()
+                        .frame(height: 12)
+                } else {
+                    Color.clear.frame(width: 1, height: 12)
+                }
             }
         }
-        // `tick_spacing`: every column exactly the pitch wide (a wider number overflows it, centred), so the ticks
-        // sit evenly; unset keeps today's columns 12 apart.
-        .frame(width: config.rulerTicks.spacing.map { CGFloat($0) })
+        // Every column is the same width, `tick_spacing` or else the tick's own with 12 between (a wider number overflows
+        // it, centred). A number used to widen its column, so the ticks sat unevenly and the selected one beside the needle.
+        .frame(width: rulerColumnWidth)
     }
 
     @available(iOS 17.0, *)
