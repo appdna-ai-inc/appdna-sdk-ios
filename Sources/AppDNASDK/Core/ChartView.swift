@@ -285,16 +285,67 @@ public struct ChartModel: Equatable {
         var p = Path()
         guard let first = pts.first else { return p }
         p.move(to: first)
+        let curve: [ChartCurve.Segment] = smooth ? ChartCurve.segments(pts) : []
         for i in pts.indices.dropFirst() {
-            let a = pts[i - 1], b = pts[i]
+            let b = pts[i]
             if smooth {
-                let mx = (a.x + b.x) / 2
-                p.addCurve(to: b, control1: CGPoint(x: mx, y: a.y), control2: CGPoint(x: mx, y: b.y))
+                let s = curve[i - 1]
+                p.addCurve(to: b, control1: s.c1, control2: s.c2)
             } else {
                 p.addLine(to: b)
             }
         }
         return p
+    }
+}
+
+/**
+ A smooth line's segments as cubic control points: a monotone cubic (Fritsch-Carlson tangents) through the points. It never
+ rises above or falls below the two values it runs between, is flat only at a real turning point or along a level run, and
+ draws two points as a straight line. Android `ChartCurve`, console `chartCurve`; fixture `dto_parsing/chart_line_curve`.
+ */
+enum ChartCurve {
+    struct Segment: Equatable {
+        let c1: CGPoint
+        let c2: CGPoint
+    }
+
+    static func segments(_ pts: [CGPoint]) -> [Segment] {
+        let n: Int = pts.count
+        guard n >= 2 else { return [] }
+        var slope: [CGFloat] = []
+        for i in 0..<(n - 1) {
+            let dx: CGFloat = pts[i + 1].x - pts[i].x
+            let dy: CGFloat = pts[i + 1].y - pts[i].y
+            slope.append(dx == 0 ? 0 : dy / dx)
+        }
+        var m: [CGFloat] = Array(repeating: 0, count: n)
+        m[0] = slope[0]
+        m[n - 1] = slope[n - 2]
+        for i in 1..<max(1, n - 1) where slope[i - 1] * slope[i] > 0 {
+            m[i] = (slope[i - 1] + slope[i]) / 2
+        }
+        for i in 0..<(n - 1) {
+            let d: CGFloat = slope[i]
+            if d == 0 {
+                m[i] = 0
+                m[i + 1] = 0
+                continue
+            }
+            let a: CGFloat = m[i] / d
+            let b: CGFloat = m[i + 1] / d
+            let s: CGFloat = a * a + b * b
+            if s > 9 {
+                let t: CGFloat = 3 / s.squareRoot()
+                m[i] = t * a * d
+                m[i + 1] = t * b * d
+            }
+        }
+        return (0..<(n - 1)).map { i in
+            let from = pts[i], to = pts[i + 1]
+            let h: CGFloat = (to.x - from.x) / 3
+            return Segment(c1: CGPoint(x: from.x + h, y: from.y + m[i] * h), c2: CGPoint(x: to.x - h, y: to.y - m[i + 1] * h))
+        }
     }
 }
 

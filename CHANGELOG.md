@@ -13,6 +13,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A paywall's `plans` section takes `selected_border_width` and `unselected_border_width` (0 to 8) for the plan cards' borders, drawn outside `card_padding`. Unset keeps 2 on the selected card and 1 on the others. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 - A paywall's pointed CTA button (`cta_shape: "pointed"`) can have rounded corners: `cta_point_corner_radius`, 0 to 24. Unset keeps them sharp; the button's own corner radius still applies only to a rounded button. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 
+### Changed
+- **Visible change on published onboarding flows:** a headline slider (`slider_style: "headline"`) takes only its track's 4 points of height, 12 below the stop icons, as the console previews it; the row was 24 points (31 dp on Android) tall or more, so the blocks under it move up by about 20 to 25. The thumb is centred on its value at both ends of the track. The touch area stays at least 44 points (48 dp). Other slider styles are unchanged. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+- **Visible change on published line charts:** a `chart` line with `smooth` on (the default) is one smooth curve through its points. It was drawn flat at every point, so a rising series looked like a staircase. The new curve never passes the values it runs between, and two points draw a straight line. Charts with `smooth: false` and bar charts are unchanged. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
 ## [Unreleased]
 
 ### Changed (source-breaking)

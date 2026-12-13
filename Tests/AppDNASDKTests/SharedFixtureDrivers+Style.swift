@@ -83,6 +83,7 @@ extension SharedFixtureTests {
         case "resolve_measurement_ruler_major_tick_color": runMeasurementRulerMajorTickColor(f, h)
         case "resolve_chart": runChart(f, h)
         case "resolve_chart_extras": runChartExtras(f, h)
+        case "resolve_chart_line_curve": runChartLineCurve(f, h)
         case "resolve_chart_grid_top": runChartGridTop(f, h)
         case "resolve_chart_stacked_pair": runChartStackedPair(f, h)
         case "resolve_features_layout": runFeaturesLayout(f, h)
@@ -2911,6 +2912,24 @@ extension SharedFixtureTests {
             var row: [Any] = [m.type, m.points.count, m.highlightIndex, m.fractions]
             if let cf = m.compareFractions { row.append(cf) }
             return row
+        }
+    }
+
+    // MARK: resolve_chart_line_curve
+
+    private func runChartLineCurve(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_chart_line_curve needs action.cases")
+            return
+        }
+        func fmt(_ v: CGFloat) -> String {
+            let r = (Double(v) * 10).rounded() / 10
+            return r == r.rounded() ? String(Int(r)) : String(r)
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let raw = c.objectValue?["points"]?.foundation as? [[NSNumber]] ?? []
+            let pts = raw.map { CGPoint(x: $0[0].doubleValue, y: $0[1].doubleValue) }
+            return ChartCurve.segments(pts).map { s in [s.c1.x, s.c1.y, s.c2.x, s.c2.y].map(fmt).joined(separator: ",") }
         }
     }
 
