@@ -71,7 +71,7 @@
          "text": "Night readings"
         }
        ],
-       "item_text_color": "#FFFFFF",
+       "item_text_color": "#00E5FF",
        "item_font_size": 14,
        "title_style": {
         "color": "#D0D0E0",
@@ -205,7 +205,7 @@
          "text": "Night readings"
         }
        ],
-       "item_text_color": "#FFFFFF",
+       "item_text_color": "#00E5FF",
        "item_font_size": 14,
        "title_style": {
         "color": "#D0D0E0",
@@ -339,7 +339,7 @@
          "text": "Night readings"
         }
        ],
-       "item_text_color": "#FFFFFF",
+       "item_text_color": "#00E5FF",
        "item_font_size": 14,
        "title_style": {
         "color": "#D0D0E0",

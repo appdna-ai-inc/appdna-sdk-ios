@@ -51,7 +51,7 @@ final class PaywallPinnedCtaScrollTests: XCTestCase {
         case .box:
             lastSection = ##"""
             { "id": "endbox", "type": "header", "config": { "title": "The last body section" },
-              "style": { "container": { "background": { "type": "color", "color": "#FF00FF" }, "padding": 24 } } }
+              "style": { "container": { "background": { "type": "color", "color": "#FF00FF" } } } }
             """##
         }
         let json = ##"""
@@ -203,7 +203,6 @@ final class PaywallPinnedCtaScrollTests: XCTestCase {
         print("[pw2662] \(name) tree:\n\(h.dump())")
 
         let groupTop = try XCTUnwrap(first.groupTop, "CONTROL: the pinned guarantee row is drawn: \(first)", file: file, line: line)
-        XCTAssertGreaterThan(first.redAbove, 5_000, "CONTROL: the plans are drawn above the pinned group: \(first)", file: file, line: line)
 
         // A touch in the body reaches the body's scroll view.
         for y in [bodyFrame.minY + 120, min(bodyFrame.maxY, groupTop) - 40] {
@@ -224,6 +223,14 @@ final class PaywallPinnedCtaScrollTests: XCTestCase {
         let end = read(h, last, "\(name)_end")
         print("[pw2662] \(name) end: \(end) content=\(body.contentSize) offset=\(body.contentOffset) clamp=\(minY)...\(maxY)")
 
+        XCTAssertGreaterThan(end.redAbove + first.redAbove, 5_000, "CONTROL: the plans are drawn above the pinned group: \(first) / \(end)", file: file, line: line)
+        // CONTROL (the instrument can see the failure): the body overflows, so at rest its last section is NOT yet whole
+        // above the group (clipped at the group's edge, or below it).
+        XCTAssertGreaterThan(maxY - minY, 30, "CONTROL: the body overflows the room above the group (clamp \(minY)...\(maxY))", file: file, line: line)
+        XCTAssertTrue(first.lastBottom == nil || first.lastBottom! > groupTop - 4 || (last == .box && first.lastPixels < 40_000),
+                      "CONTROL: at rest the last section is not yet whole above the group: \(first)", file: file, line: line)
+        // 🔴 #2662's symptom: at rest, the body drawn under the pinned group.
+        XCTAssertLessThan(first.bodyUnderGroup, 50, "\(name): 🔴 at rest nothing of the body is drawn under the pinned group: \(first)", file: file, line: line)
         XCTAssertLessThan(end.bodyUnderGroup, 50, "\(name): at the end nothing of the body is under the pinned group: \(end)", file: file, line: line)
         let lastBottom = try XCTUnwrap(end.lastBottom, "\(name): at the end the last body section is drawn: \(end)", file: file, line: line)
         let endGroupTop = end.groupTop ?? groupTop
@@ -242,7 +249,7 @@ final class PaywallPinnedCtaScrollTests: XCTestCase {
         try check(background: #"{ "type": "image", "value": "\#(try Self.imageURL().absoluteString)" }"#, last: .chips, name: "image_chips")
     }
     func testImagePageBoxLast() throws {
-        try check(background: #"{ "type": "image", "value": "\#(try Self.imageURL().absoluteString)" }"#, last: .box, name: "image_box")
+        try check(background: #"{ "type": "image", "value": "\#(try Self.imageURL().absoluteString)" }"#, last: .box, name: "image_box", spacer: 320)
     }
     func testImagePageBoxLastTall() throws {
         try check(background: #"{ "type": "image", "value": "\#(try Self.imageURL().absoluteString)" }"#, last: .box, name: "image_box_tall", spacer: 500)
@@ -256,7 +263,7 @@ final class PaywallPinnedCtaScrollTests: XCTestCase {
     }
     func testVideoPageBoxLast() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("paywall-2662-bg.mp4").absoluteString
-        try check(background: #"{ "type": "video", "video_url": "\#(url)" }"#, last: .box, name: "video_box")
+        try check(background: #"{ "type": "video", "video_url": "\#(url)" }"#, last: .box, name: "video_box", spacer: 320)
     }
 
     // MARK: - control: a colour page
@@ -265,6 +272,6 @@ final class PaywallPinnedCtaScrollTests: XCTestCase {
         try check(background: ##"{ "type": "color", "value": "#2040A0" }"##, last: .chips, name: "colour_chips")
     }
     func testControlColourPageBoxLast() throws {
-        try check(background: ##"{ "type": "color", "value": "#2040A0" }"##, last: .box, name: "colour_box")
+        try check(background: ##"{ "type": "color", "value": "#2040A0" }"##, last: .box, name: "colour_box", spacer: 320)
     }
 }

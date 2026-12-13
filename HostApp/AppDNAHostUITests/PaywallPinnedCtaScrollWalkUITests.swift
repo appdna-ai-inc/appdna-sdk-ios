@@ -11,6 +11,7 @@
 // Frames are read from the accessibility tree (window points). Screens are saved to /tmp/pinned-cta-walk.
 import XCTest
 import StoreKitTest
+import UIKit
 
 final class PaywallPinnedCtaScrollWalkUITests: XCTestCase {
     static let shotDir = "/tmp/pinned-cta-walk"
@@ -29,6 +30,23 @@ final class PaywallPinnedCtaScrollWalkUITests: XCTestCase {
 
     private func element(_ app: XCUIApplication, _ fragment: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", fragment)).firstMatch
+    }
+
+    /// Cyan (#00E5FF, the chips' text) pixels at or below `fromY` points, and above it.
+    private func cyanPixels(_ image: UIImage, fromY: CGFloat) -> (under: Int, above: Int) {
+        guard let cg = image.cgImage else { return (0, 0) }
+        let w = cg.width, h = cg.height, scale = CGFloat(h) / image.size.height
+        var buf = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &buf, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (0, 0) }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let cut = Int(fromY * scale)
+        var under = 0, above = 0
+        for row in 0..<h { for col in 0..<w {
+            let i = (row * w + col) * 4
+            if buf[i] < 30 && buf[i + 1] > 205 && buf[i + 2] > 230 { if row >= cut { under += 1 } else { above += 1 } }
+        } }
+        return (under, above)
     }
 
     private func f(_ v: CGFloat) -> String { String(format: "%.1f", v) }
@@ -53,9 +71,18 @@ final class PaywallPinnedCtaScrollWalkUITests: XCTestCase {
 
     private func walk(_ paywallId: String, session: SKTestSession) throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-appdnaSeedPaywalls", "pinned-cta-walk-paywall", "-appdnaPaywall", paywallId, "-appdnaLogLevel", "debug"]
+        app.launchArguments += ["-appdnaSeedPaywalls", "pinned-cta-walk-paywall", "-appdnaPaywall", paywallId, "-appdnaLogLevel", "debug",
+                               "-appdnaProbeStore", "premium_annual"]
         app.launch()
         XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30), "the host did not launch")
+        // Purchase-free warm-up: wait until the session serves the product to the app (the host's store probe), so the
+        // CTA's tap is not raced by a store that is not up yet. Measured 13 Dec: the FIRST test in the process tapped
+        // the CTA and StoreKit recorded nothing, while the same tap bought in the next two tests.
+        let probe = app.staticTexts["host.storeProducts"]
+        XCTAssertTrue(probe.waitForExistence(timeout: 15), "[\(paywallId)] the host's store probe is shown")
+        let served = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "store:1"), object: probe)
+        XCTAssertEqual(XCTWaiter().wait(for: [served], timeout: 30), .completed, "[\(paywallId)] the session serves the product (probe: \(probe.label))")
+        NSLog("[pinned-cta-walk] \(paywallId) store probe: \(probe.label)")
         let headline = element(app, "A synthetic headline")
         var shown = false
         for _ in 0..<12 where !shown {
@@ -72,6 +99,11 @@ final class PaywallPinnedCtaScrollWalkUITests: XCTestCase {
         let rest = (headline: headline.frame, guarantee: guarantee.frame, chip: lastChip.exists ? lastChip.frame : .zero, cta: cta.frame)
         NSLog("[pinned-cta-walk] \(paywallId) rest: window=\(window) headline=\(rest.headline) guarantee=\(rest.guarantee) lastChip=\(rest.chip) cta=\(rest.cta)")
         shot(app, "\(paywallId)-1-rest")
+        // 🔴 #2662's symptom: the body drawn UNDER the pinned group at rest. The chips' text is cyan (#00E5FF), a colour
+        // nothing else on the page uses; count it at and below the guarantee row's top.
+        let under = cyanPixels(app.screenshot().image, fromY: rest.guarantee.minY)
+        NSLog("[pinned-cta-walk] \(paywallId) rest: chip-cyan px under the pinned group = \(under.under), above = \(under.above)")
+        XCTAssertLessThan(under.under, 50, "[\(paywallId)] 🔴 at rest nothing of the body is drawn under the pinned group (\(under.under) chip px)")
 
         // 2. To the end.
         let movedUp = swipeUntilStill(app, up: true, anchor: headline, log: paywallId)
@@ -79,6 +111,10 @@ final class PaywallPinnedCtaScrollWalkUITests: XCTestCase {
         NSLog("[pinned-cta-walk] \(paywallId) end: movedUp=\(movedUp) headline=\(endHeadline) lastChip=\(endChip) guarantee=\(endGuarantee) "
               + "chipBottom-guaranteeTop=\(f(endChip.maxY - endGuarantee.minY))")
         shot(app, "\(paywallId)-2-end")
+        let endPx = cyanPixels(app.screenshot().image, fromY: endGuarantee.minY)
+        NSLog("[pinned-cta-walk] \(paywallId) end: chip-cyan px under = \(endPx.under), above = \(endPx.above)")
+        XCTAssertGreaterThan(endPx.above, 300, "[\(paywallId)] CONTROL: at the end the chips are seen above the group (\(endPx.above) px)")
+        XCTAssertLessThan(endPx.under, 50, "[\(paywallId)] at the end nothing of the body is under the pinned group")
         XCTAssertGreaterThan(movedUp, 0, "[\(paywallId)] 🔴 a swipe up scrolls the body (headline \(f(rest.headline.minY)) -> \(f(endHeadline.minY)))")
         XCTAssertLessThan(endHeadline.minY, rest.headline.minY - 40, "[\(paywallId)] the body scrolled by more than a nudge")
         XCTAssertTrue(lastChip.exists, "[\(paywallId)] the last chip exists")
