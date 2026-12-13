@@ -43,10 +43,16 @@ final class PendingMessageCtaHostNotifyTests: XCTestCase {
     func testTappingTheDeliveredMessagesCtaReachesTheHost() throws {
         final class Links: AppDNADeepLinkDelegate {
             var got: [(String, String?)] = []
-            func onDeepLinkReceived(url: URL, params: [String: String]) { got.append((url.absoluteString, params["appdna_source"])) }
+            var actionsBeforeLink = -1
+            var actions: () -> Int = { 0 }
+            func onDeepLinkReceived(url: URL, params: [String: String]) {
+                actionsBeforeLink = actions()
+                got.append((url.absoluteString, params["appdna_source"]))
+            }
         }
         let host = Recorder(); AppDNA.inAppMessages.setDelegate(host)
         let links = Links(); AppDNA.deepLinks.setDelegate(links)
+        links.actions = { host.calls.count }
         defer { AppDNA.deepLinks.setDelegate(nil) }
         let config = try JSONDecoder().decode(MessageConfig.self, from: Data(#"""
         { "name": "synthetic", "message_type": "modal", "trigger_rules": { "event": "e" },
@@ -61,11 +67,15 @@ final class PendingMessageCtaHostNotifyTests: XCTestCase {
         XCTAssertTrue(host.calls.isEmpty, "nothing before the tap")
         hosted.tap("CTA") { $0 == "Open the offer" }
         hosted.tap("CTA again, while it closes") { $0 == "Open the offer" }
-        XCTAssertTrue(hosted.wait(3) { host.calls.count == 1 }, "actions \(host.calls.count)")
+        XCTAssertTrue(hosted.wait(3) { closed == 1 }, "control: the tap asks the message to close")
         hosted.spin(0.5)
+        // As for a message shown by its trigger: a host may present a screen from either callback, so both wait.
+        XCTAssertTrue(host.calls.isEmpty, "onMessageAction waits until the message is gone: \(host.calls.count)")
         XCTAssertTrue(links.got.isEmpty, "the link waits until the message is gone: \(links.got)")
         gone?()
         XCTAssertTrue(hosted.wait(3) { links.got.count == 1 }, "links \(links.got)")
+        XCTAssertEqual(host.calls.count, 1, "one action for two taps")
+        XCTAssertEqual(links.actionsBeforeLink, 1, "the host hears the action before its link")
         XCTAssertEqual(host.calls.first?.0, "d3")
         XCTAssertEqual(host.calls.first?.1, "deep_link")
         XCTAssertEqual(host.calls.first?.2?["url"] as? String, "exampleapp://offer")
