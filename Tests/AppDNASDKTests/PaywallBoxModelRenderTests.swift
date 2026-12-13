@@ -222,6 +222,30 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         XCTAssertEqual(off, 0, accuracy: 2, "the leading radio is centred on the card's row")
     }
 
+    /// icon_disc timeline row pitch, as the console draws it: disc top to the next disc top = (32 - 16 x 1.25) / 2 + the
+    /// title on a 16 x 1.25 = 20 line + 2 + a one-line 15pt subtitle on 22.5 + the compact gap 10 = 60.5. RED before: ~59.6
+    /// (the title on the font's natural ~19.1 line). CONTROL: both discs are found. Synthetic data.
+    func testAnIconDiscTimelineRowIsTheConsoles() throws {
+        let r = try render(##"""
+        { "id": "pw_tl", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "t", "type": "timeline", "config": { "marker_style": "icon_disc", "disc_size": 32, "show_line": false, "compact": true,
+              "title_font_size": 16, "item_subtitle_font_size": 15,
+              "items": [ { "title": "One", "subtitle": "Short line", "icon": "star", "icon_bg_color": "#FF0000", "icon_color": "#FF0000" },
+                         { "title": "Two", "subtitle": "Short line", "icon": "star", "icon_bg_color": "#FF0000", "icon_color": "#FF0000" } ] } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let red = rows(r, minRun: 20) { $0 > 200 && $1 < 60 && $2 < 60 }
+        let first = try XCTUnwrap(red.first, "CONTROL: the first disc is drawn")
+        // the second disc: the first red row after a break of more than 5 rows
+        var second: Int?
+        for (a, b) in zip(red, red.dropFirst()) where b - a > 5 { second = b; break }
+        let s2 = try XCTUnwrap(second, "CONTROL: the second disc is drawn")
+        let pitch = CGFloat(s2 - first) / r.scale
+        NSLog("[g10-tl-pitch] \(pitch)")
+        XCTAssertEqual(pitch, 60.5, accuracy: 0.5, "6 + 20 + 2 + 22.5 + 10")
+    }
+
     /// The pinned CTA keeps its section's 16 box above it, also as the first pinned section: with an opaque pinned panel
     /// (`pinned_panel_top_inset: 0`), the button's dark face starts 16pt below the panel's green top. RED before: the
     /// first pinned CTA took no box, so the face started at the panel's top edge (0).

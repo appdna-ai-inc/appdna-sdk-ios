@@ -695,7 +695,8 @@ struct PaywallIconDiscTimeline: View {
                                     .accessibilityIdentifier("paywall.timeline.inline")
                             }
                         } else {
-                            if let titleText { titleText }
+                            // the title on the console's 1.25 line (`lineHeight: 1.25`), not the font's natural ~1.19
+                            if let titleText { titleText.paywallTextPitch("timeline.title@icon_disc", fontSize: Double(titleSize), weight: 600) }
                             // The subtitle is set at the console's (and Android's) body line height, 1.5 x its size: the
                             // system's natural ~1.2 packed each two-line step ~15pt tighter than the console and the source.
                             if let subtitleText {
