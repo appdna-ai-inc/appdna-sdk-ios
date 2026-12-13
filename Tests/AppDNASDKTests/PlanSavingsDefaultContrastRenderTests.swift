@@ -49,7 +49,10 @@ final class PlanSavingsDefaultContrastRenderTests: XCTestCase {
                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (0, 0) }
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: hgt))
         func near(_ i: Int, _ r: Int, _ g: Int, _ b: Int) -> Bool {
-            abs(Int(buf[i]) - r) <= 10 && abs(Int(buf[i + 1]) - g) <= 10 && abs(Int(buf[i + 2]) - b) <= 10
+            let dr: Int = abs(Int(buf[i]) - r)
+            let dg: Int = abs(Int(buf[i + 1]) - g)
+            let db: Int = abs(Int(buf[i + 2]) - b)
+            return dr <= 10 && dg <= 10 && db <= 10
         }
         var shipped = 0, readable = 0
         for i in stride(from: 0, to: buf.count, by: 4) {

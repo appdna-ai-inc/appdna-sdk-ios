@@ -2405,7 +2405,9 @@ extension SharedFixtureTests {
             case "block_align":
                 // the REAL placement of a block in its row (`BlockPositionModifier`)
                 let a = BlockPositionModifier.mapAlignment(horizontal: block.horizontal_align, vertical: nil)
-                return ["align": a == .leading ? "leading" : a == .trailing ? "trailing" : a == .center ? "center" : "other"]
+                let side: String
+                if a == .leading { side = "leading" } else if a == .trailing { side = "trailing" } else if a == .center { side = "center" } else { side = "other" }
+                return ["align": side]
             case "rating_align":
                 return ["align": RatingAlignLook.resolve(block.horizontal_align)]
             case "date_wheel_weight":

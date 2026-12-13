@@ -215,7 +215,9 @@ final class PaywallPinnedCtaScrollTests: XCTestCase {
         // Walk the offset to the clamp, as a drag would, and let SwiftUI answer each step.
         if maxY > minY {
             for i in 1...12 {
-                body.setContentOffset(CGPoint(x: 0, y: minY + (maxY - minY) * CGFloat(i) / 12), animated: false)
+                let part: CGFloat = CGFloat(i) / 12
+                let y: CGFloat = minY + (maxY - minY) * part
+                body.setContentOffset(CGPoint(x: 0, y: y), animated: false)
                 h.spin(0.03)
             }
             h.spin(0.6)

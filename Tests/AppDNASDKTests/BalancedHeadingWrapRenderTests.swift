@@ -67,12 +67,18 @@ class BalancedWrapHarness: XCTestCase {
                 // A blank pixel row ends the line: inside one line some glyph always reaches every row, and with the
                 // exact line spacing the lines of a large title can sit closer than 3 pt apart.
                 if gap >= 1 {
-                    found.append(Line(top: bandTop, bottom: y - gap, minX: CGFloat(bandMin) / scale, maxX: CGFloat(bandMax) / scale))
+                    let x0: CGFloat = CGFloat(bandMin) / scale
+                    let x1: CGFloat = CGFloat(bandMax) / scale
+                    found.append(Line(top: bandTop, bottom: y - gap, minX: x0, maxX: x1))
                     bandTop = -1; bandMin = Int.max; bandMax = -1; gap = 0
                 }
             }
         }
-        if bandTop >= 0 { found.append(Line(top: bandTop, bottom: h - 1, minX: CGFloat(bandMin) / scale, maxX: CGFloat(bandMax) / scale)) }
+        if bandTop >= 0 {
+            let x0: CGFloat = CGFloat(bandMin) / scale
+            let x1: CGFloat = CGFloat(bandMax) / scale
+            found.append(Line(top: bandTop, bottom: h - 1, minX: x0, maxX: x1))
+        }
         return found
     }
 

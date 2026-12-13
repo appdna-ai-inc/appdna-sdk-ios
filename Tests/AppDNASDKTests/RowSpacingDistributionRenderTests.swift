@@ -49,7 +49,11 @@ final class RowSpacingDistributionRenderTests: XCTestCase {
             } }
             XCTAssertGreaterThanOrEqual(x1, 0, "the badge is drawn")
             guard x1 >= 0 else { throw XCTSkip("no badge") }
-            return CGRect(x: CGFloat(x0) / scale, y: CGFloat(y0) / scale, width: CGFloat(x1 - x0 + 1) / scale, height: CGFloat(y1 - y0 + 1) / scale)
+            let left: CGFloat = CGFloat(x0) / scale
+            let top: CGFloat = CGFloat(y0) / scale
+            let wide: CGFloat = CGFloat(x1 - x0 + 1) / scale
+            let tall: CGFloat = CGFloat(y1 - y0 + 1) / scale
+            return CGRect(x: left, y: top, width: wide, height: tall)
         }
         return (try box { $0 > 180 && $1 < 90 && $2 < 90 }, try box { $2 > 180 && $0 < 90 && $1 < 90 })
     }

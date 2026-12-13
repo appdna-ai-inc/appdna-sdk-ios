@@ -56,7 +56,11 @@ enum PlanOfferColours {
         if a == 255 { return "#" + String(hex.prefix(6)) }
         guard let page, hexOf(page).count >= 6, let p = UInt32(hexOf(page).prefix(6), radix: 16) else { return nil }
         func mix(_ shift: UInt32) -> Int {
-            (Int((v >> (shift + 8)) & 0xFF) * a + Int((p >> shift) & 0xFF) * (255 - a) + 127) / 255
+            // One typed value per channel: the whole sum in one expression is slow for Xcode 16's type checker.
+            let over: Int = Int((v >> (shift + 8)) & 0xFF)
+            let under: Int = Int((p >> shift) & 0xFF)
+            let sum: Int = over * a + under * (255 - a) + 127
+            return sum / 255
         }
         return String(format: "#%02X%02X%02X", mix(16), mix(8), mix(0))
     }

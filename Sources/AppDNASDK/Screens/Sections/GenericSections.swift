@@ -259,13 +259,17 @@ struct CTAFooterModel: Equatable {
         }
         func num(_ d: [String: Any], _ k: String) -> Double? { (d[k] as? NSNumber)?.doubleValue }
         func button(_ b: [String: Any], defaultText: String, inherit: Bool) -> Button {
-            Button(
+            let inheritedBg: String? = inherit ? str(data, "bg_color") : nil
+            let inheritedText: String? = inherit ? str(data, "text_color") : nil
+            let inheritedRadius: Double? = inherit ? num(data, "corner_radius") : nil
+            let radius: Double = num(b, "corner_radius") ?? inheritedRadius ?? 12
+            return Button(
                 text: str(b, "text") ?? defaultText,
                 action: str(b, "action") ?? "next",
                 actionValue: str(b, "action_value"),
-                bgColor: str(b, "bg_color") ?? (inherit ? str(data, "bg_color") : nil),
-                textColor: str(b, "text_color") ?? (inherit ? str(data, "text_color") : nil),
-                cornerRadius: num(b, "corner_radius") ?? (inherit ? num(data, "corner_radius") : nil) ?? 12
+                bgColor: str(b, "bg_color") ?? inheritedBg,
+                textColor: str(b, "text_color") ?? inheritedText,
+                cornerRadius: radius
             )
         }
         var primary: Button?
