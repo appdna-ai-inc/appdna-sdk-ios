@@ -36,6 +36,8 @@ struct NavChrome: Equatable {
     var backOnFirst: Bool = false
     let backDiscColor: String?
     let backDiscSize: CGFloat
+    /// The back arrow's / chevron's line thickness (`icon_stroke_width`); nil draws it as before.
+    var backStroke: CGFloat? = nil
     let accessory: Accessory?
     let logoURL: String?
     let logoHeight: CGFloat
@@ -140,7 +142,8 @@ struct NavChrome: Equatable {
             label_color: own?.label_color ?? flowBbs?.label_color, label_size: own?.label_size ?? flowBbs?.label_size,
             background_color: own?.background_color ?? flowBbs?.background_color,
             background_size: own?.background_size ?? flowBbs?.background_size,
-            show_on_first: own?.show_on_first ?? flowBbs?.show_on_first
+            show_on_first: own?.show_on_first ?? flowBbs?.show_on_first,
+            icon_stroke_width: own?.icon_stroke_width ?? flowBbs?.icon_stroke_width
         )
         let disc = nonBlank(bbs.background_color)
         let logo = step?.hide_nav_logo == true ? nil : nonBlank(settings.nav_logo_url)
@@ -154,6 +157,7 @@ struct NavChrome: Equatable {
             backOnFirst: bbs.show_on_first == true,
             backDiscColor: disc,
             backDiscSize: positive(bbs.background_size, defaultBackDiscSize),
+            backStroke: NavBackGlyph.stroke(bbs.icon_stroke_width),
             accessory: resolveAccessory(step?.nav_accessory ?? settings.nav_accessory, stepIndex: stepIndex, totalSteps: totalSteps),
             logoURL: logo,
             logoHeight: positive(settings.nav_logo_height, defaultLogoHeight),
@@ -261,7 +265,9 @@ struct NavBackFace: View {
 
     @ViewBuilder private var glyphView: some View {
         if let glyph, !glyph.isEmpty {
-            NavGlyph(glyph: glyph, color: color, size: size)
+            NavGlyph(glyph: glyph, color: color, size: size, stroke: chrome.backStroke)
+        } else if let stroke = chrome.backStroke {
+            NavBackChevron(size: size, color: color, stroke: stroke)
         } else {
             Image(systemName: "chevron.left")
                 .font(.system(size: size, weight: .semibold))

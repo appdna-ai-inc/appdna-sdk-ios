@@ -107,14 +107,17 @@ public struct BackButtonStyle: Codable {
     /// Draw the back control on a step with nothing to go back to (the flow's first); a tap there closes the flow,
     /// as leaving the onboarding back to the app. Unset: no back control there, as shipped.
     public var show_on_first: Bool? = nil
+    /// The arrow's / chevron's line thickness in points (0.5-6). Nil or out of range draws it as before.
+    public var icon_stroke_width: CGFloat? = nil
 
     public init(icon_size: CGFloat? = nil, icon_color: String? = nil, position: String? = nil, icon: String? = nil,
                 close_on_first: Bool? = nil, label: String? = nil, label_color: String? = nil, label_size: CGFloat? = nil,
-                background_color: String? = nil, background_size: CGFloat? = nil, show_on_first: Bool? = nil) {
+                background_color: String? = nil, background_size: CGFloat? = nil, show_on_first: Bool? = nil,
+                icon_stroke_width: CGFloat? = nil) {
         self.icon_size = icon_size; self.icon_color = icon_color; self.position = position; self.icon = icon
         self.close_on_first = close_on_first; self.label = label; self.label_color = label_color
         self.label_size = label_size; self.background_color = background_color; self.background_size = background_size
-        self.show_on_first = show_on_first
+        self.show_on_first = show_on_first; self.icon_stroke_width = icon_stroke_width
     }
 
     /// Lenient per field (Android's semantics): a wrong-typed value is nil, never a failed flow.
@@ -131,10 +134,11 @@ public struct BackButtonStyle: Codable {
         background_color = c.lenient(String.self, .background_color)
         background_size = c.lenient(CGFloat.self, .background_size)
         show_on_first = c.lenient(Bool.self, .show_on_first)
+        icon_stroke_width = c.lenient(CGFloat.self, .icon_stroke_width)
     }
 
     enum CodingKeys: String, CodingKey {
-        case icon_size, icon_color, position, icon, close_on_first, label, label_color, label_size, background_color, background_size, show_on_first
+        case icon_size, icon_color, position, icon, close_on_first, label, label_color, label_size, background_color, background_size, show_on_first, icon_stroke_width
     }
 }
 

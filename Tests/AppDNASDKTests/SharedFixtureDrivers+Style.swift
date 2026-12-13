@@ -1715,7 +1715,10 @@ extension SharedFixtureTests {
             XCTFail("[\(f.id)] resolve_nav_back_glyph needs action.cases")
             return
         }
-        h.state["results"] = cases.map { c -> Any in NavBackGlyph.resolve(c.objectValue?["icon"]?.stringValue) }
+        h.state["results"] = cases.map { c -> Any in
+            let stroke: CGFloat? = (c.objectValue?["stroke"]?.doubleValue).map { CGFloat($0) }
+            return NavBackGlyph.resolve(c.objectValue?["icon"]?.stringValue, stroke: stroke)
+        }
     }
 
     private func runCompactPickerHeight(_ f: Fixture, _ h: Harness) {

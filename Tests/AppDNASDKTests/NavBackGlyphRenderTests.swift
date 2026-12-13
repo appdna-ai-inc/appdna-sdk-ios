@@ -48,4 +48,62 @@ final class NavBackGlyphRenderTests: XCTestCase {
         XCTAssertEqual(NavBackGlyph.resolve("Back"), "text")
         XCTAssertEqual(NavBackGlyph.resolve(nil), "default")
     }
+
+    /// The red ink's box in points, its thickness near the right end (an arrow's shaft) and across at a quarter of its height
+    /// (a 45 degree arm: thickness x 1.41).
+    private func ink(_ view: some View) throws -> (width: CGFloat, height: CGFloat, shaft: CGFloat, arm: CGFloat) {
+        let framed = view.padding(20).frame(width: size.width, height: size.height).background(Color.white)
+        var image: UIImage?
+        let done = expectation(description: "snapshot")
+        Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(traitsFrom: [.init(userInterfaceStyle: .light), .init(displayScale: 3)]))
+            .snapshot(AnyView(framed)).run { image = $0; done.fulfill() }
+        wait(for: [done], timeout: 10)
+        let cg = try XCTUnwrap(image?.cgImage)
+        let w = cg.width, h = cg.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        _ = px.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        func cover(_ x: Int, _ y: Int) -> CGFloat { 1 - CGFloat(px[(y * w + x) * 4 + 2]) / 255 } // red on white: how much is ink
+        var l = Int.max, r = -1, t = Int.max, b = -1
+        for y in 0..<h { for x in 0..<w where cover(x, y) > 0.5 { l = min(l, x); r = max(r, x); t = min(t, y); b = max(b, y) } }
+        XCTAssertGreaterThanOrEqual(r, 0, "red pixels were drawn")
+        let scale = CGFloat(w) / size.width
+        let shaftX = r - (r - l) / 6, quarterY = t + (b - t) / 4
+        let shaft: CGFloat = (0..<h).reduce(CGFloat(0)) { $0 + cover(shaftX, $1) }
+        let arm: CGFloat = (0..<w).reduce(CGFloat(0)) { $0 + cover($1, quarterY) }
+        return (CGFloat(r - l + 1) / scale, CGFloat(b - t + 1) / scale, shaft / scale, arm / scale)
+    }
+
+    func testALineThicknessIsDrawnOnTheArrowAndTheChevronAndUnsetKeepsBoth() throws {
+        let red = Color(red: 1, green: 0, blue: 0)
+        let plain = try ink(NavGlyph(glyph: "\u{2190}", color: red, size: 24))
+        let thin = try ink(NavGlyph(glyph: "\u{2190}", color: red, size: 24, stroke: 1.2))
+        let chevron = try ink(NavGlyph(glyph: "\u{2039}", color: red, size: 24, stroke: 1.4))
+        let text = try ink(NavGlyph(glyph: "\u{2039}", color: red, size: 24))
+        let wild = try ink(NavGlyph(glyph: "\u{2039}", color: red, size: 24, stroke: 9))
+        NSLog("[nav-back-stroke] plain=\(plain) thin=\(thin) chevron=\(chevron) text=\(text)")
+        XCTAssertEqual(plain.shaft, 2, accuracy: 0.2, "CONTROL: unset, the arrow's shaft is 2 at 24")
+        XCTAssertEqual(thin.shaft, 1.2, accuracy: 0.2, "the shaft is 1.2 thick")
+        XCTAssertEqual(chevron.height, 24, accuracy: 0.7, "the chevron is icon_size high")
+        XCTAssertEqual(chevron.width, 12.7, accuracy: 0.7, "two 45 degree arms")
+        XCTAssertEqual(chevron.arm, 1.4 * 1.414, accuracy: 0.3, "and 1.4 thick")
+        XCTAssertLessThan(text.height, 20, "CONTROL: unset, the chevron is the font's character")
+        XCTAssertEqual(text.height, wild.height, accuracy: 0.01, "out of range is unset")
+    }
+
+    /// The default chevron (no icon authored) takes the thickness too, through the REAL back control.
+    func testTheDefaultChevronTakesTheThickness() throws {
+        func face(_ style: String) throws -> (width: CGFloat, height: CGFloat, shaft: CGFloat, arm: CGFloat) {
+            let s = try JSONDecoder().decode(OnboardingSettings.self, from: Data(##"{"back_button_style":{\##(style)}}"##.utf8))
+            let chrome = NavChrome.resolve(settings: s, step: nil, stepIndex: 1, totalSteps: 3)
+            return try ink(NavBackFace(chrome: chrome, glyph: s.back_button_style?.icon, color: Color(red: 1, green: 0, blue: 0), size: 24))
+        }
+        let thin = try face(##""icon_stroke_width":1.4"##), plain = try face("")
+        NSLog("[nav-back-stroke] default thin=\(thin) plain=\(plain)")
+        XCTAssertEqual(thin.arm, 1.4 * 1.414, accuracy: 0.3)
+        XCTAssertGreaterThan(plain.arm, thin.arm + 1, "CONTROL: unset, the system's semibold chevron")
+    }
 }
