@@ -3538,12 +3538,11 @@ struct PaywallRenderer: View {
                                      height: 140,
                                      dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex),
                                      layout: "name_row", showDots: cardStyle.showPageDots,
-                                     spacing: max(0, cardStyle.cardGap ?? 0)) { index in
+                                     spacing: PaywallCarouselLook.cardGap(cardStyle.cardGap)) { index in
                         let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             PaywallNameRowPlanCard(plan: plan, index: index, selected: selectedPlanId == plan.id, cardStyle: cardStyle,
                                                    nameSize: nameSize, nameLineMultiple: nameLine, pageBackgroundHex: pageBackgroundHex, loc: loc)
-                                .padding(.horizontal, 8)
                         }
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
                         .buttonStyle(.plain)
@@ -3557,7 +3556,8 @@ struct PaywallRenderer: View {
                                  initialPage: plans.firstIndex { $0.id == selectedPlanId } ?? 0,
                                  height: 200,
                                  dotHex: PaywallTextDefaults.readableHex(on: pageBackgroundHex),
-                                 layout: "stacked", showDots: cardStyle.showPageDots) { index in
+                                 layout: "stacked", showDots: cardStyle.showPageDots,
+                                 spacing: PaywallCarouselLook.cardGap(cardStyle.cardGap)) { index in
                         let plan = plans[index]
                         Button { selectPlan(plan.id) } label: {
                             VStack(spacing: 8) {
@@ -3580,10 +3580,11 @@ struct PaywallRenderer: View {
                             .frame(maxWidth: .infinity)
                             .background(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 16)
                                 .fill(selectedPlanId == plan.id ? (cardStyle.selectedBgColor.flatMap { Color(hex: $0) } ?? Color.clear) : Color.clear))
+                            // the border sits inside the card's own edge, as the console's border-box card and the name_row card draw it; a centred
+                            // stroke reached 1pt past the edge and ate into `card_gap`
                             .overlay(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 16)
-                                .stroke(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : Color.gray.opacity(0.2), lineWidth: selectedPlanId == plan.id ? 2 : 1))
+                                .strokeBorder(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : Color.gray.opacity(0.2), lineWidth: selectedPlanId == plan.id ? 2 : 1))
                             .overlay(alignment: .topTrailing) { PlanSelectionCircle(isSelected: selectedPlanId == plan.id, cardStyle: cardStyle) }
-                            .padding(.horizontal, 8)
                         }
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
                         .contentShape(Rectangle())

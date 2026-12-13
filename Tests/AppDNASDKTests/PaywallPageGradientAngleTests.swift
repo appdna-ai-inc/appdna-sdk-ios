@@ -9,14 +9,18 @@ import SwiftUI
 @MainActor
 final class PaywallPageGradientAngleTests: XCTestCase {
 
-    private func render(angle: Int) throws -> (Double, Double) -> Int {
+    private func render(angle: Int, stops: String = ##"{"color":"#FF0000","position":0},{"color":"#0000FF","position":100}"##) throws -> (Double, Double) -> Int {
         let json = """
         {"id":"pw_angle","name":"Synthetic angle paywall","layout":{"type":"stack","background":{"type":"gradient",
-         "gradient":{"type":"linear","angle":\(angle),"stops":[{"color":"#FF0000","position":0},{"color":"#0000FF","position":100}]}},
+         "gradient":{"type":"linear","angle":\(angle),"stops":[\(stops)]}},
          "sections":[]},"plans":[]}
         """
         let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
-        let host = UIHostingController(rootView: PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in }))
+        return try sample(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in }))
+    }
+
+    private func sample<V: View>(_ view: V) throws -> (Double, Double) -> Int {
+        let host = UIHostingController(rootView: view)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -46,6 +50,36 @@ final class PaywallPageGradientAngleTests: XCTestCase {
         XCTAssertGreaterThan(r(0.02, 0.15), 100, "the first stop (red) is at the top")
         XCTAssertLessThan(r(0.02, 0.85), -100, "the last stop (blue) is at the bottom")
         XCTAssertLessThan(abs(r(0.1, 0.5) - r(0.9, 0.5)), 40, "left and right of one row match")
+    }
+
+    /// Stop positions are percentages: red holds to 30%, blue from 30% on, so 20% is red and 45% is blue. Read as 0-1
+    /// fractions (every position clamped to 1) or spread evenly, neither point is a plain colour.
+    func testAMiddleStopSitsAtItsPercentage() throws {
+        let r = try render(angle: 180, stops: ##"{"color":"#FF0000","position":0},{"color":"#FF0000","position":30},{"color":"#0000FF","position":30},{"color":"#0000FF","position":100}"##)
+        print("[page-gradient] middle stop at20=\(r(0.02, 0.2)) at45=\(r(0.02, 0.45))")
+        XCTAssertGreaterThan(r(0.02, 0.2), 240, "red up to 30%")
+        XCTAssertLessThan(r(0.02, 0.45), -240, "blue from 30%")
+    }
+
+    /// The shared background (an onboarding step, a survey, a styled container) honours the same percentages. RED before:
+    /// the colours were spread evenly, so 45% was a blend.
+    func testASharedBackgroundsMiddleStopSitsAtItsPercentage() throws {
+        let json = ##"{"type":"gradient","gradient":{"type":"linear","angle":180,"stops":[{"color":"#FF0000","position":0},{"color":"#FF0000","position":30},{"color":"#0000FF","position":30},{"color":"#0000FF","position":100}]}}"##
+        let bg = try JSONDecoder().decode(BackgroundStyleConfig.self, from: Data(json.utf8))
+        let r = try sample(StyleEngine.backgroundView(bg).ignoresSafeArea())
+        print("[page-gradient] shared at20=\(r(0.02, 0.2)) at45=\(r(0.02, 0.45))")
+        XCTAssertGreaterThan(r(0.02, 0.2), 240, "red up to 30%")
+        XCTAssertLessThan(r(0.02, 0.45), -240, "blue from 30%")
+    }
+
+    func testTheStopsLocations() {
+        func at(_ p: [Double?]) -> [Double] {
+            StyleEngine.gradientLocations(p.map { GradientStopConfig(color: "#000000", position: $0) })
+        }
+        XCTAssertEqual(at([0, 62, 62, 100]), [0, 0.62, 0.62, 1])
+        XCTAssertEqual(at([nil, nil, nil]), [0, 0.5, 1], "no positions: the even spread")
+        XCTAssertEqual(at([0, 80, 40]), [0, 0.8, 0.8], "never below the stop before it")
+        XCTAssertEqual(at([0, 1]), [0, 1], "a 0-1 list is fractions")
     }
 
     func testA90DegreePageRunsFromTheLeftToTheRight() throws {

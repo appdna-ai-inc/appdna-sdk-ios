@@ -1495,8 +1495,8 @@ struct PaywallCTA: Codable {
     var resolvedTextColor: String { styleObj?.text_color ?? text_color ?? "#FFFFFF" }
     /// Resolved corner_radius — from style object, direct field, or default
     var resolvedCornerRadius: Double { styleObj?.corner_radius ?? corner_radius ?? 12.0 }
-    /// Resolved height — from style object, direct field, or default (52)
-    var resolvedHeight: Double { styleObj?.height ?? height ?? 52.0 }
+    /// Resolved height — from style object, direct field, or default (56, the console's and Android's unauthored button)
+    var resolvedHeight: Double { styleObj?.height ?? height ?? Double(PaywallPurchaseElements.ctaDefaultHeight) }
     /// Resolved font_size — from style object, direct field, or nil (uses system .headline)
     var resolvedFontSize: Double? { styleObj?.font_size ?? font_size }
     /// Resolved vertical padding — from style object, direct field, or default (16)

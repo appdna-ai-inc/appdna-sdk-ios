@@ -218,11 +218,23 @@ final class PaywallCtaLooksRenderTests: XCTestCase {
         XCTAssertEqual(tall, 80, accuracy: 2, "200 clamps to 80")
     }
 
-    func testControlUnsetCtaHeightKeepsThePaddedFace() throws {
-        // 16pt padding above and below a 17pt semibold line: ~52pt, as before.
+    /// Unset `cta_height`: the console's button, 56 (16px padding around a 24px label line), and Android's 56dp. It was
+    /// 16pt padding around the 17pt label, ~52pt (owner, 13 Dec: phones adopt the console paywall model).
+    func testUnsetCtaHeightIsTheConsoles56() throws {
+        XCTAssertEqual(PaywallPurchaseElements.ctaDefaultHeight, 56)
         let got = try XCTUnwrap(faceHeight(pixels(try heightButton(nil))))
-        XCTAssertGreaterThan(got, 48)
-        XCTAssertLessThan(got, 56)
+        XCTAssertEqual(got, 56, accuracy: 1, "an unauthored face is the console's 56pt")
+        // the paywall-level root CTA (no cta section) resolves the same default.
+        XCTAssertEqual(try cta(##"{ "text": "Continue" }"##).resolvedHeight, 56)
+        XCTAssertEqual(try cta(##"{ "text": "Continue", "height": 48 }"##).resolvedHeight, 48)
+    }
+
+    /// Control: 56 is a minimum for an unauthored face, not a cap: a label taller than 24pt still gets its padding.
+    func testControlUnsetCtaHeightStillGrowsForATallLabel() throws {
+        let big = CTAButton(cta: try cta(##"{ "text": "Continue", "font_size": 40, "style": { "bg_color": "#000000", "text_color": "#FFFFFF", "corner_radius": 8 } }"##),
+                            isPurchasing: false, onTap: {}, ctaFontSize: 40)
+        let got = try XCTUnwrap(faceHeight(pixels(big)))
+        XCTAssertGreaterThan(got, 70, "a 40pt label + 2 x 16pt padding grows past 56")
     }
 
     // MARK: - the close glyph's backing

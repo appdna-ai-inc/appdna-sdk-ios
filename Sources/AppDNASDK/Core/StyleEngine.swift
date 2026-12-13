@@ -656,14 +656,14 @@ enum StyleEngine {
                 switch grad.type {
                 case "radial":
                     RadialGradient(
-                        colors: stops.map { Color(hex: $0.color ?? "#000000") },
+                        stops: gradientStops(stops),
                         center: .center,
                         startRadius: 0,
                         endRadius: 300
                     )
                 default: // linear
                     LinearGradient(
-                        colors: stops.map { Color(hex: $0.color ?? "#000000") },
+                        stops: gradientStops(stops),
                         startPoint: gradientPoint(angle: grad.angle ?? 180, start: true),
                         endPoint: gradientPoint(angle: grad.angle ?? 180, start: false)
                     )
@@ -782,6 +782,24 @@ enum StyleEngine {
         }
     }
 
+    /// Each colour at its authored `position`, a percentage as the console writes it; a stop with none takes the even
+    /// spread. A position below the one before it is raised to it, as CSS does. A list whose positions are all within 0-1
+    /// is read as fractions (as `TextGradient` reads them), not as the first 1% of the box.
+    static func gradientLocations(_ stops: [GradientStopConfig]) -> [Double] {
+        let n = Double(max(stops.count - 1, 1))
+        let scale = (stops.compactMap(\.position).max() ?? 0) > 1 ? 100.0 : 1.0
+        var last = 0.0
+        return stops.enumerated().map { i, s in
+            let p = s.position.flatMap { $0.isFinite ? $0 / scale : nil } ?? Double(i) / n
+            last = max(last, min(max(p, 0), 1))
+            return last
+        }
+    }
+
+    private static func gradientStops(_ stops: [GradientStopConfig]) -> [Gradient.Stop] {
+        zip(stops, gradientLocations(stops)).map { Gradient.Stop(color: Color(hex: $0.color ?? "#000000"), location: CGFloat($1)) }
+    }
+
     private static func gradientPoint(angle: Double, start: Bool) -> UnitPoint {
         let rads = angle * .pi / 180
         let dx = sin(rads)
@@ -797,11 +815,9 @@ enum StyleEngine {
     /// internal BackgroundConfig path). Exposed so per-feature renderers
     /// (surveys, paywalls) can share the same conversion.
     public static func linearGradient(from config: GradientConfig) -> LinearGradient {
-        let stops = config.stops ?? []
-        let colors = stops.map { Color(hex: $0.color ?? "#000000") }
         let angle = config.angle ?? 180
         return LinearGradient(
-            colors: colors,
+            stops: gradientStops(config.stops ?? []),
             startPoint: gradientPoint(angle: angle, start: true),
             endPoint: gradientPoint(angle: angle, start: false)
         )

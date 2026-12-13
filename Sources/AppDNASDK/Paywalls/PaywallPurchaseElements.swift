@@ -137,6 +137,11 @@ enum PaywallPurchaseElements {
     /// the `cta` section button's face height: `cta_height` clamped to 36-80 (a chunky edge adds below it; a
     /// second line inside makes it a minimum). Nil when unset: the button keeps its 16pt vertical padding.
     /// Android `PaywallPurchaseElements.ctaHeight`, console `ctaHeight`.
+    /// An unauthored CTA button's height: 56, as the console draws it (16px padding around a 24px label line) and
+    /// Android's 56dp (owner, 13 Dec: phones adopt the console paywall model; it was 16pt padding around a 17pt label
+    /// here, ~52pt). Console `CTA_DEFAULT_HEIGHT` (#3303).
+    static let ctaDefaultHeight: CGFloat = 56
+
     static func ctaHeight(_ d: PaywallSectionData?) -> CGFloat? {
         guard let h = d?.ctaHeight, h.isFinite else { return nil }
         return min(max(h, 36), 80)
@@ -1137,7 +1142,9 @@ extension View {
         if let height {
             if twoLines { frame(minHeight: height) } else { frame(height: height) }
         } else {
-            self.padding(.vertical, padding)
+            // unauthored: the console's button (16px padding around a 24px label line = 56) and Android's 56dp; a
+            // taller label (a second line, a large font) still grows it by its padding.
+            self.padding(.vertical, padding).frame(minHeight: PaywallPurchaseElements.ctaDefaultHeight)
         }
     }
 }
