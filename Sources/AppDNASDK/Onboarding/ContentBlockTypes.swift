@@ -142,6 +142,9 @@ public struct BlockGradientStyle: Codable {
 /// Applies `block_style` design tokens to any content block view.
 struct BlockStyleModifier: ViewModifier {
     let style: BlockStyle?
+    /// A block sized in points draws its style as a border box of that size: the padding inside it and the fill, border
+    /// and shadow over the whole box, as the console draws it (`BlockBorderBox`). nil: the style hugs its content.
+    var borderBox: (width: CGFloat?, height: CGFloat?)? = nil
 
     /**
      A block's authored shadow through `StyleEngine.resolveShadow`, the ONE seam that says
@@ -164,6 +167,8 @@ struct BlockStyleModifier: ViewModifier {
                 .padding(.trailing, CGFloat(s.padding_right ?? 0))
                 .padding(.bottom, CGFloat(s.padding_bottom ?? 0))
                 .padding(.leading, CGFloat(s.padding_left ?? 0))
+                // A sized block: the box is the authored size, content at its top (block flow), padding inside it.
+                .frame(width: borderBox?.width, height: borderBox?.height, alignment: .top)
                 // Background
                 .background(backgroundView(s))
                 // Border. A box with no corner radius does not clip its content (the console's box never does): a
@@ -238,8 +243,8 @@ struct BlockStyleModifier: ViewModifier {
 
 extension View {
     /// Apply block_style design tokens.
-    func applyBlockStyle(_ style: BlockStyle?) -> some View {
-        modifier(BlockStyleModifier(style: style))
+    func applyBlockStyle(_ style: BlockStyle?, borderBox: (width: CGFloat?, height: CGFloat?)? = nil) -> some View {
+        modifier(BlockStyleModifier(style: style, borderBox: borderBox))
     }
 }
 
@@ -838,6 +843,22 @@ enum ImageRatioBox {
         if case .percent(let p)? = SizeValue.parse(elementWidth) { column = min(columnWidth, columnWidth * p) }
         let width = min(column, maxHeight(height: height, ratio: r, elementWidth: elementWidth) * r)
         return CGRect(x: (columnWidth - width) / 2, y: 0, width: width, height: width / r)
+    }
+}
+
+/// The border box of a block sized in points: its `element_width` / `element_height` minus the margins drawn inside the
+/// size (the side margins always; the vertical ones unless they are drawn outside it, `BlockMarginPlacement`). The
+/// block_style's padding, fill and border then cover the whole box, as the console draws a sized block. nil when neither
+/// side is in points. Input blocks size their field inside; rows and selects take a minimum height (not a box).
+enum BlockBorderBox {
+    static func resolve(width: String?, height: String?, style: BlockStyle?, marginOutside: Bool) -> (width: CGFloat?, height: CGFloat?)? {
+        guard style != nil else { return nil }
+        var w: CGFloat? = nil, h: CGFloat? = nil
+        if case .px(let v)? = SizeValue.parse(width) { w = max(0, v - CGFloat((style?.margin_left ?? 0) + (style?.margin_right ?? 0))) }
+        if case .px(let v)? = SizeValue.parse(height) {
+            h = max(0, v - (marginOutside ? 0 : CGFloat((style?.margin_top ?? 0) + (style?.margin_bottom ?? 0))))
+        }
+        return (w == nil && h == nil) ? nil : (w, h)
     }
 }
 

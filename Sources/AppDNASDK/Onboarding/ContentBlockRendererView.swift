@@ -508,7 +508,13 @@ struct ContentBlockRendererView: View {
                 let ratioImage = resolvedBlock.type == .image
                     && ImageRatioBox.ratio(resolvedBlock.field_config?["aspect_ratio"]?.value as? String) != nil
                     && ImageRatioBox.applies(elementWidth: resolvedBlock.element_width, imageFrame: resolvedBlock.image_frame)
-                renderBlock(resolvedBlock, animate: shouldAnimate, marginOutsideSize: marginOutside)
+                // A block sized in points draws its block_style as a border box of that size (not for inputs, which size
+                // their field inside, or rows / selects, whose height is a minimum).
+                let borderBox = (isInputBlock || isExpandableBlock || resolvedBlock.type == .image || resolvedBlock.type == .warning_banner)
+                    ? nil
+                    : BlockBorderBox.resolve(width: resolvedBlock.element_width, height: effectiveHeight,
+                                             style: resolvedBlock.block_style, marginOutside: marginOutside)
+                renderBlock(resolvedBlock, animate: shouldAnimate, marginOutsideSize: marginOutside, borderBox: borderBox)
                     .environment(\.appdnaRawResolved, isRaw)
                     .applyRelativeSizing(width: ratioImage ? nil : resolvedBlock.element_width, height: effectiveHeight, useMinHeight: isExpandableBlock)
                     .applyBlockContainerStyle(resolvedBlock)
@@ -584,14 +590,16 @@ struct ContentBlockRendererView: View {
     }
 
     @ViewBuilder
-    private func renderBlock(_ block: ContentBlock, animate: Bool = false, marginOutsideSize: Bool = false) -> some View {
+    private func renderBlock(_ block: ContentBlock, animate: Bool = false, marginOutsideSize: Bool = false,
+                             borderBox: (width: CGFloat?, height: CGFloat?)? = nil) -> some View {
         let content = renderBlockContent(block)
             // What the block draws behind its own content, for a Google logo inside it.
             .modifier(GoogleAttributionBlockBackdrop(block: block))
             // A sized block's vertical margins are drawn OUTSIDE its size by the step column (`BlockMarginPlacement`);
             // its own style keeps only the side margins.
             .applyBlockStyle(block.type == .warning_banner ? WarningBannerChrome.resolve(block: block).wrapper
-                             : marginOutsideSize ? BlockMarginPlacement.withoutVerticalMargin(block.block_style) : block.block_style)
+                             : marginOutsideSize ? BlockMarginPlacement.withoutVerticalMargin(block.block_style) : block.block_style,
+                             borderBox: block.type == .warning_banner ? nil : borderBox)
             // AFTER the background, so the background is what widens. Negative padding is
             // SwiftUI's "extend outward"; Compose has to measure for it instead
             // (`Modifier.fullBleed`), which is why the resolver lives in one shared place
