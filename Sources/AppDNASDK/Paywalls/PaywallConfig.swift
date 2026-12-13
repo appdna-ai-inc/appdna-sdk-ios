@@ -405,6 +405,8 @@ struct PaywallSectionData: Codable {
     /// How the picture fills its box (`PaywallImageFit`): `cover` (unset), `contain`, `fill`, `none`.
     /// Lenient: a value that is not a string reads as unset, so it never drops the section.
     @LenientScalar var imageFit: String? = nil
+    /// `aspect_ratio` (`16:9`, `4:3`, `1:1`): the box keeps the ratio and the height is a maximum (`PaywallImageRatioBox`).
+    @LenientScalar var aspectRatio: String? = nil
 
     // Spacer section
     let spacerHeight: CGFloat?
@@ -866,6 +868,7 @@ struct PaywallSectionData: Codable {
         case imageFrameWidth = "image_frame_width"
         case imageFrameColor = "image_frame_color"
         case imageFit = "image_fit"
+        case aspectRatio = "aspect_ratio"
         case spacerHeight = "spacer_height"
         case authorName = "author_name"
         case authorRole = "author_role"
