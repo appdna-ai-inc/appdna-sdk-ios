@@ -150,9 +150,9 @@ final class HeaderImageAlignmentRenderTests: XCTestCase {
         NSLog("[g10-hdr-img] centre=\(centre) leading=\(leading)")
         XCTAssertEqual(centre.height, 30, accuracy: 2, "control: capped at image_max_height")
         XCTAssertEqual(centre.midX, 393 / 2, accuracy: 3, "control: centre is centred")
-        // The header's column: the page padding (20) plus, for a first-section header under the default close control,
+        // The header's column: the page padding (24) plus, for a first-section header under the default close control,
         // that control's footprint (the inset Android draws too), so 68 here; centred would be 136.7.
-        let column = 20 + PaywallHeaderInset.resolve(nil, isFirstSection: true)
+        let column = PaywallPage.defaultPadding + PaywallHeaderInset.resolve(nil, isFirstSection: true)
         XCTAssertEqual(leading.minX, column, accuracy: 2, "a leading image starts at the column's leading edge, not centred")
         let withAlt = try XCTUnwrap(try ink("leading", alt: true), "the leading header image with Alt Text is drawn")
         NSLog("[g10-hdr-img] leadingWithAlt=\(withAlt)")

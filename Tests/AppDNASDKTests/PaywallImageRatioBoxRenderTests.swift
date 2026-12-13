@@ -20,8 +20,8 @@ import UIKit
 final class PaywallImageRatioBoxRenderTests: XCTestCase {
 
     private let size = CGSize(width: 393, height: 852)
-    /// The page's side padding (the default 20): the column is 353 wide.
-    private let column: CGFloat = 393 - 40
+    /// The page's side padding (the default 24): the column is 345 wide.
+    private let column: CGFloat = 393 - 2 * PaywallPage.defaultPadding
     private static let pictureSize = CGSize(width: 600, height: 400)   // a landscape photo
     private let pictureHex = "#FF00AA"
 

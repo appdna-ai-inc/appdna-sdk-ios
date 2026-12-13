@@ -121,13 +121,13 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         """)
     }
 
-    /// The bezel draws in `image_frame_color`, 80% of the 353 pt column wide (282), centred; unset draws none of it.
+    /// The bezel draws in `image_frame_color`, 80% of the 345 pt column wide (276), centred; unset draws none of it.
     func testPhoneFrameDrawsTheBezel() {
         XCTAssertNil(box(renderPNG(imageConfig(frame: false)), colour: ink), "control: no frame, no bezel ink")
         guard let device = box(renderPNG(imageConfig(frame: true)), colour: ink) else {
             return XCTFail("image_frame: phone drew no bezel")
         }
-        XCTAssertEqual(device.width, 282, accuracy: 3, "the device is 80% of the column (\(device))")
+        XCTAssertEqual(device.width, 276, accuracy: 3, "the device is 80% of the column (\(device))")
         XCTAssertEqual(device.midX, size.width / 2, accuracy: 3, "the device is centred (\(device))")
         XCTAssertEqual(device.height, 300, accuracy: 4, "the device is cut at the section's 300 pt foot (\(device))")
     }
@@ -185,13 +185,13 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
     }
 
     /// `bleed_top` first: the hero's box starts at the top edge and its foot stays where it was; unset it starts below
-    /// the page's 20 pt top padding (and the status bar, when the window has one).
+    /// the page's 24 pt top padding (and the status bar, when the window has one).
     func testBleedTopRunsTheHeroToTheTopEdge() {
         guard let control = box(renderPNG(heroConfig(bleedTop: false), fillsWindow: true), colour: ink),
               let hero = box(renderPNG(heroConfig(bleedTop: true), fillsWindow: true), colour: ink) else {
             return XCTFail("the hero's box drew no ink")
         }
-        XCTAssertGreaterThanOrEqual(control.minY, 19, "control: below the top padding (\(control))")
+        XCTAssertGreaterThanOrEqual(control.minY, 23, "control: below the top padding (\(control))")
         XCTAssertLessThan(hero.minY, 1, "bleed_top: the hero starts at the top edge (\(hero))")
         XCTAssertEqual(hero.maxY, control.maxY, accuracy: 2, "the hero's foot stays where it was")
     }

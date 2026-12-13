@@ -191,7 +191,7 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         XCTAssertEqual(plain, 83.4, accuracy: 1.5, "no label style: the name's own 1.15 line, border outside")
     }
 
-    /// `carousel_cards`: a card fills its page (80% of the 353pt column = 282.4) and the next card starts `card_gap` after
+    /// `carousel_cards`: a card fills its page (80% of the 345pt column = 276) and the next card starts `card_gap` after
     /// it (12 when unset), in both looks, as the console and Android draw it. RED before: each card was inset 8pt in its page,
     /// so it was 266.4 wide, a name_row card started 8pt off the column's edge, and the space was card_gap + 16 (16 unset;
     /// always 16 stacked). Measured on the card's middle row: the selected green border's outer edges, then the first
@@ -216,12 +216,12 @@ final class PaywallBoxModelRenderTests: XCTestCase {
             let next = try XCTUnwrap(((right + 4)..<r.w).first { let c = at($0); return min(c.0, min(c.1, c.2)) < 250 }, "CONTROL: the next card peeks")
             return (CGFloat(left) / r.scale, CGFloat(right + 1) / r.scale, CGFloat(next) / r.scale)
         }
-        for (name, look, start) in [("name_row", #""carousel_card_layout": "name_row","#, CGFloat(20)), ("stacked", "", CGFloat(55.3))] {
+        for (name, look, start) in [("name_row", #""carousel_card_layout": "name_row","#, CGFloat(24)), ("stacked", "", CGFloat(58.5))] {
             for (gapName, gap, want) in [("unset", "", CGFloat(12)), ("20", #""card_gap": 20,"#, CGFloat(20))] {
                 let e = try edges(look, gap)
                 NSLog("[g10-carousel-gap] \(name) gap \(gapName): left \(e.left) width \(e.right - e.left) next after \(e.next - e.right)")
                 XCTAssertEqual(e.left, start, accuracy: 1.5, "\(name): where the card starts")
-                XCTAssertEqual(e.right - e.left, 282.4, accuracy: 2.5, "\(name): 80% of the column")
+                XCTAssertEqual(e.right - e.left, 276, accuracy: 2.5, "\(name): 80% of the column")
                 XCTAssertEqual(e.next - e.right, want, accuracy: 1.5, "\(name) card_gap \(gapName)")
             }
         }

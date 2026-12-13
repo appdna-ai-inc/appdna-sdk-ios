@@ -24,8 +24,8 @@ import UIKit
 final class PaywallImageFitRenderTests: XCTestCase {
 
     private let size = CGSize(width: 393, height: 852)
-    /// The page's side padding (the default 20): the column is 353 wide.
-    private let column: CGFloat = 393 - 40
+    /// The page's side padding (the default 24): the column is 345 wide.
+    private let column: CGFloat = 393 - 2 * PaywallPage.defaultPadding
     private static let pictureSize = CGSize(width: 500, height: 100)   // 5:1, like a row of five stars
     private let pictureHex = "#FF00AA"
 
@@ -116,7 +116,7 @@ final class PaywallImageFitRenderTests: XCTestCase {
     // MARK: cases
 
     /// A 5:1 strip in a section 40 high: `contain` draws it whole (200 x 40), centred in the column; the `cover` CONTROL
-    /// crops it to the whole column width (353 x 40), which is the defect (each star blown up to the column).
+    /// crops it to the whole column width (345 x 40), which is the defect (each star blown up to the column).
     func testContainDrawsTheWholeStripCentredAndCoverCropsIt() throws {
         let url = try Self.cachedPictureURL()
         guard let cover = box(render(try config(url: url, height: 40, fit: nil)), colour: pictureHex) else {

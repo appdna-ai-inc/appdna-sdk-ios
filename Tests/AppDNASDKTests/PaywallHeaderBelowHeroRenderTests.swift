@@ -50,14 +50,14 @@ final class PaywallHeaderBelowHeroRenderTests: XCTestCase {
     func testAHeaderBelowAnotherSectionKeepsTheWholeWidth() throws {
         let first = try titleWidth(headerFirst: true)
         let below = try titleWidth(headerFirst: false)
-        // CONTROL: the first-section header reserves the 48pt close footprint on each side (393 - 2*20 - 2*48 = 257).
+        // CONTROL: the first-section header reserves the 48pt close footprint on each side (393 - 2*24 - 2*48 = 249).
         XCTAssertLessThanOrEqual(first, 258, "the first header leaves room for the close control: \(first)")
-        // Below a section, the title's lines span the page padding only (393 - 2*20 = 353).
+        // Below a section, the title's lines span the page padding only (393 - 2*24 = 345).
         XCTAssertGreaterThan(below, first + 60, "the header below a section is not narrowed: \(below) vs \(first)")
     }
 
     func testAFirstHeaderNoLongerAddsAnExtraSideMargin() throws {
-        // 393 - 2*20 (page) - 2*48 (close) = 257. With the old extra 16pt per side it was at most 225.
+        // 393 - 2*24 (page) - 2*48 (close) = 249. With the old extra 16pt per side it was at most 225.
         let first = try titleWidth(headerFirst: true)
         XCTAssertGreaterThan(first, 235, "only the close control's footprint is reserved, as on Android: \(first)")
     }
