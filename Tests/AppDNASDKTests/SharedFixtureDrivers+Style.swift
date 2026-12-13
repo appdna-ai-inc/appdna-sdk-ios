@@ -2370,6 +2370,10 @@ extension SharedFixtureTests {
             case "radio_disc":
                 guard let s = RadioDiscLook.size(cfg) else { return ["present": false] }
                 return ["present": true, "size": s] as [String: Any]
+            case "block_align":
+                // the REAL placement of a block in its row (`BlockPositionModifier`)
+                let a = BlockPositionModifier.mapAlignment(horizontal: block.horizontal_align, vertical: nil)
+                return ["align": a == .leading ? "leading" : a == .trailing ? "trailing" : a == .center ? "center" : "other"]
             case "rating_align":
                 return ["align": RatingAlignLook.resolve(block.horizontal_align)]
             case "date_wheel_weight":

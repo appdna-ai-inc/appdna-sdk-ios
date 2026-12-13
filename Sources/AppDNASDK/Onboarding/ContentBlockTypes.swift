@@ -1017,7 +1017,7 @@ struct BlockPositionModifier: ViewModifier {
             content
                 .frame(
                     maxWidth: .infinity,
-                    alignment: mapAlignment(
+                    alignment: Self.mapAlignment(
                         horizontal: horizontalAlign,
                         vertical: isZoneManaged ? nil : verticalAlign
                     )
@@ -1032,16 +1032,9 @@ struct BlockPositionModifier: ViewModifier {
         }
     }
 
-    private func mapAlignment(horizontal: String?, vertical: String?) -> Alignment {
-        let h: HorizontalAlignment = {
-            // `leading`/`start` and `trailing`/`end` are the same sides as `left` / `right` (as `RatingAlignLook` reads
-            // them); before, they fell to centre, so a `leading` rating in a row column sat in the column's middle.
-            switch horizontal?.trimmingCharacters(in: .whitespaces).lowercased() {
-            case "left", "leading", "start": return .leading
-            case "right", "trailing", "end": return .trailing
-            default: return .center
-            }
-        }()
+    /// One vocabulary with the rating's own stars: `left` / `leading` / `start`, `right` / `trailing` / `end`, else centred.
+    static func mapAlignment(horizontal: String?, vertical: String?) -> Alignment {
+        let h = RatingAlignLook.horizontal(horizontal)
         let v: VerticalAlignment = {
             switch vertical {
             case "top": return .top
