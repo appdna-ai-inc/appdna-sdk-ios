@@ -245,6 +245,8 @@ struct OnboardingFlowHost: View {
                         presentation: presentationSerial,
                         interactionStore: interactionStore
                     )
+                    // the bottom zone's line, shade and fill: the step's own, else the flow's.
+                    .environment(\.appdnaBottomZoneEdge, StepPresentation.zoneEdge(settings: flow.settings, step: step))
                     // Chat steps use stable step.id so back-navigation preserves chat transcript;
                     // other steps use currentIndex to force view recreation for transition animations.
                     .id(step.type == .interactive_chat ? AnyHashable(step.id) : AnyHashable(currentIndex))

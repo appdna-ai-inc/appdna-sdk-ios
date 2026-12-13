@@ -53,6 +53,8 @@ struct ThreeZoneStepLayout: View {
     /// floating draws the fade behind it. Nil fade = none.
     var bottomZoneFloats: Bool = false
     var bottomZoneFade: StepPresentation.Fade? = nil
+    /// `bottom_zone_edge`: the zone's fill, the line along its top and the shade above it. Nil = none, and no gap.
+    @SwiftUI.Environment(\.appdnaBottomZoneEdge) private var bottomZoneEdge
 
     /// Scroll offset tracked for collapse_on_scroll blocks (Sprint 7).
     @State private var scrollOffset: CGFloat = 0
@@ -194,6 +196,7 @@ struct ThreeZoneStepLayout: View {
                     zoneRenderer(blocks: bottomBlocks)
                 }
                 .padding(.bottom, 8)
+                .modifier(BottomZoneEdgeLayer(edge: bottomZoneEdge, splits: splits))
                 // the fade behind a floating zone: clear `height` above the zone's top to the colour at the
                 // step's foot (under the home indicator too), full width, taking no taps. Android / console same.
                 .background(alignment: .bottom) {
@@ -281,14 +284,67 @@ struct StepHorizontalInset: ViewModifier {
 /// (every other surface, and a flow that sets neither) = the inset and the 12pt gap this always drew.
 private struct AppDNAContentPaddingKey: EnvironmentKey { static let defaultValue: Double? = nil }
 private struct AppDNABlockSpacingKey: EnvironmentKey { static let defaultValue: Double? = nil }
+/// the bottom zone's top edge of the step on screen, published by the flow host.
+private struct AppDNABottomZoneEdgeKey: EnvironmentKey { static let defaultValue: StepPresentation.ZoneEdge? = nil }
 
 extension EnvironmentValues {
     var appdnaContentPadding: Double? {
         get { self[AppDNAContentPaddingKey.self] }
         set { self[AppDNAContentPaddingKey.self] = newValue }
     }
+    var appdnaBottomZoneEdge: StepPresentation.ZoneEdge? {
+        get { self[AppDNABottomZoneEdgeKey.self] }
+        set { self[AppDNABottomZoneEdgeKey.self] = newValue }
+    }
     var appdnaBlockSpacing: Double? {
         get { self[AppDNABlockSpacingKey.self] }
         set { self[AppDNABlockSpacingKey.self] = newValue }
+    }
+}
+
+/// The bottom zone's top edge: a fill from the edge to the screen's bottom (under the home indicator), a line along the edge
+/// and a shade above it, each across the screen's width (in a split, the pane's). Behind the zone's blocks and over the
+/// scrolling content, taking no height and no taps; the first block sits `topPadding` below. Android / console same.
+struct BottomZoneEdgeLayer: ViewModifier {
+    let edge: StepPresentation.ZoneEdge?
+    let splits: Bool
+
+    func body(content: Content) -> some View {
+        if let edge {
+            content
+                .padding(.top, edge.topPadding)
+                .frame(maxWidth: .infinity)
+                .background(alignment: .top) { layers(edge) }
+        } else {
+            content
+        }
+    }
+
+    /// The column is at most 560 points wide on a wide window: reach past it to the screen's edges.
+    private var bleed: CGFloat { splits ? 0 : -600 }
+
+    private func layers(_ edge: StepPresentation.ZoneEdge) -> some View {
+        ZStack(alignment: .top) {
+            if let fill = edge.fill {
+                Color(hex: fill)
+                    .ignoresSafeArea(edges: .bottom)
+                    .accessibilityIdentifier("onboarding.bottom_zone_fill")
+            }
+            if let shade = edge.shade {
+                LinearGradient(colors: [Color(hex: shade.color).opacity(0), Color(hex: shade.color)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: shade.height)
+                    .offset(y: -shade.height)
+                    .accessibilityIdentifier("onboarding.bottom_zone_shade")
+            }
+            if let line = edge.line {
+                Rectangle()
+                    .fill(Color(hex: line.color))
+                    .frame(height: line.thickness)
+                    .accessibilityIdentifier("onboarding.bottom_zone_line")
+            }
+        }
+        .padding(.horizontal, bleed)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

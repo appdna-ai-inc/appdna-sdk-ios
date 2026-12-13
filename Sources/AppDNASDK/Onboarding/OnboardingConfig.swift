@@ -274,6 +274,38 @@ public struct BottomZoneFade: Codable, Equatable {
     enum CodingKeys: String, CodingKey { case color, height }
 }
 
+/// the top edge of the bottom zone (`StepPresentation.bottomZoneEdge`): a line, a shade above it and the zone's fill;
+/// flow-wide in settings, or a step's own, where `hidden: true` removes the flow's.
+public struct BottomZoneEdge: Codable, Equatable {
+    public var line_color: String?
+    public var line_thickness: CGFloat?
+    public var shade_color: String?
+    public var shade_height: CGFloat?
+    public var fill_color: String?
+    public var top_padding: CGFloat?
+    public var hidden: Bool?
+
+    public init(line_color: String? = nil, line_thickness: CGFloat? = nil, shade_color: String? = nil,
+                shade_height: CGFloat? = nil, fill_color: String? = nil, top_padding: CGFloat? = nil, hidden: Bool? = nil) {
+        self.line_color = line_color; self.line_thickness = line_thickness
+        self.shade_color = shade_color; self.shade_height = shade_height
+        self.fill_color = fill_color; self.top_padding = top_padding; self.hidden = hidden
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        line_color = c.lenient(String.self, .line_color)
+        line_thickness = c.lenient(CGFloat.self, .line_thickness)
+        shade_color = c.lenient(String.self, .shade_color)
+        shade_height = c.lenient(CGFloat.self, .shade_height)
+        fill_color = c.lenient(String.self, .fill_color)
+        top_padding = c.lenient(CGFloat.self, .top_padding)
+        hidden = c.lenient(Bool.self, .hidden)
+    }
+
+    enum CodingKeys: String, CodingKey { case line_color, line_thickness, shade_color, shade_height, fill_color, top_padding, hidden }
+}
+
 /// a hairline at the foot of the onboarding chrome (`StepPresentation.navDivider`): flow-wide in settings, or a
 /// step's own, where `hidden: true` removes the flow's.
 public struct NavDivider: Codable, Equatable {
@@ -428,6 +460,8 @@ public struct OnboardingSettings: Codable {
     public var header_band: HeaderBand? = nil
     /// a hairline under the chrome on every step that does not author its own.
     public var nav_divider: NavDivider? = nil
+    /// the bottom zone's top edge, on every step that does not author its own.
+    public var bottom_zone_edge: BottomZoneEdge? = nil
     /// skip sign-in while testing. Honoured only with a sandbox key and environment (`SignInTestMode`).
     public var sign_in_test_mode: Bool? = nil
 
@@ -491,6 +525,7 @@ public struct OnboardingSettings: Codable {
         self.nav_title = try? c.decodeIfPresent(NavTitle.self, forKey: .nav_title)
         self.header_band = try? c.decodeIfPresent(HeaderBand.self, forKey: .header_band)
         self.nav_divider = try? c.decodeIfPresent(NavDivider.self, forKey: .nav_divider)
+        self.bottom_zone_edge = try? c.decodeIfPresent(BottomZoneEdge.self, forKey: .bottom_zone_edge)
         self.sign_in_test_mode = c.lenient(Bool.self, .sign_in_test_mode)
     }
 
@@ -498,7 +533,7 @@ public struct OnboardingSettings: Codable {
         case show_progress, allow_back, skip_to_step, progress_style
         case progress_color, progress_track_color, progress_height, progress_gradient_colors, progress_skip_label, progress_flash_color, back_button_style, dismiss_allowed, dismiss_button_style
         case content_padding, block_spacing, haptic, particle_effect, background, placement_rules, dark, sign_in_test_mode
-        case progress_placement, nav_accessory, nav_logo_url, nav_logo_height, nav_title, header_band, nav_divider
+        case progress_placement, nav_accessory, nav_logo_url, nav_logo_height, nav_title, header_band, nav_divider, bottom_zone_edge
     }
 }
 
@@ -615,6 +650,7 @@ public struct OnboardingStep: Codable, Identifiable {
     public internal(set) var header_band: HeaderBand? = nil
     /// this step's own nav divider (root → `layout` → `config`); `hidden: true` removes the flow's here.
     public internal(set) var nav_divider: NavDivider? = nil
+    public internal(set) var bottom_zone_edge: BottomZoneEdge? = nil
     public internal(set) var swipe_advances: Bool? = nil
     /// This step's own `back_button_style`, overriding the flow's key by key (a blue step's white Back), and
     /// `hide_nav_logo` (a splash that drops the flow's logo). Read root → `layout` → `config`.
@@ -631,7 +667,7 @@ public struct OnboardingStep: Codable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, type, config, layout, hook, hide_progress, hide_back, content_blocks, next_step_rules
-        case nav_accessory, nav_title, page_sheet, header_band, nav_divider, swipe_advances, back_button_style, hide_nav_logo, content_on_nav_row, bottom_zone_floats, bottom_zone_fade, progress_override
+        case nav_accessory, nav_title, page_sheet, header_band, nav_divider, swipe_advances, back_button_style, hide_nav_logo, content_on_nav_row, bottom_zone_floats, bottom_zone_fade, bottom_zone_edge, progress_override
         case request_store_review
         case auto_advance_seconds, wait_for_host, tap_anywhere_advances
         case auto_advance_indicator
@@ -641,7 +677,7 @@ public struct OnboardingStep: Codable, Identifiable {
     /// The step-root `sheets`, read only when the config source has none. Not a `CodingKeys` case: the
     /// decoded sheets live on `config`, which is what the cache encodes.
     private enum RootSheetsKey: String, CodingKey { case sheets }
-    private enum NavAccessoryKey: String, CodingKey { case nav_accessory, nav_title, page_sheet, header_band, nav_divider, swipe_advances, back_button_style, hide_nav_logo, content_on_nav_row, bottom_zone_floats, bottom_zone_fade, progress_override }
+    private enum NavAccessoryKey: String, CodingKey { case nav_accessory, nav_title, page_sheet, header_band, nav_divider, swipe_advances, back_button_style, hide_nav_logo, content_on_nav_row, bottom_zone_floats, bottom_zone_fade, bottom_zone_edge, progress_override }
 
     /// Only `content_blocks` of a `config` / `layout` object, as raw JSON.
     private struct RawBlocksOnly: Decodable {
@@ -682,6 +718,7 @@ public struct OnboardingStep: Codable, Identifiable {
         self.page_sheet = ladder(PageSheetStyle.self, .page_sheet, .page_sheet)
         self.header_band = ladder(HeaderBand.self, .header_band, .header_band)
         self.nav_divider = ladder(NavDivider.self, .nav_divider, .nav_divider)
+        self.bottom_zone_edge = ladder(BottomZoneEdge.self, .bottom_zone_edge, .bottom_zone_edge)
         self.swipe_advances = ladder(Bool.self, .swipe_advances, .swipe_advances)
         self.back_button_style = ladder(BackButtonStyle.self, .back_button_style, .back_button_style)
         self.hide_nav_logo = ladder(Bool.self, .hide_nav_logo, .hide_nav_logo)
@@ -799,6 +836,7 @@ public struct OnboardingStep: Codable, Identifiable {
         try c.encodeIfPresent(page_sheet, forKey: .page_sheet)
         try c.encodeIfPresent(header_band, forKey: .header_band)
         try c.encodeIfPresent(nav_divider, forKey: .nav_divider)
+        try c.encodeIfPresent(bottom_zone_edge, forKey: .bottom_zone_edge)
         try c.encodeIfPresent(swipe_advances, forKey: .swipe_advances)
         try c.encodeIfPresent(back_button_style, forKey: .back_button_style)
         try c.encodeIfPresent(hide_nav_logo, forKey: .hide_nav_logo)

@@ -376,6 +376,36 @@ struct StepPresentation: Equatable {
         let height: CGFloat
     }
     static let defaultFadeHeight: CGFloat = 48
+
+    /// the bottom zone's top edge (a step's own `bottom_zone_edge`, else the flow's): nil draws nothing. `line` runs along
+    /// the edge, `shade` above it and `fill` from the edge down; the first block sits `topPadding` below.
+    var bottomZoneEdge: ZoneEdge? = nil
+
+    struct ZoneEdge: Equatable {
+        let line: NavLine?
+        let shade: Fade?
+        let fill: String?
+        let topPadding: CGFloat
+    }
+    static let defaultShadeHeight: CGFloat = 12
+    static let defaultEdgePadding: CGFloat = 12
+
+    private static func inRange(_ v: CGFloat?, _ range: ClosedRange<CGFloat>, _ fallback: CGFloat) -> CGFloat {
+        guard let v, v.isFinite, range.contains(v) else { return fallback }
+        return v
+    }
+
+    /// Any one of the three colours turns the edge on; `hidden` or no colour draws nothing and adds no gap.
+    static func zoneEdge(settings: OnboardingSettings, step: OnboardingStep?) -> ZoneEdge? {
+        guard let e = step?.bottom_zone_edge ?? settings.bottom_zone_edge, e.hidden != true else { return nil }
+        let thickness: CGFloat = inRange(e.line_thickness, dividerThicknessRange, defaultDividerThickness)
+        let shadeHeight: CGFloat = inRange(e.shade_height, 1...100, defaultShadeHeight)
+        let line: NavLine? = nonBlank(e.line_color).map { NavLine(color: $0, thickness: thickness) }
+        let shade: Fade? = nonBlank(e.shade_color).map { Fade(color: $0, height: shadeHeight) }
+        let fill: String? = nonBlank(e.fill_color)
+        if line == nil, shade == nil, fill == nil { return nil }
+        return ZoneEdge(line: line, shade: shade, fill: fill, topPadding: inRange(e.top_padding, 0...80, defaultEdgePadding))
+    }
     static let maxFadeHeight: CGFloat = 300
 
     /// a step's floating bottom zone and its fade (the fade only when the zone floats).
@@ -440,7 +470,8 @@ struct StepPresentation: Equatable {
             contentOnNavRow: step?.content_on_nav_row == true,
             navDivider: dividerColor.map { NavLine(color: $0, thickness: dividerThickness) },
             bottomZoneFloats: zone.floats,
-            bottomZoneFade: zone.fade
+            bottomZoneFade: zone.fade,
+            bottomZoneEdge: zoneEdge(settings: settings, step: step)
         )
     }
 
@@ -459,7 +490,12 @@ struct StepPresentation: Equatable {
         let b = headerBand.map { "\($0.color)@\(fmt($0.bottomPadding))" } ?? "-"
         let d = navDivider.map { "|navdiv:\($0.color)@\(fmt($0.thickness))" } ?? ""
         let fl = bottomZoneFloats ? "|float" + (bottomZoneFade.map { ":\($0.color)@\(fmt($0.height))" } ?? "") : ""
-        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)\(fl)"
+        let e: String = bottomZoneEdge.map { z in
+            let line = z.line.map { "\($0.color)@\(fmt($0.thickness))" } ?? "-"
+            let shade = z.shade.map { "\($0.color)@\(fmt($0.height))" } ?? "-"
+            return "|edge:\(line)/\(shade)/\(z.fill ?? "-")/pad:\(fmt(z.topPadding))"
+        } ?? ""
+        return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)\(fl)\(e)"
     }
 }
 

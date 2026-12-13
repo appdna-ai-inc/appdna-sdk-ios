@@ -4,6 +4,11 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.96] — unreleased
+
+### Added
+- An onboarding flow or step takes `bottom_zone_edge`: a full-width line along the top of the pinned button's area, a soft shade above it, the area's own fill down to the screen's bottom edge, and the space from the edge to the first button. A step's own replaces the flow's and `{ "hidden": true }` removes it there. Unset draws nothing and moves nothing. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
 ## [Unreleased]
 
 ### Changed (source-breaking)
