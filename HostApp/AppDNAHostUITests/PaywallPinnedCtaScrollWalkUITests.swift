@@ -1,4 +1,4 @@
-// PaywallPinnedCtaScrollWalkUITests.swift — #2662, operated on the simulator with real touches.
+// PaywallPinnedCtaScrollWalkUITests.swift — a tall paywall body above a pinned group, operated on the simulator with real touches.
 //
 // A paywall whose body is taller than the room above its pinned group (a guarantee row and the CTA, both
 // `zone: bottom`), on an IMAGE page, a VIDEO page and (control) a colour page. Synthetic seed:
@@ -99,7 +99,7 @@ final class PaywallPinnedCtaScrollWalkUITests: XCTestCase {
         let rest = (headline: headline.frame, guarantee: guarantee.frame, chip: lastChip.exists ? lastChip.frame : .zero, cta: cta.frame)
         NSLog("[pinned-cta-walk] \(paywallId) rest: window=\(window) headline=\(rest.headline) guarantee=\(rest.guarantee) lastChip=\(rest.chip) cta=\(rest.cta)")
         shot(app, "\(paywallId)-1-rest")
-        // 🔴 #2662's symptom: the body drawn UNDER the pinned group at rest. The chips' text is cyan (#00E5FF), a colour
+        // 🔴 The symptom: the body drawn UNDER the pinned group at rest. The chips' text is cyan (#00E5FF), a colour
         // nothing else on the page uses; count it at and below the guarantee row's top.
         let under = cyanPixels(app.screenshot().image, fromY: rest.guarantee.minY)
         NSLog("[pinned-cta-walk] \(paywallId) rest: chip-cyan px under the pinned group = \(under.under), above = \(under.above)")

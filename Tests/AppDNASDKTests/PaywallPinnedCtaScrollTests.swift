@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /**
- #2662: on an image or video page, a paywall body that is taller than the room above its pinned group must scroll, and
+ on an image or video page, a paywall body that is taller than the room above its pinned group must scroll, and
  its LAST section must end whole above the pinned group once scrolled to the end. Synthetic content only.
 
  The REAL `PaywallRenderer` is the root of a phone-sized key window (402 x 874) with a phone's safe area (59 / 34), so
@@ -229,7 +229,7 @@ final class PaywallPinnedCtaScrollTests: XCTestCase {
         XCTAssertGreaterThan(maxY - minY, 30, "CONTROL: the body overflows the room above the group (clamp \(minY)...\(maxY))", file: file, line: line)
         XCTAssertTrue(first.lastBottom == nil || first.lastBottom! > groupTop - 4 || (last == .box && first.lastPixels < 40_000),
                       "CONTROL: at rest the last section is not yet whole above the group: \(first)", file: file, line: line)
-        // 🔴 #2662's symptom: at rest, the body drawn under the pinned group.
+        // 🔴 The symptom: at rest, the body drawn under the pinned group.
         XCTAssertLessThan(first.bodyUnderGroup, 50, "\(name): 🔴 at rest nothing of the body is drawn under the pinned group: \(first)", file: file, line: line)
         XCTAssertLessThan(end.bodyUnderGroup, 50, "\(name): at the end nothing of the body is under the pinned group: \(end)", file: file, line: line)
         let lastBottom = try XCTUnwrap(end.lastBottom, "\(name): at the end the last body section is drawn: \(end)", file: file, line: line)
