@@ -223,8 +223,8 @@ final class PaywallBoxModelRenderTests: XCTestCase {
     }
 
     /// icon_disc timeline row pitch, as the console draws it: disc top to the next disc top = (32 - 16 x 1.25) / 2 + the
-    /// title on a 16 x 1.25 = 20 line + 2 + a one-line 15pt subtitle on 22.5 + the compact gap 10 = 60.5. RED before: ~59.6
-    /// (the title on the font's natural ~19.1 line). CONTROL: both discs are found. Synthetic data.
+    /// title on a 16 x 1.25 = 20 line + 2 + a one-line 15pt subtitle on 22.5 + the compact gap 10 = 60.5. RED before: 60.0 measured
+    /// (the title on the font's natural line). CONTROL: both discs are found. Synthetic data.
     func testAnIconDiscTimelineRowIsTheConsoles() throws {
         let r = try render(##"""
         { "id": "pw_tl", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
@@ -243,7 +243,8 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         let s2 = try XCTUnwrap(second, "CONTROL: the second disc is drawn")
         let pitch = CGFloat(s2 - first) / r.scale
         NSLog("[g10-tl-pitch] \(pitch)")
-        XCTAssertEqual(pitch, 60.5, accuracy: 0.5, "6 + 20 + 2 + 22.5 + 10")
+        // 0.3: the step is ~2/3 pt (h3 on the Mac mini: 60.67 after, 60.0 before), at 1/3 pt pixel resolution
+        XCTAssertEqual(pitch, 60.5, accuracy: 0.3, "6 + 20 + 2 + 22.5 + 10")
     }
 
     /// An unauthored CTA label is BOLD (700), as the console's `font-bold` button draws it (owner, 13 Dec). Measured as the
@@ -256,9 +257,11 @@ final class PaywallBoxModelRenderTests: XCTestCase {
             let r = try render(##"""
             { "id": "pw_ctaw", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
                 { "id": "c", "type": "cta", "config": { "cta_action": "purchase"\##(w) } } ] },
+              "plans": [ { "product_id": "p1", "label": "Plan", "price_display": "$1", "is_default": true } ],
               "cta": { "text": "Continue Now", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
             """##)
-            // the button's rows: long dark runs; count near-white pixels inside them (the label)
+            // the button's rows: long dark runs (a plan is selected, so the CTA is enabled and drawn at full strength);
+            // count near-white pixels inside them (the label)
             let dark = rows(r, minRun: 200) { $0 < 60 && $1 < 60 && $2 < 60 }
             let top = try XCTUnwrap(dark.first, "CONTROL: the button is drawn"), bot = dark.last!
             var n = 0
