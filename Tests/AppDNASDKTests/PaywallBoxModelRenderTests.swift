@@ -191,6 +191,37 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         XCTAssertEqual(plain, 83.4, accuracy: 1.5, "no label style: the name's own 1.15 line, border outside")
     }
 
+    /// vertical_stack plan card: (1) the border sits OUTSIDE `card_padding`, as the console's border-box card draws it, so
+    /// the selected card (2pt border) is 2pt taller than an identical unselected one (1pt); RED before: equal (the stroke
+    /// was drawn inside the padding). (2) a LEADING radio is centred on its row, also with `price_layout: trailing_stacked`
+    /// (console `self-center`); RED before: it sat on the name's line, ~10pt above the card's centre. Synthetic data.
+    /// CONTROL: both borders and the radio are found.
+    func testAPlanCardsBorderIsOutsideItsPaddingAndTheLeadingRadioIsCentred() throws {
+        let r = try render(##"""
+        { "id": "pw_vs", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+            { "id": "p", "type": "plans", "config": { "plan_display_style": "vertical_stack", "card_padding": 12, "card_gap": 40,
+              "show_radio": true, "radio_position": "leading", "radio_style": "dot", "radio_size": 20, "price_layout": "trailing_stacked",
+              "radio_color": "#FF0000", "radio_unselected_color": "#FF0000", "show_plan_subtitles": true,
+              "selected_border_color": "#00FF00", "unselected_border_color": "#0000FF",
+              "selected_bg_color": "#FFFFFF", "unselected_bg_color": "#FFFFFF", "selected_text_color": "#222222" } },
+            { "id": "c", "type": "cta", "config": { "cta_action": "purchase" } } ] },
+          "plans": [ { "product_id": "p1", "label": "Plan", "price_display": "$1", "description": "Billed yearly", "is_default": true },
+                     { "product_id": "p2", "label": "Plan", "price_display": "$1", "description": "Billed yearly" } ],
+          "cta": { "text": "Continue", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+        """##)
+        let green = rows(r, minRun: 100) { $0 < 60 && $1 > 200 && $2 < 60 }, blue = rows(r, minRun: 100) { $0 < 60 && $1 < 60 && $2 > 200 }
+        let gTop = try XCTUnwrap(green.first, "CONTROL: the selected border is drawn"), gBot = green.last!
+        let bTop = try XCTUnwrap(blue.first, "CONTROL: the unselected border is drawn"), bBot = blue.last!
+        let sel = CGFloat(gBot - gTop + 1) / r.scale, unsel = CGFloat(bBot - bTop + 1) / r.scale
+        // the selected card's radio: red ink inside the green box
+        let red = rows(r, minRun: 4) { $0 > 200 && $1 < 60 && $2 < 60 }.filter { $0 > gTop && $0 < gBot }
+        let rTop = try XCTUnwrap(red.first, "CONTROL: the selected card's radio is drawn"), rBot = red.last!
+        let off = (CGFloat(rTop + rBot) / 2 - CGFloat(gTop + gBot) / 2) / r.scale
+        NSLog("[g10-plancard-box] selected \(sel) unselected \(unsel) radio centre offset \(off)")
+        XCTAssertEqual(sel - unsel, 2, accuracy: 0.75, "border outside the padding: 2 + 2 vs 1 + 1")
+        XCTAssertEqual(off, 0, accuracy: 2, "the leading radio is centred on the card's row")
+    }
+
     /// The pinned CTA keeps its section's 16 box above it, also as the first pinned section: with an opaque pinned panel
     /// (`pinned_panel_top_inset: 0`), the button's dark face starts 16pt below the panel's green top. RED before: the
     /// first pinned CTA took no box, so the face started at the panel's top edge (0).
