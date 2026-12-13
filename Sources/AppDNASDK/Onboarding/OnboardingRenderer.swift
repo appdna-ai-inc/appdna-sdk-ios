@@ -768,7 +768,7 @@ struct OnboardingFlowHost: View {
             ))
         case "link":
             if let value = accessory.actionValue, let url = URL(string: value) {
-                DispatchQueue.main.async { InAppBrowser.present(url: url) }
+                DispatchQueue.main.async { InAppBrowser.present(url: url, source: "onboarding") }
             }
         case "dismiss":
             let step = flow.steps[currentIndex]
