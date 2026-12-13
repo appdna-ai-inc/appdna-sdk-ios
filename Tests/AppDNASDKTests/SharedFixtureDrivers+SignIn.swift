@@ -137,4 +137,44 @@ extension SharedFixtureTests {
             return flow.steps[index].id
         }
     }
+
+    /// REAL: `SignInRequest.submission` (what the renderer hands up) → `isRequest` → `decide`, the calls the
+    /// flow host makes for a `sign_in` press, with the host's answer and the delegate's presence scripted per case.
+    func runSignInDecision(_ f: Fixture, _ h: Harness) {
+        guard let flow = onboardingFlow(f), let cases = f.action.raw["cases"]?.arrayValue else {
+            return XCTFail("[\(f.id)] sign_in_decision needs setup.config steps and action.cases")
+        }
+        let stepId = f.action.raw["step_id"]?.stringValue ?? ""
+        guard let currentIndex = flow.steps.firstIndex(where: { $0.id == stepId }) else {
+            return XCTFail("[\(f.id)] no step '\(stepId)'")
+        }
+        var outcomes: [Any] = []
+        var targets: [Any] = []
+        for c in cases {
+            let o = c.objectValue ?? [:]
+            let submitted = SignInRequest.submission(actionValue: o["action_value"]?.stringValue, blockId: "btn_have_account")
+            XCTAssertTrue(SignInRequest.isRequest(submitted), "[\(f.id)] a sign_in submission must be recognised")
+            let outcome = SignInRequest.decide(
+                hostHandled: o["host_handled"]?.boolValue ?? false,
+                hasDelegate: o["has_delegate"]?.boolValue ?? false,
+                actionValue: submitted[SignInRequest.targetKey] as? String,
+                flow: flow,
+                currentIndex: currentIndex
+            )
+            outcomes.append(outcome.name)
+            if case .step(let index) = outcome { targets.append(flow.steps[index].id) } else { targets.append(NSNull()) }
+        }
+        h.state["outcomes"] = outcomes
+        h.state["target_step_ids"] = targets
+    }
+
+    /// REAL: `SignInRequest.decodeBridgeReply`, the one decoder the Flutter and RN bridges call.
+    func runDecodeSignInReply(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            return XCTFail("[\(f.id)] decode_sign_in_reply needs action.cases")
+        }
+        h.state["results"] = cases.map { c -> Any in
+            SignInRequest.decodeBridgeReply(c.objectValue?["reply"]?.foundation)
+        }
+    }
 }

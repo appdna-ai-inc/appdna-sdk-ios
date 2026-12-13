@@ -178,7 +178,14 @@ struct ContentView: View {
                     .font(.caption.monospaced())
                     .accessibilityIdentifier("host.deepLinkUrl")
             }
-            Text(events.detail.filter { $0.contains("auth hook") || $0.contains("onboarding completed") || $0.contains("onboarding dismissed") }.joined(separator: "\n"))
+            // Walk: the host's own sign-in screen, shown when it answered `onSignInRequested` with true.
+            if events.signInScreen {
+                Text("Host sign-in screen")
+                    .font(.title3.bold())
+                    .accessibilityIdentifier("host.signInScreen")
+            }
+            Text(events.detail.filter { $0.contains("auth hook") || $0.contains("onboarding completed") || $0.contains("onboarding dismissed")
+                || $0.contains("sign-in requested") || $0.contains("onboarding_sign_in_requested") || $0.contains("onboarding_flow_dismissed") }.joined(separator: "\n"))
                 .font(.caption2.monospaced())
                 .accessibilityIdentifier("host.authLog")
             Spacer()

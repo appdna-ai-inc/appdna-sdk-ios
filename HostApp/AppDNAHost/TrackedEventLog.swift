@@ -49,6 +49,9 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
     /// What `checkDeferredDeepLink` answered, when `-appdnaCheckDeferredLink` asked for it.
     @Published var deferredLink: String = ""
 
+    /// Walk: the host "opened its sign-in" (the screen a `sign_in` press asked for), shown by ContentView.
+    @Published var signInScreen = false
+
     func note(_ line: String) {
         let stamp = Self.clock.string(from: Date())
         // Also to the unified log, so a walk can read a row the menu's list has scrolled out of view.
@@ -194,6 +197,20 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
         }
     }
 
+    /*
+     Walk: the `sign_in` action ("I already have an account"). `-appdnaSignInAction host` answers `true` and the
+     host "opens its sign-in" (`host.signInScreen`) once the flow has closed; anything else answers `false`, so the SDK
+     opens the button's in-flow sign-in step or ends the flow as a dismissal.
+     */
+    func onSignInRequested(flowId: String, stepId: String) async -> Bool {
+        let takes = UserDefaults.standard.string(forKey: "appdnaSignInAction") == "host"
+        note("sign-in requested flow=\(flowId) step=\(stepId) answer=\(takes)")
+        if takes {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.signInScreen = true }
+        }
+        return takes
+    }
+
     func onElementInteraction(flowId: String, stepId: String, blockId: String, action: String,
                               value: String?, inputValues: [String: Any]) async -> ElementInteractionResult? {
         note("element blockId=\(blockId) action=\(action) value=\(value ?? "nil")")
@@ -248,7 +265,7 @@ final class TrackedEventLog: ObservableObject, AppDNALifecycleDelegate, AppDNAPa
 extension TrackedEventLog {
     /// The properties a walk reads, compactly: ids, products, errors and a completed flow's responses.
     static func summary(_ properties: [String: Any]) -> String {
-        let keys = ["flow_id", "paywall_id", "survey_id", "product_id", "placement", "step_id", "experiment_id", "variant", "error", "reason", "url", "responses"]
+        let keys = ["flow_id", "paywall_id", "survey_id", "product_id", "placement", "step_id", "experiment_id", "variant", "error", "reason", "url", "responses", "outcome", "block_id", "last_step_id"]
         let parts = keys.compactMap { k -> String? in
             guard let v = properties[k] else { return nil }
             if JSONSerialization.isValidJSONObject(v),

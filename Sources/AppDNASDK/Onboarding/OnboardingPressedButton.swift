@@ -23,7 +23,7 @@ final class OnboardingPressedButton: @unchecked Sendable {
     /// The actions a press advances the step with. A press that stays (`link`, `rate_app`, a host
     /// action, `refresh_step`) must not be remembered for the advance that follows it.
     static func advances(action: String) -> Bool {
-        ["next", "continue", OnboardingCTAFlag.actionName, PendingCompletionRoute.actionName, "permission"].contains(action)
+        ["next", "continue", OnboardingCTAFlag.actionName, PendingCompletionRoute.actionName, "permission", SignInRequest.actionName].contains(action)
             // an auth press leaves the step when the host answers `proceed` / `complete`, so it is
             // recorded too: the step's rules can route on it, and `complete` finds the button's success link.
             || AuthActionPolicy.delegateRequiredActions.contains(action)
