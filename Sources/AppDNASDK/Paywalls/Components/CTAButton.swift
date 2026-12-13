@@ -1,11 +1,14 @@
 import SwiftUI
 
 /// Maps a console cta_font_weight string (normal | medium | semibold | bold) to a SwiftUI
-/// Font.Weight. Falls back to .semibold — the historical hardcoded CTA weight — so paywalls
-/// that never set the field keep their existing look. Shared by CTAButton + both sticky footers.
+/// Font.Weight. Falls back to .bold, the console's `font-bold` CTA label (owner, 13 Dec: an unauthored CTA label
+/// follows the console; it was the historical .semibold). Shared by CTAButton + both sticky footers.
 func resolveCTAFontWeight(_ raw: String?) -> Font.Weight {
-    resolvePaywallFontWeight(raw, default: .semibold)
+    resolvePaywallFontWeight(raw, default: .bold)
 }
+
+/// The unauthored CTA label weight as a CSS number, the twin of `resolveCTAFontWeight`'s fallback.
+let paywallCTADefaultWeight = 700
 
 /// `resolvePaywallFontWeight`'s CSS-number twin (same spellings, same fallback rule), for an
 /// element default a partial `text_style` merges over.
@@ -211,13 +214,13 @@ struct CTAButton: View {
                 }
                 if let ts = buttonTextStyle {
                     // Merged over the unstyled label below: a colour-only button style
-                    // keeps the authored/17pt semibold label.
+                    // keeps the authored/17pt bold label.
                     PaywallCTALabel(
                         title: Text(isPurchasing ? "Processing..." : displayText)
                             .applyTextStyle(ts, defaults: TextStyleDefaults(
                                 font: .system(size: ctaFontSize ?? 17, weight: resolveCTAFontWeight(ctaFontWeight)),
                                 size: Double(ctaFontSize ?? 17),
-                                weight: paywallFontWeightValue(ctaFontWeight, default: 600),
+                                weight: paywallFontWeightValue(ctaFontWeight, default: paywallCTADefaultWeight),
                                 color: buttonTextColor),
                                 colorOverride: disabledLook?.text.map { Color(hex: $0) }),
                         subtitle: (isPurchasing || subtitleBelow) ? nil : subtitle,

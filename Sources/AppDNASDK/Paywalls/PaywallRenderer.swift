@@ -2785,7 +2785,7 @@ struct PaywallRenderer: View {
                 } else {
                     Text(loc("promo.button", data?.buttonText ?? "Apply"))
                         .font((field.buttonFontSize.map { Font.system(size: $0) } ?? .subheadline)
-                            .weight(resolveCTAFontWeight(field.buttonFontWeight)))
+                            .weight(resolvePaywallFontWeight(field.buttonFontWeight, default: .semibold)))  // the promo button keeps its semibold (not a CTA)
                         // the label reads on the BUTTON's fill, not the page's.
                         .foregroundColor(Color(hex: field.buttonInk))
                 }

@@ -246,6 +246,31 @@ final class PaywallBoxModelRenderTests: XCTestCase {
         XCTAssertEqual(pitch, 60.5, accuracy: 0.5, "6 + 20 + 2 + 22.5 + 10")
     }
 
+    /// An unauthored CTA label is BOLD (700), as the console's `font-bold` button draws it (owner, 13 Dec). Measured as the
+    /// white label ink on the dark #222222 button: the unauthored render's ink equals an authored `cta_font_weight: bold`
+    /// render's, within 2%. RED before: the unauthored label was semibold, ~8% less ink than bold. CONTROL: an authored
+    /// `semibold` draws measurably less ink than `bold` (the harness can see a weight step). Synthetic data.
+    func testAnUnauthoredCtaLabelIsBold() throws {
+        func ink(_ weight: String?) throws -> Int {
+            let w = weight.map { #", "cta_font_weight": "\#($0)""# } ?? ""
+            let r = try render(##"""
+            { "id": "pw_ctaw", "layout": { "type": "stack", "background": { "type": "color", "value": "#FFFFFF" }, "sections": [
+                { "id": "c", "type": "cta", "config": { "cta_action": "purchase"\##(w) } } ] },
+              "cta": { "text": "Continue Now", "style": { "bg_color": "#222222", "text_color": "#FFFFFF" } } }
+            """##)
+            // the button's rows: long dark runs; count near-white pixels inside them (the label)
+            let dark = rows(r, minRun: 200) { $0 < 60 && $1 < 60 && $2 < 60 }
+            let top = try XCTUnwrap(dark.first, "CONTROL: the button is drawn"), bot = dark.last!
+            var n = 0
+            for y in top...bot { for x in 0..<r.w { let i = (y * r.w + x) * 4; if r.buf[i] > 200 && r.buf[i + 1] > 200 && r.buf[i + 2] > 200 { n += 1 } } }
+            return n
+        }
+        let plain = try ink(nil), bold = try ink("bold"), semi = try ink("semibold")
+        NSLog("[g10-cta-weight] unauthored \(plain) bold \(bold) semibold \(semi)")
+        XCTAssertLessThan(Double(semi), Double(bold) * 0.97, "CONTROL: semibold draws less ink than bold")
+        XCTAssertEqual(Double(plain), Double(bold), accuracy: Double(bold) * 0.02, "an unauthored CTA label is bold")
+    }
+
     /// The pinned CTA keeps its section's 16 box above it, also as the first pinned section: with an opaque pinned panel
     /// (`pinned_panel_top_inset: 0`), the button's dark face starts 16pt below the panel's green top. RED before: the
     /// first pinned CTA took no box, so the face started at the panel's top edge (0).
