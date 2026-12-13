@@ -43,6 +43,10 @@ enum BlockKeyTypes {
             "padding_right": "number",
             "padding_top": "number",
             "shadow": "object",
+            "signed_margin_bottom": "number",
+            "signed_margin_left": "number",
+            "signed_margin_right": "number",
+            "signed_margin_top": "number",
         ],
         "ContentBlock": [
             "accent_color": "string",

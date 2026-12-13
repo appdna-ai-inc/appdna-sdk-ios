@@ -119,6 +119,11 @@ public struct BlockStyle: Codable {
     public var margin_left: Double?
     public var margin_right: Double?
     public var opacity: Double?
+    // A published copy carries a negative margin here and 0 under `margin_*` (an older Android SDK cannot lay out a negative one).
+    public var signed_margin_top: Double?
+    public var signed_margin_bottom: Double?
+    public var signed_margin_left: Double?
+    public var signed_margin_right: Double?
 }
 
 /// Shadow definition for block_style.
@@ -194,10 +199,10 @@ struct BlockStyleModifier: ViewModifier {
                 // Opacity
                 .opacity(s.opacity ?? 1.0)
                 // Outer margin
-                .padding(.top, CGFloat(s.margin_top ?? 0))
-                .padding(.bottom, CGFloat(s.margin_bottom ?? 0))
-                .padding(.leading, CGFloat(s.margin_left ?? 0))
-                .padding(.trailing, CGFloat(s.margin_right ?? 0))
+                .padding(.top, CGFloat(s.signed_margin_top ?? s.margin_top ?? 0))
+                .padding(.bottom, CGFloat(s.signed_margin_bottom ?? s.margin_bottom ?? 0))
+                .padding(.leading, CGFloat(s.signed_margin_left ?? s.margin_left ?? 0))
+                .padding(.trailing, CGFloat(s.signed_margin_right ?? s.margin_right ?? 0))
         } else {
             content
         }
