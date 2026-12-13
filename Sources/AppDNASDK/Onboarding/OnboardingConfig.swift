@@ -462,6 +462,10 @@ public struct OnboardingSettings: Codable {
     public var nav_divider: NavDivider? = nil
     /// the bottom zone's top edge, on every step that does not author its own.
     public var bottom_zone_edge: BottomZoneEdge? = nil
+    /// a lighter strip inside the continuous bar's fill (`NavChrome.progressHighlight`).
+    public var progress_highlight_color: String? = nil
+    public var progress_highlight_height: CGFloat? = nil
+    public var progress_highlight_top: CGFloat? = nil
     /// skip sign-in while testing. Honoured only with a sandbox key and environment (`SignInTestMode`).
     public var sign_in_test_mode: Bool? = nil
 
@@ -526,6 +530,9 @@ public struct OnboardingSettings: Codable {
         self.header_band = try? c.decodeIfPresent(HeaderBand.self, forKey: .header_band)
         self.nav_divider = try? c.decodeIfPresent(NavDivider.self, forKey: .nav_divider)
         self.bottom_zone_edge = try? c.decodeIfPresent(BottomZoneEdge.self, forKey: .bottom_zone_edge)
+        self.progress_highlight_color = c.lenient(String.self, .progress_highlight_color)
+        self.progress_highlight_height = c.lenient(CGFloat.self, .progress_highlight_height)
+        self.progress_highlight_top = c.lenient(CGFloat.self, .progress_highlight_top)
         self.sign_in_test_mode = c.lenient(Bool.self, .sign_in_test_mode)
     }
 
@@ -533,6 +540,7 @@ public struct OnboardingSettings: Codable {
         case show_progress, allow_back, skip_to_step, progress_style
         case progress_color, progress_track_color, progress_height, progress_gradient_colors, progress_skip_label, progress_flash_color, back_button_style, dismiss_allowed, dismiss_button_style
         case content_padding, block_spacing, haptic, particle_effect, background, placement_rules, dark, sign_in_test_mode
+        case progress_highlight_color, progress_highlight_height, progress_highlight_top
         case progress_placement, nav_accessory, nav_logo_url, nav_logo_height, nav_title, header_band, nav_divider, bottom_zone_edge
     }
 }

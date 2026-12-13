@@ -518,7 +518,8 @@ struct OnboardingFlowHost: View {
                 color: fillColor,
                 trackColor: trackColor,
                 height: barHeight,
-                gradientColors: gradCols.count >= 2 ? gradCols : nil
+                gradientColors: gradCols.count >= 2 ? gradCols : nil,
+                highlight: NavChrome.resolveHighlight(flow.settings, barHeight: barHeight)
             )
             .animation(.easeInOut(duration: 0.3), value: currentIndex)
             .padding(.horizontal, ProgressBarInset.inset(style))
@@ -3911,6 +3912,8 @@ struct ContinuousProgressBar: View {
     let trackColor: Color
     let height: CGFloat
     var gradientColors: [Color]? = nil
+    /// a lighter strip along the fill's top, between its rounded ends (`progress_highlight_color`).
+    var highlight: NavChrome.Highlight? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -3921,9 +3924,24 @@ struct ContinuousProgressBar: View {
                 RoundedRectangle(cornerRadius: height / 2)
                     .fill(fillStyle)
                     .frame(width: geo.size.width * min(max(progress, 0), 1), height: height)
+                    .overlay(alignment: .top) { strip }
             }
         }
         .frame(height: height)
+    }
+
+    @ViewBuilder
+    private var strip: some View {
+        if let h = highlight {
+            // A fill shorter than the two rounded ends leaves no room: the flexible capsule is then zero wide.
+            Capsule()
+                .fill(Color(hex: h.color))
+                .frame(maxWidth: .infinity)
+                .frame(height: h.height)
+                .padding(.horizontal, h.side)
+                .padding(.top, h.top)
+                .accessibilityHidden(true)
+        }
     }
 
     private var fillStyle: AnyShapeStyle {
