@@ -24,7 +24,7 @@ final class SurveyThankYouCloseTests: XCTestCase {
         delegate.log = { [weak self] in self?.log.append($0) }
         AppDNA.surveys.setDelegate(delegate)
         root = UIViewController()
-        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        window = SceneWindow.make(width: 393, height: 852)
         window.rootViewController = root
         window.makeKeyAndVisible()
         spin(0.2)
@@ -109,7 +109,7 @@ final class SurveyThankYouCloseTests: XCTestCase {
 
     /// Submitted, then the sheet goes away early (a swipe, the host): closed once, never a dismissal.
     func testASheetGoneDuringTheThankYouIsClosedOnce() throws {
-        try PackageHostPresentation.skipWithoutAppScene(provedBy: "SurveyThankYouCloseTestsHosted.testASheetGoneDuringTheThankYouIsClosedOnce")
+        try PackageHostPresentation.skipWithoutAppScene(runsHostedAs: "SurveyThankYouCloseTests.testASheetGoneDuringTheThankYouIsClosedOnce")
         var out: [String] = []
         let lifecycle = SurveyLifecycle(onResult: { r in
             if case .completed = r { out.append("completed") } else { out.append("dismissed") }
@@ -129,7 +129,7 @@ final class SurveyThankYouCloseTests: XCTestCase {
 
     /// Something presented over the thank-you stays: the survey waits for it, then leaves.
     func testTheSurveyDoesNotTakeDownWhatWasPresentedOverIt() throws {
-        try PackageHostPresentation.skipWithoutAppScene(provedBy: "SurveyThankYouCloseTestsHosted.testTheSurveyDoesNotTakeDownWhatWasPresentedOverIt")
+        try PackageHostPresentation.skipWithoutAppScene(runsHostedAs: "SurveyThankYouCloseTests.testTheSurveyDoesNotTakeDownWhatWasPresentedOverIt")
         var out: [String] = []
         let lifecycle = SurveyLifecycle(onResult: { _ in }, onClosed: { out.append("closed") })
         let controller = SurveyRenderer.makeController(config: try config(), lifecycle: lifecycle)
@@ -151,7 +151,7 @@ final class SurveyThankYouCloseTests: XCTestCase {
 
     /// A swipe, or a tap outside, BEFORE Submit: dismissed once with the answered count, and the next survey can show.
     func testASheetGoneBeforeSubmitIsDismissedAndFreesTheNextSurvey() throws {
-        try PackageHostPresentation.skipWithoutAppScene(provedBy: "SurveyThankYouCloseTestsHosted.testASheetGoneBeforeSubmitIsDismissedAndFreesTheNextSurvey")
+        try PackageHostPresentation.skipWithoutAppScene(runsHostedAs: "SurveyThankYouCloseTests.testASheetGoneBeforeSubmitIsDismissedAndFreesTheNextSurvey")
         let m = makeManager()
         m.present(surveyId: "fx_a")
         let lifecycle = try XCTUnwrap(m.lifecycleForTesting)

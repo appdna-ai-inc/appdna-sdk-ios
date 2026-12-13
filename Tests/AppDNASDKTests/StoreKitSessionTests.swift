@@ -101,7 +101,7 @@ final class StoreKitSessionTests: XCTestCase {
             session.clearTransactions()
         }
         if let reason = Self.purchaseProbe ?? nil {
-            throw XCTSkip("SKTestSession purchases do not run in this hostless test target (\(reason)); fallback: the React Native pod's app-hosted test_spec.")
+            throw XCTSkip("SKTestSession purchases do not run in this hostless test target (\(reason)); the same tests run inside the host app (HostApp, AppDNAHostTests).")
         }
     }
 

@@ -217,12 +217,19 @@ targets:
     sources:
       - AppDNAHostTests
       # Package tests that skip in the package's own target, which has no app and so no scene and (on iOS 27) no StoreKit
-      # products. Inside the host app they run. Run `PlanSavingsRenderTests` on its own: two `SKTestSession`s in one
-      # process interfere.
+      # products. Inside the host app they run. Run each StoreKit class on its own (`PlanSavings…`, `StorePrice…`,
+      # `StoreKitSession…`): two `SKTestSession`s in one process interfere.
       - path: ../Tests/AppDNASDKTests/SceneWindow.swift
       - path: ../Tests/AppDNASDKTests/PaywallDismissTargetsThePaywallTests.swift
       - path: ../Tests/AppDNASDKTests/HostPresentsFromCallbackTests.swift
       - path: ../Tests/AppDNASDKTests/SurfaceClosingTests.swift
+      - path: ../Tests/AppDNASDKTests/SurveyHostPresentsFromCallbackTests.swift
+      - path: ../Tests/AppDNASDKTests/SurveyThankYouCloseTests.swift
+      - path: ../Tests/AppDNASDKTests/PackageHostPresentation.swift
+      - path: ../Tests/AppDNASDKTests/HostedStep.swift
+      - path: ../Tests/AppDNASDKTests/StorePriceLookupSessionTests.swift
+      - path: ../Tests/AppDNASDKTests/StorePriceRenderTests.swift
+      - path: ../Tests/AppDNASDKTests/StoreKitSessionTests.swift
       - path: ../Tests/AppDNASDKTests/PlanSavingsRenderTests.swift
       - path: ../Tests/AppDNASDKTests/HostlessStoreKitCatalogue.swift
       - path: ../Tests/AppDNASDKTests/SettledRender.swift

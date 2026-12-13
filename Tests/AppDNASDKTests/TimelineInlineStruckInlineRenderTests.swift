@@ -35,7 +35,7 @@ final class TimelineInlineStruckInlineRenderTests: XCTestCase {
 
     /// The rows the title's red ink and the subtitle's blue ink start and end on. Read as PIXELS: in the package test host
     /// a paywall's scrolling body is not published to the accessibility tree (it is in an app: the hosted
-    /// `PaywallBodyAccessibilityTestsHosted` reads it), so the label read this test used to make saw only the CTA.
+    /// `TimelineInlineA11yHostedTests` reads it), so the label read this test used to make saw only the CTA.
     private func titleAndSubtitleRows(_ extra: String) throws -> (red: ClosedRange<CGFloat>, blue: ClosedRange<CGFloat>)? {
         let h = try host(timeline(##""title_text_color": "#FF0000", "subtitle_text_color": "#0000FF", "## + extra))
         defer { h.close() }
