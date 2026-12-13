@@ -64,8 +64,9 @@ class BalancedWrapHarness: XCTestCase {
                 gap = 0
             } else if bandTop >= 0 {
                 gap += 1
-                // A gap of a few pixel rows ends the line (descenders and ascenders of one line never leave one).
-                if gap >= Int(3 * scale) {
+                // A blank pixel row ends the line: inside one line some glyph always reaches every row, and with the
+                // exact line spacing the lines of a large title can sit closer than 3 pt apart.
+                if gap >= 1 {
                     found.append(Line(top: bandTop, bottom: y - gap, minX: CGFloat(bandMin) / scale, maxX: CGFloat(bandMax) / scale))
                     bandTop = -1; bandMin = Int.max; bandMax = -1; gap = 0
                 }
@@ -91,6 +92,11 @@ class BalancedWrapHarness: XCTestCase {
                 return width
             }
             width -= 6
+        }
+        // What the scan saw, so a harness miss says why.
+        for w in stride(from: 390, through: 160, by: -46) {
+            let ls = (try? lines(try make(false), width: CGFloat(w))) ?? []
+            NSLog("[balanced-wrap-scan] \(label) w=\(w) lines=\(ls.count) widths=\(ls.map { Int($0.width) })")
         }
         XCTFail("harness: no width between 160 and 390 gave \(label) a greedy orphan, so the control cannot be shown")
         return 0
