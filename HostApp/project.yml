@@ -222,6 +222,7 @@ targets:
       - path: ../Tests/AppDNASDKTests/SceneWindow.swift
       - path: ../Tests/AppDNASDKTests/PaywallDismissTargetsThePaywallTests.swift
       - path: ../Tests/AppDNASDKTests/HostPresentsFromCallbackTests.swift
+      - path: ../Tests/AppDNASDKTests/SurfaceClosingTests.swift
       - path: ../Tests/AppDNASDKTests/PlanSavingsRenderTests.swift
       - path: ../Tests/AppDNASDKTests/HostlessStoreKitCatalogue.swift
       - path: ../Tests/AppDNASDKTests/SettledRender.swift

@@ -68,11 +68,17 @@ final class SurfaceClosingTests: XCTestCase {
     // MARK: real view controllers
 
     /// Returns whether the host's screen is still presented one second after the surface's link was delivered.
-    private func hostScreenSurvives(linkAfterDismissal: Bool, animated: Bool) -> Bool {
+    private func hostScreenSurvives(linkAfterDismissal: Bool, animated: Bool) throws -> Bool {
         UIView.setAnimationsEnabled(animated)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        let window = SceneWindow.make(width: 393, height: 852)
         let root = UIViewController(); window.rootViewController = root; window.makeKeyAndVisible()
         defer { window.isHidden = true }
+        // Can this host finish a UIKit dismissal at all? Without a scene it never reports one done, and then the old order
+        // and the new one both "lose" the host's screen, the negative control included.
+        var dismissed = false
+        root.present(UIViewController(), animated: animated); spin(1)
+        root.dismiss(animated: animated) { dismissed = true }; spin(1)
+        try XCTSkipUnless(dismissed, "this host has no scene, so UIKit never finishes a dismissal. The same tests run inside the host app (HostApp, AppDNAHostTests)")
         let surface = UIViewController(); surface.modalPresentationStyle = .fullScreen
         root.present(surface, animated: animated); spin(1)
         XCTAssertTrue(root.presentedViewController === surface, "control: the surface is up")
@@ -92,8 +98,8 @@ final class SurfaceClosingTests: XCTestCase {
         return page.presentingViewController != nil && page.viewIfLoaded?.window != nil
     }
 
-    func testTheHostsScreenStaysWhenTheLinkWaits() { XCTAssertTrue(hostScreenSurvives(linkAfterDismissal: true, animated: true)) }
-    func testTheHostsScreenStaysWithAnimationsOff() { XCTAssertTrue(hostScreenSurvives(linkAfterDismissal: true, animated: false)) }
+    func testTheHostsScreenStaysWhenTheLinkWaits() throws { XCTAssertTrue(try hostScreenSurvives(linkAfterDismissal: true, animated: true)) }
+    func testTheHostsScreenStaysWithAnimationsOff() throws { XCTAssertTrue(try hostScreenSurvives(linkAfterDismissal: true, animated: false)) }
     /// The harness sees the loss the rule exists for.
-    func testControlTheOldOrderLosesTheHostsScreen() { XCTAssertFalse(hostScreenSurvives(linkAfterDismissal: false, animated: true)) }
+    func testControlTheOldOrderLosesTheHostsScreen() throws { XCTAssertFalse(try hostScreenSurvives(linkAfterDismissal: false, animated: true)) }
 }
