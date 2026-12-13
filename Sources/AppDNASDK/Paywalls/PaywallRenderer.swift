@@ -3562,8 +3562,10 @@ struct PaywallRenderer: View {
                             .frame(maxWidth: .infinity)
                             .background(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 16)
                                 .fill(selectedPlanId == plan.id ? (cardStyle.selectedBgColor.flatMap { Color(hex: $0) } ?? Color.clear) : Color.clear))
+                            // the border sits inside the card's own edge, as the console's border-box card and the name_row card draw it; a centred
+                            // stroke reached 1pt past the edge and ate into `card_gap`
                             .overlay(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 16)
-                                .stroke(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : Color.gray.opacity(0.2), lineWidth: selectedPlanId == plan.id ? 2 : 1))
+                                .strokeBorder(selectedPlanId == plan.id ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")) : Color.gray.opacity(0.2), lineWidth: selectedPlanId == plan.id ? 2 : 1))
                             .overlay(alignment: .topTrailing) { PlanSelectionCircle(isSelected: selectedPlanId == plan.id, cardStyle: cardStyle) }
                         }
                         .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])
