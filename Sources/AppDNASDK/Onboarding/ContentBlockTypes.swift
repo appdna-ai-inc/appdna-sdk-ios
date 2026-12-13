@@ -764,14 +764,16 @@ public struct InputOption: Codable, Identifiable {
 enum BlockMarginPlacement {
     static func outsideSize(width: String?, height: String?, style: BlockStyle?) -> Bool {
         guard let style else { return false }
-        let hasMargin = (style.margin_top ?? 0) != 0 || (style.margin_bottom ?? 0) != 0
+        // #2904: a published mixed-sign margin's negative side is `signed_margin_*` (with 0 under `margin_*`): the drawn value.
+        let hasMargin = (style.signed_margin_top ?? style.margin_top ?? 0) != 0 || (style.signed_margin_bottom ?? style.margin_bottom ?? 0) != 0
         return hasMargin && (isPx(width) || isPx(height))
     }
 
     /// The (top, bottom) drawn outside the size: the top always; the bottom only when the height is not fixed (a
     /// fixed-height wrapper keeps it inside, where it moves nothing). The side margins stay inside the width.
     static func outside(height: String?, style: BlockStyle?) -> (top: CGFloat, bottom: CGFloat) {
-        (CGFloat(style?.margin_top ?? 0), isPx(height) ? 0 : CGFloat(style?.margin_bottom ?? 0))
+        (CGFloat(style?.signed_margin_top ?? style?.margin_top ?? 0),
+         isPx(height) ? 0 : CGFloat(style?.signed_margin_bottom ?? style?.margin_bottom ?? 0))
     }
 
     /// The block's own style with its vertical margins taken out (they are drawn outside the size).
@@ -779,6 +781,8 @@ enum BlockMarginPlacement {
         guard var s = style else { return nil }
         s.margin_top = nil
         s.margin_bottom = nil
+        s.signed_margin_top = nil
+        s.signed_margin_bottom = nil
         return s
     }
 
@@ -859,9 +863,9 @@ enum BlockBorderBox {
     static func resolve(width: String?, height: String?, style: BlockStyle?, marginOutside: Bool) -> (width: CGFloat?, height: CGFloat?)? {
         guard style != nil else { return nil }
         var w: CGFloat? = nil, h: CGFloat? = nil
-        if case .px(let v)? = SizeValue.parse(width) { w = max(0, v - CGFloat((style?.margin_left ?? 0) + (style?.margin_right ?? 0))) }
+        if case .px(let v)? = SizeValue.parse(width) { w = max(0, v - CGFloat((style?.signed_margin_left ?? style?.margin_left ?? 0) + (style?.signed_margin_right ?? style?.margin_right ?? 0))) }
         if case .px(let v)? = SizeValue.parse(height) {
-            h = max(0, v - (marginOutside ? 0 : CGFloat((style?.margin_top ?? 0) + (style?.margin_bottom ?? 0))))
+            h = max(0, v - (marginOutside ? 0 : CGFloat((style?.signed_margin_top ?? style?.margin_top ?? 0) + (style?.signed_margin_bottom ?? style?.margin_bottom ?? 0))))
         }
         return (w == nil && h == nil) ? nil : (w, h)
     }
