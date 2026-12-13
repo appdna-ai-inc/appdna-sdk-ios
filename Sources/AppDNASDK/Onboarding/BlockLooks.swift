@@ -1281,3 +1281,42 @@ enum SegmentedBarLook {
         return out.count >= 2 ? out : nil
     }
 }
+
+/**
+ The fixed icon column of a left-aligned sign-in block (`button_text_align: "leading"`): as wide as its widest drawn glyph,
+ so every label starts on one line. Each glyph sits centred in it, and a button with no glyph leaves it empty. `gap` is the
+ space to the label for a provider that sets no `icon_spacing`: 10 when a Facebook mark is in the block (its clear space),
+ else nil and this surface keeps its own. Android `SocialIconColumn`, console `resolveSocialIconColumn`; fixture
+ `dto_parsing/social_icon_column`.
+ */
+struct SocialIconColumn: Equatable {
+    let width: Double
+    let gap: Double?
+
+    /// A sign-in button's glyph width in points; nil when it draws none. `chip` = the white disc a coloured Google mark sits on.
+    private static func glyphWidth(_ p: SocialProviderConfig, chip: Bool) -> Double? {
+        if p.show_icon == false { return nil }
+        let size: Double? = SocialIconSizeLook.resolve(p.icon_size?.value)
+        if let url = p.icon_url, !url.trimmingCharacters(in: .whitespaces).isEmpty { return size ?? 20 }
+        let type: String = (p.type ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        switch type {
+        case "facebook": return size ?? 20
+        case "google": return (size ?? 18) + (chip ? 6 : 0)
+        case "apple": return size ?? 18
+        case "email": return p.show_icon == true ? (size ?? 20) : nil
+        default: return nil
+        }
+    }
+
+    /// Nil = no button draws a glyph, so there is no column.
+    static func resolve(_ providers: [SocialProviderConfig], chip: (SocialProviderConfig) -> Bool) -> SocialIconColumn? {
+        let widths: [Double] = providers.compactMap { glyphWidth($0, chip: chip($0)) }
+        guard let width = widths.max() else { return nil }
+        let meta: Bool = providers.contains { p in
+            let type: String = (p.type ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+            guard type == "facebook", glyphWidth(p, chip: false) != nil, (p.icon_url ?? "").isEmpty else { return false }
+            return SocialIconSpacingLook.resolve(p.icon_spacing?.value) == nil
+        }
+        return SocialIconColumn(width: width, gap: meta ? 10 : nil)
+    }
+}

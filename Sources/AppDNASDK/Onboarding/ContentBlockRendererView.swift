@@ -2625,6 +2625,15 @@ struct ContentBlockRendererView: View {
         // `provider_layout: "icon_row"`: round icon-only buttons in one centred row (`SocialLayoutLook`).
         let layout = SocialLayoutLook.resolve(block.field_config?.mapValues { $0.value })
 
+        // Left-aligned labels share one icon column, so they line up whatever each glyph's own width is.
+        let iconColumn: SocialIconColumn? = textAlign == "leading" && !layout.iconRow
+            ? SocialIconColumn.resolve(providerList) { p in
+                guard p.type == "google", p.icon_style != "monochrome_light", p.icon_style != "monochrome_dark" else { return false }
+                let authored: String? = p.bg_color.flatMap { $0.isEmpty ? nil : $0 }
+                let hex: String? = authored ?? socialLoginBgHex("google", style: btnStyle, blockAccent: block.accent_color, blockBg: block.bg_color)
+                return GoogleMarkChip.isNeeded(buttonStyle: btnStyle, backgroundHex: hex, iconStyle: p.icon_style)
+            } : nil
+
         return VStack(spacing: btnSpacing) {
             if layout.iconRow {
                 if dividerPosition == "top" { divider }
@@ -2644,7 +2653,7 @@ struct ContentBlockRendererView: View {
             } else {
             if dividerSlot == 0 { divider }
             ForEach(Array(topGroup.enumerated()), id: \.offset) { index, provider in
-                socialLoginButton(provider, index: index, blockId: block.id, btnStyle: btnStyle, btnHeight: btnHeight, blockRadius: btnRadius, textAlign: textAlign, blockAccentColor: block.accent_color, blockBgColor: block.bg_color, pressedStyle: block.pressed_style)
+                socialLoginButton(provider, index: index, blockId: block.id, btnStyle: btnStyle, btnHeight: btnHeight, blockRadius: btnRadius, textAlign: textAlign, blockAccentColor: block.accent_color, blockBgColor: block.bg_color, pressedStyle: block.pressed_style, iconColumn: iconColumn)
                 // `&& dividerSlot < topGroup.count` is load-bearing. "bottom" is the DEFAULT and
                 // resolves to `topGroup.count`, so without it this fires on the last provider AND the end slot
                 // below fires too: two dividers on every default-configured block, confirmed on a simulator and
@@ -2660,7 +2669,7 @@ struct ContentBlockRendererView: View {
             ForEach(Array(bottomGroup.enumerated()), id: \.offset) { idx, provider in
                 // Mirror Android's post-split index scheme: bottomGroup labels are
                 // localized under topGroup.count + idx (see ContentBlockRenderer.kt).
-                socialLoginButton(provider, index: topGroup.count + idx, blockId: block.id, btnStyle: btnStyle, btnHeight: btnHeight, blockRadius: btnRadius, textAlign: textAlign, blockAccentColor: block.accent_color, blockBgColor: block.bg_color, pressedStyle: block.pressed_style)
+                socialLoginButton(provider, index: topGroup.count + idx, blockId: block.id, btnStyle: btnStyle, btnHeight: btnHeight, blockRadius: btnRadius, textAlign: textAlign, blockAccentColor: block.accent_color, blockBgColor: block.bg_color, pressedStyle: block.pressed_style, iconColumn: iconColumn)
             }
             // The end slot. Guarded on the slot rather than "not top", so an interior slot does
             // not also draw one down here — which is what a `!= top` test would do.
@@ -2675,7 +2684,7 @@ struct ContentBlockRendererView: View {
     /// One social-login button with per-provider color/radius overrides applied.
     /// Any nil override falls back to the brand default
     /// (Apple=black, Google=#4285F4, email=#6366F1, etc.).
-    private func socialLoginButton(_ provider: SocialProviderConfig, index: Int, blockId: String, btnStyle: String, btnHeight: CGFloat, blockRadius: CGFloat, textAlign: String = "center", blockAccentColor: String? = nil, blockBgColor: String? = nil, pressedStyle: PressedStyle? = nil, iconOnlySize: CGFloat? = nil) -> some View {
+    private func socialLoginButton(_ provider: SocialProviderConfig, index: Int, blockId: String, btnStyle: String, btnHeight: CGFloat, blockRadius: CGFloat, textAlign: String = "center", blockAccentColor: String? = nil, blockBgColor: String? = nil, pressedStyle: PressedStyle? = nil, iconOnlySize: CGFloat? = nil, iconColumn: SocialIconColumn? = nil) -> some View {
         let providerType = provider.type ?? ""
         // `provider_layout: "icon_row"`: a circle `iconOnlySize` across, glyph only, the label as its accessibility name.
         let radius = iconOnlySize.map { $0 / 2 } ?? CGFloat(provider.corner_radius ?? Double(blockRadius))
@@ -2712,7 +2721,10 @@ struct ContentBlockRendererView: View {
             }
         } label: {
             // The provider's own glyph-to-label space (`icon_spacing`); nil keeps 10, the Facebook mark's clear space.
-            HStack(spacing: SocialIconSpacingLook.resolve(provider.icon_spacing?.value).map { CGFloat($0) } ?? 10) {
+            HStack(spacing: SocialIconSpacingLook.resolve(provider.icon_spacing?.value).map { CGFloat($0) } ?? iconColumn?.gap.map { CGFloat($0) } ?? 10) {
+                // a left-aligned block's glyph sits centred in the block's one icon column, so every label lines up.
+                ZStack {
+                if let column = iconColumn { Color.clear.frame(width: CGFloat(column.width), height: 1) }
                 // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
                 let glyph = SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon)
                 // the provider's own glyph size; nil keeps each glyph's size.
@@ -2736,6 +2748,8 @@ struct ContentBlockRendererView: View {
                     // button and its reserved spacing offset the label. Plain centered CTA.
                     socialLoginIcon(providerType, iconStyle: provider.icon_style, buttonTextColor: textColor, btnStyle: btnStyle, backgroundHex: bgHex, size: glyphSize)
                 }
+                }
+                .frame(width: iconColumn.map { CGFloat($0.width) })
                 // Localize the provider label like Android (loc "block.<id>.provider.<index>"),
                 // falling back to the authored label then the brand default.
                 if iconOnlySize == nil {

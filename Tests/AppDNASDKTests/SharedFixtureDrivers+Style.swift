@@ -2448,6 +2448,15 @@ extension SharedFixtureTests {
                     SocialIconSizeLook.resolve(p.icon_size?.value).map { String(format: "%g", $0) } ?? "none"
                 }
                 return ["sizes": sizes] as [String: Any]
+            case "social_icon_column":
+                let column = SocialIconColumn.resolve(block.providers ?? []) { p in
+                    p.type == "google" && GoogleMarkChip.isNeeded(buttonStyle: "filled", backgroundHex: p.bg_color, iconStyle: p.icon_style)
+                }
+                let text: String = column.map { c in
+                    let gap: String = c.gap.map { String(format: "%g", $0) } ?? "-"
+                    return "\(String(format: "%g", c.width))|\(gap)"
+                } ?? "none"
+                return ["column": text] as [String: Any]
             case "social_icon_spacing":
                 let spacings = (block.providers ?? []).map { p -> String in
                     SocialIconSpacingLook.resolve(p.icon_spacing?.value).map { String(format: "%g", $0) } ?? "none"
