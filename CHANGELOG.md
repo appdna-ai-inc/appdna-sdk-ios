@@ -297,9 +297,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   thank-you animation the released SDKs sent the response 2.5 s later, and leaving in between
   could lose the response when the app was killed. Closing the thank-you early is never reported as a dismissal. A review
   prompt or a feedback form waits until the thank-you has closed, and so do in-app message triggers.
-- An Ask to Buy or interrupted purchase that is approved in the moment the SDK starts is reported in the same session
-  (`purchase_completed`, `onPurchaseCompleted`). StoreKit hands an approval to whoever listens at that moment, and the SDK
-  began to listen only after its first subscription check; one that fell in between stayed unfinished and unreported.
+- An Ask to Buy or interrupted purchase that is approved while the SDK is starting is now reported
+  (`purchase_completed`, `onPurchaseCompleted`): the SDK listens to StoreKit from the start instead of after its first
+  subscription check. A transaction StoreKit cannot verify is still skipped, and now logs a warning.
 - A survey swiped away before Submit is reported (`survey_dismissed`, `onSurveyDismissed`) and no longer stops every
   later survey from showing until the app is relaunched.
 - A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a

@@ -186,7 +186,12 @@ final class SubscriptionStatusObserver {
                 for await result in updates {
                     await firstPass.value
                     guard let self else { return }
-                    guard case .verified(let transaction) = result else { continue }
+                    guard case .verified(let transaction) = result else {
+                        if case .unverified(let skipped, let error) = result {
+                            Log.warning("A transaction of \(skipped.productID) failed StoreKit's verification (\(error)): not reported, not finished.")
+                        }
+                        continue
+                    }
                     // Apple redelivers an unfinished transaction on every launch forever. StoreKit2Bridge
                     // finishes the ones it purchases; renewals, interrupted / Ask-to-Buy purchases and
                     // offer codes arrive here and nothing else would.
