@@ -30,6 +30,8 @@ enum BlockKeyTypes {
             "background_color": "string",
             "background_gradient": "object",
             "border_color": "string",
+            "border_dash_gap": "number",
+            "border_dash_length": "number",
             "border_radius": "number",
             "border_style": "string",
             "border_width": "number",
