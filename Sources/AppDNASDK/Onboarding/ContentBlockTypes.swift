@@ -1252,7 +1252,8 @@ extension EnvironmentValues {
     }
 }
 
-/// the placement rules of the flow being drawn (`OnboardingSettings.placement_rules`). 1 outside a flow.
+/// the placement rules of the flow being drawn (`OnboardingSettings.placement_rules`). 1 outside a flow. Rules 3 is drawn as
+/// rules 2 here: it only moves where Android starts a step's content, to where this SDK always did.
 enum PlacementRules {
     static let legacy = 1
     static let centred = 2

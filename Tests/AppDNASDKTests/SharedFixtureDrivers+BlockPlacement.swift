@@ -51,8 +51,14 @@ extension SharedFixtureTests {
             if rules == 1 { return e["rules_1"]?.objectValue?["ios"]?.stringValue }
             return e["rules_2_on"]?.objectValue?["ios"]?.stringValue ?? e["rules_2"]?.stringValue
         }
-        for c in cases { for rules in [1, 2] {
+        // rules 3 places a block as rules 2 does: run wherever a rule 2 value is asserted for a case iOS changed, and for the controls
+        let hasThird: Bool = (f.action.raw["rules"]?.arrayValue ?? []).contains { $0.doubleValue == 3 }
+        for c in cases { for rules in [1, 2, 3] {
             let o = c.objectValue ?? [:]
+            if rules == 3 {
+                let differs: Bool = expected(o, 1) != expected(o, 2)
+                if !hasThird || !(differs || o["control"]?.stringValue != nil) { continue }
+            }
             let name = o["name"]?.stringValue ?? "?"
             let nudge = CGFloat(o["nudge"]?.doubleValue ?? 0)
             func check(_ result: String, _ detail: String) {
