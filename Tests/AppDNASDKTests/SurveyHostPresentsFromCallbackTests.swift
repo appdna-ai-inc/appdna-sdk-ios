@@ -5,8 +5,8 @@ import SwiftUI
 /// What a host gets when it presents its OWN controller from `onSurveyCompleted`, with the survey presented (animated)
 /// on its root through the controller production uses, and submitted through the shipping view.
 ///
-/// THE LIMIT, asserted: the callback comes at Submit, while the thank-you is still up, so a host screen presented on the
-/// host's own root before the thank-you has closed does not stay up. On top of the survey, or after the wait, it stays.
+/// Why iOS calls it once the survey is gone: at Submit, while the thank-you is still up, a host screen presented on the
+/// host's own root does not stay up (only on top of the survey, or after a wait). Up to 1.0.94 it did.
 @MainActor
 final class SurveyHostPresentsFromCallbackTests: XCTestCase {
     private final class Host: NSObject, AppDNASurveyDelegate {
@@ -78,10 +78,10 @@ final class SurveyHostPresentsFromCallbackTests: XCTestCase {
         for how in How.allCases { XCTAssertEqual(try hostScreenStays(how, callbackAtSubmit: true), how.stays, how.rawValue) }
     }
 
-    /// With the callback moved to the close (`completedCallbackAtSubmit: false`), no wait is needed.
+    /// What ships: the callback at the close, and no wait is needed.
     func testWithTheCallbackAtTheCloseAHostScreenStays() throws {
         try PackageHostPresentation.skipWithoutAppScene(runsHostedAs: "SurveyHostPresentsFromCallbackTests.testWithTheCallbackAtTheCloseAHostScreenStays")
-        XCTAssertTrue(try hostScreenStays(.onRoot, callbackAtSubmit: false))
+        XCTAssertTrue(try hostScreenStays(.onRoot, callbackAtSubmit: SurveyLifecycle.completedCallbackAtSubmit))
     }
 
     private func hostScreenStays(_ how: How, callbackAtSubmit: Bool) throws -> Bool {
