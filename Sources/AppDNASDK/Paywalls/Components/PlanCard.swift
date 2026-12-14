@@ -260,6 +260,51 @@ struct PlanCard: View {
         }
     }
 
+    // The per-unit, trial and savings lines are their own views. In one closure with the price block, Swift 6.4.2
+    // (Xcode 27.2) crashed in a Release (-O) build: SIL CopyPropagation on `cardBody`. Removing any one of the four from
+    // the closure compiled. Same views, same order, same modifiers: the VStack flattens them as before.
+    @ViewBuilder private var planPerUnitLine: some View {
+        if let line = PlanPack.perUnitLine(plan.perUnitPrice, format: loc?("plan.\(planIndex).per_unit_format", plan.per_unit_format ?? PlanPack.defaultPerUnitFormat) ?? plan.per_unit_format) {
+            Text(line)
+                .font(.caption)
+                .foregroundColor(effectiveTextColor.opacity(0.7))
+                .accessibilityIdentifier("paywall.plan.per_unit")
+        }
+    }
+
+    @ViewBuilder private var planTrialLine: some View {
+        if let trial = plan.trialLabel {
+            // Render `trialLabel` verbatim; the " free trial"
+            // suffix for duration-only trials now lives in the computed
+            // property (PaywallConfig.swift) so every layout + Android match.
+            Group {
+                if let ts = trialTextStyle {
+                    Text(loc?("plan.\(planIndex).trial", trial) ?? trial)
+                        .applyTextStyle(ts, defaults: TextStyleDefaults(
+                            font: .caption, size: 12, weight: 400,
+                            color: trialLineColor),
+                            colorOverride: isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
+                } else {
+                    Text(loc?("plan.\(planIndex).trial", trial) ?? trial)
+                        .font(.caption)
+                        .foregroundColor(trialLineColor)
+                }
+            }
+            .paywallTextPitch("plan.trial", fontSize: trialTextStyle?.font_size ?? 12, family: trialTextStyle?.font_family,
+                              weight: trialTextStyle?.font_weight ?? 400, authoredLineHeight: trialTextStyle?.line_height)
+            // The trial label's authored container.
+            .applyElementStyle(elementStyle("trial_label"))
+        }
+    }
+
+    @ViewBuilder private var planSavingsLine: some View {
+        if showSavings, let savings = plan.savings_text, !savings.isEmpty {
+            Text(loc?("plan.\(planIndex).savings", savings) ?? savings)
+                .font(.caption2.bold())
+                .foregroundColor(isSelected && selectedTextColor != nil ? effectiveTextColor : Color(hex: offerColours.savings))
+        }
+    }
+
     @ViewBuilder
     private var cardBody: some View {
         Button(action: {
@@ -346,35 +391,9 @@ struct PlanCard: View {
                         }
 
                         // the per-unit price, in the drawn price's own currency ("$0.67 each").
-                        if let line = PlanPack.perUnitLine(plan.perUnitPrice, format: loc?("plan.\(planIndex).per_unit_format", plan.per_unit_format ?? PlanPack.defaultPerUnitFormat) ?? plan.per_unit_format) {
-                            Text(line)
-                                .font(.caption)
-                                .foregroundColor(effectiveTextColor.opacity(0.7))
-                                .accessibilityIdentifier("paywall.plan.per_unit")
-                        }
+                        planPerUnitLine
 
-                        if let trial = plan.trialLabel {
-                            // Render `trialLabel` verbatim; the " free trial"
-                            // suffix for duration-only trials now lives in the computed
-                            // property (PaywallConfig.swift) so every layout + Android match.
-                            Group {
-                                if let ts = trialTextStyle {
-                                    Text(loc?("plan.\(planIndex).trial", trial) ?? trial)
-                                        .applyTextStyle(ts, defaults: TextStyleDefaults(
-                                            font: .caption, size: 12, weight: 400,
-                                            color: trialLineColor),
-                                            colorOverride: isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
-                                } else {
-                                    Text(loc?("plan.\(planIndex).trial", trial) ?? trial)
-                                        .font(.caption)
-                                        .foregroundColor(trialLineColor)
-                                }
-                            }
-                            .paywallTextPitch("plan.trial", fontSize: trialTextStyle?.font_size ?? 12, family: trialTextStyle?.font_family,
-                                              weight: trialTextStyle?.font_weight ?? 400, authoredLineHeight: trialTextStyle?.line_height)
-                            // The trial label's authored container.
-                            .applyElementStyle(elementStyle("trial_label"))
-                        }
+                        planTrialLine
 
                         // Subtitle below price (default position) or below name
                         if showSubtitle && cardStyle.subtitlePosition != "above_price",
@@ -390,11 +409,7 @@ struct PlanCard: View {
                         }
 
                         // Savings text
-                        if showSavings, let savings = plan.savings_text, !savings.isEmpty {
-                            Text(loc?("plan.\(planIndex).savings", savings) ?? savings)
-                                .font(.caption2.bold())
-                                .foregroundColor(isSelected && selectedTextColor != nil ? effectiveTextColor : Color(hex: offerColours.savings))
-                        }
+                        planSavingsLine
 
                         // Per-plan features
                         if showFeatures, let features = plan.features, !features.isEmpty {
