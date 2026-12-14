@@ -471,6 +471,13 @@ struct OnboardingFlowHost: View {
         let fillColor: Color = (progressFlashing && flashCol != nil) ? flashCol! : normalFill
         let style = flow.settings.progress_style ?? "continuous_bar"
         let inNavRow: Bool = flow.settings.progress_placement == "nav_row" && navRowEnds
+        // With authored ends the bar is measured from the screen's edges: here above or below the top row, and by the layer over the
+        // row when it is drawn in it.
+        let ends = currentNavChrome.progressEnds
+        let own: CGFloat = ProgressBarInset.inset(style, inNavRow: inNavRow)
+        let drawnInRow: Bool = flow.settings.progress_placement == "nav_row"
+        let sides: EdgeInsets = ends.map { drawnInRow ? EdgeInsets() : EdgeInsets(top: 0, leading: $0.left, bottom: 0, trailing: $0.right) }
+            ?? EdgeInsets(top: 0, leading: own, bottom: 0, trailing: own)
         let total = flow.steps.count
         let current = currentIndex
         // Thin sizing (custom height) + multiple colors at once (gradient), flow-level progress.
@@ -492,7 +499,7 @@ struct OnboardingFlowHost: View {
                 }
             }
             .frame(height: 12)
-            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
+            .padding(sides)
 
         case "segmented_bar":
             HStack(spacing: 4) {
@@ -504,7 +511,7 @@ struct OnboardingFlowHost: View {
                 }
             }
             .frame(height: barHeight)
-            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
+            .padding(sides)
 
         case "fraction":
             Text("\(current + 1)/\(total)")
@@ -527,7 +534,7 @@ struct OnboardingFlowHost: View {
                 highlight: NavChrome.resolveHighlight(flow.settings, barHeight: barHeight)
             )
             .animation(.easeInOut(duration: 0.3), value: currentIndex)
-            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
+            .padding(sides)
         }
             }
             .frame(maxWidth: .infinity)
@@ -630,7 +637,7 @@ struct OnboardingFlowHost: View {
             }
 
             // flows10 — the bar inside the nav row when `progress_placement: nav_row`, else the gap as before.
-            if showsProgressBar && chrome.placement == "nav_row" {
+            if showsProgressBar && chrome.placement == "nav_row" && chrome.progressEnds == nil {
                 progressBar.frame(maxWidth: .infinity)
             } else {
                 Spacer()
@@ -677,6 +684,12 @@ struct OnboardingFlowHost: View {
         // "pushed as far as possible into the top-right corner, which makes it hard to
         // tap". 8 is what shipped; an author can now move it in.
         .padding(.horizontal, dismissStyle?.resolvedInset ?? 8)
+        // Authored ends: the bar lies over the row, its ends measured from the screen's edges whatever stands in the row.
+        .overlay {
+            if let ends = chrome.progressEnds, showsProgressBar, chrome.placement == "nav_row" {
+                progressBar.frame(maxWidth: .infinity).padding(.leading, ends.left).padding(.trailing, ends.right)
+            }
+        }
         // flows10 — a logo centred in the row, over it (it takes no taps).
         .overlay {
             // a centred title takes the logo's place when both are set.

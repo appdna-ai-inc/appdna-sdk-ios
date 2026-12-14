@@ -18,6 +18,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `speech_bubble` block takes `field_config.bubble_line_height` (1 to 3 times the copy's size), `bubble_padding_vertical` and `bubble_padding_horizontal` (0 to 48). Unset keeps today's lines, 12 and 16.
 - A block's dashed border takes `block_style.border_dash_length` and `border_dash_gap` (1 to 40 points). Unset keeps dashes of 8 with gaps of 4.
 - An onboarding step's (or the flow's) background picture takes `background.image_pin_top: true`: it stays at the top, as wide as the screen and as high as its own shape makes it, over the background's `color`, so it does not grow over the text under it on a taller phone. Unset keeps filling the screen by `image_fit`.
+- An onboarding flow takes `progress_inset_left` and `progress_inset_right` (0 to 160 points): where the progress bar starts and ends, measured from the screen's edges, in the top row or above or below it. One alone counts for both and centres the bar. Unset keeps its usual place.
 
 ### Changed
 - **Visible change on published onboarding flows:** a headline slider (`slider_style: "headline"`) takes only its track's 4 points of height, 12 below the stop icons, as the console previews it; the row was 24 points (31 dp on Android) tall or more, so the blocks under it move up by about 20 to 25. The thumb is centred on its value at both ends of the track. The touch area stays at least 44 points (48 dp). Other slider styles are unchanged. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).

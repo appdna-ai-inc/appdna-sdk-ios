@@ -86,4 +86,19 @@ final class NavRowEdgesRenderTests: XCTestCase {
             XCTAssertEqual(t.1, 24, accuracy: 1.5, "rules \(String(describing: rules)): right")
         }
     }
+
+    /// Authored ends (`progress_inset_left` / `_right`): from the screen's edges, whatever the rules, the row or its inset.
+    func testTheAuthoredEndsHold() throws {
+        let ends = ##","progress_inset_left":82,"progress_inset_right":60"##
+        let inset = ##","dismiss_button_style":{"inset":0}"##
+        for (name, extra, placement, rules) in [("rules 3", ends, "nav_row", 3), ("rules 2", ends, "nav_row", 2), ("inset 0", ends + inset, "nav_row", 3), ("above the row", ends, "top", 3)] {
+            let t = try XCTUnwrap(try edges(extra, placement: placement, rules: rules).track, "the track is drawn")
+            XCTAssertEqual(t.0, 82, accuracy: 1.2, "\(name): left")
+            XCTAssertEqual(t.1, 60, accuracy: 1.2, "\(name): right")
+        }
+        let one = try XCTUnwrap(try edges(##","progress_inset_right":82"##).track)
+        XCTAssertEqual(one.0, 82, accuracy: 1.2, "one alone centres the bar")
+        let out = try XCTUnwrap(try edges(##","progress_inset_left":200"##).track)
+        XCTAssertEqual(out.0, 60, accuracy: 1.2, "CONTROL: out of range is unset")
+    }
 }

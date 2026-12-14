@@ -473,6 +473,9 @@ public struct OnboardingSettings: Codable {
     public var progress_highlight_color: String? = nil
     public var progress_highlight_height: CGFloat? = nil
     public var progress_highlight_top: CGFloat? = nil
+    /// How far the progress bar starts and ends from the screen's edges (points, 0-160); one alone counts for both. Nil = the rule's own places.
+    public var progress_inset_left: CGFloat? = nil
+    public var progress_inset_right: CGFloat? = nil
     /// skip sign-in while testing. Honoured only with a sandbox key and environment (`SignInTestMode`).
     public var sign_in_test_mode: Bool? = nil
 
@@ -540,6 +543,8 @@ public struct OnboardingSettings: Codable {
         self.progress_highlight_color = c.lenient(String.self, .progress_highlight_color)
         self.progress_highlight_height = c.lenient(CGFloat.self, .progress_highlight_height)
         self.progress_highlight_top = c.lenient(CGFloat.self, .progress_highlight_top)
+        self.progress_inset_left = c.lenient(CGFloat.self, .progress_inset_left)
+        self.progress_inset_right = c.lenient(CGFloat.self, .progress_inset_right)
         self.sign_in_test_mode = c.lenient(Bool.self, .sign_in_test_mode)
     }
 
@@ -547,7 +552,7 @@ public struct OnboardingSettings: Codable {
         case show_progress, allow_back, skip_to_step, progress_style
         case progress_color, progress_track_color, progress_height, progress_gradient_colors, progress_skip_label, progress_flash_color, back_button_style, dismiss_allowed, dismiss_button_style
         case content_padding, block_spacing, haptic, particle_effect, background, placement_rules, dark, sign_in_test_mode
-        case progress_highlight_color, progress_highlight_height, progress_highlight_top
+        case progress_highlight_color, progress_highlight_height, progress_highlight_top, progress_inset_left, progress_inset_right
         case progress_placement, nav_accessory, nav_logo_url, nav_logo_height, nav_title, header_band, nav_divider, bottom_zone_edge
     }
 }

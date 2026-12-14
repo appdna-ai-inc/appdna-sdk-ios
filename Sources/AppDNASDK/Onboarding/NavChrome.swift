@@ -49,6 +49,9 @@ struct NavChrome: Equatable {
     var progressFraction: CGFloat? = nil
     /// the lighter strip inside the continuous bar's fill; nil = none.
     var progressHighlight: Highlight? = nil
+    /// The bar's distance from the screen's left and right edge (`progress_inset_left` / `_right`); nil = the rule's own places.
+    var progressEnds: ProgressEnds? = nil
+    struct ProgressEnds: Equatable { let left: CGFloat; let right: CGFloat }
 
     /// `height` tall, `top` below the fill's top edge, starting and ending `side` inside the fill (all in points).
     struct Highlight: Equatable {
@@ -131,6 +134,14 @@ struct NavChrome: Equatable {
         )
     }
 
+    /// The authored ends of the bar: each 0 to 160 (anything else is unset), one alone counting for both sides.
+    static func resolveEnds(_ settings: OnboardingSettings) -> ProgressEnds? {
+        func side(_ v: CGFloat?) -> CGFloat? { v.flatMap { $0.isFinite && $0 >= 0 && $0 <= 160 ? $0 : nil } }
+        let l = side(settings.progress_inset_left), r = side(settings.progress_inset_right)
+        guard let left = l ?? r, let right = r ?? l else { return nil }
+        return ProgressEnds(left: left, right: right)
+    }
+
     static func resolve(settings: OnboardingSettings, step: OnboardingStep?, stepIndex: Int, totalSteps: Int) -> NavChrome {
         let placementRaw = settings.progress_placement
         let placement = (placementRaw == "nav_row" || placementRaw == "below_nav") ? placementRaw! : "top"
@@ -167,7 +178,8 @@ struct NavChrome: Equatable {
             logoHeight: positive(settings.nav_logo_height, defaultLogoHeight),
             title: resolveTitle(step?.nav_title ?? settings.nav_title, stepIndex: stepIndex, totalSteps: totalSteps),
             progressFraction: resolveProgressOverride(step?.progress_override),
-            progressHighlight: resolveHighlight(settings, barHeight: positive(settings.progress_height, defaultProgressHeight))
+            progressHighlight: resolveHighlight(settings, barHeight: positive(settings.progress_height, defaultProgressHeight)),
+            progressEnds: resolveEnds(settings)
         )
     }
 
@@ -211,8 +223,9 @@ struct NavChrome: Equatable {
     }
 
     private func highlightSummary(_ fmt: (CGFloat) -> String) -> String {
-        guard let h = progressHighlight else { return "" }
-        return "|hl=\(h.color)@\(fmt(h.height))/\(fmt(h.top))/\(fmt(h.side))"
+        let strip: String = progressHighlight.map { "|hl=\($0.color)@\(fmt($0.height))/\(fmt($0.top))/\(fmt($0.side))" } ?? ""
+        let ends: String = progressEnds.map { "|ends=\(fmt($0.left))/\(fmt($0.right))" } ?? ""
+        return strip + ends
     }
 
     /// The one-line summary the shared fixture compares across the three renderers.
