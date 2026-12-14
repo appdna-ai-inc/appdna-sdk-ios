@@ -56,8 +56,8 @@ final class OnboardingChromeLooksRenderTests: XCTestCase {
         return Frame(px: px, w: cg.width, h: cg.height, scale: CGFloat(cg.width) / size.width)
     }
 
-    func testThePinnedAreasLineShadeAndFillAreDrawnAcrossTheScreen() throws {
-        let edge = ##","bottom_zone_edge":{"line_color":"#FF0000","line_thickness":4,"shade_color":"#0000FF","shade_height":20,"fill_color":"#00FF00","top_padding":24}"##
+    func testThePinnedAreasLineAndFillAreDrawnAcrossTheScreen() throws {
+        let edge = ##","bottom_zone_edge":{"line_color":"#FF0000","line_thickness":4,"fill_color":"#00FF00","top_padding":24}"##
         let f = try frame(settings: ##","show_progress":false"##, layout: edge)
         for x in [2, f.w - 3] {
             let column = (0..<f.h).map { f.kind(x, $0) }
@@ -65,7 +65,6 @@ final class OnboardingChromeLooksRenderTests: XCTestCase {
             let first = try XCTUnwrap(line.first, "the line is drawn at x=\(x)")
             NSLog("[zone-edge] x=\(x) line=\(first)..\(line.last ?? -1) foot=\(column[f.h - 1]) above=\(column[first - 1])")
             XCTAssertEqual(CGFloat(line.count), 4 * f.scale, accuracy: 1, "4 points thick")
-            XCTAssertEqual(column[first - 2], "b", "the shade is strongest on the edge")
             XCTAssertEqual(column[f.h - 1], "g", "the fill reaches the screen's foot")
         }
         // The button starts `top_padding` under the edge, at the screen's centre.
@@ -74,6 +73,25 @@ final class OnboardingChromeLooksRenderTests: XCTestCase {
         let top = try XCTUnwrap(column.firstIndex(of: "r"))
         let button = try XCTUnwrap((top + Int(5 * f.scale)..<f.h).first { column[$0] != "g" })
         XCTAssertEqual(CGFloat(button - top), 24 * f.scale, accuracy: 2, "the gap is 24 points")
+    }
+
+    /// The shade is a soft glow: strongest in the middle of the edge, weaker at the sides, gone at its height, never jumping from one
+    /// row to the next, the edge between the content and the pinned area included.
+    func testTheShadeIsASoftGlowWithNoStepAtTheEdge() throws {
+        let f = try frame(settings: ##","show_progress":false"##, layout: ##","bottom_zone_edge":{"shade_color":"#00000033","shade_height":100,"top_padding":60}"##)
+        func dark(_ x: Int, _ y: Int) -> Int { 255 - Int(f.px[(y * f.w + x) * 4 + 2]) }
+        let side = 2, inner = Int(20 * f.scale)
+        let shaded = (f.h / 3..<f.h).filter { dark(side, $0) > 0 }
+        let edge = try XCTUnwrap(shaded.max { dark(side, $0) < dark(side, $1) }, "the shade is drawn")
+        let middle = dark(f.w / 2, edge), atSide = dark(side, edge)
+        NSLog("[zone-glow] edge=\(edge) middle=\(middle) side=\(atSide) first=\(shaded.first ?? -1) scale=\(f.scale)")
+        XCTAssertEqual(CGFloat(middle), 51, accuracy: 5, "a fifth of black in the middle")
+        XCTAssertGreaterThan(atSide, 14, "weaker at the sides, not gone")
+        XCTAssertLessThan(atSide, 31, "weaker at the sides")
+        XCTAssertEqual(dark(f.w / 2, edge - Int(102 * f.scale)), 0, "gone at its height")
+        let from = edge - Int(105 * f.scale), to = edge + Int(30 * f.scale)
+        for x in [side, inner] { for y in from..<to { XCTAssertLessThanOrEqual(abs(dark(x, y) - dark(x, y + 1)), 3, "no step at x=\(x) y=\(y)") } }
+        XCTAssertEqual(dark(inner, edge + Int(27 * f.scale)), 0, "gone under the edge too")
     }
 
     func testAStepsHiddenEdgeRemovesTheFlowsAndUnsetDrawsNothing() throws {

@@ -49,6 +49,9 @@ struct NavChrome: Equatable {
     var progressFraction: CGFloat? = nil
     /// the lighter strip inside the continuous bar's fill; nil = none.
     var progressHighlight: Highlight? = nil
+    /// The bar's distance from the screen's left and right edge (`progress_inset_left` / `_right`); nil = the rule's own places.
+    var progressEnds: ProgressEnds? = nil
+    struct ProgressEnds: Equatable { let left: CGFloat; let right: CGFloat }
 
     /// `height` tall, `top` below the fill's top edge, starting and ending `side` inside the fill (all in points).
     struct Highlight: Equatable {
@@ -131,6 +134,14 @@ struct NavChrome: Equatable {
         )
     }
 
+    /// The authored ends of the bar: each 0 to 160 (anything else is unset), one alone counting for both sides.
+    static func resolveEnds(_ settings: OnboardingSettings) -> ProgressEnds? {
+        func side(_ v: CGFloat?) -> CGFloat? { v.flatMap { $0.isFinite && $0 >= 0 && $0 <= 160 ? $0 : nil } }
+        let l = side(settings.progress_inset_left), r = side(settings.progress_inset_right)
+        guard let left = l ?? r, let right = r ?? l else { return nil }
+        return ProgressEnds(left: left, right: right)
+    }
+
     static func resolve(settings: OnboardingSettings, step: OnboardingStep?, stepIndex: Int, totalSteps: Int) -> NavChrome {
         let placementRaw = settings.progress_placement
         let placement = (placementRaw == "nav_row" || placementRaw == "below_nav") ? placementRaw! : "top"
@@ -167,7 +178,8 @@ struct NavChrome: Equatable {
             logoHeight: positive(settings.nav_logo_height, defaultLogoHeight),
             title: resolveTitle(step?.nav_title ?? settings.nav_title, stepIndex: stepIndex, totalSteps: totalSteps),
             progressFraction: resolveProgressOverride(step?.progress_override),
-            progressHighlight: resolveHighlight(settings, barHeight: positive(settings.progress_height, defaultProgressHeight))
+            progressHighlight: resolveHighlight(settings, barHeight: positive(settings.progress_height, defaultProgressHeight)),
+            progressEnds: resolveEnds(settings)
         )
     }
 
@@ -211,8 +223,9 @@ struct NavChrome: Equatable {
     }
 
     private func highlightSummary(_ fmt: (CGFloat) -> String) -> String {
-        guard let h = progressHighlight else { return "" }
-        return "|hl=\(h.color)@\(fmt(h.height))/\(fmt(h.top))/\(fmt(h.side))"
+        let strip: String = progressHighlight.map { "|hl=\($0.color)@\(fmt($0.height))/\(fmt($0.top))/\(fmt($0.side))" } ?? ""
+        let ends: String = progressEnds.map { "|ends=\(fmt($0.left))/\(fmt($0.right))" } ?? ""
+        return strip + ends
     }
 
     /// The one-line summary the shared fixture compares across the three renderers.
@@ -406,6 +419,8 @@ struct StepPresentation: Equatable {
     var bottomZoneFloats: Bool = false
     /// The centre zone is centred in the space between the top zone and the bottom zone (unset: 32 under the top zone).
     var centerZoneFill: Bool = false
+    /// The step's background picture is pinned to the top at the screen's width (`background.image_pin_top`).
+    var picturePinnedTop: Bool = false
     var bottomZoneFade: Fade? = nil
 
     struct Fade: Equatable {
@@ -424,7 +439,7 @@ struct StepPresentation: Equatable {
         let fill: String?
         let topPadding: CGFloat
     }
-    static let defaultShadeHeight: CGFloat = 12
+    static let defaultShadeHeight: CGFloat = 96
     static let defaultEdgePadding: CGFloat = 12
 
     private static func inRange(_ v: CGFloat?, _ range: ClosedRange<CGFloat>, _ fallback: CGFloat) -> CGFloat {
@@ -436,7 +451,7 @@ struct StepPresentation: Equatable {
     static func zoneEdge(settings: OnboardingSettings, step: OnboardingStep?) -> ZoneEdge? {
         guard let e = step?.bottom_zone_edge ?? settings.bottom_zone_edge, e.hidden != true else { return nil }
         let thickness: CGFloat = inRange(e.line_thickness, dividerThicknessRange, defaultDividerThickness)
-        let shadeHeight: CGFloat = inRange(e.shade_height, 1...100, defaultShadeHeight)
+        let shadeHeight: CGFloat = inRange(e.shade_height, 1...200, defaultShadeHeight)
         let line: NavLine? = nonBlank(e.line_color).map { NavLine(color: $0, thickness: thickness) }
         let shade: Fade? = nonBlank(e.shade_color).map { Fade(color: $0, height: shadeHeight) }
         let fill: String? = nonBlank(e.fill_color)
@@ -508,6 +523,7 @@ struct StepPresentation: Equatable {
             navDivider: dividerColor.map { NavLine(color: $0, thickness: dividerThickness) },
             bottomZoneFloats: zone.floats,
             centerZoneFill: step?.center_zone_fill == true,
+            picturePinnedTop: step?.config.background?.type == "image" && step?.config.background?.image_pin_top == true,
             bottomZoneFade: zone.fade,
             bottomZoneEdge: zoneEdge(settings: settings, step: step)
         )
@@ -533,7 +549,7 @@ struct StepPresentation: Equatable {
             let shade = z.shade.map { "\($0.color)@\(fmt($0.height))" } ?? "-"
             return "|edge:\(line)/\(shade)/\(z.fill ?? "-")/pad:\(fmt(z.topPadding))"
         } ?? ""
-        let centre: String = centerZoneFill ? "|centerfill" : ""
+        let centre: String = (centerZoneFill ? "|centerfill" : "") + (picturePinnedTop ? "|pictop" : "")
         return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)\(fl)\(e)\(centre)"
     }
 }

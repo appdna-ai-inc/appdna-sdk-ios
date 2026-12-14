@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 
 /// Top-level SwiftUI host that manages onboarding flow state and step navigation.
 struct OnboardingFlowHost: View {
@@ -440,6 +441,9 @@ struct OnboardingFlowHost: View {
 
     // MARK: - Progress bar
 
+    /// Where the top row's ends are: the flow's own rules, so an SDK update never moves a published flow.
+    private var navRowEnds: Bool { PlacementRules.navRowEnds(PlacementRules.of(flow.settings.placement_rules)) }
+
     @ViewBuilder
     private var progressBar: some View {
         // the flow's dark pair in dark appearance, the light colours otherwise (and where it sets none).
@@ -466,7 +470,14 @@ struct OnboardingFlowHost: View {
         let flashCol = flow.settings.progress_flash_color.map { Color(hex: $0) }
         let fillColor: Color = (progressFlashing && flashCol != nil) ? flashCol! : normalFill
         let style = flow.settings.progress_style ?? "continuous_bar"
-        let inNavRow: Bool = flow.settings.progress_placement == "nav_row"
+        let inNavRow: Bool = flow.settings.progress_placement == "nav_row" && navRowEnds
+        // With authored ends the bar is measured from the screen's edges: here above or below the top row, and by the layer over the
+        // row when it is drawn in it.
+        let ends = currentNavChrome.progressEnds
+        let own: CGFloat = ProgressBarInset.inset(style, inNavRow: inNavRow)
+        let drawnInRow: Bool = flow.settings.progress_placement == "nav_row"
+        let sides: EdgeInsets = ends.map { drawnInRow ? EdgeInsets() : EdgeInsets(top: 0, leading: $0.left, bottom: 0, trailing: $0.right) }
+            ?? EdgeInsets(top: 0, leading: own, bottom: 0, trailing: own)
         let total = flow.steps.count
         let current = currentIndex
         // Thin sizing (custom height) + multiple colors at once (gradient), flow-level progress.
@@ -488,7 +499,7 @@ struct OnboardingFlowHost: View {
                 }
             }
             .frame(height: 12)
-            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
+            .padding(sides)
 
         case "segmented_bar":
             HStack(spacing: 4) {
@@ -500,7 +511,7 @@ struct OnboardingFlowHost: View {
                 }
             }
             .frame(height: barHeight)
-            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
+            .padding(sides)
 
         case "fraction":
             Text("\(current + 1)/\(total)")
@@ -523,7 +534,7 @@ struct OnboardingFlowHost: View {
                 highlight: NavChrome.resolveHighlight(flow.settings, barHeight: barHeight)
             )
             .animation(.easeInOut(duration: 0.3), value: currentIndex)
-            .padding(.horizontal, ProgressBarInset.inset(style, inNavRow: inNavRow))
+            .padding(sides)
         }
             }
             .frame(maxWidth: .infinity)
@@ -573,9 +584,10 @@ struct OnboardingFlowHost: View {
         // back⇄X switch: show the dismiss in the leading slot on the first/no-history step.
         let leadingIsClose = !hasBack && dismissAllowed && (backStyle?.close_on_first == true)
 
-        // No stack spacing: each part brings its own (the bar 8 on either side, an accessory 8 after it), as the console and
-        // Android lay the row out. The default spacing put another 8 between every two parts.
-        return HStack(spacing: 0) {
+        // Rules 3, no stack spacing: each part brings its own (the bar 8 on either side, an accessory 8 after it), as the console
+        // and Android lay the row out. Before, the stack's default put another 8 between every two parts.
+        let spacing: CGFloat? = navRowEnds ? 0 : nil
+        return HStack(spacing: spacing) {
             let _ = Log.debug("[Onboarding] Nav bar: allow_back=\(flow.settings.allow_back), currentIndex=\(currentIndex), isProcessing=\(isProcessing)")
             if hasBack {
                 Button {
@@ -625,7 +637,7 @@ struct OnboardingFlowHost: View {
             }
 
             // flows10 — the bar inside the nav row when `progress_placement: nav_row`, else the gap as before.
-            if showsProgressBar && chrome.placement == "nav_row" {
+            if showsProgressBar && chrome.placement == "nav_row" && chrome.progressEnds == nil {
                 progressBar.frame(maxWidth: .infinity)
             } else {
                 Spacer()
@@ -672,6 +684,12 @@ struct OnboardingFlowHost: View {
         // "pushed as far as possible into the top-right corner, which makes it hard to
         // tap". 8 is what shipped; an author can now move it in.
         .padding(.horizontal, dismissStyle?.resolvedInset ?? 8)
+        // Authored ends: the bar lies over the row, its ends measured from the screen's edges whatever stands in the row.
+        .overlay {
+            if let ends = chrome.progressEnds, showsProgressBar, chrome.placement == "nav_row" {
+                progressBar.frame(maxWidth: .infinity).padding(.leading, ends.left).padding(.trailing, ends.right)
+            }
+        }
         // flows10 — a logo centred in the row, over it (it takes no taps).
         .overlay {
             // a centred title takes the logo's place when both are set.
@@ -3964,6 +3982,7 @@ struct NavGlyph: View {
     let size: CGFloat
     var stroke: CGFloat? = nil
     var width: CGFloat? = nil
+    @SwiftUI.Environment(\.appdnaPlacementRules) private var placementRules
 
     var body: some View {
         let kind = NavBackGlyph.resolve(glyph, stroke: stroke, width: width)
@@ -3975,7 +3994,24 @@ struct NavGlyph: View {
             Text(glyph)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundColor(color)
+                .offset(PlacementRules.backGlyphCentred(placementRules) ? InkCentre.offset(glyph, size: size) : .zero)
         }
+    }
+}
+
+/// How far a one-line system-font semibold text moves so that its INK sits in the middle of its box: a font puts a chevron low in its
+/// line, so in a disc it hung under the middle. Size and weight stay. Android `Modifier.inkCentred`.
+enum InkCentre {
+    static func offset(_ text: String, size: CGFloat) -> CGSize {
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        let ink: CGRect = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        guard !ink.isNull, ink.width > 0, ink.height > 0 else { return .zero }
+        let advance: CGFloat = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        // The text's box is the font's line; its baseline sits `ascender` under the top, and the ink's y runs up from the baseline.
+        let middle: CGFloat = (font.ascender - font.descender) / 2
+        let inkMiddle: CGFloat = font.ascender - ink.midY
+        return CGSize(width: advance / 2 - ink.midX, height: middle - inkMiddle)
     }
 }
 

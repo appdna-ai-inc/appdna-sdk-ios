@@ -6,8 +6,8 @@ import SnapshotTesting
 
 /*
  Where the nav row's contents start and end, RENDERED through the real `OnboardingFlowHost` and read off pixels. The figures
- are the console's: 8 of row inset, a 44 slot at the start, 8 beside the bar, 8 after an accessory. RED before: the track ran
- from 76 to 24 from the edges. THE CONTROL: a bar above the row keeps its own 16 on each side. Mirrors Android
+ are the console's: 8 of row inset, a 44 slot at the start, 8 beside the bar, 8 after an accessory, for a flow published under
+ rules 3. Before, and still for an older stamp, the track runs from 75 to 24 from the edges. THE CONTROL: a bar above the row keeps its own 16 on each side. Mirrors Android
  `NavRowEdgesRenderTest`. Synthetic data only.
 */
 @MainActor
@@ -15,8 +15,9 @@ final class NavRowEdgesRenderTests: XCTestCase {
     private let size = CGSize(width: 393, height: 852)
 
     /// The distances of the red track and the blue pill from the left and the right edge, in points.
-    private func edges(_ extra: String, placement: String = "nav_row") throws -> (track: (CGFloat, CGFloat)?, pill: (CGFloat, CGFloat)?) {
-        let json = ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":true,"progress_style":"continuous_bar","progress_height":8,"progress_placement":"\##(placement)","progress_color":"#FF0000","progress_track_color":"#FF0000","allow_back":true,"dismiss_allowed":false\##(extra)},"steps":[{"id":"a","type":"custom","layout":{"content_blocks":[{"id":"h","type":"text","text":"Screen"}]}},{"id":"b","type":"custom","layout":{"content_blocks":[{"id":"h","type":"text","text":"Screen"}]}}]}"##
+    private func edges(_ extra: String, placement: String = "nav_row", rules: Int? = 3) throws -> (track: (CGFloat, CGFloat)?, pill: (CGFloat, CGFloat)?) {
+        let stamp: String = rules.map { ",\"placement_rules\":\($0)" } ?? ""
+        let json = ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":true,"progress_style":"continuous_bar","progress_height":8,"progress_placement":"\##(placement)","progress_color":"#FF0000","progress_track_color":"#FF0000","allow_back":true,"dismiss_allowed":false\##(stamp)\##(extra)},"steps":[{"id":"a","type":"custom","layout":{"content_blocks":[{"id":"h","type":"text","text":"Screen"}]}},{"id":"b","type":"custom","layout":{"content_blocks":[{"id":"h","type":"text","text":"Screen"}]}}]}"##
         let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
         let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
                                       onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
@@ -74,5 +75,30 @@ final class NavRowEdgesRenderTests: XCTestCase {
         XCTAssertEqual(t.0, 16, accuracy: 1.2)
         XCTAssertEqual(t.1, 16, accuracy: 1.2)
         XCTAssertEqual(p.1, 16, accuracy: 1.2)
+    }
+
+    /// A flow published before rules 3 keeps the row this SDK always drew: the track from 75 to 24 from the edges (measured on the
+    /// released SDK). Control for every figure above.
+    func testAFlowPublishedBeforeRules3KeepsItsRow() throws {
+        for rules in [nil, 1, 2] as [Int?] {
+            let t = try XCTUnwrap(try edges("", rules: rules).track, "the track is drawn")
+            XCTAssertEqual(t.0, 75, accuracy: 1.5, "rules \(String(describing: rules)): left")
+            XCTAssertEqual(t.1, 24, accuracy: 1.5, "rules \(String(describing: rules)): right")
+        }
+    }
+
+    /// Authored ends (`progress_inset_left` / `_right`): from the screen's edges, whatever the rules, the row or its inset.
+    func testTheAuthoredEndsHold() throws {
+        let ends = ##","progress_inset_left":82,"progress_inset_right":60"##
+        let inset = ##","dismiss_button_style":{"inset":0}"##
+        for (name, extra, placement, rules) in [("rules 3", ends, "nav_row", 3), ("rules 2", ends, "nav_row", 2), ("inset 0", ends + inset, "nav_row", 3), ("above the row", ends, "top", 3)] {
+            let t = try XCTUnwrap(try edges(extra, placement: placement, rules: rules).track, "the track is drawn")
+            XCTAssertEqual(t.0, 82, accuracy: 1.2, "\(name): left")
+            XCTAssertEqual(t.1, 60, accuracy: 1.2, "\(name): right")
+        }
+        let one = try XCTUnwrap(try edges(##","progress_inset_right":82"##).track)
+        XCTAssertEqual(one.0, 82, accuracy: 1.2, "one alone centres the bar")
+        let out = try XCTUnwrap(try edges(##","progress_inset_left":200"##).track)
+        XCTAssertEqual(out.0, 60, accuracy: 1.2, "CONTROL: out of range is unset")
     }
 }
