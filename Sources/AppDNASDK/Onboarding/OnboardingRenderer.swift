@@ -440,6 +440,9 @@ struct OnboardingFlowHost: View {
 
     // MARK: - Progress bar
 
+    /// Where the top row's ends are: the flow's own rules, so an SDK update never moves a published flow.
+    private var navRowEnds: Bool { PlacementRules.navRowEnds(PlacementRules.of(flow.settings.placement_rules)) }
+
     @ViewBuilder
     private var progressBar: some View {
         // the flow's dark pair in dark appearance, the light colours otherwise (and where it sets none).
@@ -466,7 +469,7 @@ struct OnboardingFlowHost: View {
         let flashCol = flow.settings.progress_flash_color.map { Color(hex: $0) }
         let fillColor: Color = (progressFlashing && flashCol != nil) ? flashCol! : normalFill
         let style = flow.settings.progress_style ?? "continuous_bar"
-        let inNavRow: Bool = flow.settings.progress_placement == "nav_row"
+        let inNavRow: Bool = flow.settings.progress_placement == "nav_row" && navRowEnds
         let total = flow.steps.count
         let current = currentIndex
         // Thin sizing (custom height) + multiple colors at once (gradient), flow-level progress.
@@ -573,9 +576,10 @@ struct OnboardingFlowHost: View {
         // back⇄X switch: show the dismiss in the leading slot on the first/no-history step.
         let leadingIsClose = !hasBack && dismissAllowed && (backStyle?.close_on_first == true)
 
-        // No stack spacing: each part brings its own (the bar 8 on either side, an accessory 8 after it), as the console and
-        // Android lay the row out. The default spacing put another 8 between every two parts.
-        return HStack(spacing: 0) {
+        // Rules 3, no stack spacing: each part brings its own (the bar 8 on either side, an accessory 8 after it), as the console
+        // and Android lay the row out. Before, the stack's default put another 8 between every two parts.
+        let spacing: CGFloat? = navRowEnds ? 0 : nil
+        return HStack(spacing: spacing) {
             let _ = Log.debug("[Onboarding] Nav bar: allow_back=\(flow.settings.allow_back), currentIndex=\(currentIndex), isProcessing=\(isProcessing)")
             if hasBack {
                 Button {
