@@ -97,4 +97,21 @@ final class PaywallFineSizesRenderTests: XCTestCase {
             XCTAssertEqual(set[set.count - 2], 3, accuracy: 0.5, style)
         }
     }
+
+    /// The nine release-3 numbers read a wrong type as unset, as the shared fixtures and Android do, and keep the rest of the paywall.
+    /// RED before (and under the mutation that drops one field's lenience): the plans section or the dismiss failed to decode.
+    func testTheNewNumbersReadAWrongTypeAsUnset() throws {
+        let json = ##"{"id":"p","name":"p","dismiss":{"allowed":true,"inset_top":"low","inset_side":true,"tile_size":"34","back":{"inset_top":"low","inset_side":"x","tile_size":false}},"layout":{"type":"stack","sections":[{"id":"pl","type":"plans","config":{"selected_border_width":"thick","unselected_border_width":true,"cta_point_corner_radius":"8","plans":[{"id":"a","product_id":"app.synthetic.a","label":"A","price_display":"$5","use_store_price":false}]}}]}}"##
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let d = try XCTUnwrap(config.sections.first?.data, "the plans section is kept")
+        XCTAssertEqual(d.plans?.count, 1, "its plans are kept")
+        XCTAssertNil(d.selectedBorderWidth); XCTAssertNil(d.unselectedBorderWidth); XCTAssertNil(d.ctaPointCornerRadius)
+        let dismiss = try XCTUnwrap(config.dismiss, "the dismiss is kept")
+        XCTAssertEqual(dismiss.allowed, true)
+        XCTAssertNil(dismiss.insetTop); XCTAssertNil(dismiss.insetSide); XCTAssertNil(dismiss.tileSize)
+        let back = try XCTUnwrap(dismiss.back, "the Back control is kept")
+        XCTAssertNil(back.insetTop); XCTAssertNil(back.insetSide); XCTAssertNil(back.tileSize)
+        let good = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.replacingOccurrences(of: "\"thick\"", with: "5").utf8))
+        XCTAssertEqual(good.sections.first?.data?.selectedBorderWidth, 5, "CONTROL: a number is read")
+    }
 }
