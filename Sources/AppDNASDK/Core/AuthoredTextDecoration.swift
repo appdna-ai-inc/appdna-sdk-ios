@@ -19,6 +19,14 @@ struct AuthoredTextDecoration: Equatable {
         return AuthoredTextDecoration(underline: underline, strike: strike)
     }
 
+    /// `text` with the style's decoration over all of it: the UIKit-drawn (justified) text takes the key as a SwiftUI one does.
+    static func decorate(_ text: NSAttributedString, _ raw: String?) -> NSAttributedString {
+        guard let look = resolve(raw), text.length > 0 else { return text }
+        let out = NSMutableAttributedString(attributedString: text)
+        out.addAttributes(look.attributes, range: NSRange(location: 0, length: out.length))
+        return out
+    }
+
     /// The same decoration for text drawn through UIKit.
     var attributes: [NSAttributedString.Key: Any] {
         var a: [NSAttributedString.Key: Any] = [:]

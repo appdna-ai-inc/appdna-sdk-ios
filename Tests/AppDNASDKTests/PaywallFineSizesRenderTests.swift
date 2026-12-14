@@ -88,11 +88,13 @@ final class PaywallFineSizesRenderTests: XCTestCase {
         for style in ["vertical_stack", "radio_list"] {
             let unset = try planBorders("", style: style)
             let set = try planBorders(##","selected_border_width":5,"unselected_border_width":3"##, style: style)
-            guard unset.count >= 3, set.count >= 3 else { XCTFail("harness: both cards are drawn (\(unset) \(set))"); continue }
+            guard unset.count >= 4, set.count >= 4 else { XCTFail("harness: both cards are drawn (\(unset) \(set))"); continue }
+            // The selected card's top edge is the first run and the other card's the second-to-last: in a `radio_list` the column
+            // also crosses the selected row's radio ring and dot, which sit between the two.
             XCTAssertEqual(unset[0], 2, accuracy: 0.5, "CONTROL \(style): the selected card")
-            XCTAssertEqual(unset[2], 1, accuracy: 0.5, "CONTROL \(style): the other card")
+            XCTAssertEqual(unset[unset.count - 2], 1, accuracy: 0.5, "CONTROL \(style): the other card")
             XCTAssertEqual(set[0], 5, accuracy: 0.5, style)
-            XCTAssertEqual(set[2], 3, accuracy: 0.5, style)
+            XCTAssertEqual(set[set.count - 2], 3, accuracy: 0.5, style)
         }
     }
 }

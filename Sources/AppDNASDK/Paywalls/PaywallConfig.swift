@@ -728,7 +728,7 @@ struct PaywallSectionData: Codable {
     /// `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`).
     let ctaShape: String?
     /// rounds a pointed button's corners, in points (`PaywallPurchaseElements.ctaPointCornerRadius`); unset = sharp.
-    var ctaPointCornerRadius: CGFloat? = nil
+    @LenientScalar var ctaPointCornerRadius: CGFloat? = nil
     /// a soft shadow / glow under the CTA, the onboarding button's keys (`PaywallPurchaseElements.ctaShadow`).
     let buttonShadowColor: String?
     let buttonShadowBlur: Double?
@@ -776,8 +776,8 @@ struct PaywallSectionData: Codable {
     let badgeBorderColor: String?    // Border color for badge
     let badgeBorderWidth: CGFloat?   // Border width for badge
     /// the plan cards' border widths (`PlanBorderWidth`); unset = each plan style's own (2 selected, 1 not).
-    var selectedBorderWidth: CGFloat? = nil
-    var unselectedBorderWidth: CGFloat? = nil
+    @LenientScalar var selectedBorderWidth: CGFloat? = nil
+    @LenientScalar var unselectedBorderWidth: CGFloat? = nil
     let badgeIcon: String?           // SF Symbol or emoji before badge text
     let badgeFontSize: CGFloat?      // Badge text size in pt (default 11 = .caption2)
     /// a header's tier badge words (`PaywallHeaderBadge`); with `badge_italic` / `badge_gap`.
@@ -1596,9 +1596,9 @@ struct PaywallDismiss: Codable {
     /// (`PaywallGrabHandle.shows`); any other value, or none, keeps it on.
     var showGrabHandle: PaywallLenientFlag? = nil
     /// where the control sits and how big its box is (`PaywallCloseGeometry`); unset = 16 / 16 / twice the glyph.
-    var insetTop: CGFloat? = nil
-    var insetSide: CGFloat? = nil
-    var tileSize: CGFloat? = nil
+    @LenientScalar var insetTop: CGFloat? = nil
+    @LenientScalar var insetSide: CGFloat? = nil
+    @LenientScalar var tileSize: CGFloat? = nil
 
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
@@ -1650,9 +1650,9 @@ struct PaywallBackButton: Codable {
     /// Label for `text_link`; ignored by the glyph styles.
     let text: String?
     /// as the close's own (`PaywallCloseGeometry`).
-    var insetTop: CGFloat? = nil
-    var insetSide: CGFloat? = nil
-    var tileSize: CGFloat? = nil
+    @LenientScalar var insetTop: CGFloat? = nil
+    @LenientScalar var insetSide: CGFloat? = nil
+    @LenientScalar var tileSize: CGFloat? = nil
 
     var isEnabled: Bool { enabled ?? false }
     /// Back defaults to the LEFT — the side a back affordance is expected on, and the side the
