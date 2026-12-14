@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed (source-breaking)
+- CocoaPods on Xcode 27: an app did not build, because Xcode 27 refuses a pod target below iOS 15.0 ("The iOS
+  Simulator deployment target 'IPHONEOS_DEPLOYMENT_TARGET' is set to 11.0, but the range of supported deployment target
+  versions is 15.0 to 27.2.x") and some of the SDK's dependencies declare 9.0 to 14.0. The installation page has the
+  `post_install` snippet that raises them. Swift Package Manager apps are not affected. No code change.
 - **The paywall's Back button (`dismiss.back`) is its own action, not the close.** A Back tap emits `paywall_back`
   (no `paywall_close`), calls the new `AppDNAPaywallDelegate.onPaywallBack(paywallId:)` before `onPaywallDismissed`, and
   VoiceOver announces the chevron and arrow as "Back"; a text link is announced by its visible text. Shown on its own the paywall still closes; shown from an onboarding flow it returns
