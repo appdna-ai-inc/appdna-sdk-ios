@@ -279,12 +279,13 @@ final class SubscriptionStatusObserver {
         // reports and finishes it. Re-check once that purchase has ended.
         await deliveryQueue.waitForPurchaseToEnd(productId: update.productId)
 
-        let facts = update.facts(
+        var facts = update.facts(
             PurchaseOwnerMap.owner(of: update.appAccountToken),
             AppAccountTokenResolver.tokenForCurrentUser(),
             AppDNA.identityManagerRef?.currentIdentity.userId,
             await deliveryQueue.isReported(transactionId)
         )
+        facts.isFinishedAndRenewed = await update.isFinishedAndRenewed()
         let decision = await LatePurchaseProcessor.process(
             facts: facts,
             queue: deliveryQueue,

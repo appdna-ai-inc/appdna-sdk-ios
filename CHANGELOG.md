@@ -297,6 +297,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   thank-you animation the released SDKs sent the response 2.5 s later, and leaving in between
   could lose the response when the app was killed. Closing the thank-you early is never reported as a dismissal. A review
   prompt or a feedback form waits until the thank-you has closed, and so do in-app message triggers.
+- A subscription bought before your app had the AppDNA SDK could be reported as a NEW purchase (`purchase_completed`
+  with its price, `subscription_started`, `onPurchaseCompleted`) when it renewed while the app was open. It no longer is.
+  Released versions do this once per subscriber; purchases reported earlier are not corrected by the update.
 - An Ask to Buy or interrupted purchase that is approved while the SDK is starting is now reported
   (`purchase_completed`, `onPurchaseCompleted`): the SDK listens to StoreKit from the start instead of after its first
   subscription check. A transaction StoreKit cannot verify is still skipped, and now logs a warning.

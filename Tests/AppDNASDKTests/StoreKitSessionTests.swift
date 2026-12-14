@@ -317,6 +317,38 @@ final class StoreKitSessionTests: XCTestCase {
         XCTAssertTrue(unfinished.isEmpty, "the renewal is finished")
     }
 
+    /// A subscriber from before the SDK: bought and finished without it. The renewal, with the app open, is no new purchase.
+    func testAnOldSubscriberWhoRenewsIsNotANewPurchase() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        let bought = try await buyWithoutFinishing(monthly)
+        await bought.finish()
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        let obs = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = obs
+        obs.start()
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        try session.forceRenewalOfSubscription(productIdentifier: monthly)
+        try await Task.sleep(nanoseconds: 4_000_000_000)
+        XCTAssertEqual(session.allTransactions().filter { $0.productIdentifier == monthly }.count, 2, "control: renewed")
+        XCTAssertEqual(count("purchase_completed"), 0, "\(events.map(\.event_name))")
+        XCTAssertEqual(count("subscription_started"), 0)
+    }
+
+    /// A real approval that renews at once (a sandbox month is minutes long) is still a purchase, once.
+    func testAnApprovalThatRenewsAtOnceIsReportedOnce() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        let id = try await askToBuy(monthly)
+        let obs = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = obs
+        obs.start()
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        try session.approveAskToBuyTransaction(identifier: id)
+        try session.forceRenewalOfSubscription(productIdentifier: monthly)
+        _ = await waitUntil(10) { self.count("purchase_completed") >= 1 }
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        XCTAssertEqual(count("purchase_completed"), 1, "\(events.map(\.event_name))")
+    }
+
     // MARK: - Late purchase (interrupted)
 
     func testInterruptedPurchaseIsReportedOnceThroughUpdatesThenFinished() async throws {
