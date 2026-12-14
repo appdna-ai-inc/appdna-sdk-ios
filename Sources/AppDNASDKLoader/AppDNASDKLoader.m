@@ -9,15 +9,20 @@
 // (`AppDNANotificationBootstrap`, `+handleLaunchNotification:`), so there is no compile-time dependency
 // in either direction.
 //
-// Shipped as a `.m` with NO public header: nothing here is exposed to host code. Inert under XCTest.
+// It also registers the background upload's launch handler, because iOS answers a bad registration with an
+// Objective-C exception, which only Objective-C can catch.
+//
+// Shipped as a `.m` with NO public header: nothing here is exposed to host code. `+load` is inert under XCTest.
 //
 // © 2026 AppDNA AI, Inc.
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <BackgroundTasks/BackgroundTasks.h>
 
 @interface AppDNASDKLoader : NSObject
 + (NSNumber *)observerRegistered;
++ (id)registerTask:(NSString *)identifier handler:(void (^)(BGTask *))handler;
 @end
 
 static BOOL AppDNASDKLoaderObserverRegistered = NO;
@@ -55,6 +60,21 @@ static id AppDNASDKLoaderObserverToken = nil;
 /// stripping, unlike a C global read with `dlsym`.
 + (NSNumber *)observerRegistered {
     return AppDNASDKLoaderObserverRegistered ? @YES : @NO;
+}
+
+/// Registers a background task's launch handler and answers what iOS did with it: @YES (accepted), @NO (refused: the
+/// identifier is not in Info.plist), or the reason as an NSString when iOS RAISED. iOS raises for a registration it
+/// considers too late or a second one for the same identifier, and Swift cannot catch an Objective-C exception: this
+/// is the one place that can. Called by name from `BackgroundUploader`, as `observerRegistered` is.
++ (id)registerTask:(NSString *)identifier handler:(void (^)(BGTask *))handler {
+    @try {
+        BOOL accepted = [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:identifier
+                                                                            usingQueue:nil
+                                                                         launchHandler:handler];
+        return accepted ? @YES : @NO;
+    } @catch (NSException *exception) {
+        return exception.reason ?: exception.name;
+    }
 }
 
 @end

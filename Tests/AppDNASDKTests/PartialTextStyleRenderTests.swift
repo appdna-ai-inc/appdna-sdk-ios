@@ -185,22 +185,56 @@ final class PartialTextStyleRenderTests: XCTestCase {
                        "a colour-only text_style changed the feature row's typography")
     }
 
-    // MARK: - CTA label (17pt semibold, white on the accent)
+    // MARK: - CTA label (17pt bold, white on the accent)
 
-    private func cta(_ ts: String?) throws -> PaywallConfig {
+    private func cta(_ ts: String?, _ extra: String = "") throws -> PaywallConfig {
         try config(sections: """
-        { "type": "cta", "config": { "cta": { "text": "Continue" } }\(styleJSON("button", ts)) }
+        { "type": "cta", "config": { "cta": { "text": "Continue" }\(extra) }\(styleJSON("button", ts)) }
         """)
     }
 
+    /// Pixels of `b` that are in `a` neither at the same place nor one pixel to the left or right, and the pixels that
+    /// differ at all.
+    private func unmatched(_ a: Data, _ b: Data) throws -> (beyondOnePixel: Int, differing: Int) {
+        func raw(_ png: Data) throws -> (px: [UInt32], w: Int, h: Int) {
+            let cg = try XCTUnwrap(UIImage(data: png)?.cgImage)
+            var px = [UInt32](repeating: 0, count: cg.width * cg.height)
+            px.withUnsafeMutableBytes { buf in
+                CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8,
+                          bytesPerRow: cg.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                    .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            }
+            return (px, cg.width, cg.height)
+        }
+        let p = try raw(a), q = try raw(b)
+        XCTAssertEqual([p.w, p.h], [q.w, q.h])
+        var beyond = 0, differing = 0
+        for y in 0..<p.h {
+            for x in 1..<(p.w - 1) {
+                let i: Int = y * p.w + x
+                let v = q.px[i]
+                if v == p.px[i] { continue }
+                differing += 1
+                if v != p.px[i - 1] && v != p.px[i + 1] { beyond += 1 }
+            }
+        }
+        return (beyond, differing)
+    }
+
+    /// Two letters of the label ("b" and "i" of "Subscribe") land one pixel, a third of a point, further left when the
+    /// label carries a style: the same shapes at another rounding. So the pixels are compared with one pixel of play,
+    /// and the two controls show that a real change of weight or size is far outside it.
     func testAColourOnlyCTALabelKeepsItsDefault() throws {
         let unstyled = try renderPNG(try cta(nil))
         let colourOnly = try renderPNG(try cta(##"{ "color": "#FFFFFF" }"##))
         let resized = try renderPNG(try cta(##"{ "color": "#FFFFFF", "font_size": 12 }"##))
+        let semibold = try renderPNG(try cta(nil, ##", "cta_font_weight": "semibold""##))
 
-        XCTAssertNotEqual(unstyled, resized,
-                          "THE CONTROL FAILED: a 12pt CTA label renders the same as the 17pt semibold default")
-        XCTAssertEqual(colourOnly, unstyled,
-                       "a colour-only text_style changed the CTA label's typography")
+        XCTAssertGreaterThan(try unmatched(unstyled, resized).beyondOnePixel, 500, "THE CONTROL FAILED: a 12pt label matches the default")
+        XCTAssertGreaterThan(try unmatched(unstyled, semibold).beyondOnePixel, 500, "THE CONTROL FAILED: a semibold label matches the default")
+        let got = try unmatched(unstyled, colourOnly)
+        print("[cta-label] colour-only: \(got)  semibold: \(try unmatched(unstyled, semibold))  12pt: \(try unmatched(unstyled, resized))")
+        XCTAssertEqual(got.beyondOnePixel, 0, "a colour-only text_style changed the CTA label's typography")
     }
 }
