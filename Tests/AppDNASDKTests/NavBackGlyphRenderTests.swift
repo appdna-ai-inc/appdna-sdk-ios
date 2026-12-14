@@ -106,4 +106,23 @@ final class NavBackGlyphRenderTests: XCTestCase {
         XCTAssertEqual(thin.arm, 1.4 * 1.414, accuracy: 0.3)
         XCTAssertGreaterThan(plain.arm, thin.arm + 1, "CONTROL: unset, the system's semibold chevron")
     }
+
+    /// `icon_width`: the arrow's shaft grows and its head does not; the chevron gets wider arms; neither changes its height.
+    func testAWidthIsDrawnApartFromTheHeightAndUnsetIsSquare() throws {
+        let red = Color(red: 1, green: 0, blue: 0)
+        let square = try ink(NavGlyph(glyph: "\u{2190}", color: red, size: 24))
+        let same = try ink(NavGlyph(glyph: "\u{2190}", color: red, size: 24, width: 24))
+        let wide = try ink(NavGlyph(glyph: "\u{2190}", color: red, size: 24, width: 36))
+        let chevron = try ink(NavGlyph(glyph: "\u{2039}", color: red, size: 24, stroke: 2))
+        let wider = try ink(NavGlyph(glyph: "\u{2039}", color: red, size: 24, stroke: 2, width: 34))
+        let only = try ink(NavGlyph(glyph: "\u{2039}", color: red, size: 24, width: 12))
+        NSLog("[nav-back-width] square=\(square) wide=\(wide) chevron=\(chevron) wider=\(wider) only=\(only)")
+        XCTAssertEqual(square.width, same.width, accuracy: 0.01, "CONTROL: a width equal to the size draws the square arrow")
+        XCTAssertEqual(wide.width, 23, accuracy: 0.6, "14/24 of the width and the line")
+        XCTAssertEqual(wide.height, square.height, accuracy: 0.4, "the height stays")
+        XCTAssertEqual(wide.arm, square.arm, accuracy: 0.3, "the head keeps its 45 degrees")
+        XCTAssertEqual(wider.width, 18, accuracy: 0.7, "(34 - 2) / 2 + 2 wide")
+        XCTAssertEqual(wider.height, chevron.height, accuracy: 0.4, "and as high")
+        XCTAssertEqual(only.height, 24, accuracy: 0.7, "a width alone draws the chevron icon_size high")
+    }
 }

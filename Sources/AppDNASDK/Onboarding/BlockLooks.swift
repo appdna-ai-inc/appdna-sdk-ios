@@ -182,6 +182,11 @@ enum SpeechBubbleLook {
         let fontWeight: Int
         /// `bubble_corner_radius` (0–40, default 16).
         let cornerRadius: Double
+        /// The copy's line height as a multiple of its size (`bubble_line_height`, 1-3); nil = the font's own lines, as before.
+        let lineHeight: Double?
+        /// `bubble_padding_vertical` (0-48, default 12) and `bubble_padding_horizontal` (0-48, default 16).
+        let paddingVertical: Double
+        let paddingHorizontal: Double
         /// How far from the side a tail under the bubble starts: 24, or past a larger corner, so it hangs from the straight edge.
         var tailInset: Double { max(24, cornerRadius) }
     }
@@ -195,11 +200,26 @@ enum SpeechBubbleLook {
         let size = BlockLooks.number(fc?["bubble_font_size"]).map { BlockLooks.clamp($0, 8, 48) } ?? 15
         let weight = BlockLooks.number(fc?["bubble_font_weight"]).map { Int((BlockLooks.clamp($0, 100, 900) / 100).rounded()) * 100 } ?? 500
         let radius: Double = BlockLooks.number(fc?["bubble_corner_radius"]).map { BlockLooks.clamp($0, 0, 40) } ?? 16
+        let line: Double? = BlockLooks.number(fc?["bubble_line_height"]).map { BlockLooks.clamp($0, 1, 3) }
+        let padV: Double = BlockLooks.number(fc?["bubble_padding_vertical"]).map { BlockLooks.clamp($0, 0, 48) } ?? 12
+        let padH: Double = BlockLooks.number(fc?["bubble_padding_horizontal"]).map { BlockLooks.clamp($0, 0, 48) } ?? 16
         return Resolved(
             tail: tail, tailWidth: tw, tailLength: tl, borderWidth: bw,
             borderColor: BlockLooks.string(fc?["bubble_border_color"]) ?? "#E5E5E5",
-            fontSize: size, fontWeight: weight, cornerRadius: radius
+            fontSize: size, fontWeight: weight, cornerRadius: radius,
+            lineHeight: line, paddingVertical: padV, paddingHorizontal: padH
         )
+    }
+}
+
+/// The dash of a `block_style` border drawn `dashed`: `border_dash_length` on and `border_dash_gap` off, 1 to 40 each; unset is the
+/// 8 and 4 it always was. Mirrors Android `BlockBorderDash`, console `resolveBorderDash`; fixture `block_look_border_dash`.
+enum BlockBorderDash {
+    static func dash(_ s: BlockStyle?) -> Double { resolve(s?.border_dash_length, 8) }
+    static func gap(_ s: BlockStyle?) -> Double { resolve(s?.border_dash_gap, 4) }
+    private static func resolve(_ raw: Double?, _ unset: Double) -> Double {
+        guard let raw, raw.isFinite else { return unset }
+        return min(max(raw, 1), 40)
     }
 }
 

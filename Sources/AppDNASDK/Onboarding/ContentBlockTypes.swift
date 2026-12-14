@@ -108,6 +108,9 @@ public struct BlockStyle: Codable {
     public var border_color: String?
     public var border_width: Double?
     public var border_style: String?   // solid, dashed, dotted
+    /// A dashed border's dash and gap in points (`BlockBorderDash`): 8 and 4 when unset.
+    public var border_dash_length: Double?
+    public var border_dash_gap: Double?
     public var border_radius: Double?
     public var shadow: BlockShadowStyle?
     public var padding_top: Double?
@@ -227,7 +230,7 @@ struct BlockStyleModifier: ViewModifier {
         let lineWidth = CGFloat(s.border_width ?? 0)
         switch s.border_style {
         case "dashed":
-            return StrokeStyle(lineWidth: lineWidth, dash: [8, 4])
+            return StrokeStyle(lineWidth: lineWidth, dash: [CGFloat(BlockBorderDash.dash(s)), CGFloat(BlockBorderDash.gap(s))])
         case "dotted":
             return StrokeStyle(lineWidth: lineWidth, lineCap: .round, dash: [2, 4])
         default: // solid
