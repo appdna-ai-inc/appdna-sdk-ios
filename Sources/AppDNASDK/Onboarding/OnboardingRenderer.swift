@@ -3963,13 +3963,14 @@ struct NavGlyph: View {
     let color: Color
     let size: CGFloat
     var stroke: CGFloat? = nil
+    var width: CGFloat? = nil
 
     var body: some View {
-        let kind = NavBackGlyph.resolve(glyph, stroke: stroke)
+        let kind = NavBackGlyph.resolve(glyph, stroke: stroke, width: width)
         if kind == "arrow" {
-            NavBackArrow(size: size, color: color, stroke: stroke)
-        } else if kind == "chevron", let stroke {
-            NavBackChevron(size: size, color: color, stroke: stroke)
+            NavBackArrow(size: size, color: color, stroke: stroke, width: width)
+        } else if kind == "chevron" {
+            NavBackChevron(size: size, color: color, stroke: stroke, width: width)
         } else {
             Text(glyph)
                 .font(.system(size: size, weight: .semibold))
@@ -3985,11 +3986,12 @@ struct NavGlyph: View {
  chevron). Console `resolveNavBackGlyph`, Android `NavBackGlyph`; shared fixture `dto_parsing/nav_back_glyph`.
  */
 enum NavBackGlyph {
-    static func resolve(_ icon: String?, stroke raw: CGFloat? = nil) -> String {
+    static func resolve(_ icon: String?, stroke raw: CGFloat? = nil, width rawWidth: CGFloat? = nil) -> String {
         let g = (icon ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if g.isEmpty { return "default" }
         if g == "\u{2190}" || g == "\u{27F5}" { return "arrow" }
-        return (g == "\u{2039}" || g == "<") && stroke(raw) != nil ? "chevron" : "text"
+        let drawn: Bool = stroke(raw) != nil || width(rawWidth) != nil
+        return (g == "\u{2039}" || g == "<") && drawn ? "chevron" : "text"
     }
 
     /// `icon_stroke_width` in points, 0.5 to 6; anything else is unset.
@@ -3997,44 +3999,62 @@ enum NavBackGlyph {
         guard let raw, raw.isFinite, raw >= 0.5, raw <= 6 else { return nil }
         return raw
     }
+
+    /// `icon_width`, 8 to 40 in the measure of `icon_size`; anything else is unset.
+    static func width(_ raw: CGFloat?) -> CGFloat? {
+        guard let raw, raw.isFinite, raw >= 8, raw <= 40 else { return nil }
+        return raw
+    }
+
+    /// The line thickness of a drawn chevron whose author set only a width, on the 24 grid of `icon_size`.
+    static let defaultChevronStroke: CGFloat = 2.5
 }
 
-/// The lucide `arrow-left` geometry on a 24 grid (shaft 19,12 → 5,12; head 12,19 → 5,12 → 12,5), stroke 2 with round
-/// caps and joins, scaled to `size`: the same arrow the console draws.
+/// The lucide `arrow-left` geometry, stroke 2 on 24 with round caps and joins, in a `width` x `size` box: the same arrow the
+/// console draws. The head is drawn off the height, so a wider arrow has a longer shaft and the same head. Nil width = square.
 struct NavBackArrow: View {
     let size: CGFloat
     let color: Color
     var stroke: CGFloat? = nil
+    var width: CGFloat? = nil
 
     var body: some View {
-        let k = size / 24
+        let k: CGFloat = size / 24
+        let w: CGFloat = width ?? size
+        let tip: CGFloat = w * 5 / 24
+        let end: CGFloat = w * 19 / 24
+        let head: CGFloat = min(7 * k, end - tip)
         Path { p in
-            p.move(to: CGPoint(x: 19 * k, y: 12 * k)); p.addLine(to: CGPoint(x: 5 * k, y: 12 * k))
-            p.move(to: CGPoint(x: 12 * k, y: 19 * k)); p.addLine(to: CGPoint(x: 5 * k, y: 12 * k))
-            p.addLine(to: CGPoint(x: 12 * k, y: 5 * k))
+            p.move(to: CGPoint(x: end, y: 12 * k)); p.addLine(to: CGPoint(x: tip, y: 12 * k))
+            p.move(to: CGPoint(x: tip + head, y: 19 * k)); p.addLine(to: CGPoint(x: tip, y: 12 * k))
+            p.addLine(to: CGPoint(x: tip + head, y: 5 * k))
         }
         .stroke(color, style: StrokeStyle(lineWidth: stroke ?? 2 * k, lineCap: .round, lineJoin: .round))
-        .frame(width: size, height: size)
+        .frame(width: w, height: size)
         .accessibilityIdentifier("onboarding.nav.back_arrow")
     }
 }
 
-/// A chevron with an authored line thickness: two 45 degree arms in a `size` square, exactly `size` high with its round caps.
+/// A chevron with an authored line thickness or width: two arms in a `width` x `size` box, exactly `size` high with its round
+/// caps and half the box wide (45 degrees when `width` is nil: square).
 struct NavBackChevron: View {
     let size: CGFloat
     let color: Color
-    let stroke: CGFloat
+    var stroke: CGFloat? = nil
+    var width: CGFloat? = nil
 
     var body: some View {
-        let arm: CGFloat = (size - stroke) / 2
-        let tip: CGFloat = (size - arm) / 2
+        let line: CGFloat = stroke ?? size * NavBackGlyph.defaultChevronStroke / 24
+        let w: CGFloat = width ?? size
+        let arm: CGFloat = (w - line) / 2
+        let tip: CGFloat = (w - arm) / 2
         Path { p in
-            p.move(to: CGPoint(x: tip + arm, y: stroke / 2))
+            p.move(to: CGPoint(x: tip + arm, y: line / 2))
             p.addLine(to: CGPoint(x: tip, y: size / 2))
-            p.addLine(to: CGPoint(x: tip + arm, y: size - stroke / 2))
+            p.addLine(to: CGPoint(x: tip + arm, y: size - line / 2))
         }
-        .stroke(color, style: StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round))
-        .frame(width: size, height: size)
+        .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+        .frame(width: w, height: size)
         .accessibilityIdentifier("onboarding.nav.back_chevron")
     }
 }
