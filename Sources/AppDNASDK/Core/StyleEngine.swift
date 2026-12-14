@@ -45,6 +45,8 @@ public struct BackgroundStyleConfig: Codable {
     public let animation_loop: Bool? // Loop animation (default true)
     /// a gradient scrim over an image background, above `overlay` (`OverlayGradientScrim`).
     public var overlay_gradient: AnyCodable? = nil
+    /// An onboarding step's picture stays at the top, as wide as the screen and as high as its own shape makes it, over `color`.
+    public var image_pin_top: Bool? = nil
 }
 
 public struct GradientConfig: Codable {
@@ -670,20 +672,30 @@ enum StyleEngine {
             }
         case "image":
             ZStack {
+                // Pinned to the top (`image_pin_top`), the picture leaves the rest of a tall screen to the background's own colour.
+                if bg?.image_pin_top == true, let base = bg?.color, !base.isEmpty { Color(hex: base) }
                 if let urlString = bg?.image_url, let url = URL(string: urlString) {
                     // The picture fills (or fits) the frame it is OFFERED and is cropped to it. Laid out at its own
                     // aspect, a `cover` picture grew the layer past that frame: full-bleed that is invisible, but on a
                     // page-sheet step the card was then clipped to the enlarged layer, so the sheet ran up under the
                     // status bar and covered its backdrop band and the card peeking behind it.
+                    let pinTop: Bool = bg?.image_pin_top == true
                     Color.clear.overlay(
                         BundledAsyncPhaseImage(url: url) { phase in
                             switch phase {
+                            case .success(let image) where pinTop:
+                                // As wide as the frame, as high as its shape makes it: `fixedSize` takes that height whatever the
+                                // frame offers, and the clip below cuts what is longer than the screen.
+                                image.resizable().aspectRatio(contentMode: .fit)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity)
                             case .success(let image):
                                 image.resizable().aspectRatio(contentMode: imageFit(bg?.image_fit))
                             default:
                                 Color.clear
                             }
-                        }
+                        },
+                        alignment: pinTop ? .top : .center
                     )
                     .clipped()
                 }

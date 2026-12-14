@@ -332,12 +332,17 @@ extension EnvironmentValues {
 struct BottomZoneEdgeLayer: ViewModifier {
     let edge: StepPresentation.ZoneEdge?
     let splits: Bool
+    /// The zone's own width: what the glow's ellipse is measured against.
+    @State private var width: CGFloat = 0
 
     func body(content: Content) -> some View {
         if let edge {
             content
                 .padding(.top, edge.topPadding)
                 .frame(maxWidth: .infinity)
+                .background(GeometryReader { g in
+                    Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { width = $0 }
+                })
                 .background(alignment: .top) { layers(edge) }
         } else {
             content
@@ -355,9 +360,7 @@ struct BottomZoneEdgeLayer: ViewModifier {
                     .accessibilityIdentifier("onboarding.bottom_zone_fill")
             }
             if let shade = edge.shade {
-                LinearGradient(colors: [Color(hex: shade.color).opacity(0), Color(hex: shade.color)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: shade.height)
-                    .offset(y: -shade.height)
+                ZoneGlow(color: Color(hex: shade.color), height: shade.height, width: width)
                     .accessibilityIdentifier("onboarding.bottom_zone_shade")
             }
             if let line = edge.line {
@@ -370,5 +373,40 @@ struct BottomZoneEdgeLayer: ViewModifier {
         .padding(.horizontal, bleed)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/**
+ The shade on the pinned area's edge: a soft glow, not a band. Half an ellipse centred on the middle of the edge, 1.2 screen widths to
+ each side and the authored height up, strongest in the middle and eased out to nothing; under the edge it runs out within `below`, so
+ the content and the pinned area meet without a step. Android `ZoneGlow`, console `zoneGlow` same. Laid out 0 high at the edge.
+ */
+struct ZoneGlow: View {
+    let color: Color
+    let height: CGFloat
+    let width: CGFloat
+
+    static let reach: CGFloat = 1.2
+    /// (1 - r) ^ 1.5 at even steps out from the middle: how much of the colour is left.
+    static let stops: [(CGFloat, Double)] = [(0, 1), (0.2, 0.72), (0.4, 0.465), (0.6, 0.253), (0.8, 0.089), (1, 0)]
+    static func below(_ height: CGFloat) -> CGFloat { min(height / 4, 24) }
+
+    var body: some View {
+        let under: CGFloat = Self.below(height)
+        ZStack {
+            half(height).frame(height: height, alignment: .top).clipped().offset(y: -height / 2)
+            half(under).frame(height: under, alignment: .bottom).clipped().offset(y: under / 2)
+        }
+        .frame(height: 0)
+    }
+
+    /// A circle of the half's own height, stretched sideways about its middle.
+    private func half(_ h: CGFloat) -> some View {
+        let stretch: CGFloat = max(width * Self.reach / h, 1)
+        let gradient = Gradient(stops: Self.stops.map { Gradient.Stop(color: color.opacity($0.1), location: $0.0) })
+        return RadialGradient(gradient: gradient, center: .center, startRadius: 0, endRadius: h)
+            .frame(width: h * 2, height: h * 2)
+            .scaleEffect(x: stretch, y: 1)
+            .frame(maxWidth: .infinity)
     }
 }

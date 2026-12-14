@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 
 /// Top-level SwiftUI host that manages onboarding flow state and step navigation.
 struct OnboardingFlowHost: View {
@@ -3968,6 +3969,7 @@ struct NavGlyph: View {
     let size: CGFloat
     var stroke: CGFloat? = nil
     var width: CGFloat? = nil
+    @SwiftUI.Environment(\.appdnaPlacementRules) private var placementRules
 
     var body: some View {
         let kind = NavBackGlyph.resolve(glyph, stroke: stroke, width: width)
@@ -3979,7 +3981,24 @@ struct NavGlyph: View {
             Text(glyph)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundColor(color)
+                .offset(PlacementRules.backGlyphCentred(placementRules) ? InkCentre.offset(glyph, size: size) : .zero)
         }
+    }
+}
+
+/// How far a one-line system-font semibold text moves so that its INK sits in the middle of its box: a font puts a chevron low in its
+/// line, so in a disc it hung under the middle. Size and weight stay. Android `Modifier.inkCentred`.
+enum InkCentre {
+    static func offset(_ text: String, size: CGFloat) -> CGSize {
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        let ink: CGRect = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        guard !ink.isNull, ink.width > 0, ink.height > 0 else { return .zero }
+        let advance: CGFloat = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        // The text's box is the font's line; its baseline sits `ascender` under the top, and the ink's y runs up from the baseline.
+        let middle: CGFloat = (font.ascender - font.descender) / 2
+        let inkMiddle: CGFloat = font.ascender - ink.midY
+        return CGSize(width: advance / 2 - ink.midX, height: middle - inkMiddle)
     }
 }
 

@@ -1265,6 +1265,9 @@ enum PlacementRules {
     /// Android. Below it the row is exactly the one this SDK always drew.
     static let navRowEnds = 3
     static func navRowEnds(_ rules: Int) -> Bool { rules >= navRowEnds }
+    /// From here on a back glyph drawn as a font character (a chevron) sits in the middle of its tile, not where the font puts it.
+    static let backGlyphCentred = 3
+    static func backGlyphCentred(_ rules: Int) -> Bool { rules >= backGlyphCentred }
 }
 
 private struct PlacementRulesKey: EnvironmentKey {

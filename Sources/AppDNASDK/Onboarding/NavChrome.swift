@@ -406,6 +406,8 @@ struct StepPresentation: Equatable {
     var bottomZoneFloats: Bool = false
     /// The centre zone is centred in the space between the top zone and the bottom zone (unset: 32 under the top zone).
     var centerZoneFill: Bool = false
+    /// The step's background picture is pinned to the top at the screen's width (`background.image_pin_top`).
+    var picturePinnedTop: Bool = false
     var bottomZoneFade: Fade? = nil
 
     struct Fade: Equatable {
@@ -424,7 +426,7 @@ struct StepPresentation: Equatable {
         let fill: String?
         let topPadding: CGFloat
     }
-    static let defaultShadeHeight: CGFloat = 12
+    static let defaultShadeHeight: CGFloat = 96
     static let defaultEdgePadding: CGFloat = 12
 
     private static func inRange(_ v: CGFloat?, _ range: ClosedRange<CGFloat>, _ fallback: CGFloat) -> CGFloat {
@@ -436,7 +438,7 @@ struct StepPresentation: Equatable {
     static func zoneEdge(settings: OnboardingSettings, step: OnboardingStep?) -> ZoneEdge? {
         guard let e = step?.bottom_zone_edge ?? settings.bottom_zone_edge, e.hidden != true else { return nil }
         let thickness: CGFloat = inRange(e.line_thickness, dividerThicknessRange, defaultDividerThickness)
-        let shadeHeight: CGFloat = inRange(e.shade_height, 1...100, defaultShadeHeight)
+        let shadeHeight: CGFloat = inRange(e.shade_height, 1...200, defaultShadeHeight)
         let line: NavLine? = nonBlank(e.line_color).map { NavLine(color: $0, thickness: thickness) }
         let shade: Fade? = nonBlank(e.shade_color).map { Fade(color: $0, height: shadeHeight) }
         let fill: String? = nonBlank(e.fill_color)
@@ -508,6 +510,7 @@ struct StepPresentation: Equatable {
             navDivider: dividerColor.map { NavLine(color: $0, thickness: dividerThickness) },
             bottomZoneFloats: zone.floats,
             centerZoneFill: step?.center_zone_fill == true,
+            picturePinnedTop: step?.config.background?.type == "image" && step?.config.background?.image_pin_top == true,
             bottomZoneFade: zone.fade,
             bottomZoneEdge: zoneEdge(settings: settings, step: step)
         )
@@ -533,7 +536,7 @@ struct StepPresentation: Equatable {
             let shade = z.shade.map { "\($0.color)@\(fmt($0.height))" } ?? "-"
             return "|edge:\(line)/\(shade)/\(z.fill ?? "-")/pad:\(fmt(z.topPadding))"
         } ?? ""
-        let centre: String = centerZoneFill ? "|centerfill" : ""
+        let centre: String = (centerZoneFill ? "|centerfill" : "") + (picturePinnedTop ? "|pictop" : "")
         return "swipe:\(swipeAdvances ? 1 : 0)|sheet:\(s)|band:\(b)\(contentOnNavRow ? "|onnav" : "")\(d)\(fl)\(e)\(centre)"
     }
 }

@@ -125,4 +125,46 @@ final class NavBackGlyphRenderTests: XCTestCase {
         XCTAssertEqual(wider.height, chevron.height, accuracy: 0.4, "and as high")
         XCTAssertEqual(only.height, 24, accuracy: 0.7, "a width alone draws the chevron icon_size high")
     }
+
+    /// The back sign in its tile under each placement rule, through the REAL back control: how far the ink's middle is from the tile's.
+    /// Under rules 3 it is in the middle; below them it stays where the font puts it, at the same size.
+    func testAChevronSitsInTheMiddleOfItsTileFromRules3() throws {
+        func at(_ glyph: String, _ rules: Int, _ points: CGFloat) throws -> (dx: CGFloat, dy: CGFloat, w: CGFloat, h: CGFloat) {
+            let json = ##"{"back_button_style":{"icon":"\##(glyph)","icon_size":\##(points),"background_size":56,"background_color":"#00FF00"}}"##
+            let s = try JSONDecoder().decode(OnboardingSettings.self, from: Data(json.utf8))
+            let chrome = NavChrome.resolve(settings: s, step: nil, stepIndex: 1, totalSteps: 3)
+            let view = NavBackFace(chrome: chrome, glyph: glyph, color: Color(red: 1, green: 0, blue: 0), size: points)
+                .environment(\.appdnaPlacementRules, rules).padding(10).background(Color.white)
+            var image: UIImage?
+            let done = expectation(description: "snapshot")
+            Snapshotting<AnyView, UIImage>.image(layout: .fixed(width: size.width, height: size.height), traits: .init(traitsFrom: [.init(userInterfaceStyle: .light), .init(displayScale: 3)]))
+                .snapshot(AnyView(view)).run { image = $0; done.fulfill() }
+            wait(for: [done], timeout: 10)
+            let cg = try XCTUnwrap(image?.cgImage)
+            let w = cg.width, h = cg.height
+            var px = [UInt8](repeating: 0, count: w * h * 4)
+            _ = px.withUnsafeMutableBytes { buf in
+                CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                    .draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            }
+            func box(_ hit: (UInt8, UInt8) -> Bool) -> CGRect {
+                var l = Int.max, t = Int.max, r = -1, b = -1
+                for y in 0..<h { for x in 0..<w where hit(px[(y * w + x) * 4], px[(y * w + x) * 4 + 1]) { l = min(l, x); r = max(r, x); t = min(t, y); b = max(b, y) } }
+                return CGRect(x: l, y: t, width: r - l + 1, height: b - t + 1)
+            }
+            let tile = box { $0 < 128 && $1 > 128 }, ink = box { $0 > 128 && $1 < 128 }
+            let scale = CGFloat(w) / size.width
+            return ((ink.midX - tile.midX) / scale, (ink.midY - tile.midY) / scale, ink.width / scale, ink.height / scale)
+        }
+        for (glyph, points) in [("\u{2039}", CGFloat(36.5)), ("\u{2039}", 16), ("<", 24)] {
+            let old = try at(glyph, 2, points), new = try at(glyph, 3, points)
+            NSLog("[back-centre] \(glyph) \(points) rules 2=\(old) rules 3=\(new)")
+            XCTAssertEqual(new.dy, 0, accuracy: 1, "in the middle, up and down")
+            XCTAssertEqual(new.dx, 0, accuracy: 1, "and across")
+            XCTAssertEqual(new.w, old.w, accuracy: 0.7, "the same width")
+            XCTAssertEqual(new.h, old.h, accuracy: 0.7, "the same height")
+        }
+        XCTAssertEqual(try at("\u{2039}", 1, 36.5).dy, try at("\u{2039}", 2, 36.5).dy, accuracy: 0.01, "CONTROL: no stamp draws as rules 2")
+    }
 }
