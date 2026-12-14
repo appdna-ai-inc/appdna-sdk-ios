@@ -2321,9 +2321,13 @@ extension SharedFixtureTests {
                     "tail": r.tail, "tail_width": r.tailWidth, "tail_length": r.tailLength,
                     "border_width": r.borderWidth, "border_color": r.borderColor,
                     "font_size": r.fontSize, "font_weight": r.fontWeight, "corner_radius": r.cornerRadius,
+                    "line_height": r.lineHeight.map { $0 as Any } ?? NSNull(),
+                    "padding_vertical": r.paddingVertical, "padding_horizontal": r.paddingHorizontal,
                     "color_runs": HeadingColorRuns.has(block.text ?? ""),
                     "rich": BubbleRuns.has(block.text ?? ""),
                 ] as [String: Any]
+            case "border_dash":
+                return ["dash": BlockBorderDash.dash(block.block_style), "gap": BlockBorderDash.gap(block.block_style)] as [String: Any]
             case "option_indicator":
                 let r = OptionIndicatorLook.resolve(cfg)
                 return ["indicator": r.indicator, "box": r.box, "box_radius": r.boxRadius, "box_border": r.boxBorder,

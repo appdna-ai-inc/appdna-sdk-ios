@@ -1954,13 +1954,21 @@ struct ContentBlockRendererView: View {
         // `element_width: "auto"` hugs the copy (the bubble is as wide as its text, up to the width offered); otherwise it
         // spans the width, as it always has.
         let hugs = (block.element_width ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "auto"
+        // An authored line height is the whole line on every row, the first and the last too, with the glyphs centred in it, as CSS
+        // draws it: SwiftUI's spacing goes between lines, so half of it goes above the first and below the last. Never tighter than
+        // the font's own line.
+        let spacing: CGFloat = LineHeightPitch.lineSpacing(
+            lineHeight: look.lineHeight, family: block.field_config?["bubble_font_family"]?.value as? String,
+            size: look.fontSize, weight: look.fontWeight)
+        let padV: CGFloat = CGFloat(look.paddingVertical) + spacing / 2
         let bubble = copy
             .font(bubbleFont)
+            .lineSpacing(spacing)
             .foregroundColor(textColor)
             .fixedSize(horizontal: false, vertical: hugs)
             .frame(maxWidth: hugs ? nil : .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, CGFloat(look.paddingHorizontal))
+            .padding(.vertical, padV)
             .background(bubbleColor)
             .clipShape(RoundedRectangle(cornerRadius: CGFloat(look.cornerRadius)))
             .overlay(border > 0 ? RoundedRectangle(cornerRadius: CGFloat(look.cornerRadius)).strokeBorder(borderColor, lineWidth: border) : nil)

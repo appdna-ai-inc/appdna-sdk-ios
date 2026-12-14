@@ -171,6 +171,54 @@ final class BlockLooksRenderTests: XCTestCase {
         XCTAssertEqual(zero, 0, accuracy: 0.7, "0 is square")
     }
 
+    /// `bubble_line_height` and the two `bubble_padding_*`: the body is lines x line height x size + twice the vertical space high,
+    /// the first and the last line included. Control: more lines without them grow by the font's own line.
+    func testABubblesLineHeightAndInnerSpaceAreDrawnExactly() throws {
+        func height(_ lines: Int, _ fc: [String: Any]) throws -> CGFloat {
+            var config: [String: Any] = ["bubble_font_size": 19]
+            fc.forEach { config[$0.key] = $0.value }
+            let copy: String = (1...lines).map { "Line \($0)" }.joined(separator: "\n")
+            let b: [String: Any] = ["id": "p", "type": "speech_bubble", "text": copy, "bg_color": "#0000FF", "text_color": "#0000FF", "field_config": config]
+            let r = try pixels(render([b]))
+            let body = try XCTUnwrap(box(r, blue), "the bubble is drawn")
+            return body.height - 9 // the tail under it
+        }
+        let authored: [String: Any] = ["bubble_line_height": 1.45, "bubble_padding_vertical": 14, "bubble_padding_horizontal": 21.5]
+        let one = try height(1, authored), two = try height(2, authored), three = try height(3, authored)
+        let plain = try height(2, [:])
+        NSLog("[bubble-space] 1=\(one) 2=\(two) 3=\(three) unset 2=\(plain)")
+        XCTAssertEqual(one, 55.55, accuracy: 1.2)
+        XCTAssertEqual(two, 83.1, accuracy: 1.2)
+        XCTAssertEqual(three, 110.65, accuracy: 1.2)
+        XCTAssertLessThan(plain, 72, "CONTROL: unset, two of the font's own lines and 24")
+    }
+
+    /// A dashed border's dash and gap, read along the top edge of a square box. Control: unset is 8 and 4.
+    func testADashedBordersDashAndGapAreDrawn() throws {
+        func runs(_ extra: [String: Any]) throws -> (CGFloat, CGFloat) {
+            var style: [String: Any] = ["border_style": "dashed", "border_width": 4, "border_color": "#0000FF", "padding_top": 20, "padding_bottom": 20]
+            extra.forEach { style[$0.key] = $0.value }
+            let r = try pixels(render([["id": "t", "type": "text", "text": "Boxed", "element_width": "300px", "block_style": style]]))
+            let edge = try XCTUnwrap(box(r, blue), "the border is drawn")
+            let y = Int((edge.minY + 1.5) * r.scale)
+            var on: [Int] = [], off: [Int] = [], start = 0, last = false
+            for x in 0..<r.w {
+                let i = (y * r.w + x) * 4
+                let hit: Bool = r.px[i] < 128 && r.px[i + 2] > 128
+                if hit != last { if last { on.append(x - start) } else { off.append(x - start) }; start = x; last = hit }
+            }
+            let inner = Array(on.dropFirst().dropLast()).sorted(), gaps = Array(off.dropFirst()).sorted()
+            guard !inner.isEmpty, !gaps.isEmpty else { XCTFail("no dashes"); return (0, 0) }
+            return (CGFloat(inner[inner.count / 2]) / r.scale, CGFloat(gaps[gaps.count / 2]) / r.scale)
+        }
+        let unset = try runs([:]), authored = try runs(["border_dash_length": 5.5, "border_dash_gap": 5])
+        NSLog("[border-dash] unset=\(unset) authored=\(authored)")
+        XCTAssertEqual(unset.0, 8, accuracy: 0.7, "CONTROL: 8 on")
+        XCTAssertEqual(unset.1, 4, accuracy: 0.7, "CONTROL: 4 off")
+        XCTAssertEqual(authored.0, 5.5, accuracy: 0.7)
+        XCTAssertEqual(authored.1, 5, accuracy: 0.7)
+    }
+
     // MARK: stacked option row
 
     func testAChevronAccessoryDrawsAtTheTrailingEdgeInTheTitleColour() throws {
