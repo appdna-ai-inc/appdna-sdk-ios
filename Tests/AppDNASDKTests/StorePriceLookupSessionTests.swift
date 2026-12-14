@@ -127,7 +127,9 @@ final class StorePriceLookupSessionTests: XCTestCase {
         done.assertForOverFulfill = true
         StorePriceLookup.prices(for: ["ai.appdna.test.monthly"], timeout: 0.001) { prices in
             calls += 1
-            XCTAssertTrue(prices.isEmpty, "a deadline that fired first must answer empty, got \(prices)")
+            // Empty when the deadline fired first. StoreKit can also answer inside the millisecond, from its cache; then the
+            // real price is the right answer. What must never happen is no answer, or a second one.
+            XCTAssertTrue(prices.isEmpty || prices["ai.appdna.test.monthly"]?.contains("9.99") == true, "got \(prices)")
             done.fulfill()
         }
         wait(for: [done], timeout: 5)

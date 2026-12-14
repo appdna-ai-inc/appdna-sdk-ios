@@ -2,7 +2,7 @@ import XCTest
 
 /// The host declares the synthetic `appdnasample` scheme and routes `onOpenURL` to
 /// `AppDNA.deepLinks.handleURL`: a URL the OS opens reaches the SDK's deep-link delegate, which the
-/// host mirrors into `host.lastEvents`. THE CONTROL: a URL the host never received is not there.
+/// host answers by showing its link screen. THE CONTROL: before the open, no such link was received.
 final class DeepLinkSchemeUITests: XCTestCase {
     func testASampleSchemeURLReachesTheDeepLinkHandler() throws {
         let app = XCUIApplication()
@@ -27,8 +27,12 @@ final class DeepLinkSchemeUITests: XCTestCase {
         // `XCUIApplication.open(_:)` exists from iOS 16.4; the host deploys to 16.0.
         guard #available(iOS 16.4, *) else { throw XCTSkip("XCUIApplication.open needs iOS 16.4") }
         app.open(URL(string: "appdnasample://demo/offer?src=walk")!)
-        let reached = NSPredicate(format: "label CONTAINS %@", "deeplink:appdnasample://demo/offer")
-        expectation(for: reached, evaluatedWith: events)
-        waitForExpectations(timeout: 15)
+        // The delegate navigates: it shows the host's link screen, full screen, over the label read above. The screen names
+        // the link and who delivered it, so it is the proof (`host.lastEvents` is covered by it).
+        let delivered = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "host.linkScreen.via", "via=delegate"))
+        XCTAssertTrue(delivered.firstMatch.waitForExistence(timeout: 15), "the SDK's deep-link delegate did not get the link")
+        let link = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "appdnasample://demo/offer?src=walk"))
+        XCTAssertTrue(link.firstMatch.exists, "the link screen names another link")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "scheme-link"; shot.lifetime = .keepAlways; add(shot)
     }
 }
