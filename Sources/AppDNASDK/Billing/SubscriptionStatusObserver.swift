@@ -188,7 +188,9 @@ final class SubscriptionStatusObserver {
                     guard let self else { return }
                     guard case .verified(let transaction) = result else {
                         if case .unverified(let skipped, let error) = result {
-                            Log.warning("A transaction of \(skipped.productID) failed StoreKit's verification (\(error)): not reported, not finished.")
+                            // The customer may have paid. Say what helps, or nobody can tell why nothing arrived.
+                            Log.warning("StoreKit could not verify a transaction of \(skipped.productID) (\(error)), so it was not reported and not finished. "
+                                + "If a customer paid and has no access: let them restore purchases; if that finds nothing, call AppStore.sync() from a button.")
                         }
                         continue
                     }
