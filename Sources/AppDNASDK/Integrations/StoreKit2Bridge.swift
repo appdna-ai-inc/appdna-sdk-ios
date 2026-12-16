@@ -13,15 +13,19 @@ final class StoreKit2Bridge: BillingBridgeProtocol {
     private let verificationQueue: PurchaseVerificationQueue
     /// The product lookup — `Product.products(for:)` in production; injectable so a test can make it throw.
     private let loadProducts: ([String]) async throws -> [Product]
+    /// The server check of a purchase StoreKit could not verify (`UnverifiedTransactionCheck`).
+    private let serverCheck: UnverifiedTransactionCheck.Check
 
     init(
         deliveryQueue: PurchaseDeliveryQueue = .shared,
         verificationQueue: PurchaseVerificationQueue = .shared,
-        loadProducts: (([String]) async throws -> [Product])? = nil
+        loadProducts: (([String]) async throws -> [Product])? = nil,
+        serverCheck: @escaping UnverifiedTransactionCheck.Check = UnverifiedTransactionCheck.live
     ) {
         self.deliveryQueue = deliveryQueue
         self.verificationQueue = verificationQueue
         self.loadProducts = loadProducts ?? { try await Product.products(for: $0) }
+        self.serverCheck = serverCheck
     }
 
     /// Queue one verified transaction for `/billing/verify` and return at once: the send runs in a
@@ -149,12 +153,38 @@ final class StoreKit2Bridge: BillingBridgeProtocol {
         switch result {
         case .success(let verification):
             let transaction: Transaction
-            do {
-                transaction = try checkVerified(verification)
-            } catch {
-                await deliveryQueue.endPurchase(productId: product.id)
-                await fireBillingPurchaseFailed(productId: productId, error: error)
-                throw error
+            // True when StoreKit could not verify it and the server did: it is not sent for verification again.
+            var serverVerified = false
+            switch verification {
+            case .verified(let value):
+                transaction = value
+            case .unverified(let unverified, let deviceError):
+                // Nothing is granted on a transaction StoreKit could not verify, unless the server verifies it
+                // (`UnverifiedTransactionCheck`). Refused or unreachable: the purchase fails as before and the
+                // transaction stays unfinished, so StoreKit offers it again at the next launch.
+                let entry = Self.verificationEntry(
+                    transactionId: String(unverified.id),
+                    productId: unverified.productID,
+                    signedTransaction: verification.jwsRepresentation,
+                    productType: unverified.productType == .autoRenewable ? "subs" : "inapp",
+                    appUserId: AppDNA.identityManagerRef?.currentIdentity.userId
+                )
+                let verdict = await serverCheck(entry)
+                guard verdict == .verified else {
+                    if let line = UnverifiedTransactionCheck.message(
+                        productId: unverified.productID, transactionId: String(unverified.id),
+                        deviceError: "\(deviceError)", verdict: verdict
+                    ) {
+                        Log.warning(line)
+                    }
+                    await deliveryQueue.endPurchase(productId: product.id)
+                    let err = StoreKit2Error.verificationFailed
+                    await fireBillingPurchaseFailed(productId: productId, error: err)
+                    throw err
+                }
+                Log.info("StoreKit could not verify the purchase of \(unverified.productID) on this device (\(deviceError)); the server verified it.")
+                transaction = unverified
+                serverVerified = true
             }
             let transactionId = String(transaction.id)
             let alreadyOwned = Self.isAlreadyOwned(preCallIds: preCallIds, transactionId: transactionId)
@@ -177,7 +207,9 @@ final class StoreKit2Bridge: BillingBridgeProtocol {
             )
             // Server verification, in the background. A re-buy of an owned item is sent too: the
             // server's upsert is idempotent and it may never have seen the original.
-            Self.submitForVerification(transaction, signedTransaction: verification.jwsRepresentation, queue: verificationQueue)
+            if !serverVerified {
+                Self.submitForVerification(transaction, signedTransaction: verification.jwsRepresentation, queue: verificationQueue)
+            }
             await MainActor.run {
                 Self.deliverToLiveCaller(alreadyOwned: alreadyOwned, transaction: txInfo, delegate: AppDNA.billingDelegate)
             }
@@ -234,7 +266,15 @@ final class StoreKit2Bridge: BillingBridgeProtocol {
 
         var granted: [(Transaction, String)] = []
         for await result in Transaction.currentEntitlements {
-            guard let transaction = try? checkVerified(result) else { continue }
+            guard case .verified(let transaction) = result else {
+                if case .unverified(let skipped, let error) = result {
+                    // Not restored: an entitlement is never granted on a transaction StoreKit could not verify.
+                    // Said in the log, so a customer without access can be told why.
+                    Log.warning("StoreKit2Bridge.restore: StoreKit could not verify transaction \(skipped.id) of \(skipped.productID) on this device (\(error)), so it was not restored. "
+                        + "AppStore.sync() asks StoreKit to refresh its transactions; it shows a sign-in prompt, so call it only from a button the customer taps.")
+                }
+                continue
+            }
             // Per-user binding filter (see `EntitlementOwnerFilter`):
             // - tagged + matches current user → grant
             // - tagged + different user → DENY (cross-account leak guard)
@@ -288,17 +328,6 @@ final class StoreKit2Bridge: BillingBridgeProtocol {
         // The same read-only pass `ExternalProviderBridge` uses (see `EntitlementOwnerFilter` for the
         // decision matrix).
         await StoreKitEntitlementReader.productIds(appAccountToken: appAccountToken, label: "StoreKit2Bridge")
-    }
-
-    // MARK: - Verification
-
-    private func checkVerified<T>(_ result: VerificationResult<T>) throws -> T {
-        switch result {
-        case .unverified:
-            throw StoreKit2Error.verificationFailed
-        case .verified(let value):
-            return value
-        }
     }
 }
 
