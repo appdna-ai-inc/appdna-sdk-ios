@@ -1940,11 +1940,14 @@ public struct PostPurchaseFailureConfig: Codable {
     public let allow_dismiss: Bool?
 
     /// What a failed purchase does: the authored action, else the error banner, so a failure is never silent.
-    /// A cancel and a pending purchase are not failures, and stay as authored. Nor is a provider hand-off
+    /// A pending purchase (Ask to Buy, a slow payment) has not failed and completes later through
+    /// `onPurchaseCompleted`, so it NEVER runs `on_failure`, authored or not: the paywall stays open with its CTA back.
+    /// A cancel is not a failure either, and stays as authored. Nor is a provider hand-off
     /// (`providerNotAvailable`: the host's provider owns purchases and buys from `onPaywallPurchaseFailed`), so it
-    /// shows nothing unless `on_failure` is authored. Android `PostPurchaseFailureConfig.effective`; shared fixture
-    /// `billing/paywall_failure_default_by_error_type`.
+    /// shows nothing unless `on_failure` is authored. Android `PostPurchaseFailureConfig.effective`; shared fixtures
+    /// `billing/paywall_failure_default_by_error_type`, `billing/paywall_failure_pending_is_silent`.
     static func effective(authored: PostPurchaseFailureConfig?, errorType: String) -> PostPurchaseFailureConfig? {
+        if errorType == "pending" { return nil }
         let base: PostPurchaseFailureConfig
         if let authored { base = authored } else {
             if errorType == "userCancelled" || errorType == "pending" || errorType == "providerNotAvailable" { return nil }

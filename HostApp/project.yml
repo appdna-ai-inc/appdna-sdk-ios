@@ -234,6 +234,7 @@ targets:
       - path: ../Tests/AppDNASDKTests/StorePriceRenderTests.swift
       - path: ../Tests/AppDNASDKTests/StoreKitSessionTests.swift
       - path: ../Tests/AppDNASDKTests/PlanSavingsRenderTests.swift
+      - path: ../Tests/AppDNASDKTests/PendingPurchaseNoFailureBannerSessionTests.swift
       - path: ../Tests/AppDNASDKTests/HostlessStoreKitCatalogue.swift
       - path: ../Tests/AppDNASDKTests/SettledRender.swift
     settings:
