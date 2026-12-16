@@ -307,10 +307,22 @@ final class Batch3PaywallWalkUITests: XCTestCase {
         }
         for p in plans { NSLog("B3WALK [gen] plan \(r(p.frame)) \(p.label)") }
         XCTAssertFalse(plans.isEmpty, "the plan cards are found (the control of this measure)")
-        if let other = plans.first(where: { !$0.isSelected }) {
-            other.tap(); Thread.sleep(forTimeInterval: 1); shot("p3_gen-02-other-plan")
-            NSLog("B3WALK [gen] tapped \(other.label) selected=\(other.isSelected) events=\(events(app).suffix(300))")
-        }
+        // operate: scroll the body up to the plan the pinned group hides, select it, then dismiss
+        let body = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: points / 2, dy: 470))
+        body.press(forDuration: 0.05, thenDragTo: body.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        Thread.sleep(forTimeInterval: 1.2)
+        shot("p3_gen-02-scrolled")
+        let monthly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Monthly")).firstMatch
+        NSLog("B3WALK [gen] after scroll: monthly \(r(monthly.frame)) hittable=\(monthly.isHittable)")
+        if monthly.isHittable { monthly.tap(); Thread.sleep(forTimeInterval: 1.2) }
+        shot("p3_gen-03-monthly")
+        NSLog("B3WALK [gen] monthly selected=\(monthly.isSelected)")
+        XCTAssertTrue(monthly.isSelected, "the plan below the fold is reached by scrolling and selected")
+        let close = app.buttons.matching(NSPredicate(format: "identifier == %@", "paywall.dismiss.glyph")).firstMatch
+        if close.exists { close.tap() } else { app.descendants(matching: .any)["paywall.dismiss.glyph"].tap() }
+        let gone = el(app, contains: "Moon phase rituals").waitForNonExistence(timeout: 8)
+        NSLog("B3WALK [gen] closed=\(gone) events=\(events(app).suffix(300))")
+        XCTAssertTrue(gone, "the close dismisses")
         app.terminate()
     }
 }
