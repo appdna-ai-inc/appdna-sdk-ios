@@ -2238,6 +2238,11 @@ struct PaywallRenderer: View {
         // link in the legal paragraph launches Safari. OpenURLAction
         // returns .handled so SwiftUI doesn't pass the URL to UIApplication.
         .environment(\.openURL, OpenURLAction { url in
+            // `[Restore](appdna://restore)` is the restore action, as a legal link `{ "action": "restore" }` is.
+            if PaywallRestoreLink.isRestore(url) {
+                onRestore()
+                return .handled
+            }
             onAction?(.linkTapped)   // A markdown link inside the legal paragraph counts
             InAppBrowser.present(url: url, source: "paywall")
             return .handled
