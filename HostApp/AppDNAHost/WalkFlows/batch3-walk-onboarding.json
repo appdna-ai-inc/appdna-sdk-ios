@@ -1,0 +1,536 @@
+{
+ "flows": {
+  "p3_onb_walk": {
+   "id": "p3_onb_walk",
+   "name": "p3_onb_walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true,
+    "status_bar_scrim": false
+   },
+   "steps": [
+    {
+     "id": "dark",
+     "name": "Dark",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#1E3A8A"
+      },
+      "content_blocks": [
+       {
+        "id": "dark_h",
+        "type": "heading",
+        "text": "Scrim walk",
+        "style": {
+         "color": "#FFFFFF"
+        }
+       },
+       {
+        "id": "dark_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "list",
+     "name": "List",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "list_h",
+        "type": "heading",
+        "text": "List walk"
+       },
+       {
+        "id": "list_l",
+        "type": "list",
+        "list_style": "numbered",
+        "items": [
+         "Alpha item",
+         "Bravo item",
+         "Charlie item"
+        ],
+        "style": {
+         "color": "#0B3D91",
+         "font_size": 18
+        }
+       },
+       {
+        "id": "list_in",
+        "type": "input_text",
+        "field_id": "nick",
+        "field_placeholder": "Type a nickname"
+       },
+       {
+        "id": "list_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "margin",
+     "name": "Margin",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "margin_h",
+        "type": "heading",
+        "text": "Margin walk"
+       },
+       {
+        "id": "m_above",
+        "type": "text",
+        "text": "Above block",
+        "block_style": {
+         "background_color": "#20C020",
+         "padding_top": 16,
+         "padding_bottom": 16
+        }
+       },
+       {
+        "id": "m_pulled",
+        "type": "text",
+        "text": "Pulled block",
+        "block_style": {
+         "background_color": "#FF00FF",
+         "padding_top": 10,
+         "padding_bottom": 10,
+         "margin_top": 0,
+         "margin_bottom": 16,
+         "signed_margin_top": -24
+        }
+       },
+       {
+        "id": "m_below",
+        "type": "text",
+        "text": "Below block",
+        "block_style": {
+         "background_color": "#00C0FF",
+         "padding_top": 16,
+         "padding_bottom": 16
+        }
+       },
+       {
+        "id": "margin_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "loading",
+     "name": "Loading",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 5,
+      "content_blocks": [
+       {
+        "id": "load_h",
+        "type": "heading",
+        "text": "Loading walk"
+       },
+       {
+        "id": "load_a",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 5000,
+        "loading_items": [
+         {
+          "label": "Reading answers",
+          "duration_ms": 1000
+         },
+         {
+          "label": "Matching plan",
+          "duration_ms": 1000
+         },
+         {
+          "label": "Checking dates",
+          "duration_ms": 1000
+         },
+         {
+          "label": "Building list",
+          "duration_ms": 1000
+         },
+         {
+          "label": "Finishing touches",
+          "duration_ms": 1000
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "result",
+     "name": "Result",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "result_h",
+        "type": "heading",
+        "text": "Result screen"
+       },
+       {
+        "id": "result_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "consent",
+     "name": "Consent",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "consent_h",
+        "type": "heading",
+        "text": "Consent walk"
+       },
+       {
+        "id": "agree3",
+        "type": "agreement",
+        "field_id": "consents",
+        "field_config": {
+         "consents": [
+          {
+           "id": "tos",
+           "text": "I accept the terms."
+          },
+          {
+           "id": "pp",
+           "text": "I have read the privacy notice."
+          },
+          {
+           "id": "health",
+           "text": "Process the data I log."
+          }
+         ]
+        }
+       },
+       {
+        "id": "consent_n",
+        "type": "button",
+        "text": "Agree and continue",
+        "action": "next",
+        "field_config": {
+         "cta_dependencies": [
+          {
+           "block_id": "agree3",
+           "condition": "all_selected"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "done_h",
+        "type": "heading",
+        "text": "Walk finished"
+       },
+       {
+        "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "p3_onb_ctrl": {
+   "id": "p3_onb_ctrl",
+   "name": "p3_onb_ctrl",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "dark",
+     "name": "Dark",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#1E3A8A"
+      },
+      "content_blocks": [
+       {
+        "id": "dark_h",
+        "type": "heading",
+        "text": "Scrim walk",
+        "style": {
+         "color": "#FFFFFF"
+        }
+       },
+       {
+        "id": "dark_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "list",
+     "name": "List",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "list_h",
+        "type": "heading",
+        "text": "List walk"
+       },
+       {
+        "id": "list_l",
+        "type": "list",
+        "list_style": "numbered",
+        "items": [
+         "Alpha item",
+         "Bravo item",
+         "Charlie item"
+        ],
+        "style": {
+         "color": "#0B3D91",
+         "font_size": 18
+        }
+       },
+       {
+        "id": "list_in",
+        "type": "input_text",
+        "field_id": "nick",
+        "field_placeholder": "Type a nickname"
+       },
+       {
+        "id": "list_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "margin",
+     "name": "Margin",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "margin_h",
+        "type": "heading",
+        "text": "Margin walk"
+       },
+       {
+        "id": "m_above",
+        "type": "text",
+        "text": "Above block",
+        "block_style": {
+         "background_color": "#20C020",
+         "padding_top": 16,
+         "padding_bottom": 16
+        }
+       },
+       {
+        "id": "m_pulled",
+        "type": "text",
+        "text": "Pulled block",
+        "block_style": {
+         "background_color": "#FF00FF",
+         "padding_top": 10,
+         "padding_bottom": 10,
+         "margin_top": 0,
+         "margin_bottom": 16
+        }
+       },
+       {
+        "id": "m_below",
+        "type": "text",
+        "text": "Below block",
+        "block_style": {
+         "background_color": "#00C0FF",
+         "padding_top": 16,
+         "padding_bottom": 16
+        }
+       },
+       {
+        "id": "margin_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "loading",
+     "name": "Loading",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 5,
+      "content_blocks": [
+       {
+        "id": "load_h",
+        "type": "heading",
+        "text": "Loading walk"
+       },
+       {
+        "id": "load_a",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 5000,
+        "loading_items": [
+         {
+          "label": "Reading answers",
+          "duration_ms": 1000
+         },
+         {
+          "label": "Matching plan",
+          "duration_ms": 1000
+         },
+         {
+          "label": "Checking dates",
+          "duration_ms": 1000
+         },
+         {
+          "label": "Building list",
+          "duration_ms": 1000
+         },
+         {
+          "label": "Finishing touches",
+          "duration_ms": 1000
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "result",
+     "name": "Result",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "result_h",
+        "type": "heading",
+        "text": "Result screen"
+       },
+       {
+        "id": "result_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "consent",
+     "name": "Consent",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "consent_h",
+        "type": "heading",
+        "text": "Consent walk"
+       },
+       {
+        "id": "agree3",
+        "type": "agreement",
+        "field_id": "consents",
+        "field_config": {
+         "consents": [
+          {
+           "id": "tos",
+           "text": "I accept the terms."
+          },
+          {
+           "id": "pp",
+           "text": "I have read the privacy notice."
+          },
+          {
+           "id": "health",
+           "text": "Process the data I log."
+          }
+         ]
+        }
+       },
+       {
+        "id": "consent_n",
+        "type": "button",
+        "text": "Agree and continue",
+        "action": "next",
+        "field_config": {
+         "cta_dependencies": [
+          {
+           "block_id": "agree3",
+           "condition": "all_selected"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "done_h",
+        "type": "heading",
+        "text": "Walk finished"
+       },
+       {
+        "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
