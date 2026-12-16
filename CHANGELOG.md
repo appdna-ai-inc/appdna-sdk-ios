@@ -4,6 +4,19 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **A purchase StoreKit cannot verify on the device is no longer lost.** A transaction StoreKit returned as
+  unverified (`VerificationResult.unverified`, for example `invalidDeviceVerification`, which Apple's test store reports
+  for some approved Ask to Buy purchases) was only logged, so a customer who had paid was never reported. Under
+  `.storeKit2` the SDK now sends its signed transaction to `POST /billing/verify`, and grants nothing on the device
+  alone. Verified by the server: a late purchase is reported once (`purchase_completed`, `onPurchaseCompleted`) and
+  finished, and `purchase()` succeeds, without a second verify. Refused (4xx) or unreachable: nothing is reported, the
+  transaction stays unfinished (StoreKit offers it again at the next launch, and the server is asked again), and a
+  warning names the transaction and the reason. `restorePurchases()` still never restores such a transaction, and now
+  logs a warning naming it.
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)
