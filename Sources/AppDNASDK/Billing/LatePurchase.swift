@@ -158,8 +158,12 @@ struct LateEnvelope {
     /// `purchase_completed` properties: `paywall_id: ""` (no paywall), `emitted_by: "sdk"`, the charged
     /// price, `is_trial`, the ids, and `purchased_at_ms` (the event's `ts_ms` is the emit time; this
     /// carries the purchase time, Int64 epoch ms).
-    func properties(purchasedAtMs: Int64) -> [String: Any] {
-        var props = PurchaseSuccessEvents.properties(paywallId: "", result: result, extra: ["purchased_at_ms": Int(purchasedAtMs)])
+    /// #3455 — [attribution]: the paywall a pending purchase (Ask to Buy) was started from, when the paywall left
+    /// one (`PendingPurchaseAttribution`); its id and content stamp replace the empty `paywall_id`.
+    func properties(purchasedAtMs: Int64, attribution: PendingPurchaseAttribution.Entry? = nil) -> [String: Any] {
+        var extra: [String: Any] = ["purchased_at_ms": Int(purchasedAtMs)]
+        if let attribution { extra.merge(attribution.contentStamp) { _, stamp in stamp } }
+        var props = PurchaseSuccessEvents.properties(paywallId: attribution?.paywallId ?? "", result: result, extra: extra)
         if !priceKnown {
             props.removeValue(forKey: "price")
             props.removeValue(forKey: "currency")
@@ -279,6 +283,7 @@ enum LatePurchaseProcessor {
         facts: TransactionFacts,
         queue: PurchaseDeliveryQueue,
         tracker: EventTracker?,
+        attribution: PendingPurchaseAttribution.Entry? = nil,
         envelope: () async -> LateEnvelope
     ) async -> LateDecision {
         let decision = LatePurchaseFilter.decide(facts)
@@ -288,7 +293,7 @@ enum LatePurchaseProcessor {
 
         case .report:
             let env = await envelope()
-            let props = env.properties(purchasedAtMs: facts.purchasedAtMs)
+            let props = env.properties(purchasedAtMs: facts.purchasedAtMs, attribution: attribution)
             let entry = PendingDelivery(
                 transactionId: facts.id,
                 productId: env.result.productId,
@@ -308,7 +313,7 @@ enum LatePurchaseProcessor {
 
         case .deferToOwner:
             let env = await envelope()
-            let props = env.properties(purchasedAtMs: facts.purchasedAtMs)
+            let props = env.properties(purchasedAtMs: facts.purchasedAtMs, attribution: attribution)
             let entry = PendingDelivery(
                 transactionId: facts.id,
                 productId: env.result.productId,

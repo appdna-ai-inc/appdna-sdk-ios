@@ -49,6 +49,7 @@ final class PendingPurchaseNoFailureBannerSessionTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
+        PendingPurchaseAttribution.resetForTesting()
         suiteName = "ai.appdna.sdk.test.pending.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
         events = []
@@ -218,7 +219,11 @@ final class PendingPurchaseNoFailureBannerSessionTests: XCTestCase {
         let completed = await waitUntil(20) { self.count("purchase_completed") >= 1 }
         XCTAssertTrue(completed, "the approved purchase was not reported: \(events.map(\.event_name))")
         XCTAssertEqual(count("purchase_completed"), 1, "\(events.map(\.event_name))")
-        NSLog("[i3442] approved: events=\(events.map(\.event_name))")
+        // #3455 — the approval arrives through `Transaction.updates`, after the paywall's purchase() returned; it is
+        // still attributed to the paywall that left it pending (it reported `paywall_id: ""` before).
+        let done = events.last { $0.event_name == "purchase_completed" }?.properties?.mapValues(\.value)
+        XCTAssertEqual(done?["paywall_id"] as? String, "pw_pending_banner", "the approval lost its paywall: \(String(describing: done))")
+        NSLog("[i3442] approved: events=\(events.map(\.event_name)) paywall_id=\(String(describing: done?["paywall_id"]))")
     }
 
     func testControlARealStoreFailureWithTheSameAuthoredOnFailureShowsTheBanner() async throws {
