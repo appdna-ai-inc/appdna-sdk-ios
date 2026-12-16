@@ -16,6 +16,16 @@ the project uses [Semantic Versioning](https://semver.org/).
   transaction stays unfinished (StoreKit offers it again at the next launch, and the server is asked again), and a
   warning names the transaction and the reason. `restorePurchases()` still never restores such a transaction, and now
   logs a warning naming it.
+- **A purchase approved while the SDK was not running is reported at the next start.** Under `.storeKit2` the SDK
+  listened to `Transaction.updates` from `configure` on and never read `Transaction.unfinished`, so an Ask to Buy or
+  interrupted purchase approved while the app was closed, or before `configure`, was reported only if StoreKit offered
+  it to the listener again (Apple's test store did not). The SDK now reads the unfinished transactions once when it
+  starts, after subscribing to `Transaction.updates`, and handles each exactly like an update: a new purchase is
+  reported once (`purchase_completed`, `onPurchaseCompleted`) and finished; one already reported, and a renewal, are
+  finished without a report; one StoreKit could not verify goes to the server check. Only transactions requested after the
+  SDK first ran on the device are read (recorded under `appdna.billing.observer_first_start_ms_v1`): an older unfinished
+  one, bought before the app included the SDK, is left untouched, as before. Under `.revenueCat` or Adapty
+  nothing changes: the provider finishes its own transactions.
 
 ## [1.0.95] — 2026-12-15
 

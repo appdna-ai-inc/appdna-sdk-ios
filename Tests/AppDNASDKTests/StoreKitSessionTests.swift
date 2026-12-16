@@ -19,6 +19,11 @@
 //   Unverified approval            an approval StoreKit cannot verify (simulated `invalidDeviceVerification`) is
 //                                  reported once and finished only when the server verifies it; refused → not
 //                                  reported, still unfinished.
+//   Approved while nothing listened  an Ask to Buy purchase approved before the observer starts (no listener, or
+//                                  between two listeners) is read from `Transaction.unfinished` at start →
+//                                  reported once, finished; an unfinished one the purchase path already reported,
+//                                  and an unfinished renewal, are finished without a report; one from before the
+//                                  SDK first ran on the device, and any under a provider, are left alone.
 //
 // The spec calls SKTestSession inside the hostless SPM test target "unproven". If
 // the session cannot be created here, every test SKIPS with that reason (the fallback target is the RN
@@ -326,6 +331,8 @@ final class StoreKitSessionTests: XCTestCase {
         let bought = try await buyWithoutFinishing(monthly)
         await bought.finish()
         try await Task.sleep(nanoseconds: 2_000_000_000)
+        let openAtStart = await unfinishedIds(productId: monthly)
+        NSLog("STOREKIT-DIAG old-subscriber bought=\(bought.id) unfinished-at-start=\(openAtStart)")
         let obs = makeObserver(mode: .storeKitOwned, emits: true)
         observer = obs
         obs.start()
@@ -333,7 +340,8 @@ final class StoreKitSessionTests: XCTestCase {
         try session.forceRenewalOfSubscription(productIdentifier: monthly)
         try await Task.sleep(nanoseconds: 4_000_000_000)
         XCTAssertEqual(session.allTransactions().filter { $0.productIdentifier == monthly }.count, 2, "control: renewed")
-        XCTAssertEqual(count("purchase_completed"), 0, "\(events.map(\.event_name))")
+        let reported = events.map { "\($0.event_name):\($0.properties?["transaction_id"]?.value ?? "-")" }
+        XCTAssertEqual(count("purchase_completed"), 0, "bought \(bought.id), unfinished at start \(openAtStart); \(reported)")
         XCTAssertEqual(count("subscription_started"), 0)
     }
 
@@ -425,6 +433,166 @@ final class StoreKitSessionTests: XCTestCase {
             }
             obs.stop()
         }
+    }
+
+    // MARK: - Approved while nothing listened
+
+    private func freshState() {
+        session.clearTransactions(); events = []
+        defaults.removePersistentDomain(forName: suiteName)
+        queue = PurchaseDeliveryQueue(environment: .init(defaults: defaults, now: Date.init, currentToken: { nil }, firstIdentifiedToken: { nil },
+                                                         deliveringDelegate: { nil }, tracker: { [weak self] in self?.tracker }))
+    }
+
+    /// An earlier session: the SDK's observer ran and stopped (it records its first start on this device).
+    private func aSessionRanBefore() async throws {
+        let earlier = makeObserver(mode: .storeKitOwned, emits: true)
+        earlier.start()
+        try await Task.sleep(nanoseconds: 1_200_000_000)
+        earlier.stop()
+        XCTAssertNotNil(defaults.object(forKey: SubscriptionStatusObserver.firstStartKey), "control: the first start is recorded")
+    }
+
+    /// Approve an Ask to Buy purchase while no observer listens, and check StoreKit holds it unfinished (the condition
+    /// the SDK must handle: StoreKit did not hand it to any listener).
+    private func approveWhileNothingListens(_ productId: String) async throws -> UInt64 {
+        let id = try await askToBuy(productId)
+        try session.approveAskToBuyTransaction(identifier: id)
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        let unfinished = await unfinishedIds(productId: productId)
+        XCTAssertEqual(unfinished.count, 1, "control: the approved purchase is unfinished before the SDK starts")
+        return try XCTUnwrap(unfinished.first)
+    }
+
+    /// Approved with no listener; the observer starts 2.5 s later. Before: never reported (3 of 3 in Apple's test
+    /// store). Now: reported once at start, then finished. Three rounds, each from a clean store.
+    func testAnApprovalWithNoListenerIsReportedOnceWhenTheObserverStarts() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        for round in 1...3 {
+            freshState()
+            try await aSessionRanBefore()
+            let txId = try await approveWhileNothingListens(monthly)
+            let obs = makeObserver(mode: .storeKitOwned, emits: true)
+            observer = obs
+            obs.start()
+            let done = await waitUntil(10) {
+                let open = await self.unfinishedIds(productId: monthly)
+                return self.count("purchase_completed") >= 1 && open.isEmpty
+            }
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+            XCTAssertTrue(done, "round \(round): reported and finished; events \(events.map(\.event_name))")
+            XCTAssertEqual(count("purchase_completed"), 1, "round \(round): once; \(events.map(\.event_name))")
+            let reported = events.first { $0.event_name == "purchase_completed" }?.properties?["transaction_id"]?.value as? String
+            XCTAssertEqual(reported, String(txId), "round \(round): the approved transaction")
+            let queued = await queue.queuedIds()
+            XCTAssertEqual(queued.count, 1, "round \(round): queued for delivery (no delegate here)")
+            obs.stop()
+        }
+    }
+
+    /// One observer runs and stops (a session that ended, or `shutdown()`); the purchase is approved; a second one
+    /// starts. Reported once, by the second.
+    func testAnApprovalBetweenTwoListenersIsReportedOnce() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        freshState()
+        let first = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = first
+        first.start()
+        try await Task.sleep(nanoseconds: 1_200_000_000)
+        let id = try await askToBuy(monthly)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        first.stop()
+        try await Task.sleep(nanoseconds: 500_000_000)
+        try session.approveAskToBuyTransaction(identifier: id)
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        let pending = await unfinishedIds(productId: monthly)
+        XCTAssertEqual(pending.count, 1, "control: unfinished, reported by nobody yet; events \(events.map(\.event_name))")
+        XCTAssertEqual(count("purchase_completed"), 0, "control: the stopped observer reported nothing")
+        let second = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = second
+        second.start()
+        let done = await waitUntil(10) {
+            let open = await self.unfinishedIds(productId: monthly)
+            return self.count("purchase_completed") >= 1 && open.isEmpty
+        }
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        XCTAssertTrue(done, "reported and finished; events \(events.map(\.event_name))")
+        XCTAssertEqual(count("purchase_completed"), 1, "\(events.map(\.event_name))")
+    }
+
+    /// A purchase the purchase path already reported, left unfinished (the app stopped before `finish()`): finished at
+    /// start, not reported a second time.
+    func testAnUnfinishedPurchaseAlreadyReportedIsFinishedWithoutASecondReport() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        freshState()
+        try await aSessionRanBefore()
+        let txId = try await approveWhileNothingListens(monthly)
+        await queue.recordReport(PendingDelivery(transactionId: String(txId), productId: monthly, purchaseTime: 0, ownerToken: nil,
+                                                 emitPending: false, properties: nil, isSubscription: true))
+        let obs = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = obs
+        obs.start()
+        let finished = await waitUntil(10) { await self.unfinishedIds(productId: monthly).isEmpty }
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        XCTAssertTrue(finished, "finished at start")
+        XCTAssertEqual(count("purchase_completed"), 0, "not reported twice; \(events.map(\.event_name))")
+    }
+
+    /// A renewal that happened while nothing listened, left unfinished: finished at start, and it is no purchase (nor
+    /// is the first purchase, which StoreKit may still list as unfinished after it was finished).
+    func testAnUnfinishedRenewalAtStartIsNotAPurchase() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        freshState()
+        try await aSessionRanBefore()
+        // Bought through the SDK (reported, finished), as a subscriber of an app with the SDK is.
+        _ = try await StoreKit2Bridge(deliveryQueue: queue).purchase(productId: monthly, appAccountToken: nil)
+        try session.forceRenewalOfSubscription(productIdentifier: monthly)
+        let renewed = await waitUntil(5) { await !self.unfinishedIds(productId: monthly).isEmpty }
+        XCTAssertTrue(renewed, "control: the renewal is unfinished before the SDK starts")
+        let obs = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = obs
+        obs.start()
+        let finished = await waitUntil(10) { await self.unfinishedIds(productId: monthly).isEmpty }
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        XCTAssertTrue(finished, "the renewal is finished")
+        XCTAssertEqual(count("purchase_completed"), 0, "\(events.map(\.event_name))")
+        XCTAssertEqual(count("subscription_started"), 0)
+    }
+
+    /// A purchase from before the SDK first ran on the device, still unfinished (an app's own code never finished it,
+    /// or StoreKit still lists it after `finish()`): the first start leaves it alone, as before. Not reported, not
+    /// finished.
+    func testAnUnfinishedPurchaseFromBeforeTheSDKFirstRanIsLeftAlone() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        freshState()
+        let bought = try await buyWithoutFinishing(monthly)
+        try await Task.sleep(nanoseconds: 1_200_000_000)
+        let before = await unfinishedIds(productId: monthly)
+        XCTAssertEqual(before, [bought.id], "control: unfinished before the SDK's first start")
+        XCTAssertNil(defaults.object(forKey: SubscriptionStatusObserver.firstStartKey), "control: the SDK never ran here")
+        let obs = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = obs
+        obs.start()
+        try await Task.sleep(nanoseconds: 4_000_000_000)
+        XCTAssertEqual(count("purchase_completed"), 0, "\(events.map(\.event_name))")
+        let after = await unfinishedIds(productId: monthly)
+        XCTAssertEqual(after, [bought.id], "left unfinished, as before")
+    }
+
+    /// Under RevenueCat or Adapty the provider owns its transactions: the SDK neither reports nor finishes one it finds
+    /// unfinished at start.
+    func testUnderAProviderAnUnfinishedApprovalIsLeftAlone() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        freshState()
+        try await aSessionRanBefore()
+        _ = try await approveWhileNothingListens(monthly)
+        let obs = makeObserver(mode: .providerOwned, emits: true)
+        observer = obs
+        obs.start()
+        try await Task.sleep(nanoseconds: 3_000_000_000)
+        XCTAssertEqual(count("purchase_completed"), 0, "\(events.map(\.event_name))")
+        let unfinished = await unfinishedIds(productId: monthly)
+        XCTAssertEqual(unfinished.count, 1, "still unfinished: the provider finishes it")
     }
 
     private final class CheckCounter: @unchecked Sendable {
