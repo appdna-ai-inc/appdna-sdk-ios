@@ -325,4 +325,61 @@ final class Batch3PaywallWalkUITests: XCTestCase {
         XCTAssertTrue(gone, "the close dismisses")
         app.terminate()
     }
+    // MARK: E — a legal markdown link to appdna://restore
+
+    /// `p3_d_legal`: the legal line "Already subscribed? [Restore](appdna://restore)". Tapping the link runs the
+    /// paywall's restore (the host's event log names it) and opens no browser; the paywall stays up. Passes on an SDK
+    /// that routes an `appdna://restore` legal link to the restore (fails on SDK release 2, which opens it as a link).
+    func testE_LegalRestoreLinkRestores() {
+        guard let app = open("p3_d_legal", title: "Legal walk") else { return }
+        shot("p3_d-01")
+        let link = app.links["Restore"].exists ? app.links["Restore"] : el(app, contains: "Restore")
+        NSLog("B3WALK [legal] link exists=\(link.exists) frame=\(r(link.exists ? link.frame : nil)) type=\(link.elementType.rawValue)")
+        XCTAssertTrue(link.exists, "the Restore link is drawn")
+        link.tap()
+        Thread.sleep(forTimeInterval: 3)
+        shot("p3_d-02-after-restore-tap")
+        let browser = app.otherElements["TopBrowserBar"].exists || app.buttons["Done"].exists || app.webViews.count > 0
+        let stillUp = el(app, contains: "Legal walk").exists
+        NSLog("B3WALK [legal] after tap: browser=\(browser) paywall still up=\(stillUp) alerts=\(app.alerts.count)")
+        if app.alerts.count > 0 { NSLog("B3WALK [legal] alert: \(app.alerts.firstMatch.label)"); app.alerts.firstMatch.buttons.firstMatch.tap() }
+        let close = app.descendants(matching: .any)["paywall.dismiss.glyph"]
+        if close.exists { close.tap() }
+        _ = el(app, contains: "Legal walk").waitForNonExistence(timeout: 8)
+        let ev = events(app)
+        NSLog("B3WALK [legal] events=\(ev.suffix(500))")
+        XCTAssertFalse(browser, "no browser opened for appdna://restore")
+        XCTAssertTrue(ev.lowercased().contains("restore"), "the restore ran (an event names it)")
+        app.terminate()
+    }
+    // MARK: F — a tier badge at the top right of a centred, styled header
+
+    /// `p3_e_badge`: on a #0B1026 page, a centred header (title and subtitle styles, `alignment: center`) with an italic
+    /// gradient `badge_text` at `top_right` and `badge_gap` 80. The badge (the only light ink above the title) sits at the
+    /// column's right edge, not centred; the plans are tapped and the paywall closed.
+    func testF_HeaderBadgeTopRightOnACentredStyledHeader() {
+        guard let app = open("p3_e_badge", title: "PLUS") else { return }
+        let s = shot("p3_e-01")
+        let title = el(app, contains: "Go further with").frame
+        // light pixels (any of the gradient's stops or the white text) between the close row and the title
+        var badge: CGRect? = nil
+        for hex: UInt32 in [0x2BE07A, 0x3D8BFF, 0xE85CF0, 0xFFFFFF] {
+            if let b = s.box(hex, tol: 70, in: CGRect(x: 0, y: 70, width: points, height: max(0, title.minY - 74)), minPerRow: 2) {
+                badge = badge.map { $0.union(b) } ?? b
+            }
+        }
+        NSLog("B3WALK [badge] title \(r(title)) badge \(r(badge)) screen=\(points)")
+        XCTAssertNotNil(badge, "the badge is drawn above the title")
+        XCTAssertGreaterThan(badge?.minX ?? 0, points / 2 + 40, "the badge is at the right, not centred")
+        XCTAssertEqual(badge?.maxX ?? 0, points - 20, accuracy: 6, "its right edge is the column's")
+        el(app, contains: "Monthly").tap(); Thread.sleep(forTimeInterval: 1)
+        el(app, contains: "Yearly").tap(); Thread.sleep(forTimeInterval: 1)
+        let close = app.descendants(matching: .any)["paywall.dismiss.glyph"]
+        if close.exists { close.tap() }
+        let gone = el(app, contains: "PLUS").waitForNonExistence(timeout: 8)
+        NSLog("B3WALK [badge] closed=\(gone) events=\(events(app).suffix(300))")
+        XCTAssertTrue(gone, "the close dismisses")
+        app.terminate()
+    }
 }
+

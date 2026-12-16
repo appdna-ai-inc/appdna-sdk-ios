@@ -208,4 +208,36 @@ final class Batch3OnboardingWalkUITests: XCTestCase {
         XCTAssertEqual((c["margin.mag.minY"] ?? 0) - (a["margin.mag.minY"] ?? 0), 24, accuracy: 2, "signed_margin_top -24 pulls the block up 24")
         XCTAssertEqual((c["margin.cyan.minY"] ?? 0) - (a["margin.cyan.minY"] ?? 0), 24, accuracy: 2, "and the block below follows it")
     }
+    /// `p3_row_flow`: a centred row (`row_child_fill: false`) of a #0B3D91 text and an auto-width #C0006A text button
+    /// ("Skip"): the pair's ink is centred on the screen, the button is drawn and hittable, and tapping it advances.
+    func testRowTextAndAutoTextButtonAreCentredAndTheButtonAdvances() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaSeedOnboarding", "batch3-walk-onboarding", "-appdnaFlow", "p3_row_flow", "-appdnaLogLevel", "debug"]
+        app.launch()
+        points = app.frame.width
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30), "the host did not launch")
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = el(app, "Row walk").waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented, "the row flow presented")
+        Thread.sleep(forTimeInterval: 1.5)
+        let s = shot("row-01")
+        let text = s.box(0x0B3D91, tol: 40, in: CGRect(x: 0, y: 120, width: points, height: 300))
+        let skip = s.box(0xC0006A, tol: 40, in: CGRect(x: 0, y: 120, width: points, height: 300))
+        let left = text?.minX ?? 0, right = skip?.maxX ?? 0
+        let mid = (left + right) / 2
+        NSLog("B3ONB [row] text \(r(text)) skip \(r(skip)) pair mid=\(mid) screen mid=\(points / 2)")
+        XCTAssertNotNil(skip, "the Skip button is drawn")
+        XCTAssertEqual(mid, points / 2, accuracy: 8, "the text + Skip pair is centred")
+        XCTAssertLessThan((skip?.minX ?? 999) - (text?.maxX ?? 0), 20, "Skip sits right after the text")
+        let b = app.buttons.matching(NSPredicate(format: "label == %@", "Skip")).firstMatch
+        XCTAssertTrue(b.exists && b.isHittable, "Skip is hittable")
+        b.tap()
+        XCTAssertTrue(el(app, "Row walk finished").waitForExistence(timeout: 8), "Skip advances")
+        shot("row-02-after-skip")
+        app.terminate()
+    }
 }
+

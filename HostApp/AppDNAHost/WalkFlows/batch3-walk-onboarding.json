@@ -137,7 +137,7 @@
      "name": "Loading",
      "type": "custom",
      "config": {
-      "auto_advance_seconds": 5,
+      "auto_advance_seconds": 6,
       "content_blocks": [
        {
         "id": "load_h",
@@ -149,27 +149,19 @@
         "type": "animated_loading",
         "loading_variant": "checklist",
         "auto_advance": true,
-        "total_duration_ms": 5000,
+        "total_duration_ms": 3600,
         "loading_items": [
          {
           "label": "Reading answers",
-          "duration_ms": 1000
+          "duration_ms": 1200
          },
          {
           "label": "Matching plan",
-          "duration_ms": 1000
-         },
-         {
-          "label": "Checking dates",
-          "duration_ms": 1000
-         },
-         {
-          "label": "Building list",
-          "duration_ms": 1000
+          "duration_ms": 1200
          },
          {
           "label": "Finishing touches",
-          "duration_ms": 1000
+          "duration_ms": 1200
          }
         ]
        }
@@ -402,7 +394,7 @@
      "name": "Loading",
      "type": "custom",
      "config": {
-      "auto_advance_seconds": 5,
+      "auto_advance_seconds": 6,
       "content_blocks": [
        {
         "id": "load_h",
@@ -414,27 +406,19 @@
         "type": "animated_loading",
         "loading_variant": "checklist",
         "auto_advance": true,
-        "total_duration_ms": 5000,
+        "total_duration_ms": 3600,
         "loading_items": [
          {
           "label": "Reading answers",
-          "duration_ms": 1000
+          "duration_ms": 1200
          },
          {
           "label": "Matching plan",
-          "duration_ms": 1000
-         },
-         {
-          "label": "Checking dates",
-          "duration_ms": 1000
-         },
-         {
-          "label": "Building list",
-          "duration_ms": 1000
+          "duration_ms": 1200
          },
          {
           "label": "Finishing touches",
-          "duration_ms": 1000
+          "duration_ms": 1200
          }
         ]
        }
@@ -523,6 +507,453 @@
        },
        {
         "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "p3_race_flow": {
+   "id": "p3_race_flow",
+   "name": "p3_race_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "race_3_9",
+     "name": "Race 3.9",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 3.9,
+      "content_blocks": [
+       {
+        "id": "race_h_3_9",
+        "type": "heading",
+        "text": "Race 3.9"
+       },
+       {
+        "id": "race_l_3_9",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_3_9",
+     "name": "Result 3.9",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_3_9",
+        "type": "heading",
+        "text": "Result 3.9"
+       },
+       {
+        "id": "res_n_3_9",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_1",
+     "name": "Race 4.1",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.1,
+      "content_blocks": [
+       {
+        "id": "race_h_4_1",
+        "type": "heading",
+        "text": "Race 4.1"
+       },
+       {
+        "id": "race_l_4_1",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_1",
+     "name": "Result 4.1",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_1",
+        "type": "heading",
+        "text": "Result 4.1"
+       },
+       {
+        "id": "res_n_4_1",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_3",
+     "name": "Race 4.3",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.3,
+      "content_blocks": [
+       {
+        "id": "race_h_4_3",
+        "type": "heading",
+        "text": "Race 4.3"
+       },
+       {
+        "id": "race_l_4_3",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_3",
+     "name": "Result 4.3",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_3",
+        "type": "heading",
+        "text": "Result 4.3"
+       },
+       {
+        "id": "res_n_4_3",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_5",
+     "name": "Race 4.5",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.5,
+      "content_blocks": [
+       {
+        "id": "race_h_4_5",
+        "type": "heading",
+        "text": "Race 4.5"
+       },
+       {
+        "id": "race_l_4_5",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_5",
+     "name": "Result 4.5",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_5",
+        "type": "heading",
+        "text": "Result 4.5"
+       },
+       {
+        "id": "res_n_4_5",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_7",
+     "name": "Race 4.7",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.7,
+      "content_blocks": [
+       {
+        "id": "race_h_4_7",
+        "type": "heading",
+        "text": "Race 4.7"
+       },
+       {
+        "id": "race_l_4_7",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_7",
+     "name": "Result 4.7",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_7",
+        "type": "heading",
+        "text": "Result 4.7"
+       },
+       {
+        "id": "res_n_4_7",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_9",
+     "name": "Race 4.9",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.9,
+      "content_blocks": [
+       {
+        "id": "race_h_4_9",
+        "type": "heading",
+        "text": "Race 4.9"
+       },
+       {
+        "id": "race_l_4_9",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_9",
+     "name": "Result 4.9",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_9",
+        "type": "heading",
+        "text": "Result 4.9"
+       },
+       {
+        "id": "res_n_4_9",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "race_done_h",
+        "type": "heading",
+        "text": "Race finished"
+       },
+       {
+        "id": "race_done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "p3_row_flow": {
+   "id": "p3_row_flow",
+   "name": "p3_row_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "row",
+     "name": "Row",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "row_h",
+        "type": "heading",
+        "text": "Row walk"
+       },
+       {
+        "id": "row_r",
+        "type": "row",
+        "row_distribution": "center",
+        "row_child_fill": false,
+        "spacing": 6,
+        "children": [
+         {
+          "id": "row_t",
+          "type": "text",
+          "text": "Already a member?",
+          "style": {
+           "font_size": 16,
+           "color": "#0B3D91"
+          }
+         },
+         {
+          "id": "row_b",
+          "type": "button",
+          "text": "Skip",
+          "variant": "text",
+          "element_width": "auto",
+          "action": "next",
+          "text_color": "#C0006A",
+          "style": {
+           "font_size": 16,
+           "color": "#C0006A"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "row_done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "row_done_h",
+        "type": "heading",
+        "text": "Row walk finished"
+       },
+       {
+        "id": "row_done_b",
         "type": "button",
         "text": "Finish",
         "action": "next"
