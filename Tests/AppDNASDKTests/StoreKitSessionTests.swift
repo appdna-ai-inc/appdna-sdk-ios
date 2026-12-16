@@ -383,6 +383,8 @@ final class StoreKitSessionTests: XCTestCase {
     func testAnUnverifiedApprovalIsReportedOnlyWhenTheServerVerifiesIt() async throws {
         guard #available(iOS 17.0, *) else { throw XCTSkip("SKTestSession simulated errors need iOS 17") }
         let monthly = "ai.appdna.test.monthly"
+        // The simulated error belongs to the test environment, not to this test: never leave it set for the next one.
+        addTeardownBlock { [session] in try? await session?.setSimulatedError(nil, forAPI: .verification) }
         for verdict in [UnverifiedTransactionCheck.Verdict.verified, .rejected("HTTP 400")] {
             session.clearTransactions(); events = []
             defaults.removePersistentDomain(forName: suiteName)
@@ -403,16 +405,23 @@ final class StoreKitSessionTests: XCTestCase {
             let checked = await waitUntil(10) { checks.products.contains(monthly) }
             try await Task.sleep(nanoseconds: 2_000_000_000)
             try await session.setSimulatedError(nil, forAPI: .verification)
+            let cleared = await session.simulatedError(forAPI: .verification)
+            XCTAssertNil(cleared, "the simulated verification error is cleared")
             // Control: the approval reached the SDK UNVERIFIED (only an unverified update goes to the server check).
             XCTAssertTrue(checked, "\(verdict): the unverified approval was sent to the server check; events \(events.map(\.event_name))")
-            let unfinished = await unfinishedIds(productId: monthly)
+            // Every unfinished transaction of the product, verified or not.
+            var unfinished: [String] = []
+            for await result in Transaction.unfinished where result.unsafePayloadValue.productID == monthly {
+                if case .verified = result { unfinished.append("verified") } else { unfinished.append("unverified") }
+            }
             switch verdict {
             case .verified:
                 XCTAssertEqual(count("purchase_completed"), 1, "server verified: reported once; \(events.map(\.event_name))")
-                XCTAssertTrue(unfinished.isEmpty, "server verified: finished")
+                XCTAssertTrue(unfinished.isEmpty, "server verified: finished; unfinished \(unfinished)")
             default:
                 XCTAssertEqual(count("purchase_completed"), 0, "server refused: not reported; \(events.map(\.event_name))")
                 XCTAssertFalse(unfinished.isEmpty, "server refused: still unfinished")
+                session.clearTransactions()
             }
             obs.stop()
         }
