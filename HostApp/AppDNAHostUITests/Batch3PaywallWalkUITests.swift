@@ -355,23 +355,24 @@ final class Batch3PaywallWalkUITests: XCTestCase {
     // MARK: F — a tier badge at the top right of a centred, styled header
 
     /// `p3_e_badge`: on a #0B1026 page, a centred header (title and subtitle styles, `alignment: center`) with an italic
-    /// gradient `badge_text` at `top_right` and `badge_gap` 80. The badge (the only light ink above the title) sits at the
-    /// column's right edge, not centred; the plans are tapped and the paywall closed.
+    /// gradient `badge_text` at `top_right` and `badge_gap` 80. The badge sits at the right edge of the header's column
+    /// (inside the close control's footprint), not centred; the plans are tapped and the paywall closed.
     func testF_HeaderBadgeTopRightOnACentredStyledHeader() {
         guard let app = open("p3_e_badge", title: "PLUS") else { return }
         let s = shot("p3_e-01")
         let title = el(app, contains: "Go further with").frame
-        // light pixels (any of the gradient's stops or the white text) between the close row and the title
+        // the pill's gradient (saturated pixels) between the close row and the title; the white ✕ and text are excluded
+        let region = CGRect(x: 0, y: 70, width: points, height: max(0, title.minY - 74))
         var badge: CGRect? = nil
-        for hex: UInt32 in [0x2BE07A, 0x3D8BFF, 0xE85CF0, 0xFFFFFF] {
-            if let b = s.box(hex, tol: 70, in: CGRect(x: 0, y: 70, width: points, height: max(0, title.minY - 74)), minPerRow: 2) {
-                badge = badge.map { $0.union(b) } ?? b
-            }
+        for hex: UInt32 in [0x2BE07A, 0x3D8BFF, 0xE85CF0, 0x8D74F8, 0x34B6BC] {
+            if let b = s.box(hex, tol: 60, in: region, minPerRow: 2) { badge = badge.map { $0.union(b) } ?? b }
         }
+        // The header's column is inset by the ✕'s 48pt footprint on each side (iOS, Android and the console alike), so a
+        // top_right badge ends at points - 20 (page padding) - 48.
         NSLog("B3WALK [badge] title \(r(title)) badge \(r(badge)) screen=\(points)")
         XCTAssertNotNil(badge, "the badge is drawn above the title")
         XCTAssertGreaterThan(badge?.minX ?? 0, points / 2 + 40, "the badge is at the right, not centred")
-        XCTAssertEqual(badge?.maxX ?? 0, points - 20, accuracy: 6, "its right edge is the column's")
+        XCTAssertEqual(badge?.maxX ?? 0, points - 20 - 48, accuracy: 4, "its right edge is the header column's")
         el(app, contains: "Monthly").tap(); Thread.sleep(forTimeInterval: 1)
         el(app, contains: "Yearly").tap(); Thread.sleep(forTimeInterval: 1)
         let close = app.descendants(matching: .any)["paywall.dismiss.glyph"]
