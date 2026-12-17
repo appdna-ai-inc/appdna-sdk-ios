@@ -37,6 +37,11 @@ final class SubsystemInitIsolationTests: XCTestCase {
     override func setUp() {
         super.setUp()
         savedDropped = ShutdownUploadIsolation.save()
+        // #3478: these tests track an event and wait for it, so they need the consent decision to be "never asked"
+        // (granted by default), not whatever `UserDefaults.standard` holds at this moment. Once that store held a
+        // declined decision (left there by other work in the process or on the simulator), every tracked event was
+        // dropped and all three tests timed out. They assert subsystem isolation, so they get a store of their own.
+        ConsentStore.defaultsForTesting = InMemoryUserDefaults()
     }
 
     override func tearDown() {
@@ -48,6 +53,7 @@ final class SubsystemInitIsolationTests: XCTestCase {
         // next `configure()` — here or in another file — is silently ignored by the isConfigured guard.
         waitUntil("the SDK is torn down") { AppDNA.subsystemsUp()["events"] == false }
         ShutdownUploadIsolation.restore(savedDropped)
+        ConsentStore.defaultsForTesting = nil
     }
 
     /// Poll a condition on the main run loop. Not a sleep: it returns as soon as the condition holds.

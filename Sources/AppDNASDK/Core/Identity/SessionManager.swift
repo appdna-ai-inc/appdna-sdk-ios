@@ -34,6 +34,10 @@ final class SessionManager {
     /// application, as in a hostless unit test). Called on the main queue only.
     private let isApplicationInBackground: () -> Bool?
 
+    /// Where the last-active time and the session counter live: `.standard` in production. A test passes its own
+    /// store so that no other code in the process (and no preferences-daemon timing) reaches the values it asserts on.
+    private let defaults: UserDefaults
+
     /// Tests only: forget the process-wide foreground state, as a fresh process would.
     static func resetProcessStateForTest() {
         foregroundLock.lock(); appOpenSentThisForeground = false; foregroundLock.unlock()
@@ -54,14 +58,16 @@ final class SessionManager {
 
     init(
         eventTracker: EventTracker,
-        isApplicationInBackground: @escaping () -> Bool? = SessionManager.liveApplicationIsInBackground
+        isApplicationInBackground: @escaping () -> Bool? = SessionManager.liveApplicationIsInBackground,
+        defaults: UserDefaults = .standard
     ) {
         self.eventTracker = eventTracker
         self.isApplicationInBackground = isApplicationInBackground
+        self.defaults = defaults
 
         // Check if we need a new session (cold start or >30 min gap)
         let now = Date()
-        if let lastActive = UserDefaults.standard.object(forKey: Self.lastActiveKey) as? Date,
+        if let lastActive = defaults.object(forKey: Self.lastActiveKey) as? Date,
            now.timeIntervalSince(lastActive) < Self.sessionTimeoutInterval {
             // Resume existing session — just track app_open
             Log.debug("Resuming session (last active \(lastActive))")
@@ -100,7 +106,7 @@ final class SessionManager {
             _sessionId = UUID().uuidString.lowercased()
         }
         // Bump the per-install session counter the survey engine reads (see sessionCountKey).
-        let d = UserDefaults.standard
+        let d = defaults
         d.set(d.integer(forKey: Self.sessionCountKey) + 1, forKey: Self.sessionCountKey)
         // the purchase setup, re-reported every session (a controller set after launch is seen here).
         eventTracker.track(event: "session_start", properties: BillingSetupReport.properties())
@@ -128,14 +134,14 @@ final class SessionManager {
     }
 
     private func updateLastActive() {
-        UserDefaults.standard.set(Date(), forKey: Self.lastActiveKey)
+        defaults.set(Date(), forKey: Self.lastActiveKey)
     }
 
     @objc func appDidEnterForeground() {
         // Once per foreground entry: the cold launch may already have sent it.
         guard Self.claimAppOpen() else { return }
         let now = Date()
-        let lastActive = UserDefaults.standard.object(forKey: Self.lastActiveKey) as? Date
+        let lastActive = defaults.object(forKey: Self.lastActiveKey) as? Date
 
         if let lastActive, now.timeIntervalSince(lastActive) >= Self.sessionTimeoutInterval {
             // End old session, start new one

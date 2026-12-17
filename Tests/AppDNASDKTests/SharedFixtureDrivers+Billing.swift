@@ -211,22 +211,17 @@ extension SharedFixtureTests {
         guard let provider = Self.billingProvider(from: f.action.raw["provider"]) else {
             return XCTFail("[\(f.id)] billing_setup_report needs action.provider")
         }
-        let defaults = UserDefaults.standard
-        let lastActiveKey = "ai.appdna.sdk.lastActiveAt"
-        let savedLastActive = defaults.object(forKey: lastActiveKey)
-        let savedCount = defaults.object(forKey: SessionManager.sessionCountKey)
         let savedProvider = BillingSetupReport.requestedProvider
         let savedController = PurchaseControllerRegistry.current
         defer {
-            defaults.set(savedLastActive, forKey: lastActiveKey)
-            defaults.set(savedCount, forKey: SessionManager.sessionCountKey)
             BillingSetupReport.requestedProvider = savedProvider
             PurchaseControllerRegistry.current = savedController
         }
         BillingSetupReport.requestedProvider = provider.type
         AppDNA.billing.setPurchaseController(f.action.raw["controller_set"]?.boolValue == true ? NoopPurchaseController() : nil)
-        defaults.removeObject(forKey: lastActiveKey)
-        let session = SessionManager(eventTracker: h.tracker, isApplicationInBackground: { false })
+        // #3478: a cold start is "no recent activity", so the session reads an EMPTY store of its own. In
+        // `UserDefaults.standard` that input was shared with the whole process and once read "recent" (0 session_start).
+        let session = SessionManager(eventTracker: h.tracker, isApplicationInBackground: { false }, defaults: InMemoryUserDefaults())
         _ = session
     }
 

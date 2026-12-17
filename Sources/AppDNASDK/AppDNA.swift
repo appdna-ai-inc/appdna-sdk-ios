@@ -555,7 +555,7 @@ public final class AppDNA: @unchecked Sendable {
         guard let setup = try JSONSerialization.jsonObject(with: setupJSON) as? [String: Any] else { return }
         let keychain: KeychainStoring = keychainStoreFactoryForTesting?() ?? KeychainStore()
         for key in [ConsentSignalPersistence.slotKey, ConsentSignalPersistence.lastTsKey, ConsentSignalPersistence.generationKey] {
-            UserDefaults.standard.removeObject(forKey: key)
+            ConsentStore.store.removeObject(forKey: key)
         }
         if let anon = setup["anon_id"] as? String { keychain.setAnonId(anon) }
         if setup.keys.contains("persisted_user_id") {
@@ -2002,7 +2002,7 @@ public final class AppDNA: @unchecked Sendable {
         // the per-launch `false` while declined, or a decision that differs from the last acknowledged one.
         let consentSignal = ConsentSignalSender(
             scheduler: Self.consentSchedulerForTesting ?? DispatchConsentScheduler(),
-            persistence: ConsentSignalPersistence(keychain: identityKeychain),
+            persistence: ConsentSignalPersistence(keychain: identityKeychain, defaults: ConsentStore.store),
             post: { body in await client.postConsentOnce(body: body) },
             handoff: { event in AppDNA.shared.queue.async { AppDNA.shared.consentHandoff(event) } }
         )

@@ -15,17 +15,18 @@ final class KeychainFallbackTests: XCTestCase {
         func remove(_ key: String) throws { throw Refused() }
     }
 
-    private var suite: String!
-    private var defaults: UserDefaults!
+    /// The on-device copy every "launch" shares. #3478: an in-memory `UserDefaults`, not a fresh
+    /// `UserDefaults(suiteName:)`: on the self-hosted Mac's iOS 27.2 simulator a fresh suite once read back the
+    /// "user-a" this test had just cleared, which tests the preferences daemon rather than the fallback.
+    private var defaults: InMemoryUserDefaults!
 
     override func setUp() {
         super.setUp()
-        suite = "ai.appdna.sdk.test.identity.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suite)
+        defaults = InMemoryUserDefaults()
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suite)
+        defaults.removeAll()
         super.tearDown()
     }
 

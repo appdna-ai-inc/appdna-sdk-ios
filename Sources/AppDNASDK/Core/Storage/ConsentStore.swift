@@ -18,14 +18,27 @@ import Foundation
 internal enum ConsentStore {
     private static let key = "ai.appdna.sdk.analytics_consent"
 
+    /// Tests only: the store the decision (and the consent signal's slot, beside it) is kept in. nil in production,
+    /// which means `UserDefaults.standard`. A test gives its consent cases their own store so that nothing else in the
+    /// process — and nothing else on the simulator — can change a decision a case asserts on (#3478).
+    private static let storeLock = NSLock()
+    private static var _defaultsForTesting: UserDefaults?
+    static var defaultsForTesting: UserDefaults? {
+        get { storeLock.lock(); defer { storeLock.unlock() }; return _defaultsForTesting }
+        set { storeLock.lock(); _defaultsForTesting = newValue; storeLock.unlock() }
+    }
+
+    /// Where the decision lives: `UserDefaults.standard`, unless a test installed its own store.
+    static var store: UserDefaults { defaultsForTesting ?? .standard }
+
     /// The persisted decision, or nil if the user has never been asked.
     static var decision: Bool? {
-        get { UserDefaults.standard.object(forKey: key) as? Bool }
+        get { store.object(forKey: key) as? Bool }
         set {
             if let newValue {
-                UserDefaults.standard.set(newValue, forKey: key)
+                store.set(newValue, forKey: key)
             } else {
-                UserDefaults.standard.removeObject(forKey: key)
+                store.removeObject(forKey: key)
             }
         }
     }

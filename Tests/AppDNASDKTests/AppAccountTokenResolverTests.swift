@@ -82,25 +82,20 @@ final class AppAccountTokenResolverTests: XCTestCase {
 
     // MARK: - First-identifier persistence (v1.0.63 fix)
 
-    /// Each test gets its own isolated UserDefaults suite so the
-    /// first-identifier anchor doesn't leak between tests OR pollute the
-    /// standard defaults on the host. Cleanup in tearDown clears the
-    /// suite and restores production defaults.
-    private var testSuite: UserDefaults!
+    /// Each test gets its own isolated store so the first-identifier anchor doesn't leak between tests OR pollute
+    /// the standard defaults on the host. #3478: an in-memory `UserDefaults`, not a fresh `UserDefaults(suiteName:)`
+    /// — on the self-hosted Mac's iOS 27.2 simulator a fresh suite once read back the "alice" this test had just
+    /// cleared, which says nothing about the resolver. The resolver is exercised through the same seam.
+    private var testSuite: InMemoryUserDefaults!
 
     override func setUp() {
         super.setUp()
-        let suiteName = "appdna.tests.AppAccountTokenResolverTests.\(UUID().uuidString)"
-        testSuite = UserDefaults(suiteName: suiteName)
+        testSuite = InMemoryUserDefaults()
         AppAccountTokenResolver.setDefaultsForTesting(testSuite)
     }
 
     override func tearDown() {
-        // Drop every key in the suite (suiteName-scoped, so nothing else
-        // is affected) and restore production defaults for the next test.
-        for key in testSuite.dictionaryRepresentation().keys {
-            testSuite.removeObject(forKey: key)
-        }
+        testSuite.removeAll()
         AppAccountTokenResolver.resetDefaultsForTesting()
         super.tearDown()
     }
