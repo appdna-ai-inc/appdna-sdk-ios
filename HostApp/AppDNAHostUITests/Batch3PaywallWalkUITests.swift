@@ -382,5 +382,29 @@ final class Batch3PaywallWalkUITests: XCTestCase {
         XCTAssertTrue(gone, "the close dismisses")
         app.terminate()
     }
+    // MARK: G — a stored generated paywall at the phone's own text metrics (local seed only)
+
+    /// A generated paywall seeded from an untracked local file (`zz-local-batch3-gen2`): its headline's and subtitle's drawn
+    /// heights, and where its second plan sits at open against the CTA, as the phone draws them. Skipped when not seeded.
+    func testG_GeneratedPaywallTextMetricsAndPlanPosition() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaSeedPaywalls", "zz-local-batch3-gen2", "-appdnaPaywall", "p3_gen2", "-appdnaLogLevel", "debug"]
+        app.launch(); points = app.frame.width
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30))
+        var shown = false
+        for _ in 0..<12 where !shown {
+            if app.buttons["host.paywall"].exists && app.buttons["host.paywall"].isHittable { app.buttons["host.paywall"].tap() }
+            shown = el(app, contains: "written in the stars").waitForExistence(timeout: 5)
+        }
+        try XCTSkipUnless(shown, "the local generated paywall is not seeded in this build")
+        Thread.sleep(forTimeInterval: 2)
+        shot("p3_gen2-01")
+        let title = el(app, contains: "written in the stars").frame
+        let plans = app.buttons.allElementsBoundByIndex.filter { $0.label.contains("/year") || $0.label.contains("/month") }
+        let cta = app.buttons.allElementsBoundByIndex.filter { !$0.label.isEmpty && ($0.label.contains("trial") || $0.label.contains("Continue") || $0.label.contains("Start")) && !$0.label.contains("/") }.first
+        NSLog("B3WALK [gen2] screen=\(app.frame.height) title \(r(title)) cta \(r(cta?.frame)) \(cta?.label ?? "")")
+        for p in plans { NSLog("B3WALK [gen2] plan \(r(p.frame)) hittable=\(p.isHittable) \(p.label.prefix(60))") }
+        app.terminate()
+    }
 }
 
