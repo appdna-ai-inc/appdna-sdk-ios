@@ -1579,6 +1579,7 @@ struct PaywallRenderer: View {
                 itemTextColorOverride: section.data?.itemTextColor,
                 itemFontSizeOverride: section.data?.itemFontSize.map { Double($0) },
                 itemFontWeightOverride: section.data?.itemFontWeight,
+                iconWeight: section.data?.iconWeight,
                 subtitleColorOverride: section.data?.itemSubtitleColor,
                 subtitleFontSize: section.data?.itemSubtitleFontSize,
                 itemImageShape: section.data?.itemImageShape,
@@ -1876,6 +1877,7 @@ struct PaywallRenderer: View {
                 ink: PaywallTextDefaults.readable(on: pageBackgroundHex),
                 accentHex: data?.accentColor,
                 textHex: data?.textColor,
+                laurelSizeValue: data?.laurelSize,
                 surfaceHex: pageBackgroundHex))
         default: // app_rating
             return AnyView(SocialProof(data: data, loc: loc, sectionStyle: style))

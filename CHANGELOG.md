@@ -4,6 +4,15 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- A paywall `features` section's `icon_weight` (`thin`, `regular` or `bold`): an item whose `icon` is `check` (or
+  `checkmark`) is drawn as a stroked check of that weight, the console's own check shape, on both platforms (#2795).
+  Unset keeps today's glyph.
+- An award's `laurel_size` (a `social_proof` block's `field_config`, a paywall `social_proof` section's config): the
+  laurel branches' height in points, 24–96, default 44 (#2795).
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)

@@ -695,6 +695,10 @@ struct PaywallSectionData: Codable {
     let itemFontSize: CGFloat?
     /// a features row's weight: normal, medium, semibold, bold (`PaywallFeatureRow`).
     var itemFontWeight: String? = nil
+    /// #2795: a features list's check stroke, `thin` / `regular` / `bold` (`PaywallCheckWeight`); unset = today's glyph.
+    var iconWeight: String? = nil
+    /// #2795: an award's laurel height, clamped 24-96, default 44 (`SocialProofVariants.laurelSize`).
+    var laurelSize: Double? = nil
     let footerNoteText: String?
     let footerNoteIcon: String?
     /// `outline` draws the chip icon as its outline symbol; unset = filled. `PaywallPurchaseElements.footerNoteIconStyle`.
@@ -1075,6 +1079,8 @@ struct PaywallSectionData: Codable {
         case body
         case itemFontSize = "item_font_size"
         case itemFontWeight = "item_font_weight"
+        case iconWeight = "icon_weight"
+        case laurelSize = "laurel_size"
         case footerNoteText = "footer_note_text"
         case footerNoteIcon = "footer_note_icon"
         case footerNoteIconStyle = "footer_note_icon_style"

@@ -55,6 +55,8 @@ struct FeatureList: View {
     /// The section's `item_font_size` / `item_font_weight`, over the element style like the colour.
     var itemFontSizeOverride: Double? = nil
     var itemFontWeightOverride: String? = nil
+    /// #2795: the check's stroke, `thin` / `regular` / `bold` (`PaywallCheckWeight`); nil = today's glyph.
+    var iconWeight: String? = nil
     /// A feature item's optional second line, and its own type.
     ///
     /// Section-level rather than per-item, exactly like `item_text_color` and `item_font_size`
@@ -238,6 +240,12 @@ struct FeatureList: View {
                 }
                 .frame(width: 20, height: 20)
                 .clipShape(imageClipShape)
+            } else if let w = PaywallCheckWeight.resolve(icon: item?.icon, weight: iconWeight) {
+                // #2795: a check at the authored weight, drawn as the console's own stroked path.
+                CheckGlyph(weight: w, size: 17, color: iconColor ?? (isIncluded
+                    ? Color(hex: (AppDNA.brandAccentHex ?? "#6366F1"))
+                    : Color(hex: itemExcludedColor ?? "#EF4444")))
+                    .accessibilityIdentifier("paywall.features.check_glyph")
             } else if let ref = NamedIcon.reference(item?.icon) {
                 /*
                  THROUGH THE RESOLVER, not `Image(systemName:)`. The console writes

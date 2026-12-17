@@ -1,0 +1,146 @@
+{
+ "paywalls": {
+  "check_weight_walk_pw": {
+   "id": "check_weight_walk_pw",
+   "name": "Check weight walk",
+   "placement": "check_weight_walk_pw",
+   "version": 1,
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "Check weight paywall"
+      }
+     },
+     {
+      "id": "f_thin",
+      "type": "features",
+      "config": {
+       "items": [
+        {
+         "title": "Synthetic thin check row",
+         "icon": "check"
+        }
+       ],
+       "icon_color": "#00C000",
+       "item_text_color": "#111111",
+       "icon_weight": "thin"
+      }
+     },
+     {
+      "id": "f_reg",
+      "type": "features",
+      "config": {
+       "items": [
+        {
+         "title": "Synthetic regular check row",
+         "icon": "check"
+        }
+       ],
+       "icon_color": "#0000FF",
+       "item_text_color": "#111111",
+       "icon_weight": "regular"
+      }
+     },
+     {
+      "id": "f_bold",
+      "type": "features",
+      "config": {
+       "items": [
+        {
+         "title": "Synthetic bold check row",
+         "icon": "check"
+        }
+       ],
+       "icon_color": "#FF0000",
+       "item_text_color": "#111111",
+       "icon_weight": "bold"
+      }
+     },
+     {
+      "id": "f_unset",
+      "type": "features",
+      "config": {
+       "items": [
+        {
+         "title": "Synthetic default check row",
+         "icon": "check"
+        }
+       ],
+       "icon_color": "#FF8C00",
+       "item_text_color": "#111111"
+      }
+     },
+     {
+      "id": "sp_big",
+      "type": "social_proof",
+      "config": {
+       "sub_type": "award",
+       "proof_items": [
+        {
+         "title": "Synthetic award",
+         "subtitle": "Big laurel"
+        }
+       ],
+       "accent_color": "#8000FF",
+       "text_color": "#111111",
+       "laurel_size": 80
+      }
+     },
+     {
+      "id": "sp_def",
+      "type": "social_proof",
+      "config": {
+       "sub_type": "award",
+       "proof_items": [
+        {
+         "title": "Synthetic award",
+         "subtitle": "Default laurel"
+        }
+       ],
+       "accent_color": "#00A0A0",
+       "text_color": "#111111"
+      }
+     },
+     {
+      "id": "plans",
+      "type": "plans",
+      "zone": "bottom",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "product_id": "premium_monthly",
+         "label": "Alpha",
+         "price_display": "$1.11",
+         "is_default": true
+        }
+       ]
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "zone": "bottom",
+      "config": {}
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "bg_color": "#333333"
+   },
+   "dismiss": {
+    "type": "x_button",
+    "allowed": true
+   }
+  }
+ }
+}

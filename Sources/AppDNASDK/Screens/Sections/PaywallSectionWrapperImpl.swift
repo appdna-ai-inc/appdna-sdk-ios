@@ -221,7 +221,7 @@ private struct SocialProofSectionView: View {
         case "award", "stats", "logos", "avatars":
             if let resolved = SocialProofVariants.resolve(subType: data?.subType, proofItems: data?.proofItems?.value) {
                 SocialProofVariantView(resolved: resolved, caption: data?.text, ink: .primary,
-                                       accentHex: data?.accentColor, textHex: data?.textColor)
+                                       accentHex: data?.accentColor, textHex: data?.textColor, laurelSizeValue: data?.laurelSize)
             }
         default:
             SocialProof(data: data, loc: nil, sectionStyle: nil)

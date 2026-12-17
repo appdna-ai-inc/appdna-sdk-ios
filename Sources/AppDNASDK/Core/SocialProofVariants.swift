@@ -30,6 +30,17 @@ enum SocialProofVariants {
         return CGFloat(min(96, max(24, n)))
     }
 
+    /// award: a laurel branch's height, `laurel_size` (a block's `field_config`, a paywall section's config) clamped
+    /// 24…96, default 44; its width keeps the branch's 18 × 44 box (#2795, console `laurelSize`).
+    static func laurelSize(_ v: Any?) -> CGFloat {
+        let n: Double
+        if let d = v as? Double, d.isFinite { n = d } else if let i = v as? Int { n = Double(i) } else if let f = v as? CGFloat, f.isFinite { n = Double(f) } else { n = 44 }
+        return CGFloat(min(96, max(24, n)))
+    }
+
+    /// The laurel branch's width for a height (the 18 × 44 box).
+    static func laurelWidth(_ height: CGFloat) -> CGFloat { height * 18 / 44 }
+
     /// avatars: how far each photo overlaps the previous one (console `avatarOverlap`).
     static func avatarOverlap(_ size: CGFloat) -> CGFloat { (size * 12 / 44).rounded() }
 
@@ -123,6 +134,8 @@ struct SocialProofVariantView: View {
     var textHex: String? = nil
     /// avatars: `field_config.avatar_size` (a block; a paywall leaves it nil = 44).
     var avatarSizeValue: Any? = nil
+    /// award: `laurel_size` (`SocialProofVariants.laurelSize`); nil = 44.
+    var laurelSizeValue: Any? = nil
     /// avatars: `field_config.ring_color`, else `surfaceHex` (a paywall's page), else white under dark ink / black under light.
     var ringHex: String? = nil
     var surfaceHex: String? = nil
@@ -162,10 +175,12 @@ struct SocialProofVariantView: View {
     }
 
     private var awards: some View {
-        HStack(spacing: 20) {
+        let lh = SocialProofVariants.laurelSize(laurelSizeValue)
+        let lw = SocialProofVariants.laurelWidth(lh)
+        return HStack(spacing: 20) {
             ForEach(Array(resolved.items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 4) {
-                    LaurelBranch(mirrored: false).fill(strong).frame(width: 18, height: 44)
+                    LaurelBranch(mirrored: false).fill(strong).frame(width: lw, height: lh)
                     VStack(spacing: 1) {
                         Text(item.title ?? "").font(.system(size: 15, weight: .semibold)).foregroundColor(fg)
                         if let s = item.subtitle { Text(s).font(.system(size: 11)).foregroundColor(fg.opacity(0.7)) }
@@ -173,7 +188,7 @@ struct SocialProofVariantView: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .frame(maxWidth: 140)
-                    LaurelBranch(mirrored: true).fill(strong).frame(width: 18, height: 44)
+                    LaurelBranch(mirrored: true).fill(strong).frame(width: lw, height: lh)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([item.title, item.subtitle].compactMap { $0 }.joined(separator: ", "))
