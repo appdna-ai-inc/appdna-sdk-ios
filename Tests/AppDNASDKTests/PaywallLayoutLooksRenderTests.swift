@@ -158,7 +158,7 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         guard let pill = box(renderPNG(headerConfig(badge: true)), colour: ink) else {
             return XCTFail("badge_text drew no badge")
         }
-        XCTAssertEqual(pill.maxX, size.width - 20, accuracy: 3, "the badge's right edge is the column's (\(pill))")
+        XCTAssertEqual(pill.maxX, size.width - 24, accuracy: 3, "the badge's right edge is the column's, inside the 24 page padding (\(pill))")
         XCTAssertGreaterThan(pill.width, 30, "a pill around the words (\(pill))")
     }
 

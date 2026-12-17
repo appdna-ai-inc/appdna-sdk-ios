@@ -80,10 +80,14 @@ final class OnboardingChromeLooksRenderTests: XCTestCase {
     func testTheShadeIsASoftGlowWithNoStepAtTheEdge() throws {
         let f = try frame(settings: ##","show_progress":false"##, layout: ##","bottom_zone_edge":{"shade_color":"#00000033","shade_height":100,"top_padding":60}"##)
         func dark(_ x: Int, _ y: Int) -> Int { 255 - Int(f.px[(y * f.w + x) * 4 + 2]) }
-        let side = 2, inner = Int(20 * f.scale)
+        let side = 2, inner = Int(20 * f.scale), cx = f.w / 2
         let shaded = (f.h / 3..<f.h).filter { dark(side, $0) > 0 }
-        let edge = try XCTUnwrap(shaded.max { dark(side, $0) < dark(side, $1) }, "the shade is drawn")
-        let middle = dark(f.w / 2, edge), atSide = dark(side, edge)
+        // The edge is where the glow is darkest down the MIDDLE, above the button (its fill is far darker than the glow). At the
+        // screen's side the glow changes too slowly up and down to place the edge: its maximum there is a plateau of equal values
+        // many rows high, and its first row sat ~10 points above the edge.
+        let button = try XCTUnwrap((f.h / 3..<f.h).first { dark(cx, $0) > 150 }, "the button is drawn")
+        let edge = try XCTUnwrap((f.h / 3..<(button - Int(30 * f.scale))).max { dark(cx, $0) < dark(cx, $1) }, "the shade is drawn")
+        let middle = dark(cx, edge), atSide = dark(side, edge)
         NSLog("[zone-glow] edge=\(edge) middle=\(middle) side=\(atSide) first=\(shaded.first ?? -1) scale=\(f.scale)")
         XCTAssertEqual(CGFloat(middle), 51, accuracy: 5, "a fifth of black in the middle")
         XCTAssertGreaterThan(atSide, 14, "weaker at the sides, not gone")

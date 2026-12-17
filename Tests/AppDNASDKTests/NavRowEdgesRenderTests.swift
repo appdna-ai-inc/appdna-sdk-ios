@@ -77,14 +77,21 @@ final class NavRowEdgesRenderTests: XCTestCase {
         XCTAssertEqual(p.1, 16, accuracy: 1.2)
     }
 
-    /// A flow published before rules 3 keeps the row this SDK always drew: the track from 75 to 24 from the edges (measured on the
-    /// released SDK). Control for every figure above.
+    /// A flow published before rules 3 keeps the row this SDK always drew (the row's code for those stamps is release 2's, line for
+    /// line): beside a drawn back control the track runs from 75 to 24 from the edges (measured on the released SDK); on a step with
+    /// no back control its empty 44 slot takes no stack spacing, so the track starts at 68. Control for every figure above.
     func testAFlowPublishedBeforeRules3KeepsItsRow() throws {
+        let backShown = ##","back_button_style":{"show_on_first":true}"##
         for rules in [nil, 1, 2] as [Int?] {
-            let t = try XCTUnwrap(try edges("", rules: rules).track, "the track is drawn")
-            XCTAssertEqual(t.0, 75, accuracy: 1.5, "rules \(String(describing: rules)): left")
-            XCTAssertEqual(t.1, 24, accuracy: 1.5, "rules \(String(describing: rules)): right")
+            let t = try XCTUnwrap(try edges(backShown, rules: rules).track, "the track is drawn")
+            XCTAssertEqual(t.0, 75, accuracy: 1.5, "rules \(String(describing: rules)), back drawn: left")
+            XCTAssertEqual(t.1, 24, accuracy: 1.5, "rules \(String(describing: rules)), back drawn: right")
+            let bare = try XCTUnwrap(try edges("", rules: rules).track, "the track is drawn")
+            XCTAssertEqual(bare.0, 68, accuracy: 1.5, "rules \(String(describing: rules)), no back: left")
+            XCTAssertEqual(bare.1, 24, accuracy: 1.5, "rules \(String(describing: rules)), no back: right")
         }
+        let three = try XCTUnwrap(try edges(backShown, rules: 3).track)
+        XCTAssertEqual(three.0, 60, accuracy: 1.2, "CONTROL: under rules 3 the drawn back control leaves the track at 60")
     }
 
     /// Authored ends (`progress_inset_left` / `_right`): from the screen's edges, whatever the rules, the row or its inset.

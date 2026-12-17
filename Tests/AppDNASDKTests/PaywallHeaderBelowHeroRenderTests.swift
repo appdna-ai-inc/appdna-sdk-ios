@@ -12,8 +12,8 @@ final class PaywallHeaderBelowHeroRenderTests: XCTestCase {
     /// The title's drawn width in points: the horizontal extent of its pixels, drawn in a colour nothing else on the
     /// page uses. (The package-test accessibility tree does not publish the header's static text, so it is measured
     /// from the render instead.)
-    private func titleWidth(headerFirst: Bool) throws -> CGFloat {
-        let header = "{ \"id\": \"h\", \"type\": \"header\", \"config\": { \"title\": \"\(title)\", \"title_style\": { \"color\": \"#FF0000\", \"font_size\": 28 } } }"
+    private func titleWidth(headerFirst: Bool, fontSize: Int = 28) throws -> CGFloat {
+        let header = "{ \"id\": \"h\", \"type\": \"header\", \"config\": { \"title\": \"\(title)\", \"title_style\": { \"color\": \"#FF0000\", \"font_size\": \(fontSize) } } }"
         let above = "{ \"id\": \"s\", \"type\": \"spacer\", \"config\": { \"spacer_height\": 120 } }"
         let sections = headerFirst ? header : "\(above), \(header)"
         let json = """
@@ -57,8 +57,10 @@ final class PaywallHeaderBelowHeroRenderTests: XCTestCase {
     }
 
     func testAFirstHeaderNoLongerAddsAnExtraSideMargin() throws {
-        // 393 - 2*24 (page) - 2*48 (close) = 249. With the old extra 16pt per side it was at most 225.
-        let first = try titleWidth(headerFirst: true)
-        XCTAssertGreaterThan(first, 235, "only the close control's footprint is reserved, as on Android: \(first)")
+        // 393 - 2*24 (page) - 2*48 (close) = 249. With the old extra 16pt per side no line could be wider than 217. At 25 pt bold the
+        // title's widest line is ~237 wide in 249 and ~187 in 217 (measured with the system font); at 28 pt it is ~210 in both, so
+        // the 28 pt title could not tell the two apart once the page padding became 24 (#2850).
+        let first = try titleWidth(headerFirst: true, fontSize: 25)
+        XCTAssertGreaterThan(first, 222, "only the close control's footprint is reserved, as on Android: \(first)")
     }
 }
