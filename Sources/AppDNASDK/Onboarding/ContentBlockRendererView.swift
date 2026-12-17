@@ -1194,6 +1194,26 @@ struct ContentBlockRendererView: View {
                 image.resizable()
                     .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: alignment)
             }
+        } else if fitMode == .fill {
+            // `cover`: the picture fills the column and is cropped to it, never wider (#3474).
+            //
+            // 🔴 Without the width cap, a cover picture sized itself to fill BOTH proposed dimensions. Where the parent
+            // proposes a concrete height (a step whose blocks are all in the CENTER zone: its VStack is stretched to the
+            // viewport, so every child gets a height), a landscape picture at `height` came out `height × its ratio`
+            // wide: wider than the column, centred over it, and the corner clip followed that over-wide box, so the
+            // image reached both screen edges with square corners. In the top zone the proposed height is open, so the
+            // same block filled the column exactly; Android and the console preview crop to the column in both.
+            Group {
+                if let aspect {
+                    image.resizable().aspectRatio(aspect, contentMode: fitMode)
+                } else {
+                    image.resizable().aspectRatio(contentMode: fitMode)
+                }
+            }
+            // `minWidth: 0` is the fix: a flexible frame with no minimum is never narrower than its child, so the
+            // over-wide picture set the frame's width and the clip below cut nothing.
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: maxHeight, alignment: alignment)
+            .clipped()
         } else if let aspect {
             image.resizable()
                 .aspectRatio(aspect, contentMode: fitMode)

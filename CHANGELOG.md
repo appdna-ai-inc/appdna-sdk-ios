@@ -4,6 +4,14 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- An onboarding `image` block drawn `cover` (the default) on a step whose blocks are all in the CENTER zone reached both
+  screen edges with square corners when its picture was wider than the step column at the block's `height`. It is now
+  cropped to the step column and keeps its `corner_radius`, as on Android, in the console preview and in the top zone.
+  An image authored `field_config.bleed_sides: true` still reaches both edges.
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)
