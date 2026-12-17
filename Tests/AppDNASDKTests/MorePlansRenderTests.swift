@@ -42,7 +42,7 @@ final class MorePlansRenderTests: XCTestCase {
             VStack(spacing: 12) {
                 if let label, !revealed {
                     PaywallMorePlansCollapsed(label: label, plan: plans.indices.contains(idx) ? plans[idx] : nil, planIndex: idx,
-                                              ink: .black, loc: { _, v in v }, onReveal: { revealed = true }, onSelect: { selected = summaryId })
+                                              ink: .black, loc: { _, v in v }, onReveal: { revealed = true })
                 } else {
                     ForEach(Array(plans.enumerated()), id: \.element.id) { i, p in
                         PlanCard(plan: p, isSelected: selected == p.id, onSelect: { selected = p.id }, planIndex: i)
@@ -82,5 +82,38 @@ final class MorePlansRenderTests: XCTestCase {
     func testControlWithoutALabelEveryPlanIsDrawn() throws {
         let h = try host(nil); defer { h.close() }
         XCTAssertTrue(h.wait(HostedStep.lookupTimeout) { self.shown(h, "Monthly") && self.shown(h, "$49.99 a year") }, "\(h.labels())")
+    }
+    // MARK: - through the whole renderer: the pinned bottom zone (outside the ScrollView, so readable)
+
+    private func pinned(defaultYear: Bool) throws -> HostedStep {
+        let json = """
+        { "id": "pw_pin", "layout": { "type": "stack", "background": { "type": "color", "value": "#E5E7EB" }, "sections": [
+            { "id": "h", "type": "header", "config": { "title": "Go further" } },
+            { "id": "p", "type": "plans", "zone": "bottom", "config": { "plan_display_style": "vertical_stack", "more_plans_label": "Show other plans", "plans": [
+              { "id": "month", "product_id": "app.synthetic.month", "label": "Monthly", "price_display": "$9.99", "use_store_price": false },
+              { "id": "year", "product_id": "app.synthetic.year", "label": "$49.99 a year", "description": "Share with up to 5 people",
+                "price_display": "$49.99", "use_store_price": false, "is_default": \(defaultYear) } ] } },
+            { "id": "c", "type": "cta", "zone": "bottom", "config": {} } ] },
+          "cta": { "text": "Get {price}", "style": { "bg_color": "#111111", "text_color": "#FFFFFF" } } }
+        """
+        let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in })
+            .environment(\.colorScheme, .light))
+        h.spin(1.0)
+        return h
+    }
+
+    /// What you see is what you buy: the summary is the plan the CTA would purchase (its `{price}`), default or not.
+    func testTheSummaryIsThePlanTheCtaBuys() throws {
+        let h = try pinned(defaultYear: true); defer { h.close() }
+        XCTAssertTrue(h.wait(HostedStep.lookupTimeout) { h.has(label: "Get $49.99") }, "the CTA: \(h.labels())")
+        XCTAssertTrue(shown(h, "$49.99 a year"), "the summary is the plan the CTA buys: \(h.labels())")
+        XCTAssertFalse(shown(h, "Monthly"))
+    }
+
+    func testWithNoDefaultTheSummaryIsTheFirstPlanWhichIsWhatTheCtaBuys() throws {
+        let h = try pinned(defaultYear: false); defer { h.close() }
+        XCTAssertTrue(h.wait(HostedStep.lookupTimeout) { h.has(label: "Get $9.99") }, "the CTA: \(h.labels())")
+        XCTAssertTrue(shown(h, "Monthly"), "the summary: \(h.labels())")
     }
 }
