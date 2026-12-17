@@ -108,6 +108,7 @@ extension SharedFixtureTests {
         case "resolve_paywall_variant_looks": runPaywallVariantLooks(f, h)
         case "resolve_paywall_more_plans": runPaywallMorePlans(f, h)
         case "resolve_ruler_slider": runRulerSlider(f, h)
+        case "resolve_unit_binding": runUnitBinding(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
         case "decode_paywall_wrong_types": runPaywallWrongTypes(f, h)
         case "resolve_paywall_plan_text": runPaywallPlanText(f, h)
@@ -1020,6 +1021,26 @@ extension SharedFixtureTests {
             let v = RulerSlider.value(start: num("start"), dragX: num("dx"), min: num("min"), max: num("max"), step: step)
             let ticks = RulerSlider.majorTicks(value: v, min: num("min"), max: num("max"), step: step, halfWidth: num("half_width"))
             return "\(RulerSlider.isRuler(block))|\(RulerSlider.label(v, step: s))|\(ticks.map { RulerSlider.label($0, step: s) }.joined(separator: ","))"
+        }
+    }
+
+    /// A unit choice driving a number input: the production `UnitBinding` over a decoded block, replayed step by step.
+    private func runUnitBinding(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] resolve_unit_binding needs action.cases"); return }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue?.mapValues({ $0.foundation }),
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "n", "type": o["type"] ?? "", "field_config": ["unit_binding": o["unit_binding"] ?? [:]]] as [String: Any]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else { XCTFail("[\(f.id)] block did not decode"); return "" }
+            guard let b = UnitBinding.of(block) else { return "unbound" }
+            var base = b.initialBase(saved: o["saved"], savedUnit: o["saved_unit"], defaultValue: (o["default"] as? NSNumber)?.doubleValue)
+            var answer: Any? = o["saved_unit"]
+            func line() -> String { let u = b.selected(answer); return u.id + ":" + String(format: "%.\(u.decimals)f", b.shown(base, u)) }
+            var out = [line()]
+            for s in (o["steps"] as? [Any]) ?? [] {
+                if let n = s as? NSNumber { base = measurementToBase(n.doubleValue, b.selected(answer)) } else { answer = s }
+                out.append(line())
+            }
+            return out.joined(separator: " ")
         }
     }
 
