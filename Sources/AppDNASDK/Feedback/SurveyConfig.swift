@@ -111,6 +111,9 @@ public struct SurveyQuestion: Codable {
     /// where the question image sits: `top` (above the question, the default) or `trailing` (a small rounded
     /// thumbnail beside the question title). Read it through `imagePosition`.
     @LenientScalar public var image_position: String?
+    /// how the image ABOVE the question is drawn: `avatar` (a 40pt circle at the leading edge) or the banner (default).
+    /// Read it through `imageStyle`.
+    @LenientScalar public var image_style: String?
     /// an `info` item's icon (drawn above its heading). Lenient: a malformed icon costs only the icon.
     @LenientScalar public var icon: IconReference?
 
@@ -120,6 +123,8 @@ public struct SurveyQuestion: Codable {
 
     /// Where the question image is drawn (`SurveyQuestionImagePosition`).
     public var imagePosition: SurveyQuestionImagePosition { .resolve(image_position) }
+    /// How the image above the question is drawn (`SurveyQuestionImageStyle`).
+    public var imageStyle: SurveyQuestionImageStyle { .resolve(image_style) }
 
     /// The selection limit of a multi_choice question: nil = no limit.
     public var maxSelections: Int? { SurveySelectionLimit.resolve(choice_config?.max_selections) }
@@ -158,7 +163,8 @@ public struct SurveyQuestion: Codable {
         max_selections: Double? = nil,
         selection_caption: String? = nil,
         icon: IconReference? = nil,
-        image_position: String? = nil
+        image_position: String? = nil,
+        image_style: String? = nil
     ) {
         self.id = id; self.type = type; self.text = text; self.required = required
         self.subtitle = subtitle
@@ -173,6 +179,7 @@ public struct SurveyQuestion: Codable {
         self.emoji_config = emoji_config; self.free_text_config = free_text_config
         self.image_url = image_url
         self._image_position = LenientScalar(wrappedValue: image_position)
+        self._image_style = LenientScalar(wrappedValue: image_style)
         /*
          The interpolated copy carries the RESOLVED config, so a question authored under the legacy
          `scale_config` keeps its anchor labels through interpolation. Setting the alias to nil here
@@ -185,9 +192,21 @@ public struct SurveyQuestion: Codable {
         case id, type, text, subtitle, required, show_if, page
         case nps_config, csat_config, rating_config, choice_config
         case _options = "options"
-        case emoji_config, free_text_config, image_url, icon, image_position
+        case emoji_config, free_text_config, image_url, icon, image_position, image_style
         case likert_config, scale_config
     }
+}
+
+/// How a survey question's image above the question is drawn: `avatar` (trimmed, any case) is a 40pt circle at the
+/// leading edge (a person or a brand initial); anything else draws the banner image. Shared fixture
+/// `dto_parsing/survey_question_image_style` (Android `SurveyQuestionImageStyle`, console `survey-question-layout.ts`).
+public enum SurveyQuestionImageStyle: String {
+    case banner, avatar
+    public static func resolve(_ raw: String?) -> SurveyQuestionImageStyle {
+        raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "avatar" ? .avatar : .banner
+    }
+    /// The avatar's side, in points.
+    public static let avatarSize: CGFloat = 40
 }
 
 /// Where a survey question's image is drawn: `trailing` (trimmed, any case) puts it beside the question title as a

@@ -905,6 +905,9 @@ struct PlanCardStyle {
     var carouselCardLayout: String? = nil
     /// `show_page_dots` on a `carousel_cards` section: dots only when exactly `true`.
     var showPageDots: Bool = false
+    /// `grouped_list` row variant and selection indicator (`PaywallVariantLooks.planRow`).
+    var rowStyle: String? = nil
+    var selectionIndicator: String? = nil
     // Show flags
     var showIcon: Bool = false
     var showImage: Bool = false
@@ -915,6 +918,8 @@ struct PlanCardStyle {
     init() {}
 
     init(from data: PaywallSectionData?) {
+        self.rowStyle = data?.rowStyle
+        self.selectionIndicator = data?.selectionIndicator
         self.cardCornerRadius = data?.cardCornerRadius
         self.cardPadding = data?.cardPadding
         self.cardGap = data?.cardGap

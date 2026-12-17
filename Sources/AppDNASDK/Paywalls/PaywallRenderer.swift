@@ -479,7 +479,11 @@ struct PaywallRenderer: View {
 
                     // the close control floats over the top corner; when the first section does not own
                     // the top (a plan card first, on a sheet), the body starts below the control, not under it.
-                    if !splits, PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, firstSectionType: firstBodySectionType(splits: splits)) {
+                    // A nav-row title owns the top row whatever the first section is: the body starts below it.
+                    if !splits, navTitle != nil {
+                        Color.clear
+                            .frame(height: PaywallVariantLooks.navTitleReserve(config.dismiss, layoutPadding: config.layout?.padding ?? PaywallPage.defaultPadding))
+                    } else if !splits, PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, firstSectionType: firstBodySectionType(splits: splits)) {
                         Color.clear
                             .frame(height: max(0, PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout?.padding ?? PaywallPage.defaultPadding)))
                     }
@@ -921,6 +925,11 @@ struct PaywallRenderer: View {
             // but never both, and the two shared one position/colour/size. They are two buttons.
             // `back.allowed` deliberately does not exist: a back affordance that cannot be tapped is
             // not a thing anyone asked for — `enabled` is the whole switch.
+            // A title centred in the row of the back / close controls (`dismiss.nav_title`).
+            if let nav = navTitle {
+                navTitleRow(nav)
+            }
+
             if let back = config.dismiss?.back, back.isEnabled, showBack {
                 backAffordance(back)
             }
@@ -1275,6 +1284,30 @@ struct PaywallRenderer: View {
     /// `dismiss.glyph: ellipsis` draws three dots instead of the X.
     private var dismissButton: some View {
         dismissGlyph(PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis" ? "ellipsis" : "xmark")
+    }
+
+    /// The authored nav-row title (`dismiss.nav_title`), nil when it has no text.
+    private var navTitle: PaywallVariantLooks.NavTitle? { PaywallVariantLooks.navTitle(config.dismiss?.navTitle) }
+
+    /// The nav-row title: centred between the back / close controls, on their row (the close's `PaywallCloseGeometry`:
+    /// its top inset and its box height), clear of both corners (`side + box + 8` on each side).
+    private func navTitleRow(_ nav: PaywallVariantLooks.NavTitle) -> some View {
+        let g = PaywallCloseGeometry.of(config.dismiss)
+        return VStack {
+            Text(loc("dismiss.nav_title", nav.text))
+                .font(.system(size: nav.fontSize, weight: nav.weight))
+                .foregroundColor(nav.colorHex.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(height: g.box)
+                .padding(.horizontal, g.side + g.box + 8)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("paywall.nav_title")
+            Spacer()
+        }
+        .padding(.top, g.top)
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
     }
 
     /// The standalone Back control. Its own glyph, side, colour, size and delay.
@@ -1925,6 +1958,11 @@ struct PaywallRenderer: View {
         let authorRoleElementStyle = style?.elements?["author_role"]?.container
         let layout = data?.layout ?? "quote"
 
+        // `layout: avatar_leading`: the avatar LEFT of a left-aligned quote, the author under the quote, on a card.
+        if PaywallVariantLooks.testimonialAvatarLeading(data?.layout) {
+            return AnyView(PaywallAvatarLeadingTestimonial(data: data, style: style, loc: loc, pageBackgroundHex: pageBackgroundHex))
+        }
+
         let content = VStack(spacing: 12) {
             // Quote mark only for "quote" layout
             if layout == "quote" {
@@ -2036,7 +2074,7 @@ struct PaywallRenderer: View {
         }
         .padding(layout == "card" ? 16 : 0)
 
-        return Group {
+        return AnyView(Group {
             if layout == "card" {
                 content
                     // The card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
@@ -2047,7 +2085,7 @@ struct PaywallRenderer: View {
                 content
             }
         }
-        .applyContainerStyle(style?.container)
+        .applyContainerStyle(style?.container))
     }
 
     private func initials(_ name: String) -> String {
