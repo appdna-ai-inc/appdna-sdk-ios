@@ -582,6 +582,7 @@ enum BlockKeyTypes {
             "checkbox_border_color": "string",
             "checkbox_color": "string",
             "checkbox_corner_radius": "number",
+            "checkbox_size": "number",
             "checkmark_color": "string",
             "color_scheme": "string",
             "column_ratios": "string",

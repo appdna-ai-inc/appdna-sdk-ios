@@ -2415,8 +2415,8 @@ extension SharedFixtureTests {
                 return ["present": true, "weight": w] as [String: Any]
             case "agreement":
                 let r = AgreementLook.resolve(cfg)
-                guard let f = r.fontSize else { return ["radius": r.checkboxRadius, "font_present": false] as [String: Any] }
-                return ["radius": r.checkboxRadius, "font_present": true, "font_size": f] as [String: Any]
+                guard let f = r.fontSize else { return ["radius": r.checkboxRadius, "font_present": false, "size": r.checkboxSize] as [String: Any] }
+                return ["radius": r.checkboxRadius, "font_present": true, "font_size": f, "size": r.checkboxSize] as [String: Any]
             case "radio_ring":
                 guard let r = RadioRingLook.resolve(cfg) else { return ["present": false] }
                 return ["present": true, "size": r.size, "stroke": r.stroke, "color": r.color] as [String: Any]

@@ -4,6 +4,13 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- An `agreement` block's checkbox size is authorable: `field_config.checkbox_size` (points, 16-40; unset 22, as before),
+  the tick scaling with it, on the single consent and every row of `consents`. `checkbox_corner_radius` is now clamped to
+  half the side (0-11 on the default box, as before). The console's **Checkbox size** slider sets it.
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)

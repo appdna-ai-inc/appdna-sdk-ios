@@ -2919,17 +2919,17 @@ struct ConsentRow: View {
         let checkmarkColor = Color(hex: cfg("checkmark_color") ?? "#FFFFFF")
         let textColor = Color(hex: consent.textColor ?? cfg("text_color") ?? "#8E8E93")
         let linkColor = Color(hex: consent.linkColor ?? cfg("link_color") ?? (AppDNA.brandAccentHex ?? "#6366F1"))
-        // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
+        // the authored checkbox size, corner and copy size (`AgreementLook`); unset keeps 22, 6 and the footnote style.
         let look = AgreementLook.resolve(block: block)
         HStack(alignment: .top, spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius)).fill(isChecked ? checkboxColor : Color.clear)
                 RoundedRectangle(cornerRadius: CGFloat(look.checkboxRadius)).stroke(isChecked ? checkboxColor : borderColor, lineWidth: 1.5)
                 if isChecked {
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundColor(checkmarkColor)
+                    Image(systemName: "checkmark").font(.system(size: CGFloat(look.checkboxSize * 12 / 22), weight: .bold)).foregroundColor(checkmarkColor)
                 }
             }
-            .frame(width: 22, height: 22)
+            .frame(width: CGFloat(look.checkboxSize), height: CGFloat(look.checkboxSize))
             .contentShape(Rectangle())
             .onTapGesture { isChecked.toggle() }
             .accessibilityRepresentation { Toggle(consent.text, isOn: $isChecked) }
@@ -2986,7 +2986,7 @@ struct AgreementBlock: View {
         let agreementText = (block.field_config?["agreement_text"]?.value as? String)
             ?? block.text
             ?? "I agree to the [Terms of Service](https://example.com/terms) and [Privacy Policy](https://example.com/privacy)."
-        // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and the footnote style.
+        // the authored checkbox size, corner and copy size (`AgreementLook`); unset keeps 22, 6 and the footnote style.
         let look = AgreementLook.resolve(block: block)
 
         HStack(alignment: .top, spacing: 10) {
@@ -2997,11 +2997,11 @@ struct AgreementBlock: View {
                     .stroke(isChecked ? checkboxColor : borderColor, lineWidth: 1.5)
                 if isChecked {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: CGFloat(look.checkboxSize * 12 / 22), weight: .bold))
                         .foregroundColor(checkmarkColor)
                 }
             }
-            .frame(width: 22, height: 22)
+            .frame(width: CGFloat(look.checkboxSize), height: CGFloat(look.checkboxSize))
             .contentShape(Rectangle())
             .onTapGesture { isChecked.toggle() }
             .accessibilityRepresentation { Toggle(agreementText, isOn: $isChecked) }
