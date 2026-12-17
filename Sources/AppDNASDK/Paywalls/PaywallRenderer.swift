@@ -25,6 +25,8 @@ struct PaywallRenderer: View {
     @State private var selectedPlanId: String?
     /// a plans section collapsed behind its `more_plans_label` link has been revealed.
     @State private var morePlansRevealed = false
+    /// #2887 — the `single_hero` layout's "More options" toggle.
+    @State private var singleHeroExpanded = false
     /// The pinned group's measured height, the viewport's, and the latched verdict.
     @State private var pinnedZoneHeight: CGFloat = 0
     @State private var paywallViewportHeight: CGFloat = 0
@@ -2979,7 +2981,7 @@ struct PaywallRenderer: View {
                     ink: PaywallTextDefaults.readable(on: pageBackgroundHex), loc: loc,
                     onReveal: { withAnimation(.easeInOut(duration: 0.2)) { morePlansRevealed = true } })
             } else {
-                planLayoutView(plans: plans, displayStyle: displayStyle, style: style, cardStyle: cardStyle)
+                planLayoutView(plans: plans, displayStyle: PaywallMorePlans.shownStyle(displayStyle, label: moreLabel), style: style, cardStyle: cardStyle)
             }
 
             // Only show inline restore when no CTA section handles it
@@ -3494,12 +3496,14 @@ struct PaywallRenderer: View {
 
         // Single hero: one featured plan, large card
         case "single_hero":
-            let hero = plans.first(where: { $0.isDefault == true }) ?? plans.first
-            guard let plan = hero else { return planLayoutFallbackStack(plans: plans, style: style, cardStyle: cardStyle) }
-            let idx = plans.firstIndex(where: { $0.id == plan.id }) ?? 0
+            // #2887 — the hero is the default plan (else the first), as on Android and in the console (`PaywallSingleHero`);
+            // the rest wait behind "More options", as on Android. iOS used to draw the hero alone: no way to another plan.
+            guard !plans.isEmpty else { return planLayoutFallbackStack(plans: plans, style: style, cardStyle: cardStyle) }
+            let idx = PaywallSingleHero.heroIndex(plans.map { $0.isDefault == true })
+            let plan = plans[idx]
             let labelStyle = style?.elements?["label"]?.textStyle ?? style?.elements?["plan_name"]?.textStyle
             let priceStyle = style?.elements?["price"]?.textStyle
-            return AnyView(
+            return AnyView(VStack(spacing: 4) {
                 Button { selectPlan(plan.id) } label: {
                     VStack(spacing: 12) {
                         if let trial = plan.trialLabel {
@@ -3544,7 +3548,8 @@ struct PaywallRenderer: View {
                 .contentShape(Rectangle())
                     .buttonStyle(.plain)
                 .padding(.horizontal)
-            )
+                singleHeroOthers(plans: plans, heroIndex: idx, style: style, cardStyle: cardStyle)
+            })
 
         // Product as CTA: each plan IS a buy button
         case "product_as_cta":
@@ -3747,6 +3752,31 @@ struct PaywallRenderer: View {
                      loc: loc, sectionStyle: style, cardStyle: cardStyle)
             .planSelection(config.animation?.plan_selection_animation, isSelected: selectedPlanId == plan.id)
         })
+    }
+
+    /// #2887 — the `single_hero` layout's other plans, behind a "More options" toggle (the same toggle Android draws).
+    @ViewBuilder
+    private func singleHeroOthers(plans: [PaywallPlan], heroIndex: Int, style: SectionStyleConfig?, cardStyle: PlanCardStyle) -> some View {
+        if plans.count > 1 {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { singleHeroExpanded.toggle() }
+            } label: {
+                Text(loc("plans.more_options", singleHeroExpanded ? "Hide options" : "More options"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.85))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(PaywallSingleHero.toggleIdentifier)
+            if singleHeroExpanded {
+                ForEach(Array(plans.enumerated()).filter { $0.offset != heroIndex }, id: \.element.id) { index, other in
+                    PlanCard(plan: other, isSelected: selectedPlanId == other.id,
+                             onSelect: { selectPlan(other.id) }, planIndex: index,
+                             loc: loc, sectionStyle: style, cardStyle: cardStyle)
+                    .planSelection(config.animation?.plan_selection_animation, isSelected: selectedPlanId == other.id)
+                }
+            }
+        }
     }
 
     /// Helper to select a plan and trigger haptic.

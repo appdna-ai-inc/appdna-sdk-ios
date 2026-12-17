@@ -1132,7 +1132,7 @@ extension SharedFixtureTests {
             let label = PaywallMorePlans.label(d?.morePlansLabel)
             let revealed = (o["revealed"]?.foundation as? Bool) ?? false
             let ids = PaywallMorePlans.visibleIds(plans, label: label, revealed: revealed, selectedId: o["selected"]?.foundation as? String)
-            return "\(label ?? "")|\(ids.joined(separator: ","))"
+            return "\(label ?? "")|\(ids.joined(separator: ","))|\(PaywallMorePlans.shownStyle(d?.planDisplayStyle ?? "vertical_stack", label: label))|\(plans.isEmpty ? "" : plans[PaywallSingleHero.heroIndex(plans.map { $0.1 })].0)"
         }
     }
 

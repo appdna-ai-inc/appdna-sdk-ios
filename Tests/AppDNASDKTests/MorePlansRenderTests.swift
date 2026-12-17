@@ -9,7 +9,8 @@ import UIKit
  feeds it) shows ONE plan as a plain summary under the link; activating the link reveals every plan (here the real
  `PlanCard`s, as the vertical stack draws them) and the link is gone. Hosted directly: `PaywallRenderer` draws its body
  in a ScrollView, whose contents this harness cannot read. The decode and the resolver are pinned by the shared
- fixture `paywall_more_plans`; the renderer's dispatch is drawn in the rebuild walk frame P2. Controls: a blank label
+ fixture `paywall_more_plans`. This file composes its own copy of the section, so it does NOT see the renderer's dispatch:
+ `SingleHeroOperateTests` operates the real `PaywallRenderer`. Controls: a blank label
  is no collapse; without a label every plan is drawn. Synthetic products.
 */
 @MainActor
