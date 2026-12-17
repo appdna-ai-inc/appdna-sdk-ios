@@ -239,5 +239,45 @@ final class Batch3OnboardingWalkUITests: XCTestCase {
         shot("row-02-after-skip")
         app.terminate()
     }
+    /// `p3_agree_flow`: two agreements on one step, one with `checkbox_size` 32 (#FF00FF outline) and one unset (#00C0FF,
+    /// the 22pt control). Both boxes are measured, ticked by tapping, and the stored answers read back. Passes on an SDK that
+    /// draws `checkbox_size` (fails on SDK release 2, which draws every box at 22).
+    func testAgreementCheckboxSizeIsDrawnAndTicks() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaSeedOnboarding", "batch3-walk-onboarding", "-appdnaFlow", "p3_agree_flow", "-appdnaLogLevel", "debug"]
+        app.launch()
+        points = app.frame.width
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30), "the host did not launch")
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = el(app, "Checkbox walk").waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented, "the checkbox flow presented")
+        Thread.sleep(forTimeInterval: 1.5)
+        let s = shot("agree-01")
+        let big = s.box(0xFF00FF, tol: 60), small = s.box(0x00C0FF, tol: 60)
+        NSLog("B3ONB [agree] big \(r(big)) small \(r(small))")
+        XCTAssertEqual(big?.width ?? 0, 32, accuracy: 1.5, "checkbox_size 32 draws a 32pt box")
+        XCTAssertEqual(small?.width ?? 0, 22, accuracy: 1.5, "control: the unset box is 22pt")
+        if let big { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: big.midX, dy: big.midY)).tap() }
+        if let small { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: small.midX, dy: small.midY)).tap() }
+        Thread.sleep(forTimeInterval: 0.8)
+        let t = shot("agree-02-ticked")
+        let bigFill = big.map { t.count(0x111111, tol: 20, in: $0.insetBy(dx: 4, dy: 4)) } ?? 0
+        let smallFill = small.map { t.count(0x111111, tol: 20, in: $0.insetBy(dx: 4, dy: 4)) } ?? 0
+        NSLog("B3ONB [agree] ticked fill big=\(bigFill) small=\(smallFill)")
+        XCTAssertGreaterThan(bigFill, 50, "the big box ticks"); XCTAssertGreaterThan(smallFill, 20, "the small box ticks")
+        app.buttons["Continue"].firstMatch.tap()
+        XCTAssertTrue(el(app, "Checkbox walk finished").waitForExistence(timeout: 8))
+        app.buttons["Finish"].firstMatch.tap()
+        let raw = app.staticTexts["host.responsesRaw"]
+        if raw.waitForExistence(timeout: 10) {
+            NSLog("B3ONB [agree] responses=\(raw.label)")
+            let x = raw.label.replacingOccurrences(of: " ", with: "")
+            XCTAssertTrue(x.contains("ag_big") && x.contains("ag_small"), "both consents are stored")
+        }
+        app.terminate()
+    }
 }
 

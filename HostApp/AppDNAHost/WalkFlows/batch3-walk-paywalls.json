@@ -624,6 +624,89 @@
     "color": "#111111"
    }
   },
+  "p3_d_ctrl": {
+   "id": "p3_d_ctrl",
+   "name": "p3_d_ctrl",
+   "placement": "p3_d_ctrl",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Legal walk"
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     },
+     {
+      "id": "l",
+      "type": "legal",
+      "config": {
+       "text": "Already subscribed?",
+       "color": "#333333",
+       "accent_color": "#C0006A",
+       "alignment": "center",
+       "links": [
+        {
+         "label": "Restore",
+         "action": "restore"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "color": "#111111"
+   }
+  },
   "p3_e_badge": {
    "id": "p3_e_badge",
    "name": "p3_e_badge",

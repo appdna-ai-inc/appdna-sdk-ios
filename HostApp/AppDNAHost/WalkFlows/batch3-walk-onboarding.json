@@ -962,6 +962,92 @@
      }
     }
    ]
+  },
+  "p3_agree_flow": {
+   "id": "p3_agree_flow",
+   "name": "p3_agree_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "agree",
+     "name": "Agree",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "agree_h",
+        "type": "heading",
+        "text": "Checkbox walk"
+       },
+       {
+        "id": "ag_big",
+        "type": "agreement",
+        "field_id": "ag_big",
+        "field_config": {
+         "consents": [
+          {
+           "id": "big",
+           "text": "Big box consent"
+          }
+         ],
+         "checkbox_border_color": "#FF00FF",
+         "checkbox_color": "#111111",
+         "text_color": "#333333",
+         "checkbox_size": 32
+        }
+       },
+       {
+        "id": "ag_small",
+        "type": "agreement",
+        "field_id": "ag_small",
+        "field_config": {
+         "consents": [
+          {
+           "id": "small",
+           "text": "Small box consent"
+          }
+         ],
+         "checkbox_border_color": "#00C0FF",
+         "checkbox_color": "#111111",
+         "text_color": "#333333"
+        }
+       },
+       {
+        "id": "agree_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "agree_done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "agree_done_h",
+        "type": "heading",
+        "text": "Checkbox walk finished"
+       },
+       {
+        "id": "agree_done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
   }
  }
 }
