@@ -1048,6 +1048,97 @@
      }
     }
    ]
+  },
+  "p3_tl_flow": {
+   "id": "p3_tl_flow",
+   "name": "p3_tl_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "tl",
+     "name": "Timeline",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "tl_h",
+        "type": "heading",
+        "text": "Timeline walk"
+       },
+       {
+        "id": "tl_b",
+        "type": "timeline",
+        "timeline_items": [
+         {
+          "id": "t1",
+          "title": "Timeline done item",
+          "status": "completed",
+          "image_url": "https://dummyimage.com/96x96/ff00ff/ff00ff.png"
+         },
+         {
+          "id": "t2",
+          "title": "Timeline current item",
+          "status": "current",
+          "image_url": "https://dummyimage.com/96x96/ff00ff/ff00ff.png"
+         },
+         {
+          "id": "t3",
+          "title": "Timeline upcoming item",
+          "status": "upcoming",
+          "image_url": "https://dummyimage.com/96x96/ff00ff/ff00ff.png",
+          "icon": "X"
+         },
+         {
+          "id": "t4",
+          "title": "Timeline icon item",
+          "status": "upcoming",
+          "icon": "\ud83c\udfc6"
+         }
+        ],
+        "completed_color": "#00A000",
+        "current_color": "#0040FF",
+        "upcoming_color": "#B0B0B0",
+        "line_color": "#D0D0D0",
+        "field_config": {
+         "item_card_color": "#F2F2F7"
+        }
+       },
+       {
+        "id": "tl_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "tl_done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "tl_done_h",
+        "type": "heading",
+        "text": "Timeline walk finished"
+       },
+       {
+        "id": "tl_done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
   }
  }
 }
