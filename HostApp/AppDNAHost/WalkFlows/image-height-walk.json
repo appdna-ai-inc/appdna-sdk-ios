@@ -1,0 +1,106 @@
+{
+ "flows": {
+  "image_height_walk_flow": {
+   "id": "image_height_walk_flow",
+   "name": "Image height walk",
+   "version": 1,
+   "status": "published",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "top",
+     "name": "Top",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "h1",
+        "type": "heading",
+        "text": "Top zone banner",
+        "level": 2
+       },
+       {
+        "id": "banner_top",
+        "type": "image",
+        "image_url": "https://dummyimage.com/800x100/ff00ff/ff00ff.png",
+        "image_fit": "cover",
+        "height": 100,
+        "corner_radius": 0
+       },
+       {
+        "id": "photo_top",
+        "type": "image",
+        "image_url": "https://dummyimage.com/600x400/00ffff/00ffff.png",
+        "image_fit": "cover",
+        "height": 200,
+        "corner_radius": 0
+       },
+       {
+        "id": "b1",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "center",
+     "name": "Center",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "h2",
+        "type": "heading",
+        "text": "Centre zone banner",
+        "level": 2,
+        "zone": "center"
+       },
+       {
+        "id": "banner_center",
+        "type": "image",
+        "image_url": "https://dummyimage.com/800x100/ff00ff/ff00ff.png",
+        "image_fit": "cover",
+        "height": 100,
+        "corner_radius": 0,
+        "zone": "center"
+       },
+       {
+        "id": "b2",
+        "type": "button",
+        "text": "Continue",
+        "action": "next",
+        "zone": "center"
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "h3",
+        "type": "heading",
+        "text": "Image walk finished",
+        "level": 2
+       },
+       {
+        "id": "b3",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

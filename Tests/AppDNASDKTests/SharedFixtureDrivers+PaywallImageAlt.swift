@@ -380,6 +380,22 @@ extension SharedFixtureTests {
         }
     }
 
+    /// #3477: an image block's box height for its picture, through the REAL rule (`ImageMaxHeightBox`).
+    func runImageMaxHeightBox(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_image_max_height_box needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            func n(_ k: String) -> Double? { (o[k]?.foundation as? NSNumber)?.doubleValue }
+            let v = ImageMaxHeightBox.height(width: CGFloat(n("column_width") ?? 0),
+                                             natural: CGSize(width: n("natural_width") ?? 0, height: n("natural_height") ?? 0),
+                                             maxHeight: CGFloat(n("height") ?? 200))
+            return Int(v.rounded())
+        }
+    }
+
     /// The gap below the section above a paywall spacer, and below the spacer, through the REAL rule (`PaywallSectionSpacing`).
     func runPaywallSpacerSpacing(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
