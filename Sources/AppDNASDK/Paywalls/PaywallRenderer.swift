@@ -23,6 +23,8 @@ struct PaywallRenderer: View {
     var onAction: ((PaywallAction) -> Void)? = nil
 
     @State private var selectedPlanId: String?
+    /// a plans section collapsed behind its `more_plans_label` link has been revealed.
+    @State private var morePlansRevealed = false
     /// The pinned group's measured height, the viewport's, and the latched verdict.
     @State private var pinnedZoneHeight: CGFloat = 0
     @State private var paywallViewportHeight: CGFloat = 0
@@ -2966,8 +2968,19 @@ struct PaywallRenderer: View {
         let cardGap = cardStyle.cardGap ?? 12
 
         let hasCTASection = config.sections.contains(where: { $0.type == "cta" })
+        // `more_plans_label`: one plan as a plain summary under a link that reveals every plan (`PaywallMorePlans`).
+        let moreLabel = PaywallMorePlans.label(sectionData?.morePlansLabel)
+        let summaryId = PaywallMorePlans.summaryId(plans.map { ($0.id, $0.isDefault == true) }, selectedId: selectedPlanId)
+        let summaryIndex = plans.firstIndex(where: { $0.id == summaryId }) ?? 0
         return VStack(spacing: cardGap) {
-            planLayoutView(plans: plans, displayStyle: displayStyle, style: style, cardStyle: cardStyle)
+            if let moreLabel, !morePlansRevealed {
+                PaywallMorePlansCollapsed(
+                    label: moreLabel, plan: plans.indices.contains(summaryIndex) ? plans[summaryIndex] : nil, planIndex: summaryIndex,
+                    ink: PaywallTextDefaults.readable(on: pageBackgroundHex), loc: loc,
+                    onReveal: { withAnimation(.easeInOut(duration: 0.2)) { morePlansRevealed = true } })
+            } else {
+                planLayoutView(plans: plans, displayStyle: displayStyle, style: style, cardStyle: cardStyle)
+            }
 
             // Only show inline restore when no CTA section handles it
             if !hasCTASection {

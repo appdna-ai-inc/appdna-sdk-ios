@@ -838,6 +838,8 @@ struct PaywallSectionData: Codable {
     /// row (`PaywallVariantLooks.planRow`).
     let rowStyle: String?
     let selectionIndicator: String?
+    /// collapse the section to one plan under a link with this label (`PaywallMorePlans`). Blank = every plan.
+    let morePlansLabel: String?
     /// `app_rating`: the caption `below` the stars instead of above (`PaywallVariantLooks.rating`, with `star_color`).
     let captionPosition: String?
 
@@ -855,6 +857,7 @@ struct PaywallSectionData: Codable {
         case buttonFontWeight = "button_font_weight"
         case rowStyle = "row_style"
         case selectionIndicator = "selection_indicator"
+        case morePlansLabel = "more_plans_label"
         case captionPosition = "caption_position"
         case restoreText = "restore_text"
         case showRestore = "show_restore"

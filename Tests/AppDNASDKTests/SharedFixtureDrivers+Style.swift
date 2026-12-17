@@ -106,6 +106,7 @@ extension SharedFixtureTests {
         case "resolve_survey_question_image_position": runSurveyQuestionImagePosition(f, h)
         case "resolve_survey_question_image_style": runSurveyQuestionImageStyle(f, h)
         case "resolve_paywall_variant_looks": runPaywallVariantLooks(f, h)
+        case "resolve_paywall_more_plans": runPaywallMorePlans(f, h)
         case "resolve_ruler_slider": runRulerSlider(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
         case "decode_paywall_wrong_types": runPaywallWrongTypes(f, h)
@@ -1111,6 +1112,27 @@ extension SharedFixtureTests {
             guard let q = c.objectValue?["question"]?.foundation, let d = try? JSONSerialization.data(withJSONObject: q),
                   let question = try? JSONDecoder().decode(SurveyQuestion.self, from: d) else { XCTFail("[\(f.id)] question did not decode"); return "" }
             return "\(question.imageStyle.rawValue)|\(question.imagePosition.rawValue)|\(question.image_url ?? "-")"
+        }
+    }
+
+    // MARK: resolve_paywall_more_plans
+
+    /** a plans section's `more_plans_label` through the REAL paywall decode and `PaywallMorePlans`. */
+    private func runPaywallMorePlans(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_more_plans needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue else { XCTFail("[\(f.id)] a case is not an object"); return "" }
+            let doc: [String: Any] = ["id": "p", "name": "p", "layout": ["type": "stack", "sections": o["section"]?.foundation.map { [$0] } ?? []]]
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else { XCTFail("[\(f.id)] a case did not decode"); return "" }
+            let d = config.sections.first?.data
+            let plans = (d?.plans ?? []).map { ($0.id, $0.isDefault == true) }
+            let label = PaywallMorePlans.label(d?.morePlansLabel)
+            let revealed = (o["revealed"]?.foundation as? Bool) ?? false
+            let ids = PaywallMorePlans.visibleIds(plans, label: label, revealed: revealed, selectedId: o["selected"]?.foundation as? String)
+            return "\(label ?? "")|\(ids.joined(separator: ","))"
         }
     }
 
