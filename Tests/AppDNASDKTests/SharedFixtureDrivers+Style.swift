@@ -2364,6 +2364,10 @@ extension SharedFixtureTests {
             case "transform":
                 let r = BlockTransform.resolve(cfg)
                 return ["rotation": r.rotation, "offset_x": r.offsetX, "offset_y": r.offsetY] as [String: Any]
+            case "timeline_marker":
+                return ["markers": (block.timeline_items ?? []).map {
+                    TimelineItemMarker.resolve(status: $0.status, imageURL: $0.image_url, icon: $0.icon).summary
+                }]
             case "timeline":
                 let r = TimelineLook.resolve(cfg)
                 return ["cards": r.cards, "card_color": r.cardColor ?? "", "card_radius": r.cardRadius,

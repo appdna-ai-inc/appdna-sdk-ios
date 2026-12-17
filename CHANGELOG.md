@@ -4,6 +4,13 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- A card-layout `timeline` item can draw an image in its disc: `timeline_items[].image_url` fills the 28-point circle,
+  clipped to it, in place of the item's `icon` until the item is completed (a blank value counts as unset). The console's
+  per-item **Marker image** field sets it.
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)

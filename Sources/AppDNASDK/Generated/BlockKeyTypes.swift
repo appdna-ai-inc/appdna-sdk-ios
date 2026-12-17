@@ -490,6 +490,7 @@ enum BlockKeyTypes {
         "TimelineItemConfig": [
             "icon": "string",
             "id": "string",
+            "image_url": "string",
             "status": "string",
             "subtitle": "string",
             "title": "string",

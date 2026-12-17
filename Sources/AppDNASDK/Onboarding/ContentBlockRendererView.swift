@@ -2946,7 +2946,8 @@ struct ContentBlockRendererView: View {
     }
 
     /// every item on its own card (`TimelineLook`); the connector runs between the cards under the discs, in
-    /// the completed colour below a completed item; a not-completed item's `icon` sits in its disc.
+    /// the completed colour below a completed item; a not-completed item's `image_url` or `icon` sits in its disc
+    /// (`TimelineItemMarker`).
     private func timelineCardsBlock(_ block: ContentBlock, look: TimelineLook.Resolved) -> some View {
         let itemList = block.timeline_items ?? []
         let isCompact = block.compact ?? false
@@ -2966,14 +2967,26 @@ struct ContentBlockRendererView: View {
                         Circle()
                             .fill(timelineStatusColor(item.status ?? "upcoming", completed: completedCol, current: currentCol, upcoming: upcomingCol))
                             .frame(width: 28, height: 28)
-                        if item.status == "completed" {
+                        switch TimelineItemMarker.resolve(status: item.status, imageURL: item.image_url, icon: item.icon) {
+                        case .check:
                             Image(systemName: "checkmark")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(.white)
-                        } else if let icon = item.icon, !icon.isEmpty {
+                        case .image(let raw):
+                            BundledAsyncImage(url: URL(string: raw)) { image in
+                                image.resizable().aspectRatio(contentMode: .fill)
+                            } placeholder: {
+                                Color.clear
+                            }
+                            .frame(width: 28, height: 28)
+                            .clipShape(Circle())
+                            .accessibilityIdentifier("timeline_disc_image_\(index)")
+                        case .icon(let icon):
                             Text(icon).font(.system(size: 14))
-                        } else if item.status == "current" {
+                        case .dot:
                             Circle().fill(Color.white).frame(width: 10, height: 10)
+                        case .none:
+                            EmptyView()
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
