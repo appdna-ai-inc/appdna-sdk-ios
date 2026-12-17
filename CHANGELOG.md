@@ -4,6 +4,21 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Paywall plans: the plan name can take its own colour and size on the selected card and on the others
+  (`selected_name_color`, `selected_name_font_size`, `unselected_name_color`, `unselected_name_font_size` on the plans
+  section, `vertical_stack`). The name follows the selection. A plan's own `label_color` / `label_font_size` still wins.
+  Unset draws today's name.
+- Paywall review stars: `star_size` (8-40) and `star_style` (`filled` / `outline`) on a `social_proof` app rating and a
+  `reviews_carousel`. `outline` draws earned stars as outlines in `star_color` and fades the unearned ones. Unset draws
+  today's stars.
+
+### Fixed
+- A `social_proof` app rating now draws its stars in the section's `star_color`, which the console has always set; the
+  stars were a fixed amber.
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)

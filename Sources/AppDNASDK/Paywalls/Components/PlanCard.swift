@@ -55,8 +55,12 @@ struct PlanCard: View {
     }
     /// the section's name style with this plan's own name type (`label_color` / `label_font_size` /
     /// `label_font_weight`) merged over it, field by field. Unset: the section style exactly.
+    /// the plan's own name type over the section's name type for this card's selection state.
+    private var planLook: (color: String?, size: CGFloat?, weight: Int?)? {
+        PaywallPurchaseElements.planLabelLook(plan, state: isSelected ? cardStyle.nameSelected : cardStyle.nameUnselected)
+    }
     private var planNameStyleWithPlanLook: TextStyleConfig? {
-        guard let lk = PaywallPurchaseElements.planLabelLook(plan) else { return planNameTextStyle }
+        guard let lk = planLook else { return planNameTextStyle }
         let b = planNameTextStyle
         var m = TextStyleConfig(
             font_family: b?.font_family, font_size: lk.size.map { Double($0) } ?? b?.font_size, font_weight: lk.weight ?? b?.font_weight,
@@ -353,7 +357,7 @@ struct PlanCard: View {
                                         // beats the selected colour, as its `price_color` does.
                                         .applyTextStyle(ts, defaults: TextStyleDefaults(
                                             font: .headline, size: 17, weight: 600, color: effectiveTextColor),
-                                            colorOverride: PaywallPurchaseElements.planLabelLook(plan)?.color == nil && isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
+                                            colorOverride: planLook?.color == nil && isSelected && selectedTextColor != nil ? effectiveTextColor : nil)
                                 } else {
                                     Text(loc?("plan.\(planIndex).name", plan.displayName) ?? plan.displayName)
                                         .font(.headline)
@@ -914,6 +918,9 @@ struct PlanCardStyle {
     var carouselCardLayout: String? = nil
     /// `show_page_dots` on a `carousel_cards` section: dots only when exactly `true`.
     var showPageDots: Bool = false
+    /// the plan name's colour and size on the selected card and on the others (`planNameState`).
+    var nameSelected: (color: String?, size: CGFloat?) = (nil, nil)
+    var nameUnselected: (color: String?, size: CGFloat?) = (nil, nil)
     // Show flags
     var showIcon: Bool = false
     var showImage: Bool = false
@@ -964,6 +971,8 @@ struct PlanCardStyle {
         self.indicator = PaywallPlanIndicator.resolve(data)
         self.carouselCardLayout = data?.carouselCardLayout
         self.showPageDots = PaywallCarouselLook.showsDots(data?.showPageDots?.value)
+        self.nameSelected = PaywallPurchaseElements.planNameState(data, selected: true)
+        self.nameUnselected = PaywallPurchaseElements.planNameState(data, selected: false)
         self.showIcon = data?.showPlanIcons ?? false
         self.showImage = data?.showPlanImages ?? false
         self.showSubtitle = data?.showPlanSubtitles ?? false

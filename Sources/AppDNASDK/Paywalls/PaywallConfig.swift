@@ -685,6 +685,16 @@ struct PaywallSectionData: Codable {
     let segmentedPadding: CGFloat?
     /// one weight for every plan name on the capsule control (regular / medium / semibold / bold); nil = today's.
     let segmentedFontWeight: String?
+    /// the plan name's colour and size (8-48) for the selected plan and for every other plan
+    /// (`PaywallPurchaseElements.planNameState`); nil = today's name.
+    var selectedNameColor: String? = nil
+    var unselectedNameColor: String? = nil
+    var selectedNameFontSize: CGFloat? = nil
+    var unselectedNameFontSize: CGFloat? = nil
+    /// the review stars' size (8-40) and style (`outline`) on a social_proof / reviews_carousel section
+    /// (`PaywallPurchaseElements.reviewStarLook`); nil = today's stars.
+    var starSize: CGFloat? = nil
+    var starStyle: String? = nil
     /// `guarantee_layout` on a guarantee section: `stacked` (unset) or `inline` (`PaywallPurchaseElements.guaranteeLook`).
     let guaranteeLayout: String?
     /// The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling).
@@ -1068,6 +1078,12 @@ struct PaywallSectionData: Codable {
         case segmentedFontSize = "segmented_font_size"
         case segmentedPadding = "segmented_padding"
         case segmentedFontWeight = "segmented_font_weight"
+        case selectedNameColor = "selected_name_color"
+        case unselectedNameColor = "unselected_name_color"
+        case selectedNameFontSize = "selected_name_font_size"
+        case unselectedNameFontSize = "unselected_name_font_size"
+        case starSize = "star_size"
+        case starStyle = "star_style"
         case guaranteeLayout = "guarantee_layout"
         case cardBgColor = "card_bg_color"
         case cardTextColor = "card_text_color"
