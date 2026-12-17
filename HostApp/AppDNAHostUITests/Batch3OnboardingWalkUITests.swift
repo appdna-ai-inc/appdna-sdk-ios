@@ -279,5 +279,48 @@ final class Batch3OnboardingWalkUITests: XCTestCase {
         }
         app.terminate()
     }
+    // MARK: timeline — an item's marker image in its disc (card layout)
+
+    func testTimelineItemMarkerImageIsDrawnInItsDisc() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-appdnaSeedOnboarding", "batch3-walk-onboarding", "-appdnaFlow", "p3_tl_flow", "-appdnaLogLevel", "debug"]
+        app.launch()
+        points = app.frame.width
+        XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30), "the host did not launch")
+        var presented = false
+        for _ in 0..<12 where !presented {
+            app.buttons["host.onboarding"].tap()
+            presented = el(app, "Timeline walk").waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(presented, "the timeline flow presented")
+        // the image is fetched over the network: give it time, then measure each item's disc (left of its title)
+        var s = shot("tl-01")
+        for _ in 0..<10 where s.box(0xFF00FF, tol: 40) == nil { Thread.sleep(forTimeInterval: 1.0); s = shot("tl-01") }
+        func disc(_ title: String) -> CGRect {
+            // the row's band, from the screen's left edge to a third of the way across: the disc sits at the card's
+            // leading edge (the element carrying the title can be the whole card, so its minX is not the text's)
+            let t = el(app, title).frame
+            return CGRect(x: 0, y: t.midY - 22, width: points / 3, height: 44)
+        }
+        let rows = ["Timeline done item", "Timeline current item", "Timeline upcoming item", "Timeline icon item"].map(disc)
+        let magenta = rows.map { s.box(0xFF00FF, tol: 40, in: $0) }
+        let counts = rows.map { s.count(0xFF00FF, tol: 40, in: $0) }
+        for (i, m) in magenta.enumerated() { NSLog("B3ONB [tl] item\(i + 1) region \(r(rows[i])) magenta \(r(m)) count \(counts[i])") }
+        XCTAssertNil(magenta[0], "a completed item keeps its check, not the image")
+        XCTAssertEqual(magenta[1]?.width ?? 0, 28, accuracy: 1.5, "the current item's image fills its 28pt disc")
+        XCTAssertEqual(magenta[1]?.height ?? 0, 28, accuracy: 1.5)
+        XCTAssertEqual(magenta[2]?.width ?? 0, 28, accuracy: 1.5, "the upcoming item's image wins over its icon")
+        XCTAssertNil(magenta[3], "control: the icon-only item draws no image")
+        // clipped to the circle: the disc's bounding-box corners are not magenta
+        if let m = magenta[1] {
+            let corner = CGRect(x: m.minX, y: m.minY, width: 4, height: 4)
+            XCTAssertEqual(s.count(0xFF00FF, tol: 40, in: corner), 0, "the image is clipped to the circle")
+        }
+        XCTAssertTrue(app.staticTexts["\u{1F3C6}"].exists || el(app, "\u{1F3C6}").exists, "control: the icon-only item draws its icon")
+        app.buttons["Continue"].firstMatch.tap()
+        XCTAssertTrue(el(app, "Timeline walk finished").waitForExistence(timeout: 8))
+        app.buttons["Finish"].firstMatch.tap()
+        app.terminate()
+    }
 }
 
