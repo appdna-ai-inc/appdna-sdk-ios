@@ -510,7 +510,11 @@ final class TwoScreenLayoutRenderTests: XCTestCase {
             defer { h.close() }
             let main = g.mainPane(splits: true)
             guard let cta = ctaBox(h) else { XCTFail("[\(g.name)] the CTA was not drawn"); continue }
-            XCTAssertEqual(cta.width, main.width - 40, accuracy: 4, "[\(g.name)] the CTA \(cta) spans its pane (\(main.width)) less 20 each side")
+            // A paywall with no `layout.padding` pads its page by `PaywallPage.defaultPadding` (24 since #2850, as the
+            // console draws it; CHANGELOG "page padding at 24"), so the CTA spans the pane less 24 each side.
+            let pad = PaywallPage.defaultPadding
+            XCTAssertEqual(pad, 24, "control: the default page padding is the console's 24")
+            XCTAssertEqual(cta.width, main.width - 2 * pad, accuracy: 4, "[\(g.name)] the CTA \(cta) spans its pane (\(main.width)) less \(pad) each side")
             XCTAssertEqual(cta.midX, main.midX, accuracy: 3, "[\(g.name)] the CTA is centred in its pane")
             assertOnScreen(cta, g, "paywall CTA")
             XCTAssertNotNil(h.button("Start Alpha"), "[\(g.name)] the CTA names the default plan")
