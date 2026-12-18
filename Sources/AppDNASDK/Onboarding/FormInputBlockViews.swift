@@ -4486,6 +4486,21 @@ struct ConsentLabelTap: ViewModifier {
 
 /// An `input_number` bound to a unit choice (`UnitBinding`): the ordinary field over a proxy of its own answer, with the
 /// unit beside it. The field is rebuilt when the unit changes, so it shows the converted number.
+/// A number input: linked to a unit choice (`field_config.unit_binding`) it converts with the unit, else a plain number field.
+struct FormInputNumberBlock: View {
+    let block: ContentBlock
+    @Binding var inputValues: [String: Any]
+    var loc: ((String, String) -> String)? = nil
+
+    var body: some View {
+        if let bound = UnitBinding.of(block) {
+            BoundNumberInputBlock(block: block, bound: bound, inputValues: $inputValues, loc: loc)
+        } else {
+            FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .numberPad, loc: loc)
+        }
+    }
+}
+
 struct BoundNumberInputBlock: View {
     let block: ContentBlock
     let bound: UnitBinding

@@ -750,9 +750,7 @@ struct ContentBlockRendererView: View {
         case .pricing_card: return AnyView(PricingCardBlockView(block: block, onAction: onAction, inputValues: $inputValues))
         case .input_text: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .default, loc: loc, onAction: onAction))
         case .input_textarea: return AnyView(FormInputTextAreaBlock(block: block, inputValues: $inputValues))
-        case .input_number:
-            if let bound = UnitBinding.of(block) { return AnyView(BoundNumberInputBlock(block: block, bound: bound, inputValues: $inputValues, loc: loc)) }
-            return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .numberPad, loc: loc))
+        case .input_number: return AnyView(FormInputNumberBlock(block: block, inputValues: $inputValues, loc: loc))
         case .input_email: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .emailAddress, loc: loc))
         case .input_phone: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .phonePad, loc: loc))
         case .input_url: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .URL, loc: loc))
