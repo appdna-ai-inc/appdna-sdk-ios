@@ -25,14 +25,14 @@ final class SegmentedPriceColourRenderTests: XCTestCase {
              {"id":"y","product_id":"app.synthetic.y","label":"Y","price_display":"\#(price)","use_store_price":false}]}\#(sc)}]}}
         """#
         let config = try JSONDecoder().decode(PaywallConfig.self, from: Data(json.utf8))
-        let host = UIHostingController(rootView: PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in }))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window.overrideUserInterfaceStyle = .light
-        window.rootViewController = host; window.makeKeyAndVisible(); defer { window.isHidden = true }
-        host.view.layoutIfNeeded(); RunLoop.current.run(until: Date().addingTimeInterval(1.2))
-        let f = UIGraphicsImageRendererFormat(); f.scale = 1
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: f).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        let cg = try XCTUnwrap(image.cgImage)
+        // Hosted and read as every page render test is (`HostedStep` + `SettledRender`): a bare window's `drawHierarchy`
+        // in the package test gives an all-dark frame.
+        let size = CGSize(width: 390, height: 844)
+        let h = HostedStep(PaywallRenderer(config: config, onPlanSelected: { _, _ in }, onRestore: {}, onDismiss: { _ in }), size: size)
+        defer { h.close() }
+        h.window.overrideUserInterfaceStyle = .light
+        h.spin(0.8)
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
         var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
         _ = px.withUnsafeMutableBytes { b in
             CGContext(data: b.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,

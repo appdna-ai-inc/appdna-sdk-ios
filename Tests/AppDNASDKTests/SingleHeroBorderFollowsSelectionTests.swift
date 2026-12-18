@@ -42,11 +42,10 @@ final class SingleHeroBorderFollowsSelectionTests: XCTestCase {
     /// Orange / blue pixels in the 6-point band along the card's left and right edges (the circle sits top trailing,
     /// inside the card, so the band below it is clear of it).
     private func edge(_ h: HostedStep, _ card: CGRect) throws -> Edge {
-        let f = UIGraphicsImageRendererFormat(); f.scale = 1
-        let image = UIGraphicsImageRenderer(bounds: h.window.bounds, format: f).image { _ in
-            h.window.drawHierarchy(in: h.window.bounds, afterScreenUpdates: true)
-        }
-        let cg = try XCTUnwrap(image.cgImage)
+        // `SettledRender`, as every page render test reads a hosted view: a bare `drawHierarchy` gives an all-dark frame.
+        let size = h.window.bounds.size
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
+        let k = CGFloat(cg.width) / size.width
         var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
         _ = px.withUnsafeMutableBytes { b in
             CGContext(data: b.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
@@ -54,8 +53,9 @@ final class SingleHeroBorderFollowsSelectionTests: XCTestCase {
                 .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
         }
         var out = Edge()
-        let y0 = max(0, Int(card.minY + card.height * 0.4)), y1 = min(cg.height - 1, Int(card.maxY - 4))
-        for band in [(Int(card.minX) - 3, Int(card.minX) + 3), (Int(card.maxX) - 3, Int(card.maxX) + 3)] {
+        let y0 = max(0, Int((card.minY + card.height * 0.4) * k)), y1 = min(cg.height - 1, Int((card.maxY - 4) * k))
+        let d = Int(3 * k)
+        for band in [(Int(card.minX * k) - d, Int(card.minX * k) + d), (Int(card.maxX * k) - d, Int(card.maxX * k) + d)] {
             for y in y0...max(y0, y1) {
                 for x in max(0, band.0)...min(cg.width - 1, band.1) {
                     let i = (y * cg.width + x) * 4
