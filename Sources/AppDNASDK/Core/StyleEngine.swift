@@ -372,7 +372,7 @@ extension View {
             return AnyView(base)
         }()
         // `text_decoration` on the onboarding heading, text and rich text blocks too (they resolve their font themselves and come
-        // here for the rest): every surface that takes a text style draws it, as `applyTextStyle` does (#2935).
+        // here for the rest): every surface that takes a text style draws it, as `applyTextStyle` does.
         let decorated: AnyView = {
             guard let look = AuthoredTextDecoration.resolve(s.text_decoration) else { return kerned }
             return AnyView(kerned.modifier(DrawsTextDecoration(look: look)))
