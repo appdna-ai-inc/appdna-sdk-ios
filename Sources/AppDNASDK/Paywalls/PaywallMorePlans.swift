@@ -20,7 +20,7 @@ enum PaywallMorePlans {
         return plans.first(where: { $0.isDefault })?.id ?? plans.first?.id
     }
 
-    /// The plan layout the section draws (#2844, owner decision 3 Dec: one tap on the link shows the plans the author put
+    /// The plan layout the section draws (by decision: one tap on the link shows the plans the author put
     /// in the section, the same on iOS and Android). A `single_hero` layout shows one plan, so behind the link it would
     /// hide the rest again; with a label it draws as `vertical_stack`. Every other layout is drawn as authored.
     static func shownStyle(_ style: String, label: String?) -> String {
@@ -35,7 +35,7 @@ enum PaywallMorePlans {
     }
 }
 
-/// The `single_hero` plans layout (#2887): the hero card is the `is_default` plan, else the first; every other plan waits
+/// The `single_hero` plans layout: the hero card is the `is_default` plan, else the first; every other plan waits
 /// behind the layout's "More options" toggle. The same rule as Android `PaywallSingleHero` and the console preview, pinned
 /// by the shared fixture `dto_parsing/paywall_more_plans` (its fourth field).
 enum PaywallSingleHero {

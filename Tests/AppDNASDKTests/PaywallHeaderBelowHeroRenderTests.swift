@@ -59,7 +59,7 @@ final class PaywallHeaderBelowHeroRenderTests: XCTestCase {
     func testAFirstHeaderNoLongerAddsAnExtraSideMargin() throws {
         // 393 - 2*24 (page) - 2*48 (close) = 249. With the old extra 16pt per side no line could be wider than 217. At 25 pt bold the
         // title's widest line is ~237 wide in 249 and ~187 in 217 (measured with the system font); at 28 pt it is ~210 in both, so
-        // the 28 pt title could not tell the two apart once the page padding became 24 (#2850).
+        // the 28 pt title could not tell the two apart once the page padding became 24.
         let first = try titleWidth(headerFirst: true, fontSize: 25)
         XCTAssertGreaterThan(first, 222, "only the close control's footprint is reserved, as on Android: \(first)")
     }

@@ -25,7 +25,7 @@ struct PaywallRenderer: View {
     @State private var selectedPlanId: String?
     /// a plans section collapsed behind its `more_plans_label` link has been revealed.
     @State private var morePlansRevealed = false
-    /// #2887 — the `single_hero` layout's "More options" toggle.
+    /// the `single_hero` layout's "More options" toggle.
     @State private var singleHeroExpanded = false
     /// The pinned group's measured height, the viewport's, and the latched verdict.
     @State private var pinnedZoneHeight: CGFloat = 0
@@ -3496,7 +3496,7 @@ struct PaywallRenderer: View {
 
         // Single hero: one featured plan, large card
         case "single_hero":
-            // #2887 — the hero is the default plan (else the first), as on Android and in the console (`PaywallSingleHero`);
+            // the hero is the default plan (else the first), as on Android and in the console (`PaywallSingleHero`);
             // the rest wait behind "More options", as on Android. iOS used to draw the hero alone: no way to another plan.
             guard !plans.isEmpty else { return planLayoutFallbackStack(plans: plans, style: style, cardStyle: cardStyle) }
             let idx = PaywallSingleHero.heroIndex(plans.map { $0.isDefault == true })
@@ -3754,7 +3754,7 @@ struct PaywallRenderer: View {
         })
     }
 
-    /// #2887 — the `single_hero` layout's other plans, behind a "More options" toggle (the same toggle Android draws).
+    /// the `single_hero` layout's other plans, behind a "More options" toggle (the same toggle Android draws).
     @ViewBuilder
     private func singleHeroOthers(plans: [PaywallPlan], heroIndex: Int, style: SectionStyleConfig?, cardStyle: PlanCardStyle) -> some View {
         if plans.count > 1 {
