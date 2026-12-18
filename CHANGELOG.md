@@ -30,10 +30,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   the tick scaling with it, on the single consent and every row of `consents`. `checkbox_corner_radius` is now clamped to
   half the side (0-11 on the default box, as before). The console's **Checkbox size** slider sets it.
 - A paywall `features` section's `icon_weight` (`thin`, `regular` or `bold`): an item whose `icon` is `check` (or
-  `checkmark`) is drawn as a stroked check of that weight, the console's own check shape, on both platforms (#2795).
+  `checkmark`) is drawn as a stroked check of that weight, the console's own check shape, on both platforms.
   Unset keeps today's glyph.
 - An award's `laurel_size` (a `social_proof` block's `field_config`, a paywall `social_proof` section's config): the
-  laurel branches' height in points, 24–96, default 44 (#2795).
+  laurel branches' height in points, 24–96, default 44.
 - Paywall plans: the plan name can take its own colour and size on the selected card and on the others
   (`selected_name_color`, `selected_name_font_size`, `unselected_name_color`, `unselected_name_font_size` on the plans
   section, `vertical_stack`). The name follows the selection. A plan's own `label_color` / `label_font_size` still wins.
@@ -95,14 +95,14 @@ the project uses [Semantic Versioning](https://semver.org/).
   cropped to the step column and keeps its `corner_radius`, as on Android, in the console preview and in the top zone.
   An image authored `field_config.bleed_sides: true` still reaches both edges.
 - An onboarding `image` with no `aspect_ratio` and no fixed size is as wide as the column and as tall as its picture at
-  that width, up to its `height` (#3477, owner decision: `height` is a maximum that keeps the picture's proportions). In
+  that width, up to its `height` (`height` is a maximum that keeps the picture's proportions). In
   a step whose blocks are all in the CENTER zone, iOS filled the whole `height` (an 8:1 banner at `height` 100 was 99
   points tall there, 41 in the top zone); it is now the same box in every zone, as Android and the console draw it.
 - A `social_proof` app rating now draws its stars in the section's `star_color`, which the console has always set; the
   stars were a fixed amber.
 - A paywall's pinned group stepped down twice when once was enough: when the plans (authored above the CTA) made the
   group too tall, the group's height measured just before the step was judged again after it, and a short trust line
-  authored after the CTA left the pinned group too (#3470). Only a height measured on the current
+  authored after the CTA left the pinned group too. Only a height measured on the current
   step's group counts now, as on Android and in the console preview.
 
 ## [1.0.95] — 2026-12-15
