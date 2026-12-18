@@ -114,6 +114,33 @@ enum PaywallTextDefaults {
     }
 }
 
+/**
+ The flat colour a GRADIENT page is read as, for every default that is derived from the page (#3501).
+
+ A painted page has no single colour, so it was read as unknown, and unknown takes light ink: on a pale gradient every
+ unauthored price, title and label was white on near-white. Onboarding settled the same case in #1402 (shared fixture
+ `unstyled_ink_on_gradient`): a gradient whose EVERY stop is light takes dark ink, one with any dark stop keeps light
+ ink. Here a stop is light when `readableHex` alone would pick dark ink on it, and the page is read as the darkest
+ such stop, the hardest one for that dark ink. Any other gradient, an image and a video stay unknown, as before.
+ The stops are the ones the page is painted with: `gradient.stops` (two or more with a colour), else `colors`.
+ Shared fixture `dto_parsing/paywall_page_ink_on_gradient`; Android twin `PaywallPageInk`, console `paywallPageHex`.
+ */
+enum PaywallPageInk {
+    static func paleGradientHex(_ bg: PaywallBackground?) -> String? {
+        guard bg?.type == "gradient" else { return nil }
+        let fromStops = (bg?.gradient?.stops ?? []).map { $0.color ?? "#000000" }  // the painter draws a colourless stop black
+        let painted: [String]
+        if (bg?.gradient?.stops?.count ?? 0) >= 2 { painted = fromStops } else { painted = bg?.colors ?? [] }
+        guard painted.count >= 2 else { return nil }
+        var darkest: (hex: String, l: Double)?
+        for hex in painted {
+            guard let l = PaywallTextDefaults.luminance(hex), PaywallTextDefaults.readableHex(on: hex) == PaywallTextDefaults.dark else { return nil }
+            if darkest == nil || l < darkest!.l { darkest = (hex, l) }
+        }
+        return darkest?.hex
+    }
+}
+
 
 /**
  The colour scheme the native names-only segmented picker draws in: the one whose ink is readable on the paywall's

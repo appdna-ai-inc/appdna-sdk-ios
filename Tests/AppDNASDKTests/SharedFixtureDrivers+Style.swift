@@ -46,6 +46,7 @@ extension SharedFixtureTests {
         case "resolve_surface_column": runSurfaceColumn(f, h)
         case "resolve_surface_layout": runSurfaceLayout(f, h)
         case "resolve_default_text_colour": runDefaultTextColour(f, h)
+        case "resolve_paywall_page_ink": runPaywallPageInk(f, h)
         case "bottom_zone_overflows": runBottomZoneOverflows(f, h)
         case "bottom_zone_degrade": runBottomZoneDegrade(f, h)
         case "scroll_cue_visible": runPaywallScrollCue(f, h)
@@ -3382,6 +3383,31 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in
             let bg = c.objectValue?["value"]?.stringValue
             return PaywallTextDefaults.readableHex(on: bg)
+        }
+    }
+
+    // MARK: paywall_page_ink_on_gradient
+
+    /**
+     The flat colour a painted paywall page is read as and the default ink on it, through the REAL `PaywallConfig`
+     decode of `layout.background`, `PaywallPageInk.paleGradientHex` (what `PaywallRenderer.pageBackgroundHex` returns
+     for a gradient; an image or video page is nil there too) and `PaywallTextDefaults.readableHex`.
+     */
+    private func runPaywallPageInk(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_page_ink needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let bg = c.objectValue?["background"]?.foundation as? [String: Any] ?? [:]
+            let doc: [String: Any] = ["id": "fx", "layout": ["type": "stack", "background": bg, "sections": [] as [Any]]]
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else {
+                XCTFail("[\(f.id)] the paywall did not decode")
+                return "decode-failed"
+            }
+            let page = PaywallPageInk.paleGradientHex(config.background ?? config.layout?.background)
+            return "\(page ?? "-")|\(PaywallTextDefaults.readableHex(on: page))"
         }
     }
 
