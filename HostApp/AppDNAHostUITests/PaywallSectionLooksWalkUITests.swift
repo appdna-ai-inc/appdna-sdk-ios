@@ -93,8 +93,15 @@ final class PaywallSectionLooksWalkUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Subscribe")).firstMatch
     }
 
-    private func bought(_ session: SKTestSession, _ product: String) -> Bool {
-        waitUntil(30) { session.allTransactions().contains { $0.state == .purchased && $0.productIdentifier == product } }
+    private func bought(_ session: SKTestSession, _ product: String, retap: XCUIElement? = nil) -> Bool {
+        let ok = { session.allTransactions().contains { $0.state == .purchased && $0.productIdentifier == product } }
+        if waitUntil(15, ok) { return true }
+        // The first purchase in a fresh test process is sometimes not recorded by the StoreKit test session (measured on
+        // this simulator, 13 and 18 Dec); one more tap on the same CTA is what a user would do, and is logged.
+        guard let retap, retap.exists else { return waitUntil(15, ok) }
+        NSLog("[od-walk] no transaction after 15 s: tapping the CTA once more")
+        retap.tap()
+        return waitUntil(30, ok)
     }
 
     // MARK: - 1. The segmented price line's colour
@@ -169,6 +176,11 @@ final class PaywallSectionLooksWalkUITests: XCTestCase {
         XCTAssertLessThan(eh.orange, 5, "the hero kept the accent border after Annual was chosen")
         XCTAssertGreaterThan(eh.blue, 10, "the hero does not draw the unselected border")
         XCTAssertGreaterThan(ea.orange, 20, "the chosen plan does not draw the accent border")
+        // The hero's unstyled price leaves the accent too: no orange inside the hero card (border and circle excluded).
+        let inner = CGRect(x: hero.frame.minX + 6, y: hero.frame.minY + 6, width: hero.frame.width - 64, height: hero.frame.height - 12)
+        let priceOrange = pixels(img, in: inner, orange)
+        NSLog("[od-walk] hero interior orange after Annual = \(priceOrange)")
+        XCTAssertLessThan(priceOrange, 20, "the hero price kept the accent after Annual was chosen")
 
         // And back: tapping the hero gives it the accent again.
         hero.tap(); sleep(1)
@@ -179,7 +191,7 @@ final class PaywallSectionLooksWalkUITests: XCTestCase {
 
         annual.tap(); sleep(1)
         cta(app).tap()
-        XCTAssertTrue(bought(session, "premium_annual"), "the CTA did not buy the plan chosen: \(session.allTransactions().map(\.productIdentifier))")
+        XCTAssertTrue(bought(session, "premium_annual", retap: cta(app)), "the CTA did not buy the plan chosen: \(session.allTransactions().map(\.productIdentifier))")
         _ = shot(app, "hero-04-bought")
     }
 }

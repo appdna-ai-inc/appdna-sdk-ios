@@ -136,6 +136,7 @@ extension SharedFixtureTests {
         case "resolve_survey_thank_you": runSurveyThankYou(f, h)
         case "resolve_paywall_segmented_price_ink": runPaywallSegmentedPriceInk(f, h)
         case "resolve_paywall_single_hero_border": runPaywallSingleHeroBorder(f, h)
+        case "resolve_paywall_single_hero_price_ink": runPaywallSingleHeroPriceInk(f, h)
         case "resolve_likert_bounds": runLikertBounds(f, h)
         case "resolve_compact_picker_height": runCompactPickerHeight(f, h)
         case "resolve_nav_back_glyph": runNavBackGlyph(f, h)
@@ -3993,6 +3994,21 @@ extension SharedFixtureTests {
                 i == hero ? PaywallSingleHero.heroBorderSelected(heroId: p.0, selectedId: selected) : selected == p.0
             }.map(\.element.0)
             return "hero=\(plans.indices.contains(hero) ? plans[hero].0 : "-") accent=\(accent.joined(separator: ","))"
+        }
+    }
+
+    // MARK: paywall_single_hero_price_ink
+
+    /// The hero card's price colour: the REAL `PaywallSingleHero.heroPriceHex` (the call the single_hero arm makes).
+    func runPaywallSingleHeroPriceInk(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_single_hero_price_ink needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            return PaywallSingleHero.heroPriceHex(selected: o["selected"]?.boolValue == true, styleColor: o["style_color"]?.stringValue,
+                                                  accentHex: "#6366F1", pageBackgroundHex: o["page"]?.stringValue)
         }
     }
 }
