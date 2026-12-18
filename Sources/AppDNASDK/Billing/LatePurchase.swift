@@ -343,6 +343,16 @@ enum TransactionUpdatesSource {
         }
     }
 
+    /// Every transaction StoreKit holds unfinished, read once — what the `.storeKitOwned` observer handles at start,
+    /// after it subscribes to `Transaction.updates`. Collected first, so none is finished while the sequence is read.
+    static func unfinished() async -> [VerificationResult<Transaction>] {
+        var results: [VerificationResult<Transaction>] = []
+        for await result in Transaction.unfinished {
+            results.append(result)
+        }
+        return results
+    }
+
     /// One `Void` per `Transaction.updates` item — the read-only signal the `.providerOwned` observer
     /// listens to. The item itself is dropped here, never finished.
     static func signals() -> AsyncStream<Void> {

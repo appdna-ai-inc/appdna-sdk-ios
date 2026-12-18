@@ -101,6 +101,10 @@ final class SubscriptionStatusObserver {
     /// Persisted under the same semantic key Android uses (`billing_last_sub_snapshot_v1`).
     static let snapshotKey = "appdna.billing.last_sub_snapshot_v1"
 
+    /// When the `.storeKitOwned` observer first started on this device (epoch ms). Written once, never cleared:
+    /// the unfinished read at start reports only transactions requested after it.
+    static let firstStartKey = "appdna.billing.observer_first_start_ms_v1"
+
     /// The async source of the CURRENT subscription state. Defaults to StoreKit; injectable so the
     /// serialization above can be driven by a unit test — StoreKit itself needs a StoreKitTest session,
     /// and a race that only reproduces on a device is a race nobody proves fixed.
@@ -109,6 +113,9 @@ final class SubscriptionStatusObserver {
     /// The source of `Transaction.updates` items. Injectable so a test can feed a
     /// real `Transaction` captured from an `SKTestSession` purchase.
     typealias UpdatesSource = () -> AsyncStream<VerificationResult<Transaction>>
+
+    /// The transactions StoreKit holds unfinished (`Transaction.unfinished`), read once at start. Injectable for tests.
+    typealias UnfinishedSource = () async -> [VerificationResult<Transaction>]
 
     /// Under `.providerOwned`: one signal per `Transaction.updates` item, read-only (the item is never
     /// finished — the provider does that). Injectable for tests.
@@ -123,6 +130,7 @@ final class SubscriptionStatusObserver {
     /// switch to `storeKit2` diffs against a current baseline instead of a burst of stale events.
     private let emitsLifecycleEvents: Bool
     private let updatesSource: UpdatesSource
+    private let unfinishedSource: UnfinishedSource
     private let updateSignals: UpdateSignals
     private let deliveryQueue: PurchaseDeliveryQueue
     private let verificationQueue: PurchaseVerificationQueue
@@ -134,6 +142,10 @@ final class SubscriptionStatusObserver {
     private let serverCheck: UnverifiedTransactionCheck.Check
 
     private var updatesTask: Task<Void, Never>?
+    /// Under `.storeKitOwned`: reads `Transaction.updates` from `start()` on and hands each item to `updatesTask`,
+    /// which handles them after the first pass and the unfinished read. Cancelling it closes the listener at once,
+    /// even while `updatesTask` still waits for the first pass.
+    private var listenTask: Task<Void, Never>?
     private var foregroundToken: NSObjectProtocol?
 
     /// The tail of the serial chain. Guarded by `chainLock` because the triggers arrive on different
@@ -149,6 +161,7 @@ final class SubscriptionStatusObserver {
         emitsLifecycleEvents: Bool = true,
         loadCurrent: EntitlementLoader? = nil,
         updatesSource: UpdatesSource? = nil,
+        unfinishedSource: UnfinishedSource? = nil,
         updateSignals: UpdateSignals? = nil,
         deliveryQueue: PurchaseDeliveryQueue = .shared,
         verificationQueue: PurchaseVerificationQueue = .shared,
@@ -161,6 +174,9 @@ final class SubscriptionStatusObserver {
         self.emitsLifecycleEvents = emitsLifecycleEvents
         self.loadCurrent = loadCurrent ?? { await SubscriptionStatusObserver.storeKitSnapshot() }
         self.updatesSource = updatesSource ?? TransactionUpdatesSource.storeKit
+        // StoreKit's unfinished set goes with StoreKit's updates: a caller that supplies its own updates is not
+        // reading StoreKit, so it reads no StoreKit unfinished set either unless it supplies one too.
+        self.unfinishedSource = unfinishedSource ?? (updatesSource == nil ? TransactionUpdatesSource.unfinished : { [] })
         self.updateSignals = updateSignals ?? TransactionUpdatesSource.signals
         self.deliveryQueue = deliveryQueue
         self.verificationQueue = verificationQueue
@@ -182,34 +198,38 @@ final class SubscriptionStatusObserver {
             // reconcile once at launch so they are still caught. Same reason Android reconciles on
             // every foreground entry rather than trusting its purchase listener.
             let firstPass = enqueueReconcile()
+            let since = firstStartMs()
             // Listening starts WITH that pass, not after it: StoreKit gives an approved purchase to the listeners
             // there are. One that was approved during a slow pass stayed unfinished and unreported. What arrives
             // is still handled after the pass.
             let updates = updatesSource()
+            let (relay, relayContinuation) = Self.relayStream()
+            listenTask = Task {
+                for await result in updates { relayContinuation.yield(result) }
+                relayContinuation.finish()
+            }
             updatesTask = Task { [weak self] in
-                for await result in updates {
-                    await firstPass.value
-                    guard let self else { return }
-                    guard case .verified(let transaction) = result else {
-                        if case .unverified(let skipped, let error) = result {
-                            // The customer may have paid: the server decides (`handleUnverifiedUpdate`).
-                            var update = OwnedTransactionUpdate(transaction: skipped)
-                            update.signedTransaction = result.jwsRepresentation
-                            if await self.handleUnverifiedUpdate(update, deviceError: "\(error)") {
-                                await self.reconcile()
-                            }
-                        }
-                        continue
+                await firstPass.value
+                // Only transactions requested since the SDK first ran here (`firstStartKey`): an older one was bought
+                // without the SDK, and an app's own code may have finished it while StoreKit still lists it as
+                // unfinished (Apple's test store does, seconds after `finish()`). Those are left as before: untouched.
+                // `purchaseDate` is when the purchase was requested, so an approval that comes days later still counts.
+                //
+                // A purchase approved while no listener ran (Ask to Buy or an interrupted purchase approved while the
+                // app was closed, or before `configure`) stays in `Transaction.unfinished`, and StoreKit does not
+                // always offer it to `Transaction.updates` again. Read it once, after subscribing, through the same
+                // path as an update. Each transaction is reported once: one already reported (by the purchase path,
+                // or here before StoreKit also offers it as an update) is finished silently, and a renewal is never
+                // a purchase.
+                if let pending = await self?.unfinishedSource() {
+                    for result in pending where Self.isFromSDKTime(result, firstStartMs: since) {
+                        guard let self, !Task.isCancelled else { return }
+                        await self.handleUpdate(result)
                     }
-                    // Apple redelivers an unfinished transaction on every launch forever. StoreKit2Bridge
-                    // finishes the ones it purchases; renewals, interrupted / Ask-to-Buy purchases and
-                    // offer codes arrive here and nothing else would.
-                    var update = OwnedTransactionUpdate(transaction: transaction)
-                    update.signedTransaction = result.jwsRepresentation
-                    await self.handleOwnedUpdate(update)
-                    // A renewal, a refund / revocation or a late purchase: the pass below diffs the
-                    // subscription snapshot and (via `afterPass`) refreshes the entitlements.
-                    await self.reconcile()
+                }
+                for await result in relay {
+                    guard let self else { return }
+                    await self.handleUpdate(result)
                 }
             }
 
@@ -247,7 +267,55 @@ final class SubscriptionStatusObserver {
         #endif
     }
 
+    /// One `Transaction.updates` item, or one transaction read from `Transaction.unfinished` at start, under
+    /// `.storeKitOwned`: both take this path, one item at a time.
+    private func handleUpdate(_ result: VerificationResult<Transaction>) async {
+        guard case .verified(let transaction) = result else {
+            if case .unverified(let skipped, let error) = result {
+                // The customer may have paid: the server decides (`handleUnverifiedUpdate`).
+                var update = OwnedTransactionUpdate(transaction: skipped)
+                update.signedTransaction = result.jwsRepresentation
+                if await handleUnverifiedUpdate(update, deviceError: "\(error)") {
+                    await reconcile()
+                }
+            }
+            return
+        }
+        // Apple redelivers an unfinished transaction on every launch forever. StoreKit2Bridge
+        // finishes the ones it purchases; renewals, interrupted / Ask-to-Buy purchases and
+        // offer codes arrive here and nothing else would.
+        var update = OwnedTransactionUpdate(transaction: transaction)
+        update.signedTransaction = result.jwsRepresentation
+        await handleOwnedUpdate(update)
+        // A renewal, a refund / revocation or a late purchase: the pass below diffs the
+        // subscription snapshot and (via `afterPass`) refreshes the entitlements.
+        await reconcile()
+    }
+
+    /// The first start of the `.storeKitOwned` observer on this device, written now when there is none.
+    private func firstStartMs() -> Int64 {
+        if let stored = defaults.object(forKey: Self.firstStartKey) as? NSNumber { return stored.int64Value }
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        defaults.set(NSNumber(value: now), forKey: Self.firstStartKey)
+        return now
+    }
+
+    /// Whether an unfinished transaction was requested at or after the SDK's first start (verified or not: the
+    /// date is read from the payload either way).
+    static func isFromSDKTime(_ result: VerificationResult<Transaction>, firstStartMs: Int64) -> Bool {
+        Int64(result.unsafePayloadValue.purchaseDate.timeIntervalSince1970 * 1000) >= firstStartMs
+    }
+
+    /// A buffered stream and its continuation: what `listenTask` hands the updates to.
+    private static func relayStream() -> (AsyncStream<VerificationResult<Transaction>>, AsyncStream<VerificationResult<Transaction>>.Continuation) {
+        var continuation: AsyncStream<VerificationResult<Transaction>>.Continuation!
+        let stream = AsyncStream<VerificationResult<Transaction>> { continuation = $0 }
+        return (stream, continuation)
+    }
+
     func stop() {
+        listenTask?.cancel()
+        listenTask = nil
         updatesTask?.cancel()
         updatesTask = nil
         if let token = foregroundToken {
