@@ -103,15 +103,17 @@ final class UnitBindingRenderTests: XCTestCase {
         let drawn = try drawnText(h)
         XCTAssertTrue(drawn.contains { $0.contains("64 kg") }, "drawn: \(drawn)")
         try tap(h, "Pounds")
+        // Text recognition reads a lowercase l in the system font as a capital I ("140 Ibs"); compare with that undone.
+        let ocr = { (t: String) in t.replacingOccurrences(of: "I", with: "l") }
         let back = try drawnText(h)
-        XCTAssertTrue(back.contains { $0.contains("140 lbs") }, "drawn: \(back)")
+        XCTAssertTrue(back.contains { ocr($0).contains("140 lbs") }, "drawn: \(back)")
         // CONTROL: the same step with no link draws 140 and neither unit, so the reader sees the number, not the choice.
         let (u, us) = try host("input_stepper", bound: false, style: nil, def: "140"); defer { u.close() }
         XCTAssertTrue(u.wait(4) { self.weight(us) == 140 })
         try tap(u, "Kilos")
         let plain = try drawnText(u)
         XCTAssertTrue(plain.contains { $0.contains("140") }, "drawn: \(plain)")
-        XCTAssertFalse(plain.contains { $0.contains("64") || $0.contains("kg") || $0.contains("lbs") }, "drawn: \(plain)")
+        XCTAssertFalse(plain.contains { $0.contains("64") || $0.contains("kg") || ocr($0).contains("lbs") }, "drawn: \(plain)")
     }
     func testTheNumberFieldConverts() throws {
         let (h, s) = try host("input_number", style: nil); defer { h.close() }
