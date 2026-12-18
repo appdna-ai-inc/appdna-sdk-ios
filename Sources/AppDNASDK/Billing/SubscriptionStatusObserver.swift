@@ -130,6 +130,8 @@ final class SubscriptionStatusObserver {
     /// `onEntitlementsChanged` when renewal, expiry or a refund changed them — and the verification retry.
     /// Nil in tests that do not need it.
     private let afterPass: (@Sendable () async -> Void)?
+    /// The server check of a transaction StoreKit could not verify (`UnverifiedTransactionCheck`).
+    private let serverCheck: UnverifiedTransactionCheck.Check
 
     private var updatesTask: Task<Void, Never>?
     private var foregroundToken: NSObjectProtocol?
@@ -150,7 +152,8 @@ final class SubscriptionStatusObserver {
         updateSignals: UpdateSignals? = nil,
         deliveryQueue: PurchaseDeliveryQueue = .shared,
         verificationQueue: PurchaseVerificationQueue = .shared,
-        afterPass: (@Sendable () async -> Void)? = nil
+        afterPass: (@Sendable () async -> Void)? = nil,
+        serverCheck: @escaping UnverifiedTransactionCheck.Check = UnverifiedTransactionCheck.live
     ) {
         self.eventTracker = eventTracker
         self.defaults = defaults
@@ -162,6 +165,7 @@ final class SubscriptionStatusObserver {
         self.deliveryQueue = deliveryQueue
         self.verificationQueue = verificationQueue
         self.afterPass = afterPass
+        self.serverCheck = serverCheck
     }
 
     // MARK: - Lifecycle
@@ -188,9 +192,12 @@ final class SubscriptionStatusObserver {
                     guard let self else { return }
                     guard case .verified(let transaction) = result else {
                         if case .unverified(let skipped, let error) = result {
-                            // The customer may have paid. Say what helps, or nobody can tell why nothing arrived.
-                            Log.warning("StoreKit could not verify a transaction of \(skipped.productID) (\(error)), so it was not reported and not finished. "
-                                + "If a customer paid and has no access: let them restore purchases; if that finds nothing, call AppStore.sync() from a button.")
+                            // The customer may have paid: the server decides (`handleUnverifiedUpdate`).
+                            var update = OwnedTransactionUpdate(transaction: skipped)
+                            update.signedTransaction = result.jwsRepresentation
+                            if await self.handleUnverifiedUpdate(update, deviceError: "\(error)") {
+                                await self.reconcile()
+                            }
                         }
                         continue
                     }
@@ -312,6 +319,49 @@ final class SubscriptionStatusObserver {
         if decision == .report {
             await deliveryQueue.drain()   // trigger (i)
         }
+    }
+
+    /// One `Transaction.updates` item StoreKit could not verify, under `.storeKitOwned`. Nothing is granted on it
+    /// locally: its signed transaction goes to the server (`UnverifiedTransactionCheck`). Verified there → it is
+    /// handled exactly like a verified update (`handleOwnedUpdate`: reported once, finished), without a second
+    /// verify. Otherwise it is logged, not reported and not finished. Returns whether the server verified it.
+    @discardableResult
+    func handleUnverifiedUpdate(_ update: OwnedTransactionUpdate, deviceError: String) async -> Bool {
+        guard mode == .storeKitOwned else { return false }
+        guard let jws = update.signedTransaction else {
+            Log.warning("StoreKit could not verify transaction \(update.transactionId) of \(update.productId) (\(deviceError)) and gave no signed transaction to check. It was not reported and not finished.")
+            return false
+        }
+        // The same user a verified update would be sent as: the owner for a purchase tagged for another user,
+        // otherwise whoever is signed in.
+        let facts = update.facts(
+            PurchaseOwnerMap.owner(of: update.appAccountToken),
+            AppAccountTokenResolver.tokenForCurrentUser(),
+            AppDNA.identityManagerRef?.currentIdentity.userId,
+            false
+        )
+        let appUserId = LatePurchaseFilter.decide(facts) == .deferToOwner ? facts.ownerUserId : facts.currentUserId
+        let entry = StoreKit2Bridge.verificationEntry(
+            transactionId: update.transactionId,
+            productId: update.productId,
+            signedTransaction: jws,
+            productType: facts.productType == "autoRenewable" ? "subs" : "inapp",
+            appUserId: appUserId
+        )
+        let verdict = await serverCheck(entry)
+        guard verdict == .verified else {
+            if let line = UnverifiedTransactionCheck.message(
+                productId: update.productId, transactionId: update.transactionId, deviceError: deviceError, verdict: verdict
+            ) {
+                Log.warning(line)
+            }
+            return false
+        }
+        Log.info("StoreKit could not verify transaction \(update.transactionId) of \(update.productId) on this device (\(deviceError)); the server verified it, so it is handled as a purchase.")
+        var verified = update
+        verified.signedTransaction = nil   // already verified by the server: not sent a second time
+        await handleOwnedUpdate(verified)
+        return true
     }
 
     // MARK: - Reconcile

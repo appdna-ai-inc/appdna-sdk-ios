@@ -16,6 +16,9 @@
 //                                  of the lifetime product is `alreadyOwned`.
 //   Late purchase                  an interrupted purchase resolved later arrives through
 //                                  `Transaction.updates` → exactly one `purchase_completed`, then finished.
+//   Unverified approval            an approval StoreKit cannot verify (simulated `invalidDeviceVerification`) is
+//                                  reported once and finished only when the server verifies it; refused → not
+//                                  reported, still unfinished.
 //
 // The spec calls SKTestSession inside the hostless SPM test target "unproven". If
 // the session cannot be created here, every test SKIPS with that reason (the fallback target is the RN
@@ -370,5 +373,64 @@ final class StoreKitSessionTests: XCTestCase {
         XCTAssertTrue(finished, "…then finished")
         let queued = await queue.queuedIds()
         XCTAssertEqual(queued.count, 1, "queued for delivery (no delegate here)")
+    }
+
+    // MARK: - Unverified approval (StoreKit's device check fails)
+
+    /// StoreKit reports an approved Ask to Buy purchase as unverified (`invalidDeviceVerification`, simulated by the
+    /// test session as Apple's test store does for some approvals). Nothing is granted locally: the server decides.
+    /// Verified there → reported once and finished. Refused → not reported, still unfinished.
+    func testAnUnverifiedApprovalIsReportedOnlyWhenTheServerVerifiesIt() async throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("SKTestSession simulated errors need iOS 17") }
+        let monthly = "ai.appdna.test.monthly"
+        // The simulated error belongs to the test environment, not to this test: never leave it set for the next one.
+        addTeardownBlock { [session] in try? await session?.setSimulatedError(nil, forAPI: .verification) }
+        for verdict in [UnverifiedTransactionCheck.Verdict.verified, .rejected("HTTP 400")] {
+            session.clearTransactions(); events = []
+            defaults.removePersistentDomain(forName: suiteName)
+            queue = PurchaseDeliveryQueue(environment: .init(defaults: defaults, now: Date.init, currentToken: { nil }, firstIdentifiedToken: { nil },
+                                                             deliveringDelegate: { nil }, tracker: { [weak self] in self?.tracker }))
+            let checks = CheckCounter()
+            let obs = SubscriptionStatusObserver(eventTracker: tracker, defaults: defaults, mode: .storeKitOwned, emitsLifecycleEvents: true,
+                                                 deliveryQueue: queue, serverCheck: { entry in
+                                                     checks.add(entry.productId)
+                                                     return verdict
+                                                 })
+            observer = obs
+            let id = try await askToBuy(monthly)
+            obs.start()
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            try await session.setSimulatedError(.verification(.invalidDeviceVerification), forAPI: .verification)
+            try session.approveAskToBuyTransaction(identifier: id)
+            let checked = await waitUntil(10) { checks.products.contains(monthly) }
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+            try await session.setSimulatedError(nil, forAPI: .verification)
+            let cleared = await session.simulatedError(forAPI: .verification)
+            XCTAssertNil(cleared, "the simulated verification error is cleared")
+            // Control: the approval reached the SDK UNVERIFIED (only an unverified update goes to the server check).
+            XCTAssertTrue(checked, "\(verdict): the unverified approval was sent to the server check; events \(events.map(\.event_name))")
+            // Every unfinished transaction of the product, verified or not.
+            var unfinished: [String] = []
+            for await result in Transaction.unfinished where result.unsafePayloadValue.productID == monthly {
+                if case .verified = result { unfinished.append("verified") } else { unfinished.append("unverified") }
+            }
+            switch verdict {
+            case .verified:
+                XCTAssertEqual(count("purchase_completed"), 1, "server verified: reported once; \(events.map(\.event_name))")
+                XCTAssertTrue(unfinished.isEmpty, "server verified: finished; unfinished \(unfinished)")
+            default:
+                XCTAssertEqual(count("purchase_completed"), 0, "server refused: not reported; \(events.map(\.event_name))")
+                XCTAssertFalse(unfinished.isEmpty, "server refused: still unfinished")
+                session.clearTransactions()
+            }
+            obs.stop()
+        }
+    }
+
+    private final class CheckCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _products: [String] = []
+        func add(_ productId: String) { lock.lock(); _products.append(productId); lock.unlock() }
+        var products: [String] { lock.lock(); defer { lock.unlock() }; return _products }
     }
 }
