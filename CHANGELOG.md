@@ -91,6 +91,14 @@ the project uses [Semantic Versioning](https://semver.org/).
   the tick scaling with it, on the single consent and every row of `consents`. `checkbox_corner_radius` is now clamped to
   half the side (0-11 on the default box, as before). The console's **Checkbox size** slider sets it.
 
+## [Unreleased]
+
+### Fixed
+- An onboarding `image` block drawn `cover` (the default) on a step whose blocks are all in the CENTER zone reached both
+  screen edges with square corners when its picture was wider than the step column at the block's `height`. It is now
+  cropped to the step column and keeps its `corner_radius`, as on Android, in the console preview and in the top zone.
+  An image authored `field_config.bleed_sides: true` still reaches both edges.
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)
