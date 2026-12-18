@@ -1145,7 +1145,7 @@ extension SharedFixtureTests {
         }
         h.state["results"] = cases.map { c -> Any in
             guard let o = c.objectValue else { XCTFail("[\(f.id)] a case is not an object"); return "" }
-            let doc: [String: Any] = ["id": "p", "name": "p", "layout": ["type": "stack", "sections": o["section"]?.foundation.map { [$0] } ?? []]]
+            let doc: [String: Any] = ["id": "p", "name": "p", "layout": ["type": "stack", "sections": (o["section"]?.foundation).map { [$0] } ?? []]]
             guard let data = try? JSONSerialization.data(withJSONObject: doc),
                   let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else { XCTFail("[\(f.id)] a case did not decode"); return "" }
             let d = config.sections.first?.data
