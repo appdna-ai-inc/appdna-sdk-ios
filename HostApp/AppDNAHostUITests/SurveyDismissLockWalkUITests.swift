@@ -33,9 +33,10 @@ final class SurveyDismissLockWalkUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 20))
         var up = false
-        for _ in 0..<6 where !up {
-            app.buttons["host.survey"].tap()
-            up = app.buttons["survey.rating.5"].waitForExistence(timeout: 5)
+        for _ in 0..<12 where !up {
+            let b = app.buttons["host.survey"]
+            if b.exists && b.isHittable { b.tap() }
+            up = question(app, id).waitForExistence(timeout: 5)
         }
         XCTAssertTrue(up, "[\(id)] the seeded survey never presented")
         sleep(1)
@@ -44,9 +45,19 @@ final class SurveyDismissLockWalkUITests: XCTestCase {
 
     private func events(_ app: XCUIApplication) -> String { app.staticTexts["host.lastEvents"].label }
 
+    private func question(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Pick one for walk \(id)")).firstMatch
+    }
+    private func choice(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Choice A")).firstMatch
+    }
+    private func submit(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Submit")).firstMatch
+    }
+
     /// A real swipe down on the sheet: from the question's title to the bottom of the screen.
     private func swipeDown(_ app: XCUIApplication, _ id: String) {
-        let title = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "(\(id))")).firstMatch
+        let title = question(app, id)
         let from = title.exists ? title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                                 : app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
         from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
@@ -61,19 +72,19 @@ final class SurveyDismissLockWalkUITests: XCTestCase {
 
             swipeDown(app, id)
             shot(app, "\(label)-02-after-swipe")
-            XCTAssertTrue(app.buttons["survey.rating.5"].exists, "[\(id)] the swipe took a non-dismissible survey away")
+            XCTAssertTrue(question(app, id).exists, "[\(id)] the swipe took a non-dismissible survey away")
             XCTAssertFalse(events(app).contains("survey_dismissed"), "[\(id)] dismissed by a swipe: \(events(app))")
 
             // Operate it: answer and submit; the thank-you then closes as before.
-            app.buttons["survey.rating.5"].tap()
-            XCTAssertTrue(app.buttons["survey.submit"].waitForExistence(timeout: 5))
+            choice(app).tap()
+            XCTAssertTrue(submit(app).waitForExistence(timeout: 5))
             shot(app, "\(label)-03-answered")
-            app.buttons["survey.submit"].tap()
+            submit(app).tap()
             let completed = NSPredicate { _, _ in self.events(app).contains("survey_completed") }
             XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: completed, object: nil)], timeout: 10), .completed,
                            "[\(id)] Submit did not complete: \(events(app))")
             shot(app, "\(label)-04-submitted")
-            let gone = NSPredicate { _, _ in !app.buttons["survey.rating.5"].exists && !app.buttons["survey.submit"].exists }
+            let gone = NSPredicate { _, _ in !self.question(app, id).exists && !self.submit(app).exists }
             XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)], timeout: 15), .completed,
                            "[\(id)] the thank-you did not close")
             shot(app, "\(label)-05-closed")
@@ -89,7 +100,7 @@ final class SurveyDismissLockWalkUITests: XCTestCase {
         shot(app, "open-01-shown")
         swipeDown(app, "lock_walk_open")
         shot(app, "open-02-after-swipe")
-        let gone = NSPredicate { _, _ in !app.buttons["survey.rating.5"].exists }
+        let gone = NSPredicate { _, _ in !self.question(app, "lock_walk_open").exists }
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)], timeout: 5), .completed,
                        "the swipe did not take a dismissible survey away: this harness's swipe is not a dismissal")
         let dismissed = NSPredicate { _, _ in self.events(app).contains("survey_dismissed") }

@@ -45,9 +45,15 @@ final class PaywallSectionLooksWalkUITests: XCTestCase {
 
     private func open(_ id: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-appdnaSeedPaywalls", "od-paywall-walk", "-appdnaPaywall", id, "-appdnaLogLevel", "debug"]
+        app.launchArguments += ["-appdnaSeedPaywalls", "od-paywall-walk", "-appdnaPaywall", id, "-appdnaLogLevel", "debug",
+                               "-appdnaProbeStore", "premium_annual"]
         app.launch()
         XCTAssertTrue(app.staticTexts["host.title"].waitForExistence(timeout: 30))
+        // Purchase-free warm-up: wait until the StoreKit session serves the product to the app, so the CTA's tap is not
+        // raced by a store that is not up yet (the first test in a process otherwise records no purchase).
+        let probe = app.staticTexts["host.storeProducts"]
+        XCTAssertTrue(probe.waitForExistence(timeout: 15))
+        XCTAssertTrue(waitUntil(30) { probe.label.hasPrefix("store:1") }, "[\(id)] the session serves the product (probe: \(probe.label))")
         let title = app.staticTexts["Synthetic walk \(id)"]
         var shown = false
         for _ in 0..<12 where !shown {

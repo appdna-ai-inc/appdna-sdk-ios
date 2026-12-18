@@ -3,13 +3,25 @@
   "lock_walk_sheet": {
    "id": "lock_walk_sheet",
    "name": "lock_walk_sheet",
-   "survey_type": "csat",
+   "survey_type": "custom",
    "questions": [
     {
      "id": "q1",
-     "type": "csat",
-     "text": "Rate this synthetic walk (lock_walk_sheet)",
-     "required": true
+     "type": "single_choice",
+     "text": "Pick one for walk lock_walk_sheet",
+     "required": true,
+     "choice_config": {
+      "options": [
+       {
+        "id": "a",
+        "label": "Choice A"
+       },
+       {
+        "id": "b",
+        "label": "Choice B"
+       }
+      ]
+     }
     }
    ],
    "trigger_rules": {
@@ -24,13 +36,25 @@
   "lock_walk_modal": {
    "id": "lock_walk_modal",
    "name": "lock_walk_modal",
-   "survey_type": "csat",
+   "survey_type": "custom",
    "questions": [
     {
      "id": "q1",
-     "type": "csat",
-     "text": "Rate this synthetic walk (lock_walk_modal)",
-     "required": true
+     "type": "single_choice",
+     "text": "Pick one for walk lock_walk_modal",
+     "required": true,
+     "choice_config": {
+      "options": [
+       {
+        "id": "a",
+        "label": "Choice A"
+       },
+       {
+        "id": "b",
+        "label": "Choice B"
+       }
+      ]
+     }
     }
    ],
    "trigger_rules": {
@@ -45,13 +69,25 @@
   "lock_walk_open": {
    "id": "lock_walk_open",
    "name": "lock_walk_open",
-   "survey_type": "csat",
+   "survey_type": "custom",
    "questions": [
     {
      "id": "q1",
-     "type": "csat",
-     "text": "Rate this synthetic walk (lock_walk_open)",
-     "required": true
+     "type": "single_choice",
+     "text": "Pick one for walk lock_walk_open",
+     "required": true,
+     "choice_config": {
+      "options": [
+       {
+        "id": "a",
+        "label": "Choice A"
+       },
+       {
+        "id": "b",
+        "label": "Choice B"
+       }
+      ]
+     }
     }
    ],
    "trigger_rules": {
