@@ -115,10 +115,10 @@ enum PaywallTextDefaults {
 }
 
 /**
- The flat colour a GRADIENT page is read as, for every default that is derived from the page (#3501).
+ The flat colour a GRADIENT page is read as, for every default that is derived from the page.
 
  A painted page has no single colour, so it was read as unknown, and unknown takes light ink: on a pale gradient every
- unauthored price, title and label was white on near-white. Onboarding settled the same case in #1402 (shared fixture
+ unauthored price, title and label was white on near-white. Onboarding settles the same case the same way (shared fixture
  `unstyled_ink_on_gradient`): a gradient whose EVERY stop is light takes dark ink, one with any dark stop keeps light
  ink. Here a stop is light when `readableHex` alone would pick dark ink on it, and the page is read as the darkest
  such stop, the hardest one for that dark ink. Any other gradient, an image and a video stay unknown, as before.

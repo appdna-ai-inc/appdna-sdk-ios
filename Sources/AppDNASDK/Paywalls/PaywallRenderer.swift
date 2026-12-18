@@ -1544,7 +1544,7 @@ struct PaywallRenderer: View {
             // `{"type":"color"}` with no value paints white, so the ink reads white too.
             return bg?.color.flatMap { $0.isEmpty ? nil : $0 } ?? bg?.value.flatMap { $0.isEmpty ? nil : $0 } ?? "#FFFFFF"
         case "gradient":
-            // Every stop light: read as its darkest stop, so unauthored text is dark (#3501). Else unknown (light ink).
+            // Every stop light: read as its darkest stop, so unauthored text is dark. Else unknown (light ink).
             return PaywallPageInk.paleGradientHex(bg)
         case "image", "video", "transparent", "clear", "none":
             return nil

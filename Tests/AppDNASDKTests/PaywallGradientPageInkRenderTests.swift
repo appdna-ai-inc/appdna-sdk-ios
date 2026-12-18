@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #3501: a paywall painted with a GRADIENT, through the REAL `PaywallRenderer` (which paints the gradient itself). A
+/// A paywall painted with a GRADIENT, through the REAL `PaywallRenderer` (which paints the gradient itself). A
 /// painted page was read as unknown and unknown takes light ink, so on a pale gradient the unauthored header title and
 /// the segmented price were white on near-white. A gradient whose every stop is light is now read as its darkest stop
 /// (`PaywallPageInk`), so both are dark; one with a dark stop keeps light ink.
@@ -63,11 +63,11 @@ final class PaywallGradientPageInkRenderTests: XCTestCase {
     }
 
     func testAPaleLegacyColorsGradientDrawsUnauthoredTextDark() throws {
-        XCTAssertGreaterThan(try textInk(#"{"type":"gradient","colors":["#FFFFFF","#F3F4F6"]}"#).dark, 150)
+        XCTAssertGreaterThan(try textInk(##"{"type":"gradient","colors":["#FFFFFF","#F3F4F6"]}"##).dark, 150)
     }
 
     func testControlAWhiteFlatPageDrawsDarkInk() throws {
-        XCTAssertGreaterThan(try textInk(#"{"type":"color","value":"#FFFFFF"}"#).dark, 150)
+        XCTAssertGreaterThan(try textInk(##"{"type":"color","value":"#FFFFFF"}"##).dark, 150)
     }
 
     func testControlADarkGradientKeepsLightInk() throws {
