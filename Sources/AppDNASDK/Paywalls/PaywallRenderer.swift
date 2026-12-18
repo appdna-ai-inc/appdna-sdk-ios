@@ -3519,7 +3519,11 @@ struct PaywallRenderer: View {
                             .foregroundColor(labelStyle?.color.map { Color(hex: $0) } ?? PaywallTextDefaults.readable(on: pageBackgroundHex))
                         Text(plan.displayPrice)
                             .font(priceStyle?.font_size.map { .system(size: CGFloat($0), weight: .bold) } ?? .title.bold())
-                            .foregroundColor(priceStyle?.color.map { Color(hex: $0) } ?? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")))
+                            // the accent only while the hero is the selection, else the page ink (as Android); authored wins
+                            .foregroundColor(Color(hex: PaywallSingleHero.heroPriceHex(
+                                selected: selectedPlanId == plan.id, styleColor: priceStyle?.color,
+                                accentHex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1"),
+                                pageBackgroundHex: pageBackgroundHex)))
                         if let badge = plan.badge, !badge.isEmpty {
                             Text(badge).font(.caption.bold()).foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFF"))
                                 .padding(.horizontal, 14).padding(.vertical, 6)

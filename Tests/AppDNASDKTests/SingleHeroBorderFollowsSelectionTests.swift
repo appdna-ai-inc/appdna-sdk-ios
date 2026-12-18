@@ -70,6 +70,45 @@ final class SingleHeroBorderFollowsSelectionTests: XCTestCase {
         return out
     }
 
+    /// Orange pixels INSIDE the card (6 pt in from every edge, so the border is not counted): the hero's price.
+    private func interiorOrange(_ h: HostedStep, _ card: CGRect) throws -> Int {
+        let size = h.window.bounds.size
+        let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
+        let k = CGFloat(cg.width) / size.width
+        var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        _ = px.withUnsafeMutableBytes { b in
+            CGContext(data: b.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        }
+        // The circle sits top trailing: leave out the trailing 52 pt as well.
+        let r = card.insetBy(dx: 6, dy: 6)
+        var n = 0
+        for y in Int(r.minY * k)..<min(cg.height, Int(r.maxY * k)) {
+            for x in Int(r.minX * k)..<min(cg.width, Int((r.maxX - 52) * k)) {
+                let i = (y * cg.width + x) * 4
+                if px[i] > 220 && abs(Int(px[i + 1]) - 106) < 45 && px[i + 2] < 80 { n += 1 }
+            }
+        }
+        return n
+    }
+
+    /// The unstyled hero price is the accent while the hero is selected and the page ink once another plan is chosen.
+    func testTheHeroPriceTakesThePageInkWhenAnotherPlanIsChosen() throws {
+        let h = try host(); defer { h.close() }
+        XCTAssertTrue(h.wait(HostedStep.lookupTimeout) { self.frame(h, "Yearly") != nil }, "the hero: \(h.labels())")
+        let before = try interiorOrange(h, try XCTUnwrap(frame(h, "Yearly")))
+        XCTAssertTrue(h.tap("More options") { $0 == "More options" })
+        XCTAssertTrue(h.wait(3) { self.frame(h, "Monthly") != nil })
+        XCTAssertTrue(h.tap("Monthly") { $0.contains("Monthly") && !$0.contains("Yearly") })
+        h.spin(0.8)
+        let after = try interiorOrange(h, try XCTUnwrap(frame(h, "Yearly")))
+        NSLog("HERO-PRICE interior orange before=\(before) after=\(after)")
+        // Control: while selected the price is the accent, so this harness sees orange inside the card.
+        XCTAssertGreaterThan(before, 200, "control: the selected hero's accent price is not seen")
+        XCTAssertLessThan(after, 20, "the hero price kept the accent after Monthly was chosen")
+    }
+
     func testTheHeroLosesTheAccentBorderWhenAnotherPlanIsChosen() throws {
         let h = try host(); defer { h.close() }
         XCTAssertTrue(h.wait(HostedStep.lookupTimeout) { self.frame(h, "Yearly") != nil }, "the hero: \(h.labels())")
@@ -96,5 +135,8 @@ final class SingleHeroBorderFollowsSelectionTests: XCTestCase {
         XCTAssertTrue(PaywallSingleHero.heroBorderSelected(heroId: "year", selectedId: "year"))
         XCTAssertFalse(PaywallSingleHero.heroBorderSelected(heroId: "year", selectedId: "month"))
         XCTAssertFalse(PaywallSingleHero.heroBorderSelected(heroId: "year", selectedId: nil))
+        XCTAssertEqual(PaywallSingleHero.heroPriceHex(selected: true, styleColor: nil, accentHex: "#FF6A00", pageBackgroundHex: "#FFFFFF"), "#FF6A00")
+        XCTAssertEqual(PaywallSingleHero.heroPriceHex(selected: false, styleColor: nil, accentHex: "#FF6A00", pageBackgroundHex: "#FFFFFF"), "#111827")
+        XCTAssertEqual(PaywallSingleHero.heroPriceHex(selected: false, styleColor: "#0EA5E9", accentHex: "#FF6A00", pageBackgroundHex: "#FFFFFF"), "#0EA5E9")
     }
 }

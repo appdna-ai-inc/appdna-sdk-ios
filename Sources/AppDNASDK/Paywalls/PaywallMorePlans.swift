@@ -44,6 +44,12 @@ enum PaywallSingleHero {
     /// The hero card draws the selected (accent) border only while it IS the selection, as every other plan card and
     /// Android's `PlanCard` do. It kept the accent after "More options" and another pick.
     static func heroBorderSelected(heroId: String, selectedId: String?) -> Bool { heroId == selectedId }
+    /// The hero's price: the section's authored price colour when set; else the accent while the hero IS the selection,
+    /// and the ink readable on the page once another plan is chosen, as Android's `PlanCard` draws an unselected price.
+    static func heroPriceHex(selected: Bool, styleColor: String?, accentHex: String, pageBackgroundHex: String?) -> String {
+        if let c = styleColor?.trimmingCharacters(in: .whitespacesAndNewlines), !c.isEmpty { return c }
+        return selected ? accentHex : PaywallTextDefaults.readableHex(on: pageBackgroundHex)
+    }
 }
 
 /// The collapsed plans section: the link, then the one plan as a plain summary. The summary is the plan already
