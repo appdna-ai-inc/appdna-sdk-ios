@@ -41,6 +41,9 @@ enum PaywallMorePlans {
 enum PaywallSingleHero {
     static let toggleIdentifier = "paywall.single_hero.toggle"
     static func heroIndex(_ defaults: [Bool]) -> Int { defaults.firstIndex(of: true) ?? 0 }
+    /// The hero card draws the selected (accent) border only while it IS the selection, as every other plan card and
+    /// Android's `PlanCard` do. It kept the accent after "More options" and another pick.
+    static func heroBorderSelected(heroId: String, selectedId: String?) -> Bool { heroId == selectedId }
 }
 
 /// The collapsed plans section: the link, then the one plan as a plain summary. The summary is the plan already

@@ -1,0 +1,103 @@
+{
+ "surveys": {
+  "lock_walk_sheet": {
+   "id": "lock_walk_sheet",
+   "name": "lock_walk_sheet",
+   "survey_type": "custom",
+   "questions": [
+    {
+     "id": "q1",
+     "type": "single_choice",
+     "text": "Pick one for walk lock_walk_sheet",
+     "required": true,
+     "choice_config": {
+      "options": [
+       {
+        "id": "a",
+        "label": "Choice A"
+       },
+       {
+        "id": "b",
+        "label": "Choice B"
+       }
+      ]
+     }
+    }
+   ],
+   "trigger_rules": {
+    "event": "lock_walk_sheet",
+    "frequency": "every_time"
+   },
+   "appearance": {
+    "presentation": "bottom_sheet",
+    "dismiss_allowed": false
+   }
+  },
+  "lock_walk_modal": {
+   "id": "lock_walk_modal",
+   "name": "lock_walk_modal",
+   "survey_type": "custom",
+   "questions": [
+    {
+     "id": "q1",
+     "type": "single_choice",
+     "text": "Pick one for walk lock_walk_modal",
+     "required": true,
+     "choice_config": {
+      "options": [
+       {
+        "id": "a",
+        "label": "Choice A"
+       },
+       {
+        "id": "b",
+        "label": "Choice B"
+       }
+      ]
+     }
+    }
+   ],
+   "trigger_rules": {
+    "event": "lock_walk_modal",
+    "frequency": "every_time"
+   },
+   "appearance": {
+    "presentation": "modal",
+    "dismiss_allowed": false
+   }
+  },
+  "lock_walk_open": {
+   "id": "lock_walk_open",
+   "name": "lock_walk_open",
+   "survey_type": "custom",
+   "questions": [
+    {
+     "id": "q1",
+     "type": "single_choice",
+     "text": "Pick one for walk lock_walk_open",
+     "required": true,
+     "choice_config": {
+      "options": [
+       {
+        "id": "a",
+        "label": "Choice A"
+       },
+       {
+        "id": "b",
+        "label": "Choice B"
+       }
+      ]
+     }
+    }
+   ],
+   "trigger_rules": {
+    "event": "lock_walk_open",
+    "frequency": "every_time"
+   },
+   "appearance": {
+    "presentation": "bottom_sheet",
+    "dismiss_allowed": true
+   }
+  }
+ }
+}

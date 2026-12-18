@@ -58,6 +58,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   runs `post_purchase.on_failure` even when one is authored (`show_error` or `retry` showed "Payment failed", and
   `dismiss` closed the paywall). The paywall stays open with its button enabled. Unchanged: `purchase_pending` and
   `onPaywallPurchaseFailed(errorType: "pending")`. A real failure still runs `on_failure` as before.
+- **Visible change on published surveys:** a survey with `appearance.dismiss_allowed: false` can no longer be swiped down: it stays on screen until Submit, as the ✕ and "Not now" it already hides suggest. After Submit the thank-you closes as before. Unset or `true` is unchanged. See [Surveys](https://docs.appdna.ai/sdks/ios/surveys).
+- **Visible change on published paywalls:** the selected plan's price line under a `segmented_toggle` takes the plans section's authored price colour (`style.elements.price.text_style.color`), as Android and the console draw it; the period beside it follows at 70%. It was always the page ink. Unset is unchanged. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
+- **Visible change on published paywalls:** in a `single_hero` plans section, the hero card draws the selected border only while it is the selected plan, as on Android. Once another plan is chosen under "More options", the hero takes the unselected border (`unselected_border_color`, else light grey) and only the chosen card is outlined in the accent. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall).
 
 ### Fixed
 
