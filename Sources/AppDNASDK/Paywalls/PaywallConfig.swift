@@ -705,9 +705,9 @@ struct PaywallSectionData: Codable {
     let itemFontSize: CGFloat?
     /// a features row's weight: normal, medium, semibold, bold (`PaywallFeatureRow`).
     var itemFontWeight: String? = nil
-    /// #2795: a features list's check stroke, `thin` / `regular` / `bold` (`PaywallCheckWeight`); unset = today's glyph.
+    /// A features list's check stroke, `thin` / `regular` / `bold` (`PaywallCheckWeight`); unset = today's glyph.
     var iconWeight: String? = nil
-    /// #2795: an award's laurel height, clamped 24-96, default 44 (`SocialProofVariants.laurelSize`).
+    /// An award's laurel height, clamped 24-96, default 44 (`SocialProofVariants.laurelSize`).
     var laurelSize: Double? = nil
     let footerNoteText: String?
     let footerNoteIcon: String?

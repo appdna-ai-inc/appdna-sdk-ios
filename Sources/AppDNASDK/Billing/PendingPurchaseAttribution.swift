@@ -1,6 +1,6 @@
 import Foundation
 
-/// #3455 — a paywall purchase StoreKit left PENDING (Ask to Buy waiting for a parent, a payment that needs
+/// A paywall purchase StoreKit left PENDING (Ask to Buy waiting for a parent, a payment that needs
 /// approval) completes later through `Transaction.updates`, after the paywall's `purchase()` has returned and on
 /// the late path (`SubscriptionStatusObserver.handleOwnedUpdate`), which knows no paywall: it reported
 /// `purchase_completed` with `paywall_id: ""` and sent `/billing/verify` with no paywall or experiment, so the

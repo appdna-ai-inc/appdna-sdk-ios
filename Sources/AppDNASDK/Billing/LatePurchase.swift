@@ -158,7 +158,7 @@ struct LateEnvelope {
     /// `purchase_completed` properties: `paywall_id: ""` (no paywall), `emitted_by: "sdk"`, the charged
     /// price, `is_trial`, the ids, and `purchased_at_ms` (the event's `ts_ms` is the emit time; this
     /// carries the purchase time, Int64 epoch ms).
-    /// #3455 — [attribution]: the paywall a pending purchase (Ask to Buy) was started from, when the paywall left
+    /// [attribution]: the paywall a pending purchase (Ask to Buy) was started from, when the paywall left
     /// one (`PendingPurchaseAttribution`); its id and content stamp replace the empty `paywall_id`.
     func properties(purchasedAtMs: Int64, attribution: PendingPurchaseAttribution.Entry? = nil) -> [String: Any] {
         var extra: [String: Any] = ["purchased_at_ms": Int(purchasedAtMs)]

@@ -2,7 +2,7 @@ import Foundation
 
 /// A `UserDefaults` whose values live in this object only: every read sees the last write, on any thread, at once.
 ///
-/// #3478: tests that set a value in a brand-new `UserDefaults(suiteName:)`, removed it, and read it back sometimes read
+/// Tests that set a value in a brand-new `UserDefaults(suiteName:)`, removed it, and read it back sometimes read
 /// the removed value again (`KeychainFallbackTests` "a cleared user stays cleared" got "user-a";
 /// `AppAccountTokenResolverTests` re-anchor got the cleared "alice"), on the self-hosted Mac's iOS 27.2 simulator, quiet
 /// or loaded, about once in several full runs. Nothing but the preferences store sat between the remove and the read.

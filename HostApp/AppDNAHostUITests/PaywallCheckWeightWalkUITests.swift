@@ -1,4 +1,4 @@
-// PaywallCheckWeightWalkUITests.swift — #2795, walked on the simulator.
+// PaywallCheckWeightWalkUITests.swift — walked on the simulator.
 //
 // Owner decision (17 Dec): the check is drawn as a stroked path at the features section's `icon_weight`. The bundled
 // synthetic paywall (`WalkFlows/check-weight-walk-paywalls.json`) has four one-row features sections whose `icon:

@@ -45,7 +45,7 @@ final class SessionLifecycleFixtureTests: XCTestCase {
     private func runCase(_ fixtureId: String, _ c: [String: Any], _ appOpenProps: [String: Any]) throws {
         let label = "[\(fixtureId) / \(c["name"] as? String ?? "?")]"
         SessionManager.resetProcessStateForTest()
-        // #3478: the case's own store, not `UserDefaults.standard`. The last-active time is the input every case
+        // The case's own store, not `UserDefaults.standard`. The last-active time is the input every case
         // turns on, and in the shared store anything else in the process (or the preferences daemon handing back a
         // value this case had just removed) could change it between the seed and the launch: on the self-hosted Mac
         // every case once saw a "recent" last-active and started no session.

@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #2795 (owner, 17 Dec: "draw the check ourselves"): a paywall features item whose icon is `check` is drawn at the
+/// A paywall features item whose icon is `check` is drawn at the
 /// section's `icon_weight` (thin / regular / bold) as a stroked path, so the check's ink grows with the weight.
 /// RENDERED through the real `PaywallRenderer`: the check painted green by `icon_color`, the row's words black, and the
 /// green pixels counted. NEGATIVE CONTROL: two renders with NO weight paint the same ink, so a difference between the

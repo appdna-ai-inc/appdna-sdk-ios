@@ -1,4 +1,4 @@
-// ImageHeightMaxWalkUITests.swift — #3477, walked on the simulator.
+// ImageHeightMaxWalkUITests.swift — walked on the simulator.
 //
 // Owner decision (17 Dec): an image block's `height` is a MAXIMUM that keeps the picture's proportions. The bundled
 // synthetic flow (`WalkFlows/image-height-walk.json`) draws an 8:1 magenta banner (800 x 100, `height` 100) and a 3:2

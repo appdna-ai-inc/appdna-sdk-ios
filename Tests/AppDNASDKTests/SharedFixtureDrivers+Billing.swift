@@ -219,7 +219,7 @@ extension SharedFixtureTests {
         }
         BillingSetupReport.requestedProvider = provider.type
         AppDNA.billing.setPurchaseController(f.action.raw["controller_set"]?.boolValue == true ? NoopPurchaseController() : nil)
-        // #3478: a cold start is "no recent activity", so the session reads an EMPTY store of its own. In
+        // A cold start is "no recent activity", so the session reads an EMPTY store of its own. In
         // `UserDefaults.standard` that input was shared with the whole process and once read "recent" (0 session_start).
         let session = SessionManager(eventTracker: h.tracker, isApplicationInBackground: { false }, defaults: InMemoryUserDefaults())
         _ = session

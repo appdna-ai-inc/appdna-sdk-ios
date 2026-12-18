@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// #2795 (owner, 17 Dec: "draw the check ourselves"): a paywall features list's check, drawn as a stroked path at the
+/// A paywall features list's check, drawn as a stroked path at the
 /// section's authored `icon_weight` (`thin` / `regular` / `bold`) rather than as a font glyph whose weight Android
 /// cannot set (its Material icons are filled shapes with no weight). The path is the console's own check (lucide
 /// `check`: the polyline 20,6 → 9,17 → 4,12 in a 24-unit box, round caps and joins), so all three surfaces draw one

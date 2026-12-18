@@ -808,7 +808,7 @@ enum ImageBlockBox {
     }
 }
 
-/// #3477 (owner, 17 Dec: "height is a MAXIMUM that keeps the picture's proportions"): an image block with no aspect
+/// An image block with no aspect
 /// ratio and no fixed size is as wide as its column and as tall as its PICTURE at that width, up to `height` (else
 /// 200); past it the box stops at `height` and the picture is drawn in it by `image_fit` (cover crops). This is the
 /// console preview's `<img>` (w-full, `max-height`, no height). It does not depend on the height the parent proposes,

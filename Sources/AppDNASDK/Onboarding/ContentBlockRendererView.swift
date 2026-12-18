@@ -1159,7 +1159,7 @@ struct ContentBlockRendererView: View {
     private func styledImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, ratioBox useRatioBox: Bool = false, pictureHeight: Bool = false) -> some View {
         let fitMode: ContentMode = (fit == "contain" || fit == "fit") ? .fit : .fill
         if pictureHeight, aspect == nil, fit != "none" {
-            // #3477: the box is sized from the PICTURE, never from the height the parent proposes. A flexible
+            // The box is sized from the PICTURE, never from the height the parent proposes. A flexible
             // `.frame(maxHeight:)` takes the proposed height when one is given (a CENTER-zone step proposes the
             // viewport), so the same 8:1 picture was 99 pt tall there and 41 pt in the top zone.
             ImageMaxHeightLayout(maxHeight: maxHeight) {
@@ -1214,7 +1214,7 @@ struct ContentBlockRendererView: View {
                     .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: alignment)
             }
         } else if fitMode == .fill {
-            // `cover`: the picture fills the column and is cropped to it, never wider (#3474).
+            // `cover`: the picture fills the column and is cropped to it, never wider.
             //
             // 🔴 Without the width cap, a cover picture sized itself to fill BOTH proposed dimensions. Where the parent
             // proposes a concrete height (a step whose blocks are all in the CENTER zone: its VStack is stretched to the

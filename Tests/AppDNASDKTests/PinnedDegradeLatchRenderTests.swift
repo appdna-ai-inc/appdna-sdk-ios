@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 @testable import AppDNASDK
 
-/// #3470: the pinned group degrades ONE step per measurement of the group it measured. A synthetic paywall whose
+/// The pinned group degrades ONE step per measurement of the group it measured. A synthetic paywall whose
 /// level-0 group (three tall plans + CTA + an after-CTA trust line + legal) is over the cap, while its level-1 group (the
 /// trust line + CTA + legal) is well under it, must settle at level 1: the trust line stays pinned just above the CTA.
 /// Before the fix the level-0 group reported its height once more after the step to 1, that stale height stepped the

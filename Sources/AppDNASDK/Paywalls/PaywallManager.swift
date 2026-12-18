@@ -668,7 +668,7 @@ final class PaywallManager {
                         "paywall_id": paywallId,
                         "product_id": plan.productId ?? "",
                     ], contentStamp)))
-                    // #3455 — the approval arrives later through `Transaction.updates`; keep which paywall (and
+                    // The approval arrives later through `Transaction.updates`; keep which paywall (and
                     // experiment) sold it, so that late report and its verify are attributed.
                     PendingPurchaseAttribution.record(productId: plan.productId ?? "", paywallId: paywallId,
                                                       experimentId: self.servedExperiment(paywallId), contentStamp: contentStamp)

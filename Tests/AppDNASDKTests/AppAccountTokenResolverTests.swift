@@ -83,7 +83,7 @@ final class AppAccountTokenResolverTests: XCTestCase {
     // MARK: - First-identifier persistence (v1.0.63 fix)
 
     /// Each test gets its own isolated store so the first-identifier anchor doesn't leak between tests OR pollute
-    /// the standard defaults on the host. #3478: an in-memory `UserDefaults`, not a fresh `UserDefaults(suiteName:)`
+    /// the standard defaults on the host. An in-memory `UserDefaults`, not a fresh `UserDefaults(suiteName:)`
     /// — on the self-hosted Mac's iOS 27.2 simulator a fresh suite once read back the "alice" this test had just
     /// cleared, which says nothing about the resolver. The resolver is exercised through the same seam.
     private var testSuite: InMemoryUserDefaults!

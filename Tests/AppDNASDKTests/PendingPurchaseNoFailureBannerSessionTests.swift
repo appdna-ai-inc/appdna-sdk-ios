@@ -219,7 +219,7 @@ final class PendingPurchaseNoFailureBannerSessionTests: XCTestCase {
         let completed = await waitUntil(20) { self.count("purchase_completed") >= 1 }
         XCTAssertTrue(completed, "the approved purchase was not reported: \(events.map(\.event_name))")
         XCTAssertEqual(count("purchase_completed"), 1, "\(events.map(\.event_name))")
-        // #3455 — the approval arrives through `Transaction.updates`, after the paywall's purchase() returned; it is
+        // The approval arrives through `Transaction.updates`, after the paywall's purchase() returned; it is
         // still attributed to the paywall that left it pending (it reported `paywall_id: ""` before).
         let done = events.last { $0.event_name == "purchase_completed" }?.properties?.mapValues(\.value)
         XCTAssertEqual(done?["paywall_id"] as? String, "pw_pending_banner", "the approval lost its paywall: \(String(describing: done))")

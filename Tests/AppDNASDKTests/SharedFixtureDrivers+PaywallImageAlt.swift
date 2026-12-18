@@ -380,7 +380,7 @@ extension SharedFixtureTests {
         }
     }
 
-    /// #3477: an image block's box height for its picture, through the REAL rule (`ImageMaxHeightBox`).
+    /// An image block's box height for its picture, through the REAL rule (`ImageMaxHeightBox`).
     func runImageMaxHeightBox(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_image_max_height_box needs action.cases")
@@ -396,7 +396,7 @@ extension SharedFixtureTests {
         }
     }
 
-    /// #2795: a features check's stroke width x 100 (0 = today's glyph), through the REAL rule (`PaywallCheckWeight`).
+    /// A features check's stroke width x 100 (0 = today's glyph), through the REAL rule (`PaywallCheckWeight`).
     func runPaywallCheckWeight(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_paywall_check_weight needs action.cases")
@@ -409,7 +409,7 @@ extension SharedFixtureTests {
         }
     }
 
-    /// #2795: an award laurel's [height, width x 10], through the REAL rule (`SocialProofVariants.laurelSize`).
+    /// An award laurel's [height, width x 10], through the REAL rule (`SocialProofVariants.laurelSize`).
     func runLaurelSize(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
             XCTFail("[\(f.id)] resolve_laurel_size needs action.cases")

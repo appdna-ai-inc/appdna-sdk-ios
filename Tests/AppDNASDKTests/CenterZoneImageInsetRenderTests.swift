@@ -1,6 +1,6 @@
 // CenterZoneImageInsetRenderTests.swift
 //
-// #3474: an `image` block (`image_fit` cover, `corner_radius` 16, no bleed) on a step whose blocks are ALL in the
+// An `image` block (`image_fit` cover, `corner_radius` 16, no bleed) on a step whose blocks are ALL in the
 // CENTER zone, rendered in the REAL step container (`OnboardingFlowHost` → `ThreeZoneStepLayout`, which takes its
 // `onlyCenterContent` branch) at phone size. The picture is a wide landscape (800 x 100 at a 100 pt height), so a
 // cover box that sized itself to fill BOTH proposed dimensions would be 800 pt wide.
@@ -137,14 +137,14 @@ final class CenterZoneImageInsetRenderTests: XCTestCase {
         XCTAssertEqual(box.minX, inset, accuracy: 2, "\(label): the picture starts at x=\(box.minX), not the step inset \(inset)")
         XCTAssertEqual(box.width, d.windowWidth - 2 * inset, accuracy: 2, "\(label): the picture is \(box.width) wide, not the column's \(d.windowWidth - 2 * inset)")
         // `height` is a maximum: in the top zone this 8:1 picture keeps its ratio (column / 8, as the console draws it);
-        // its height is not what #3474 is about (#3477 tracks the platforms' difference there).
+        // its height is not what this test is about (the image height has its own test).
         XCTAssertGreaterThan(box.height, 20, "\(label): the picture is \(box.height) tall")
         XCTAssertLessThanOrEqual(box.height, CGFloat(Self.blockHeight) + 2, "\(label): the picture is \(box.height) tall, over its height \(Self.blockHeight)")
         XCTAssertTrue(d.leftMidIsPicture, "\(label) CONTROL: the picture's own left edge reads as the picture")
         XCTAssertFalse(d.cornerIsPicture, "\(label): the top-left corner is square (corner_radius 16 not applied)")
     }
 
-    /// #3474: the reported case. Every block in the CENTER zone.
+    /// The reported case. Every block in the CENTER zone.
     func testACenterZoneCoverImageIsDrawnInTheColumnWithRoundedCorners() throws {
         assertInsetAndRounded(try draw("center", zone: "center"), "center zone")
     }

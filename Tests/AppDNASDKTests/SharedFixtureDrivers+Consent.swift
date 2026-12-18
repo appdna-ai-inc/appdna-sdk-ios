@@ -296,7 +296,7 @@ struct ConsentFixtureCase {
         APIBaseURL.gateForTesting = { true }
         ConsentFixtureKeychain.shared.wipe()
         wipeDefaults()
-        // #3478: the case's decision and signal slot live in a store of the case's own, like its Keychain. In
+        // The case's decision and signal slot live in a store of the case's own, like its Keychain. In
         // `UserDefaults.standard` they were shared with the rest of the process (and the simulator), and a case
         // sometimes started with a slot or a decision it had not seeded: one extra request ("expected 4, recorded 5").
         ConsentStore.defaultsForTesting = InMemoryUserDefaults()

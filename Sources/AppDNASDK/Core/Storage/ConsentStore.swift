@@ -20,7 +20,7 @@ internal enum ConsentStore {
 
     /// Tests only: the store the decision (and the consent signal's slot, beside it) is kept in. nil in production,
     /// which means `UserDefaults.standard`. A test gives its consent cases their own store so that nothing else in the
-    /// process — and nothing else on the simulator — can change a decision a case asserts on (#3478).
+    /// process — and nothing else on the simulator — can change a decision a case asserts on.
     private static let storeLock = NSLock()
     private static var _defaultsForTesting: UserDefaults?
     static var defaultsForTesting: UserDefaults? {

@@ -361,7 +361,7 @@ final class SubscriptionStatusObserver {
             await deliveryQueue.isReported(transactionId)
         )
         facts.isFinishedAndRenewed = await update.isFinishedAndRenewed()
-        // #3455 — a purchase a paywall left pending (Ask to Buy) is reported with that paywall, not `""`. Taken only
+        // A purchase a paywall left pending (Ask to Buy) is reported with that paywall, not `""`. Taken only
         // for an update that will be reported, so a renewal or a revocation never consumes the record.
         let attribution = LatePurchaseFilter.decide(facts) == .finishSilently ? nil
             : PendingPurchaseAttribution.take(productId: update.productId, purchaseDate: facts.purchaseDate)

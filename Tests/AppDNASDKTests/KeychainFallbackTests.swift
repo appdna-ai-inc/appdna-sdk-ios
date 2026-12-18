@@ -15,7 +15,7 @@ final class KeychainFallbackTests: XCTestCase {
         func remove(_ key: String) throws { throw Refused() }
     }
 
-    /// The on-device copy every "launch" shares. #3478: an in-memory `UserDefaults`, not a fresh
+    /// The on-device copy every "launch" shares. An in-memory `UserDefaults`, not a fresh
     /// `UserDefaults(suiteName:)`: on the self-hosted Mac's iOS 27.2 simulator a fresh suite once read back the
     /// "user-a" this test had just cleared, which tests the preferences daemon rather than the fallback.
     private var defaults: InMemoryUserDefaults!

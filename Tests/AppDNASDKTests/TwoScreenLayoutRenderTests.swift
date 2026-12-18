@@ -510,7 +510,7 @@ final class TwoScreenLayoutRenderTests: XCTestCase {
             defer { h.close() }
             let main = g.mainPane(splits: true)
             guard let cta = ctaBox(h) else { XCTFail("[\(g.name)] the CTA was not drawn"); continue }
-            // A paywall with no `layout.padding` pads its page by `PaywallPage.defaultPadding` (24 since #2850, as the
+            // A paywall with no `layout.padding` pads its page by `PaywallPage.defaultPadding` (24, as the
             // console draws it; CHANGELOG "page padding at 24"), so the CTA spans the pane less 24 each side.
             let pad = PaywallPage.defaultPadding
             XCTAssertEqual(pad, 24, "control: the default page padding is the console's 24")

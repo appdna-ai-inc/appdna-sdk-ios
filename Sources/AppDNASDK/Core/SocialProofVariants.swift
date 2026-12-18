@@ -31,7 +31,7 @@ enum SocialProofVariants {
     }
 
     /// award: a laurel branch's height, `laurel_size` (a block's `field_config`, a paywall section's config) clamped
-    /// 24…96, default 44; its width keeps the branch's 18 × 44 box (#2795, console `laurelSize`).
+    /// 24…96, default 44; its width keeps the branch's 18 × 44 box (console `laurelSize`).
     static func laurelSize(_ v: Any?) -> CGFloat {
         let n: Double
         if let d = v as? Double, d.isFinite { n = d } else if let i = v as? Int { n = Double(i) } else if let f = v as? CGFloat, f.isFinite { n = Double(f) } else { n = 44 }

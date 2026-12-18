@@ -8,7 +8,7 @@ import UIKit
 /// upgrades the running managers (its Firestore path is attached). THE CONTROL: without a cache nothing is built before
 /// the bootstrap, as before.
 final class CachedConfigColdStartTests: XCTestCase {
-    /// The bootstrap's answer is HELD until the test releases it (#3478: it used to be a fixed 4 s sleep, and the
+    /// The bootstrap's answer is HELD until the test releases it (it used to be a fixed 4 s sleep, and the
     /// assertions raced it on wall-clock windows, so a loaded machine built the managers "late" and failed). Holding the
     /// answer makes "built before the bootstrap answered" a fact of ordering, not of timing. `answered` records whether
     /// the bootstrap had been answered at a given moment, so a test can assert it had NOT.

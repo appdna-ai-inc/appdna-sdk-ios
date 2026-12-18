@@ -2,7 +2,7 @@ import XCTest
 @testable import AppDNASDK
 
 /*
- #3455 — a paywall purchase StoreKit left pending (Ask to Buy) completes later through `Transaction.updates`. The
+ A paywall purchase StoreKit left pending (Ask to Buy) completes later through `Transaction.updates`. The
  late path knows no paywall, so it reported `purchase_completed` with `paywall_id: ""` and sent `/billing/verify`
  with no paywall or experiment. The paywall now records the attribution when the purchase ends pending
  (`PendingPurchaseAttribution`), and the late path takes it for the next first purchase of that product made after

@@ -1,6 +1,6 @@
 // ImageHeightMaximumRenderTests.swift
 //
-// #3477 (owner, 17 Dec: an image block's `height` is a MAXIMUM that keeps the picture's proportions). An `image` block
+// An `image` block
 // with no aspect ratio and no fixed size, rendered in the REAL step container (`OnboardingFlowHost`) at phone size, in
 // the default TOP zone and in a step whose blocks are all in the CENTER zone (which proposes a concrete height to its
 // children). Each picture is one solid colour, so its drawn box is read off the pixels.

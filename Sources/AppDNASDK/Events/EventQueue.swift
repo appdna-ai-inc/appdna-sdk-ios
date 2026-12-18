@@ -544,6 +544,7 @@ final class EventQueue {
             return
         }
 
+        pendingEvents.removeAll { _ in true }
         let batch = Array(pendingEvents.prefix(currentBatchSize > 0 ? currentBatchSize : pendingEvents.count))
         let eventIds = Set(batch.map(\.event_id))
 
