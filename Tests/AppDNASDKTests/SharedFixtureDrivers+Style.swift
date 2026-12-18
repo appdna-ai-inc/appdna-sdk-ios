@@ -54,6 +54,7 @@ extension SharedFixtureTests {
         case "resolve_plan_card_tile": runPlanCardTile(f, h)
         case "resolve_unstyled_secondary_ink": runUnstyledSecondaryInk(f, h)
         case "resolve_icon_grid_icon": runIconGridIcon(f, h)
+        case "resolve_paywall_restore_link": runPaywallRestoreLink(f, h)
         case "resolve_testimonial_card": runTestimonialCard(f, h)
         case "resolve_list_marker_ink": runListMarkerInk(f, h)
         case "resolve_element_container": runElementContainer(f, h)
@@ -3327,6 +3328,17 @@ extension SharedFixtureTests {
         h.state["results"] = cases.map { c -> Any in
             IconGridIcon.kind(c.objectValue?["value"]?.stringValue).map { $0 as Any } ?? NSNull()
         }
+    }
+
+    // MARK: resolve_paywall_restore_link
+
+    /// Whether a legal markdown link is the restore action, through the REAL `PaywallRestoreLink.isRestore`.
+    private func runPaywallRestoreLink(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_restore_link needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in PaywallRestoreLink.isRestore(c.objectValue?["value"]?.stringValue) }
     }
 
     // MARK: paywall_scroll_cue
