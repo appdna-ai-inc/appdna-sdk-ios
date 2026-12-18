@@ -133,6 +133,7 @@ extension SharedFixtureTests {
         case "resolve_survey_sentiment": runSurveySentiment(f, h)
         case "resolve_survey_thank_you": runSurveyThankYou(f, h)
         case "resolve_paywall_segmented_price_ink": runPaywallSegmentedPriceInk(f, h)
+        case "resolve_paywall_single_hero_border": runPaywallSingleHeroBorder(f, h)
         case "resolve_likert_bounds": runLikertBounds(f, h)
         case "resolve_compact_picker_height": runCompactPickerHeight(f, h)
         case "resolve_nav_back_glyph": runNavBackGlyph(f, h)
@@ -3923,5 +3924,24 @@ extension SharedFixtureTests {
         }
     }
 
+    // MARK: paywall_single_hero_border
 
+    /// Which `single_hero` card draws the accent border: the REAL `PaywallSingleHero.heroIndex` and `heroBorderSelected`
+    /// for the hero, `PlanCard`'s `isSelected` (`selectedPlanId == plan.id`) for the cards under "More options".
+    func runPaywallSingleHeroBorder(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_single_hero_border needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let obj = c.objectValue ?? [:]
+            let plans = (obj["plans"]?.arrayValue ?? []).map { ($0.objectValue?["id"]?.stringValue ?? "", $0.objectValue?["is_default"]?.boolValue == true) }
+            let selected = obj["selected"]?.stringValue
+            let hero = PaywallSingleHero.heroIndex(plans.map(\.1))
+            let accent = plans.enumerated().filter { i, p in
+                i == hero ? PaywallSingleHero.heroBorderSelected(heroId: p.0, selectedId: selected) : selected == p.0
+            }.map(\.element.0)
+            return "hero=\(plans.indices.contains(hero) ? plans[hero].0 : "-") accent=\(accent.joined(separator: ","))"
+        }
+    }
 }

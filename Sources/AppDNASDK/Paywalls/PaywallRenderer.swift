@@ -3543,8 +3543,14 @@ struct PaywallRenderer: View {
                     .frame(maxWidth: .infinity)
                     .background(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 16)
                         .fill(Color.clear))
+                    // The accent border follows the SELECTION, as on every plan card and on Android: once another
+                    // plan is chosen under "More options", the hero takes the unselected edge (`PlanCard.unselectedBorder`).
                     .overlay(RoundedRectangle(cornerRadius: cardStyle.cardCornerRadius ?? 16)
-                        .stroke(Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1")), lineWidth: 2))
+                        .stroke(PaywallSingleHero.heroBorderSelected(heroId: plan.id, selectedId: selectedPlanId)
+                                ? Color(hex: cardStyle.selectedBorderColor ?? (AppDNA.brandAccentHex ?? "#6366F1"))
+                                : (cardStyle.unselectedBorderColor.map { Color(hex: $0) } ?? Color.gray.opacity(0.3)),
+                                lineWidth: PaywallSingleHero.heroBorderSelected(heroId: plan.id, selectedId: selectedPlanId)
+                                ? 2 : PlanBorderWidth.width(cardStyle, selected: false)))
                     .overlay(alignment: .topTrailing) { PlanSelectionCircle(isSelected: selectedPlanId == plan.id, cardStyle: cardStyle) }
                 }
                 .accessibilityAddTraits(selectedPlanId == plan.id ? [.isSelected] : [])

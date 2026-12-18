@@ -1,0 +1,214 @@
+{
+ "paywalls": {
+  "od_price_red": {
+   "id": "od_price_red",
+   "name": "od_price_red",
+   "placement": "od_price_red",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "config": {
+       "title": "Synthetic walk od_price_red"
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "segmented_toggle",
+       "plans": [
+        {
+         "id": "month",
+         "product_id": "premium_monthly",
+         "label": "Monthly plan",
+         "price_display": "$9.99",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "year",
+         "product_id": "premium_annual",
+         "label": "Annual plan",
+         "price_display": "$49.99",
+         "period": "year",
+         "use_store_price": false
+        }
+       ]
+      },
+      "style": {
+       "elements": {
+        "price": {
+         "text_style": {
+          "color": "#FF0000"
+         }
+        }
+       }
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "zone": "bottom",
+      "config": {
+       "text": "Subscribe"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Subscribe",
+    "style": {
+     "bg_color": "#1F1D24",
+     "text_color": "#FFFFFF",
+     "corner_radius": 24
+    }
+   },
+   "dismiss": {
+    "allowed": true
+   }
+  },
+  "od_price_plain": {
+   "id": "od_price_plain",
+   "name": "od_price_plain",
+   "placement": "od_price_plain",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "config": {
+       "title": "Synthetic walk od_price_plain"
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "segmented_toggle",
+       "plans": [
+        {
+         "id": "month",
+         "product_id": "premium_monthly",
+         "label": "Monthly plan",
+         "price_display": "$9.99",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "year",
+         "product_id": "premium_annual",
+         "label": "Annual plan",
+         "price_display": "$49.99",
+         "period": "year",
+         "use_store_price": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "zone": "bottom",
+      "config": {
+       "text": "Subscribe"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Subscribe",
+    "style": {
+     "bg_color": "#1F1D24",
+     "text_color": "#FFFFFF",
+     "corner_radius": 24
+    }
+   },
+   "dismiss": {
+    "allowed": true
+   }
+  },
+  "od_hero": {
+   "id": "od_hero",
+   "name": "od_hero",
+   "placement": "od_hero",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "config": {
+       "title": "Synthetic walk od_hero"
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "zone": "bottom",
+      "config": {
+       "plan_display_style": "single_hero",
+       "selected_border_color": "#FF6A00",
+       "unselected_border_color": "#1E90FF",
+       "plans": [
+        {
+         "id": "month",
+         "product_id": "premium_monthly",
+         "label": "Monthly plan",
+         "price_display": "$9.99",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "year",
+         "product_id": "premium_annual",
+         "label": "Annual plan",
+         "price_display": "$49.99",
+         "period": "year",
+         "use_store_price": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "zone": "bottom",
+      "config": {
+       "text": "Subscribe"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Subscribe",
+    "style": {
+     "bg_color": "#1F1D24",
+     "text_color": "#FFFFFF",
+     "corner_radius": 24
+    }
+   },
+   "dismiss": {
+    "allowed": true
+   }
+  }
+ }
+}
