@@ -866,9 +866,9 @@ struct ContentBlockRendererView: View {
                                             size: block.style?.font_size ?? Double(fallbackSize),
                                             weight: block.style?.font_weight ?? 700)
             JustifiedText(
-                text: colorRuns
+                text: AuthoredTextDecoration.decorate(colorRuns
                     ? JustifiedText.nsAttributed(MarkdownText.attributed(shown, linkColor: linkCol, textColor: nil, underlineMarkers: false, linkUnderline: LinkUnderline.resolve(block: block)), base: uiFont)
-                    : NSAttributedString(string: shown),
+                    : NSAttributedString(string: shown), block.style?.text_decoration),
                 font: uiFont,
                 color: UIColor(authoredColor ?? ink),
                 lineLimit: block.max_lines
@@ -2723,6 +2723,12 @@ struct ContentBlockRendererView: View {
             if let w = provider.border_width { return CGFloat(w) }
             return btnStyle == "outlined" ? 1.5 : 0
         }()
+        // Whether this button draws a glyph at all (the branches below). A button with none and no icon column must add no glyph slot:
+        // an empty slot still takes the stack's spacing, which moved a centred "Continue with Email" half of it to the right.
+        let drawsGlyph: Bool = provider.show_icon != false && (
+            (provider.icon_url.map { !$0.isEmpty && URL(string: $0) != nil } ?? false)
+                || SocialProviderGlyph.resolve(type: providerType, showIcon: provider.show_icon) == "envelope"
+                || providerType != "email")
         return Button {
             for emit in SocialLoginActionDispatcher.actions(forProviderType: providerType) {
                 onAction(emit.action, emit.value)
@@ -2731,6 +2737,7 @@ struct ContentBlockRendererView: View {
             // The provider's own glyph-to-label space (`icon_spacing`); nil keeps 10, the Facebook mark's clear space.
             HStack(spacing: SocialIconSpacingLook.resolve(provider.icon_spacing?.value).map { CGFloat($0) } ?? iconColumn?.gap.map { CGFloat($0) } ?? 10) {
                 // a left-aligned block's glyph sits centred in the block's one icon column, so every label lines up.
+                if iconColumn != nil || drawsGlyph {
                 ZStack {
                 if let column = iconColumn { Color.clear.frame(width: CGFloat(column.width), height: 1) }
                 // `show_icon` — false hides the glyph, true gives email its envelope (`SocialProviderGlyph`).
@@ -2758,6 +2765,7 @@ struct ContentBlockRendererView: View {
                 }
                 }
                 .frame(width: iconColumn.map { CGFloat($0.width) })
+                }
                 // Localize the provider label like Android (loc "block.<id>.provider.<index>"),
                 // falling back to the authored label then the brand default.
                 if iconOnlySize == nil {
@@ -3229,7 +3237,7 @@ struct ContentBlockRendererView: View {
                                                     size: rtStyle?.font_size ?? (isLegal ? 12 : 17),
                                                     weight: rtStyle?.font_weight)
                     JustifiedText(
-                        text: JustifiedText.nsAttributed(attributed, base: uiFont),
+                        text: AuthoredTextDecoration.decorate(JustifiedText.nsAttributed(attributed, base: uiFont), rtStyle?.text_decoration),
                         font: uiFont,
                         color: UIColor(isLegal ? ink.opacity(0.6) : ink),
                         lineLimit: block.max_lines

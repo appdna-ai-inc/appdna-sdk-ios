@@ -23,7 +23,7 @@ final class CenterZoneFillRenderTests: XCTestCase {
         let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
                                       onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
             .frame(width: size.width, height: size.height).background(Color.white)
-        let h = HostedStep(view.environment(\.colorScheme, .light))
+        let h = HostedStep(view.environment(\.colorScheme, .light), size: size)
         defer { h.close() }
         h.spin(0.8)
         let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)

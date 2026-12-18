@@ -138,10 +138,12 @@ final class HostedStep {
     let host: UIViewController
     let window: UIWindow
 
-    init<V: View>(_ view: V) {
+    /// `size` is the window's: a view framed smaller than the window is centred in it, so a render read from the top-left
+    /// corner at the smaller size misses its foot. A test of another phone size passes that size here.
+    init<V: View>(_ view: V, size: CGSize = CGSize(width: 393, height: 852)) {
         _ = A11yAutomation.enabled
-        let host = UIHostingController(rootView: view.frame(width: 393, height: 852))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        let host = UIHostingController(rootView: view.frame(width: size.width, height: size.height))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         window.rootViewController = host
         window.makeKeyAndVisible()
         host.view.layoutIfNeeded()

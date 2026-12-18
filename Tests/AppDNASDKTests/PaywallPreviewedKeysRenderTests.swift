@@ -80,20 +80,29 @@ final class PaywallPreviewedKeysRenderTests: XCTestCase {
         XCTAssertEqual(inkRows(decoration: "wavy"), plain)
     }
 
-    /// The same key on a heading of a real onboarding flow, through the decoder and the flow host.
+    /// The same key on the onboarding text blocks of a real flow, through the decoder and the flow host: a heading (drawn by SwiftUI,
+    /// and justified, drawn by UIKit), a text block and a rich text block. RED before: they drew it plain on iOS while Android drew it.
     func testAnOnboardingHeadingIsUnderlined() throws {
         guard #available(iOS 16.0, *) else { throw XCTSkip("iOS 15 draws the text plain, as before") }
-        func ink(_ extra: String) throws -> Int {
-            let json = ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":false,"dismiss_allowed":false},"steps":[{"id":"s","type":"custom","layout":{"content_blocks":[{"id":"h","type":"heading","text":"nnnnnnnnnn","style":{"font_size":24,"color":"#FF0000""## + extra + "}}]}}]}"
+        func ink(_ block: String, _ extra: String) throws -> Int {
+            let json = ##"{"id":"f","name":"f","version":1,"settings":{"show_progress":false,"dismiss_allowed":false},"steps":[{"id":"s","type":"custom","layout":{"content_blocks":[{"id":"h",\##(block),"style":{"font_size":24,"color":"#FF0000""## + extra + "}}]}}]}"
             let flow = try JSONDecoder().decode(OnboardingFlowConfig.self, from: Data(json.utf8))
             let host = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
                                           onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
             return count(shot(host)) { r, g, b in r > 200 && g < 100 && b < 100 }
         }
-        let plain = try ink("")
-        let underlined = try ink(##","text_decoration":"underline""##)
-        NSLog("[decoration] onboarding heading plain=\(plain) underlined=\(underlined)")
-        XCTAssertGreaterThan(plain, 100, "CONTROL: the heading drew")
-        XCTAssertGreaterThan(underlined, plain + 100)
+        let blocks: [(String, String, String)] = [
+            ("heading", ##""type":"heading","text":"nnnnnnnnnn""##, ""),
+            ("justified heading", ##""type":"heading","text":"nnnnnnnnnn""##, ##","alignment":"justify""##),
+            ("text", ##""type":"text","text":"nnnnnnnnnn""##, ""),
+            ("rich text", ##""type":"rich_text","markdown_content":"nnnnnnnnnn""##, ""),
+        ]
+        for (name, block, align) in blocks {
+            let plain = try ink(block, align)
+            let underlined = try ink(block, align + ##","text_decoration":"underline""##)
+            NSLog("[decoration] onboarding \(name) plain=\(plain) underlined=\(underlined)")
+            XCTAssertGreaterThan(plain, 100, "CONTROL: the \(name) drew")
+            XCTAssertGreaterThan(underlined, plain + 100, name)
+        }
     }
 }

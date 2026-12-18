@@ -11,12 +11,24 @@ import SnapshotTesting
 */
 @MainActor
 final class PicturePinTopRenderTests: XCTestCase {
+    /// The SDK installs its own image cache as `URLCache.shared` the first time the prefetcher runs, and the renderer reads that one:
+    /// a picture stored before then sits in a cache about to be replaced, and the step draws no picture at all. Installed first, as
+    /// `AlignedImageFitRenderTests` does (a `data:` URL needs no network).
+    private func installSDKImageCache() {
+        guard let probe = URL(string: "data:,image-cache-install") else { return }
+        let done = XCTestExpectation(description: "prefetcher ready")
+        ImagePreloader.prefetch(urls: [probe], timeout: 1) { done.fulfill() }
+        _ = XCTWaiter.wait(for: [done], timeout: 3)
+    }
+
     private func picture() throws -> String {
+        installSDKImageCache()
         let pic = CGSize(width: 400, height: 300)
         let data = try XCTUnwrap(UIGraphicsImageRenderer(size: pic).image { c in UIColor.red.setFill(); c.fill(CGRect(origin: .zero, size: pic)) }.pngData())
         let u = try XCTUnwrap(URL(string: "https://pin-top.invalid/red.png"))
-        let response = try XCTUnwrap(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"]))
+        let response = try XCTUnwrap(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png", "Cache-Control": "max-age=3600"]))
         URLCache.shared.storeCachedResponse(CachedURLResponse(response: response, data: data), for: URLRequest(url: u))
+        XCTAssertNotNil(URLCacheImageResolver.resolve(u), "CONTROL: the cached picture resolves the way the renderer reads it")
         return u.absoluteString
     }
 
@@ -28,7 +40,7 @@ final class PicturePinTopRenderTests: XCTestCase {
         let view = OnboardingFlowHost(flow: flow, delegate: nil, eventTracker: nil, onStepViewed: { _, _ in }, onStepCompleted: { _, _, _ in },
                                       onStepSkipped: { _, _ in }, onFlowCompleted: { _ in }, onFlowDismissed: { _, _ in })
             .frame(width: size.width, height: size.height)
-        let h = HostedStep(view.environment(\.colorScheme, .light))
+        let h = HostedStep(view.environment(\.colorScheme, .light), size: size)
         defer { h.close() }
         h.spin(0.8)
         let cg = try XCTUnwrap(SettledRender.image(of: h.host.view, size: size, minimum: 0.6, timeout: 6).cgImage)
