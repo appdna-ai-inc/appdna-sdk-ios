@@ -98,6 +98,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   screen edges with square corners when its picture was wider than the step column at the block's `height`. It is now
   cropped to the step column and keeps its `corner_radius`, as on Android, in the console preview and in the top zone.
   An image authored `field_config.bleed_sides: true` still reaches both edges.
+- An onboarding `image` with no `aspect_ratio` and no fixed size is as wide as the column and as tall as its picture at
+  that width, up to its `height` (#3477, owner decision: `height` is a maximum that keeps the picture's proportions). In
+  a step whose blocks are all in the CENTER zone, iOS filled the whole `height` (an 8:1 banner at `height` 100 was 99
+  points tall there, 41 in the top zone); it is now the same box in every zone, as Android and the console draw it.
 
 ## [1.0.95] — 2026-12-15
 

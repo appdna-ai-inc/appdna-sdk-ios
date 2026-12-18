@@ -808,6 +808,20 @@ enum ImageBlockBox {
     }
 }
 
+/// #3477 (owner, 17 Dec: "height is a MAXIMUM that keeps the picture's proportions"): an image block with no aspect
+/// ratio and no fixed size is as wide as its column and as tall as its PICTURE at that width, up to `height` (else
+/// 200); past it the box stops at `height` and the picture is drawn in it by `image_fit` (cover crops). This is the
+/// console preview's `<img>` (w-full, `max-height`, no height). It does not depend on the height the parent proposes,
+/// so a step whose blocks are all in the CENTER zone draws the same box as the top zone. Android `ImageMaxHeightBox`;
+/// fixture `dto_parsing/image_max_height_box`.
+enum ImageMaxHeightBox {
+    /// The box's height for a column `width` and a picture of `natural` size; an unknown size keeps the maximum.
+    static func height(width: CGFloat, natural: CGSize, maxHeight: CGFloat) -> CGFloat {
+        guard natural.width > 0, natural.height > 0, width.isFinite, width > 0 else { return maxHeight }
+        return min(maxHeight, width * natural.height / natural.width)
+    }
+}
+
 /// An image block with an aspect ratio draws a box of exactly that ratio, and its height is a MAXIMUM (the authored
 /// height, else 200): width = min(available, height x ratio), height = width / ratio, centred. The available width is
 /// the column, or a px `element_width` above the icon size (40) when that is narrower. It applies to every image with a

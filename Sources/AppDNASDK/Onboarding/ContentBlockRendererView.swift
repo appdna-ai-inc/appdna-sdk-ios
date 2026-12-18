@@ -1152,10 +1152,28 @@ struct ContentBlockRendererView: View {
     /// and image_position alignment. Mirrors the console preview + Android ImageBlock.
     /// `ratioBox` (a plain image with no set width or frame, `ImageRatioBox`): the box is exactly the ratio and the
     /// height is a maximum, min(column, maxHeight x ratio) wide and width / ratio tall; the picture is drawn in it by `fit`.
+    /// `pictureHeight` (a plain image with no ratio and no fixed size, `ImageMaxHeightBox`): the column's width and the
+    /// picture's own height at that width, up to `maxHeight`; the picture is drawn in it by `fit`.
     @ViewBuilder
-    private func styledImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, ratioBox useRatioBox: Bool = false) -> some View {
+    private func styledImage(_ image: Image, fit: String, aspect: CGFloat?, maxHeight: CGFloat, alignment: Alignment, ratioBox useRatioBox: Bool = false, pictureHeight: Bool = false) -> some View {
         let fitMode: ContentMode = (fit == "contain" || fit == "fit") ? .fit : .fill
-        if useRatioBox, let aspect {
+        if pictureHeight, aspect == nil, fit != "none" {
+            // #3477: the box is sized from the PICTURE, never from the height the parent proposes. A flexible
+            // `.frame(maxHeight:)` takes the proposed height when one is given (a CENTER-zone step proposes the
+            // viewport), so the same 8:1 picture was 99 pt tall there and 41 pt in the top zone.
+            ImageMaxHeightLayout(maxHeight: maxHeight) {
+                image.resizable().hidden()
+                Group {
+                    if fit == "fill" {
+                        image.resizable()
+                    } else {
+                        image.resizable().aspectRatio(contentMode: fitMode)
+                    }
+                }
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: alignment)
+                .clipped()
+            }
+        } else if useRatioBox, let aspect {
             ratioBox(aspect: aspect, maxHeight: maxHeight)
                 .overlay(
                     Group {
@@ -1251,7 +1269,28 @@ struct ContentBlockRendererView: View {
             .frame(width: fixed.width, height: fixed.height, alignment: alignment)
             .clipped()
         } else {
-            styledImage(image, fit: fit, aspect: aspect, maxHeight: maxHeight, alignment: alignment, ratioBox: ratioBox)
+            styledImage(image, fit: fit, aspect: aspect, maxHeight: maxHeight, alignment: alignment, ratioBox: ratioBox, pictureHeight: true)
+        }
+    }
+
+    /// `ImageMaxHeightBox` as a layout: subview 0 is the bare resizable picture (asked for its natural size only, and
+    /// placed at zero size), subview 1 is the drawn picture, placed at the box. The width is the proposed width (the
+    /// column); with none, or an infinite one, the picture's natural width.
+    struct ImageMaxHeightLayout: Layout {
+        let maxHeight: CGFloat
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard subviews.count == 2 else { return .zero }
+            let natural = subviews[0].sizeThatFits(.unspecified)
+            var width = proposal.width ?? natural.width
+            if !width.isFinite { width = natural.width }
+            return CGSize(width: width, height: ImageMaxHeightBox.height(width: width, natural: natural, maxHeight: maxHeight))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            guard subviews.count == 2 else { return }
+            subviews[0].place(at: bounds.origin, proposal: .zero)
+            subviews[1].place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
         }
     }
 
