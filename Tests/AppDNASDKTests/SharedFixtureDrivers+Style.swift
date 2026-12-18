@@ -132,6 +132,7 @@ extension SharedFixtureTests {
         case "resolve_agreement_consents": runAgreementConsents(f, h)
         case "resolve_survey_sentiment": runSurveySentiment(f, h)
         case "resolve_survey_thank_you": runSurveyThankYou(f, h)
+        case "resolve_paywall_segmented_price_ink": runPaywallSegmentedPriceInk(f, h)
         case "resolve_likert_bounds": runLikertBounds(f, h)
         case "resolve_compact_picker_height": runCompactPickerHeight(f, h)
         case "resolve_nav_back_glyph": runNavBackGlyph(f, h)
@@ -3893,4 +3894,34 @@ extension SharedFixtureTests {
             return container.uniformCornerRadius
         }
     }
+
+    // MARK: paywall_segmented_price_ink
+
+    /**
+     The colour of a `segmented_toggle`'s selected price line: the REAL `PaywallConfig` decode of the plans section's
+     style, then the REAL `PaywallSegmentedPriceInk.hex` with the case's flat page colour.
+     */
+    func runPaywallSegmentedPriceInk(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_segmented_price_ink needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let obj = c.objectValue ?? [:]
+            let page = obj["page"]?.stringValue
+            var section: [String: Any] = ["id": "s", "type": "plans", "config": ["plan_display_style": "segmented_toggle"]]
+            if let style = obj["style"]?.foundation { section["style"] = style }
+            let doc: [String: Any] = ["id": "fx", "layout": ["type": "stack", "background": ["type": "color", "value": page ?? ""],
+                                                             "sections": [section]]]
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data),
+                  let decoded = config.sections.first else {
+                XCTFail("[\(f.id)] the paywall did not decode")
+                return "decode-failed"
+            }
+            return PaywallSegmentedPriceInk.hex(sectionStyle: decoded.style, pageBackgroundHex: page)
+        }
+    }
+
+
 }

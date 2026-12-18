@@ -3260,12 +3260,15 @@ struct PaywallRenderer: View {
                 // Show price for selected plan (`show_selected_price: false` leaves it to the page's own text)
                 if !PaywallSegmentContents.isFull(config.sections.first(where: { $0.type == "plans" })?.data),
                    config.sections.first(where: { $0.type == "plans" })?.data?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
+                    // The section's authored price colour (`style.elements.price.text_style.color`), else the ink readable on
+                    // the page (not the phone's appearance), as Android and the console draw it (`PaywallSegmentedPriceInk`).
+                    let priceInk = Color(hex: PaywallSegmentedPriceInk.hex(sectionStyle: style, pageBackgroundHex: pageBackgroundHex))
                     HStack(spacing: 4) {
                         Text(loc("plan.\(idx).price", selected.displayPrice)).font(.title3.bold())
-                            // readable on the page, as the period beside it and the console draw it (not the phone's appearance)
-                            .foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex))
+                            .foregroundColor(priceInk)
+                            .accessibilityIdentifier("paywall.segmented.price")
                         if let period = selected.displayPeriod {
-                            Text("/ \(period)").font(.subheadline).foregroundColor(PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.7))
+                            Text("/ \(period)").font(.subheadline).foregroundColor(priceInk.opacity(0.7))
                         }
                     }
                 }
