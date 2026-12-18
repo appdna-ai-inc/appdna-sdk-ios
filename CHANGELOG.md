@@ -134,6 +134,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `social_proof` app rating now draws its stars in the section's `star_color`, which the console has always set; the
   stars were a fixed amber.
 
+### Fixed
+- A paywall's pinned group stepped down twice when once was enough: when the plans (authored above the CTA) made the
+  group too tall, the group's height measured just before the step was judged again after it, and a short trust line
+  authored after the CTA left the pinned group too (#3470). Only a height measured on the current
+  step's group counts now, as on Android and in the console preview.
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)

@@ -35,6 +35,8 @@ struct PaywallRenderer: View {
     /// How far the pinned group has degraded (`PaywallBottomZone.nextLevel`): 0 as authored, 1 the sections
     /// above the CTA back in the body, 2 only the CTA pinned. Latched upwards.
     @State private var bottomZoneLevel = 0
+    /// #3470: the level the group was built at when it reported `pinnedZoneHeight`.
+    @State private var pinnedZoneHeightLevel = 0
     @State private var showDismiss = false
     /// The Back button has its OWN delay, so it cannot ride on `showDismiss`.
     @State private var showBack = false
@@ -346,7 +348,15 @@ struct PaywallRenderer: View {
      the cap, and the scroll body above it was left too short for its own content: a paywall's
      feature rows sat behind the pinned plans. Android measures the group's own size and never had it.
      */
-    private func recordPinnedHeight(_ height: CGFloat) {
+    private func recordPinnedHeight(_ height: CGFloat, measuredAt level: Int? = nil) {
+        // #3470: only a height measured on THIS level's group may step it. Right after 0 -> 1 the level-0 group (plans
+        // included) reported once more before the new group was laid out, and that stale height stepped the level again
+        // to 2, unpinning the after-CTA line the level-1 group keeps; the console's review frame measures after layout
+        // and stays at 1. `level` is the level the measuring view was built at; nil = a viewport change (re-judge the
+        // last height, only if it was measured at the current level).
+        if let level, level != bottomZoneLevel { return }
+        if level == nil, pinnedZoneHeightLevel != bottomZoneLevel { return }
+        if let level { pinnedZoneHeightLevel = level }
         pinnedZoneHeight = height
         let next = PaywallBottomZone.nextLevel(bottomZoneLevel, pinned: Double(height), viewport: Double(paywallViewportHeight))
         if next != bottomZoneLevel { bottomZoneLevel = next }
@@ -758,10 +768,14 @@ struct PaywallRenderer: View {
                 .background(GeometryReader { geo in
                     // …and where the visible body ends: this group's top edge (window coordinates).
                     let top = geo.frame(in: .global).minY
-                    Color.clear.onAppear { recordPinnedHeight(geo.size.height); scrollVisibleBottom = top }
-                        .onChange(of: geo.size.height) { recordPinnedHeight($0) }
+                    let measuredLevel = bottomZoneLevel
+                    Color.clear.onAppear { recordPinnedHeight(geo.size.height, measuredAt: measuredLevel); scrollVisibleBottom = top }
+                        .onChange(of: geo.size.height) { recordPinnedHeight($0, measuredAt: measuredLevel) }
                         .onChange(of: top) { scrollVisibleBottom = $0 }
-                })
+                }
+                // #3470: a fresh reader per level, so the group drawn at a new level reports its own height (onAppear)
+                // under that level; the old reader's last reports carry the old level and are ignored.
+                .id(bottomZoneLevel))
                 .padding(.bottom, config.layout?.footer_padding ?? 8)
                 // A short fade from the page colour above the pinned group, so a body row that
                 // continues under it reads as "more below" rather than as a row cut in half.
