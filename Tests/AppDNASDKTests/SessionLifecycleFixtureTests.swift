@@ -45,9 +45,11 @@ final class SessionLifecycleFixtureTests: XCTestCase {
     private func runCase(_ fixtureId: String, _ c: [String: Any], _ appOpenProps: [String: Any]) throws {
         let label = "[\(fixtureId) / \(c["name"] as? String ?? "?")]"
         SessionManager.resetProcessStateForTest()
-        let d = UserDefaults.standard
-        d.removeObject(forKey: Self.lastActiveKey)
-        d.removeObject(forKey: SessionManager.sessionCountKey)
+        // #3478: the case's own store, not `UserDefaults.standard`. The last-active time is the input every case
+        // turns on, and in the shared store anything else in the process (or the preferences daemon handing back a
+        // value this case had just removed) could change it between the seed and the launch: on the self-hosted Mac
+        // every case once saw a "recent" last-active and started no session.
+        let d = InMemoryUserDefaults()
         switch c["last_active"] as? String {
         case "none": break
         case "recent": d.set(Date().addingTimeInterval(-5 * 60), forKey: Self.lastActiveKey)
@@ -62,7 +64,7 @@ final class SessionLifecycleFixtureTests: XCTestCase {
 
         var sm: SessionManager?
         func launch(background: Bool) {
-            sm = SessionManager(eventTracker: tracker, isApplicationInBackground: { background })
+            sm = SessionManager(eventTracker: tracker, isApplicationInBackground: { background }, defaults: d)
             drainMain()
         }
         for step in c["steps"] as? [String] ?? [] {
@@ -89,8 +91,6 @@ final class SessionLifecycleFixtureTests: XCTestCase {
             XCTAssertEqual(String(decoding: actual, as: UTF8.self), String(decoding: expectedProps, as: UTF8.self),
                            "\(label) app_open properties")
         }
-        d.removeObject(forKey: Self.lastActiveKey)
-        d.removeObject(forKey: SessionManager.sessionCountKey)
         SessionManager.resetProcessStateForTest()
     }
 

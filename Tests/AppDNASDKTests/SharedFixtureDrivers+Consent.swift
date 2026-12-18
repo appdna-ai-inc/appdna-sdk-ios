@@ -273,6 +273,7 @@ struct ConsentFixtureCase {
             AppDNA.resetForTesting()
             // Leave nothing behind: a declined decision left in the store makes every later test's events vanish.
             ConsentFixtureKeychain.shared.wipe()
+            ConsentStore.defaultsForTesting = nil
             wipeDefaults()
             ConsentStore.decision = nil
             AppDNA.installConsentClockForTesting(nil)
@@ -295,7 +296,10 @@ struct ConsentFixtureCase {
         APIBaseURL.gateForTesting = { true }
         ConsentFixtureKeychain.shared.wipe()
         wipeDefaults()
-        ConsentStore.decision = nil
+        // #3478: the case's decision and signal slot live in a store of the case's own, like its Keychain. In
+        // `UserDefaults.standard` they were shared with the rest of the process (and the simulator), and a case
+        // sometimes started with a slot or a decision it had not seeded: one extra request ("expected 4, recorded 5").
+        ConsentStore.defaultsForTesting = InMemoryUserDefaults()
         do {
             try AppDNA.seedConsentFixtureForTesting(setupJSON: JSONSerialization.data(withJSONObject: setup))
         } catch { return fail("seed failed: \(error)") }
@@ -314,7 +318,8 @@ struct ConsentFixtureCase {
             case "reinstall":
                 AppDNA.resetForTesting()
                 wipeDefaults()
-                ConsentStore.decision = nil
+                // A reinstall empties the app's UserDefaults (the Keychain survives it).
+                ConsentStore.defaultsForTesting = InMemoryUserDefaults()
             case "advance_clock_ms":
                 let ms = (op["ms"] as? NSNumber)?.int64Value ?? 0
                 let advanced = await advance(scheduler, by: ms)

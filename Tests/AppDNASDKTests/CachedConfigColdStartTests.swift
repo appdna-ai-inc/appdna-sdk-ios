@@ -8,9 +8,23 @@ import UIKit
 /// upgrades the running managers (its Firestore path is attached). THE CONTROL: without a cache nothing is built before
 /// the bootstrap, as before.
 final class CachedConfigColdStartTests: XCTestCase {
+    /// The bootstrap's answer is HELD until the test releases it (#3478: it used to be a fixed 4 s sleep, and the
+    /// assertions raced it on wall-clock windows, so a loaded machine built the managers "late" and failed). Holding the
+    /// answer makes "built before the bootstrap answered" a fact of ordering, not of timing. `answered` records whether
+    /// the bootstrap had been answered at a given moment, so a test can assert it had NOT.
     final class Gate: @unchecked Sendable {
-        private let lock = NSLock(); private var delay: TimeInterval = 4
-        var seconds: TimeInterval { get { lock.lock(); defer { lock.unlock() }; return delay } set { lock.lock(); delay = newValue; lock.unlock() } }
+        private let lock = NSLock()
+        private let released = DispatchSemaphore(value: 0)
+        private var _arrived = 0, _answered = 0, _open = false
+        var arrived: Int { lock.lock(); defer { lock.unlock() }; return _arrived }
+        var answered: Int { lock.lock(); defer { lock.unlock() }; return _answered }
+        /// Server thread: wait for `release()` (a 60 s safety cap so a failed test cannot wedge the server).
+        func hold() {
+            lock.lock(); _arrived += 1; let open = _open; lock.unlock()
+            if !open { _ = released.wait(timeout: .now() + 60) ; released.signal() }
+            lock.lock(); _answered += 1; lock.unlock()
+        }
+        func release() { lock.lock(); let was = _open; _open = true; lock.unlock(); if !was { released.signal() } }
     }
 
     private var server: LoopbackHTTPServer?
@@ -26,7 +40,7 @@ final class CachedConfigColdStartTests: XCTestCase {
         let gate = self.gate
         server = LoopbackHTTPServer { label in
             guard label.hasPrefix("GET /api/v1/sdk/bootstrap") else { return .init(status: 401, headers: [:], body: "{}") }
-            Thread.sleep(forTimeInterval: gate.seconds)   // a slow network: the bootstrap answers late
+            gate.hold()   // a slow network: the bootstrap answers only when the test says so
             return BootstrapRecoveryTests.body("org_cold")
         }
         if let server {
@@ -37,6 +51,7 @@ final class CachedConfigColdStartTests: XCTestCase {
     }
 
     override func tearDown() {
+        gate.release()
         AppDNA.shutdown()
         AppDNA.drainSDKQueueForTesting()
         ShutdownUploadIsolation.restore(savedDropped)
@@ -61,13 +76,17 @@ final class CachedConfigColdStartTests: XCTestCase {
         let start = Date()
         AppDNA.configure(apiKey: "adn_test_placeholder", environment: .sandbox)
         AppDNA.onReady { ready += 1 }
-        run(1.5) { AppDNA.remoteConfig.manager != nil }
+        // The bootstrap is held unanswered for as long as this takes, so a manager seen here was built on the cache.
+        run(30) { AppDNA.remoteConfig.manager != nil }
         let builtAfter = Date().timeIntervalSince(start)
-        NSLog("[cold-start] managers after \(builtAfter)s, ready=\(ready), bootstrap delayed \(gate.seconds)s")
+        NSLog("[cold-start] managers after \(builtAfter)s, ready=\(ready), bootstrap answered=\(gate.answered)")
         XCTAssertNotNil(AppDNA.remoteConfig.manager, "a cached config builds the managers before the slow bootstrap answers")
-        XCTAssertLessThan(builtAfter, 1.5)
+        XCTAssertEqual(gate.answered, 0, "the managers were built while the bootstrap was still unanswered")
+        AppDNA.drainSDKQueueForTesting()
+        run(0.3)
         XCTAssertEqual(ready, 0, "onReady still waits for the bootstrap (Android's contract)")
-        run(10) { ready > 0 }
+        gate.release()
+        run(60) { ready > 0 }
         AppDNA.drainSDKQueueForTesting()
         run(0.3)
         XCTAssertEqual(ready, 1, "onReady fired once, when the bootstrap completed")
@@ -82,11 +101,13 @@ final class CachedConfigColdStartTests: XCTestCase {
         _ = try XCTUnwrap(server, "could not open a local socket")
         ConfigCache(ttl: 300).markFetched()
         AppDNA.configure(apiKey: "adn_test_placeholder", environment: .sandbox)
-        run(1.5) { AppDNA.remoteConfig.manager != nil }
+        // Wait for the event (the managers exist), not for a wall-clock window: the bootstrap is held, so they come
+        // from the cache however slow the machine is.
+        run(30) { AppDNA.remoteConfig.manager != nil }
         XCTAssertNotNil(AppDNA.remoteConfig.manager, "CONTROL: the cached config built the managers")
         AppDNA.shutdown()
         AppDNA.drainSDKQueueForTesting()
-        run(2.0) { AppDNA.remoteConfig.manager == nil }
+        run(30) { AppDNA.remoteConfig.manager == nil }
         let alive = [("remoteConfig", AppDNA.remoteConfig.manager != nil), ("features", AppDNA.features.manager != nil),
                      ("experiments", AppDNA.experiments.manager != nil), ("paywall", AppDNA.paywall.paywallManager != nil),
                      ("onboarding", AppDNA.onboarding.manager != nil), ("messages", AppDNA.inAppMessages.manager != nil),
@@ -97,18 +118,24 @@ final class CachedConfigColdStartTests: XCTestCase {
 
     func testTheControlWithoutACacheTheSDKWaitsForTheBootstrap() throws {
         _ = try XCTUnwrap(server, "could not open a local socket")
-        gate.seconds = 2
         var ready = 0
         // A manager from an earlier test can outlive its shutdown (hold 5b: the weak reference was still set; tracked
         // separately), so the control asserts that THIS configure built none before the bootstrap.
         let before = AppDNA.remoteConfig.manager.map(ObjectIdentifier.init)
         AppDNA.configure(apiKey: "adn_test_placeholder", environment: .sandbox)
         AppDNA.onReady { ready += 1 }
-        run(1.0) { ready > 0 }
+        // configure() has run to the point of asking for the bootstrap, and everything it queued has run: anything a
+        // cache would have built is built by now. The bootstrap is still held.
+        run(30) { self.gate.arrived > 0 }
+        XCTAssertGreaterThan(gate.arrived, 0, "control: the bootstrap request was made")
+        AppDNA.drainSDKQueueForTesting()
+        run(0.3)
+        XCTAssertEqual(gate.answered, 0)
         XCTAssertEqual(AppDNA.remoteConfig.manager.map(ObjectIdentifier.init), before,
                        "control: with nothing cached no manager is built before the bootstrap")
         XCTAssertEqual(ready, 0, "control: with nothing cached the SDK is not ready before the bootstrap answers")
-        run(10) { ready > 0 }
+        gate.release()
+        run(60) { ready > 0 }
         XCTAssertEqual(ready, 1)
     }
 }
