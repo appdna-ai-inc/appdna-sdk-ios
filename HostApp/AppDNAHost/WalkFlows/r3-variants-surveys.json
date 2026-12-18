@@ -1,0 +1,40 @@
+{
+ "surveys": {
+  "S1": {
+   "id": "S1",
+   "name": "Walk S1 avatar",
+   "survey_type": "custom",
+   "questions": [
+    {
+     "id": "q1",
+     "type": "single_choice",
+     "text": "How did you hear about us?",
+     "required": true,
+     "image_url": "https://picsum.photos/seed/walk3298/96/96",
+     "image_style": "avatar",
+     "choice_config": {
+      "options": [
+       {
+        "id": "friend",
+        "label": "A friend"
+       },
+       {
+        "id": "ad",
+        "label": "An ad"
+       }
+      ]
+     }
+    }
+   ],
+   "trigger_rules": {
+    "event": "walk_s1",
+    "frequency": "every_time"
+   },
+   "appearance": {
+    "presentation": "fullscreen",
+    "dismiss_allowed": true,
+    "show_progress": false
+   }
+  }
+ }
+}
