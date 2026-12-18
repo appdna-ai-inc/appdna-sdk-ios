@@ -32,6 +32,14 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **An Ask-to-Buy purchase started from a paywall keeps its paywall when it is approved.** The approval arrives later
+  through `Transaction.updates`, after the paywall's purchase call has returned, and was reported with
+  `paywall_id: ""` and verified with no paywall or experiment, so its revenue was missing from the paywall's and the
+  experiment's results. The paywall now records, durably, which paywall (and experiment and content version) left the
+  purchase pending; the next first purchase of that product made after it, within 7 days, is reported with them and its
+  `/billing/verify` carries `paywall_id` and `experiment_id`.
+
 ### Changed
 - **A pending purchase never shows the paywall's failure banner.** A paywall purchase that ends pending (Ask to Buy, or a
   payment the store has not confirmed yet) has not failed: it completes later through `onPurchaseCompleted`. It no longer
