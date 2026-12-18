@@ -5,7 +5,7 @@ import UIKit
 import SnapshotTesting
 
 /*
- an agreement's `checkbox_corner_radius` and `agreement_font_size`, RENDERED through the real
+ an agreement's `checkbox_size`, `checkbox_corner_radius` and `agreement_font_size`, RENDERED through the real
  `ContentBlockRendererView` and read back as pixels. The box is outlined magenta (`checkbox_border_color`) and the copy
  drawn blue (`text_color`) on white: a square corner puts magenta in the box's very corner, a rounded one leaves it white,
  and the copy's ink is as tall as its font. RED before: every box had a 6pt corner and every consent the footnote style
@@ -52,6 +52,13 @@ final class AgreementLookRenderTests: XCTestCase {
         return r.px[i] > 180 && r.px[i + 1] < 90 && r.px[i + 2] > 180
     }
 
+    /// The magenta box's side (its outline's horizontal extent), in points.
+    private func boxSide(_ r: Pixels) -> CGFloat {
+        var minX = Int.max, maxX = -1
+        for y in 0..<r.h { for x in 0..<r.w where isMagenta(r, x, y) { minX = min(minX, x); maxX = max(maxX, x) } }
+        return maxX < 0 ? 0 : CGFloat(maxX - minX + 1) / r.scale
+    }
+
     /// The magenta box's bounding rectangle, in pixels.
     private func box(_ r: Pixels) -> (minX: Int, minY: Int)? {
         var minX = Int.max, minY = Int.max
@@ -77,6 +84,12 @@ final class AgreementLookRenderTests: XCTestCase {
 
     func testASquareCornerIsDrawnSquare() throws {
         XCTAssertTrue(try cornerIsOutlined(try pixels(["checkbox_corner_radius": 0])))
+    }
+
+    /// `checkbox_size` 32 draws a 32pt box; the control (unset) is the 22pt box every agreement drew.
+    func testAnAuthoredCheckboxSizeDrawsTheBoxAtThatSide() throws {
+        XCTAssertEqual(boxSide(try pixels([:])), 22, accuracy: 1.5, "control: the 22pt box")
+        XCTAssertEqual(boxSide(try pixels(["checkbox_size": 32])), 32, accuracy: 1.5, "an authored 32pt box")
     }
 
     func testTheControlUnsetKeepsTheRoundedCorner() throws {
