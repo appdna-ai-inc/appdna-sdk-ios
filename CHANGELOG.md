@@ -103,6 +103,15 @@ the project uses [Semantic Versioning](https://semver.org/).
   a step whose blocks are all in the CENTER zone, iOS filled the whole `height` (an 8:1 banner at `height` 100 was 99
   points tall there, 41 in the top zone); it is now the same box in every zone, as Android and the console draw it.
 
+## [Unreleased]
+
+### Added
+- A paywall `features` section's `icon_weight` (`thin`, `regular` or `bold`): an item whose `icon` is `check` (or
+  `checkmark`) is drawn as a stroked check of that weight, the console's own check shape, on both platforms (#2795).
+  Unset keeps today's glyph.
+- An award's `laurel_size` (a `social_proof` block's `field_config`, a paywall `social_proof` section's config): the
+  laurel branches' height in points, 24–96, default 44 (#2795).
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)

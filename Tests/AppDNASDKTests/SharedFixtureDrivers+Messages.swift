@@ -81,6 +81,8 @@ extension SharedFixtureTests {
         case "resolve_block_margin_placement": runBlockMarginPlacement(f, h)
         case "resolve_image_block_box": runImageBlockBox(f, h)
         case "resolve_image_max_height_box": runImageMaxHeightBox(f, h)
+        case "resolve_paywall_check_weight": runPaywallCheckWeight(f, h)
+        case "resolve_laurel_size": runLaurelSize(f, h)
         case "resolve_paywall_carousel": runPaywallCarousel(f, h)
         case "resolve_paywall_plan_row_alignment": runPlanRowAlignment(f, h)
         case "resolve_paywall_timeline_pitch": runTimelinePitch(f, h)

@@ -988,6 +988,7 @@ struct ContentBlockRendererView: View {
                     accentHex: fc?["accent_color"] as? String,
                     textHex: fc?["text_color"] as? String,
                     avatarSizeValue: fc?["avatar_size"],
+                    laurelSizeValue: fc?["laurel_size"],
                     ringHex: fc?["ring_color"] as? String
                 )
             }

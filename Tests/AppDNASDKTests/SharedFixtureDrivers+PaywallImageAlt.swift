@@ -396,6 +396,32 @@ extension SharedFixtureTests {
         }
     }
 
+    /// #2795: a features check's stroke width x 100 (0 = today's glyph), through the REAL rule (`PaywallCheckWeight`).
+    func runPaywallCheckWeight(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_check_weight needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let w = PaywallCheckWeight.resolve(icon: o["icon"]?.stringValue, weight: o["icon_weight"]?.stringValue)
+            return Int(((w ?? 0) * 100).rounded())
+        }
+    }
+
+    /// #2795: an award laurel's [height, width x 10], through the REAL rule (`SocialProofVariants.laurelSize`).
+    func runLaurelSize(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_laurel_size needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let hgt = SocialProofVariants.laurelSize(o["laurel_size"]?.foundation)
+            return [Int(hgt.rounded()), Int((SocialProofVariants.laurelWidth(hgt) * 10).rounded())]
+        }
+    }
+
     /// The gap below the section above a paywall spacer, and below the spacer, through the REAL rule (`PaywallSectionSpacing`).
     func runPaywallSpacerSpacing(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
