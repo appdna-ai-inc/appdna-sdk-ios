@@ -927,6 +927,9 @@ struct PlanCardStyle {
     /// the plan name's colour and size on the selected card and on the others (`planNameState`).
     var nameSelected: (color: String?, size: CGFloat?) = (nil, nil)
     var nameUnselected: (color: String?, size: CGFloat?) = (nil, nil)
+    /// `grouped_list` row variant and selection indicator (`PaywallVariantLooks.planRow`).
+    var rowStyle: String? = nil
+    var selectionIndicator: String? = nil
     // Show flags
     var showIcon: Bool = false
     var showImage: Bool = false
@@ -937,6 +940,8 @@ struct PlanCardStyle {
     init() {}
 
     init(from data: PaywallSectionData?) {
+        self.rowStyle = data?.rowStyle
+        self.selectionIndicator = data?.selectionIndicator
         self.cardCornerRadius = data?.cardCornerRadius
         self.cardPadding = data?.cardPadding
         self.cardGap = data?.cardGap

@@ -17,6 +17,26 @@ struct SocialProof: View {
         sectionStyle?.elements?["value"]?.textStyle
     }
 
+    /// The `app_rating` look: the stars' colour (`star_color`) and the caption's side (`caption_position`).
+    private var ratingLook: (starHex: String, captionBelow: Bool) {
+        PaywallVariantLooks.rating(starColor: data?.starColor, captionPosition: data?.captionPosition)
+    }
+
+    /// The caption (`text`), above the stars by default.
+    @ViewBuilder private var captionView: some View {
+        if let caption = data?.text, !caption.isEmpty {
+            Text(loc?("social_proof.text", caption) ?? caption)
+                .applyTextStyleOrDefault(
+                    sectionStyle?.elements?["text"]?.textStyle,
+                    font: .caption,
+                    color: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.8),
+                    size: 12, alignment: "center"
+                )
+                .multilineTextAlignment(.center)
+                .applyElementStyle(sectionStyle?.elements?["text"]?.container)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             /*
@@ -29,17 +49,7 @@ struct SocialProof: View {
              this reason. Above the stars because that is the reading order of the pattern and
              where the countdown branch puts its own label.
              */
-            if let caption = data?.text, !caption.isEmpty {
-                Text(loc?("social_proof.text", caption) ?? caption)
-                    .applyTextStyleOrDefault(
-                        sectionStyle?.elements?["text"]?.textStyle,
-                        font: .caption,
-                        color: PaywallTextDefaults.readable(on: pageBackgroundHex).opacity(0.8),
-                        size: 12, alignment: "center"
-                    )
-                    .multilineTextAlignment(.center)
-                    .applyElementStyle(sectionStyle?.elements?["text"]?.container)
-            }
+            if !ratingLook.captionBelow { captionView }
 
             if let rating = data?.rating {
                 HStack(spacing: 4) {
@@ -47,7 +57,7 @@ struct SocialProof: View {
                     // which the console has always offered and this view drew as a fixed amber.
                     ForEach(0..<5, id: \.self) { index in
                         Image(systemName: PaywallPurchaseElements.reviewStarLook(data).outline ? "star" : starName(for: index, rating: rating))
-                            .foregroundColor(Color(hex: data?.starColor ?? "#FBBF24"))
+                            .foregroundColor(Color(hex: ratingLook.starHex))
                             .opacity(PaywallPurchaseElements.reviewStarLook(data).outline && Double(index) + 0.5 > rating ? 0.6 : 1)
                             .font(PaywallPurchaseElements.reviewStarLook(data).size.map { .system(size: $0) } ?? .body)
                             .accessibilityIdentifier("paywall.social_proof.star")
@@ -74,6 +84,9 @@ struct SocialProof: View {
                     }
                 }
             }
+
+            // `caption_position: below`: the caption under the stars.
+            if ratingLook.captionBelow { captionView }
 
             if let testimonial = data?.testimonial {
                 /*

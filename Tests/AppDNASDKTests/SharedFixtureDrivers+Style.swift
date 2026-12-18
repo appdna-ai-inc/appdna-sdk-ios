@@ -106,7 +106,11 @@ extension SharedFixtureTests {
         case "resolve_survey_content_items": runSurveyContentItems(f, h)
         case "resolve_survey_question_alignment": runSurveyQuestionAlignment(f, h)
         case "resolve_survey_question_image_position": runSurveyQuestionImagePosition(f, h)
+        case "resolve_survey_question_image_style": runSurveyQuestionImageStyle(f, h)
+        case "resolve_paywall_variant_looks": runPaywallVariantLooks(f, h)
+        case "resolve_paywall_more_plans": runPaywallMorePlans(f, h)
         case "resolve_ruler_slider": runRulerSlider(f, h)
+        case "resolve_unit_binding": runUnitBinding(f, h)
         case "resolve_paywall_faq_section": runPaywallFaqSection(f, h)
         case "decode_paywall_wrong_types": runPaywallWrongTypes(f, h)
         case "resolve_paywall_plan_text": runPaywallPlanText(f, h)
@@ -1031,6 +1035,26 @@ extension SharedFixtureTests {
         }
     }
 
+    /// A unit choice driving a number input: the production `UnitBinding` over a decoded block, replayed step by step.
+    private func runUnitBinding(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else { XCTFail("[\(f.id)] resolve_unit_binding needs action.cases"); return }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue?.mapValues({ $0.foundation }),
+                  let data = try? JSONSerialization.data(withJSONObject: ["id": "n", "type": o["type"] ?? "", "field_config": ["unit_binding": o["unit_binding"] ?? [:]]] as [String: Any]),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else { XCTFail("[\(f.id)] block did not decode"); return "" }
+            guard let b = UnitBinding.of(block) else { return "unbound" }
+            var base = b.initialBase(saved: o["saved"], savedUnit: o["saved_unit"], defaultValue: (o["default"] as? NSNumber)?.doubleValue)
+            var answer: Any? = o["saved_unit"]
+            func line() -> String { let u = b.selected(answer); return u.id + ":" + String(format: "%.\(u.decimals)f", b.shown(base, u)) }
+            var out = [line()]
+            for s in (o["steps"] as? [Any]) ?? [] {
+                if let n = s as? NSNumber { base = measurementToBase(n.doubleValue, b.selected(answer)) } else { answer = s }
+                out.append(line())
+            }
+            return out.joined(separator: " ")
+        }
+    }
+
     // MARK: resolve_survey_choice_display_style
 
     /**
@@ -1106,6 +1130,78 @@ extension SharedFixtureTests {
             guard let q = c.objectValue?["question"]?.foundation, let d = try? JSONSerialization.data(withJSONObject: q),
                   let question = try? JSONDecoder().decode(SurveyQuestion.self, from: d) else { XCTFail("[\(f.id)] question did not decode"); return "" }
             return "\(question.imagePosition.rawValue)|\(question.image_url ?? "-")"
+        }
+    }
+
+    // MARK: resolve_survey_question_image_style
+
+    /** The image above a survey question as an avatar, through the REAL `SurveyQuestion` decode: `style|position|url`. */
+    private func runSurveyQuestionImageStyle(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_question_image_style needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let q = c.objectValue?["question"]?.foundation, let d = try? JSONSerialization.data(withJSONObject: q),
+                  let question = try? JSONDecoder().decode(SurveyQuestion.self, from: d) else { XCTFail("[\(f.id)] question did not decode"); return "" }
+            return "\(question.imageStyle.rawValue)|\(question.imagePosition.rawValue)|\(question.image_url ?? "-")"
+        }
+    }
+
+    // MARK: resolve_paywall_more_plans
+
+    /** a plans section's `more_plans_label` through the REAL paywall decode and `PaywallMorePlans`. */
+    private func runPaywallMorePlans(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_more_plans needs action.cases"); return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue else { XCTFail("[\(f.id)] a case is not an object"); return "" }
+            let doc: [String: Any] = ["id": "p", "name": "p", "layout": ["type": "stack", "sections": (o["section"]?.foundation).map { [$0] } ?? []]]
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else { XCTFail("[\(f.id)] a case did not decode"); return "" }
+            let d = config.sections.first?.data
+            let plans = (d?.plans ?? []).map { ($0.id, $0.isDefault == true) }
+            let label = PaywallMorePlans.label(d?.morePlansLabel)
+            let revealed = (o["revealed"]?.foundation as? Bool) ?? false
+            let ids = PaywallMorePlans.visibleIds(plans, label: label, revealed: revealed, selectedId: o["selected"]?.foundation as? String)
+            return "\(label ?? "")|\(ids.joined(separator: ","))|\(PaywallMorePlans.shownStyle(d?.planDisplayStyle ?? "vertical_stack", label: label))|\(plans.isEmpty ? "" : plans[PaywallSingleHero.heroIndex(plans.map { $0.1 })].0)"
+        }
+    }
+
+    // MARK: resolve_paywall_variant_looks
+
+    /**
+     The paywall variant looks through the REAL paywall decode (a one-section paywall from `section` and `dismiss`)
+     and `PaywallVariantLooks`: the nav-row title, the grouped plan row, the rating look, the testimonial layout.
+     */
+    private func runPaywallVariantLooks(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_variant_looks needs action.cases"); return
+        }
+        func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(Double(v)) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.objectValue, let kind = o["kind"]?.foundation as? String else { XCTFail("[\(f.id)] a case has no kind"); return "" }
+            var doc: [String: Any] = ["id": "p", "name": "p", "layout": ["type": "stack", "sections": (o["section"]?.foundation).map { [$0] } ?? []]]
+            if let dm = o["dismiss"]?.foundation { doc["dismiss"] = dm }
+            guard let data = try? JSONSerialization.data(withJSONObject: doc),
+                  let config = try? JSONDecoder().decode(PaywallConfig.self, from: data) else { XCTFail("[\(f.id)] a case did not decode"); return "" }
+            let d = config.sections.first?.data
+            let L = PaywallVariantLooks.self
+            switch kind {
+            case "nav_title":
+                guard let t = L.navTitle(config.dismiss?.navTitle) else { return "" }
+                return "\(t.text)|\(t.colorHex ?? "")|\(n(t.fontSize))|\(t.fontWeight)"
+            case "plan_row":
+                let r = L.planRow(rowStyle: PlanCardStyle(from: d).rowStyle, indicator: PlanCardStyle(from: d).selectionIndicator)
+                return "\(r.priceFirst ? "price_first" : "standard")|\(r.check ? "check" : "radio")"
+            case "rating":
+                let r = L.rating(starColor: d?.starColor, captionPosition: d?.captionPosition)
+                return "\(r.starHex)|\(r.captionBelow ? "below" : "above")"
+            case "testimonial":
+                return L.testimonialAvatarLeading(d?.layout) ? "avatar_leading" : "standard"
+            default:
+                XCTFail("[\(f.id)] unknown kind \(kind)"); return ""
+            }
         }
     }
 

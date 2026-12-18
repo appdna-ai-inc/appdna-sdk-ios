@@ -2622,6 +2622,8 @@ struct FormInputSliderBlock: View {
     @Binding var inputValues: [String: Any]
 
     @State private var value: Double = 50
+    /// The value in the binding's base unit, unrounded, so a unit switched there and back is the same number.
+    @State private var base: Double = 0
     // Per-step selection haptic (parity with the native Slider / Android's tick).
     @State private var sliderHaptic = UISelectionFeedbackGenerator()
 
@@ -2630,16 +2632,18 @@ struct FormInputSliderBlock: View {
         // Editor authors min/max/step/default into field_config
         // (StepContentEditor :5411/:5415/:5419/:5427); top-level keys are never populated
         // for these blocks. Top-level first (back-compat), then field_config, then literal.
-        let rawMin = block.min_value ?? cfgDouble(block.field_config?["min_value"]) ?? 0
-        let rawMax = block.max_value_picker ?? cfgDouble(block.field_config?["max_value"]) ?? 100
-        let rawStep = block.step_value ?? cfgDouble(block.field_config?["step"]) ?? 1
+        let bound = UnitBinding.of(block)
+        let boundUnit = bound.map { $0.selected(inputValues[$0.fieldId]) }
+        let rawMin = boundUnit?.min ?? block.min_value ?? cfgDouble(block.field_config?["min_value"]) ?? 0
+        let rawMax = boundUnit?.max ?? block.max_value_picker ?? cfgDouble(block.field_config?["max_value"]) ?? 100
+        let rawStep = boundUnit?.step ?? block.step_value ?? cfgDouble(block.field_config?["step"]) ?? 1
         // field_config min/max/step are now authorable (were always 0...100);
         // clamp so the range can't violate ClosedRange (lower<=upper) or stall (step>0).
         let stepVal = rawStep > 0 ? rawStep : 1
         let minVal = min(rawMin, rawMax)
         let maxVal = max(rawMax, minVal + stepVal)
         let showValue = (block.field_config?["show_value"]?.value as? Bool) ?? true
-        let unitStr = block.unit ?? ""
+        let unitStr = boundUnit.map { " \($0.label)" } ?? block.unit ?? ""
         // Device QA: custom slider so track_color (inactive/max track) + thumb_color
         // are honored — the native SwiftUI Slider's `.tint` colors only the
         // active/min track + thumb. The custom track keeps step-snapping, min/max
@@ -2648,11 +2652,21 @@ struct FormInputSliderBlock: View {
         let thumbColor = Color(hex: block.field_style?.thumb_color ?? "#FFFFFF")
         let fillCol = Color(hex: block.field_style?.fill_color ?? block.active_color ?? (AppDNA.brandAccentHex ?? "#6366F1"))
 
+        // What the user does (drag, VoiceOver): the base follows the value in the unit shown.
+        let userValue = Binding<Double>(get: { value }, set: { v in
+            value = v
+            if let bound {
+                let u = bound.selected(inputValues[bound.fieldId])
+                base = measurementToBase(v, u)
+                UnitBinding.store(v, unit: u, fieldId: fieldId, into: &inputValues)
+            }
+        })
+
         VStack(alignment: .leading, spacing: 6) {
             // `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.swift).
             if RulerSlider.isRuler(block) {
                 RulerSliderBody(
-                    value: $value, minVal: minVal, maxVal: maxVal, step: stepVal, unit: unitStr,
+                    value: userValue, minVal: minVal, maxVal: maxVal, step: stepVal, unit: unitStr,
                     accent: fillCol, tickColor: Color(hex: block.field_style?.track_color ?? block.track_color ?? "#9CA3AF"),
                     label: AnyView(formFieldLabel(block)),
                     onStep: { sliderHaptic.selectionChanged(); sliderHaptic.prepare() }
@@ -2763,7 +2777,7 @@ struct FormInputSliderBlock: View {
                             let snapped = minVal + ((raw - minVal) / stepVal).rounded() * stepVal
                             let clamped = max(minVal, min(maxVal, snapped))
                             if clamped != value {
-                                value = clamped
+                                userValue.wrappedValue = clamped
                                 // inputValues is written by .onChange(of: value) below —
                                 // the single sink that also catches the a11y proxy.
                                 sliderHaptic.selectionChanged()   // per-step tick (parity)
@@ -2778,7 +2792,7 @@ struct FormInputSliderBlock: View {
                      ? SliderHeadline.trackInset(block.field_config?.mapValues { $0.value }) : 0)
             .accessibilityIdentifier("slider.track")
             .accessibilityRepresentation {
-                Slider(value: $value, in: minVal...maxVal, step: stepVal)
+                Slider(value: userValue, in: minVal...maxVal, step: stepVal)
             }
             .padding(.vertical, -overhang)
             }
@@ -2787,11 +2801,24 @@ struct FormInputSliderBlock: View {
         // Slider proxy (which mutates `value` without firing the DragGesture).
         // Restores the catch-all the native Slider's .onChange used to provide.
         .onChange(of: value) { newValue in
-            inputValues[fieldId] = newValue
+            // Bound: every write below stores the number with its unit. Reading it here as an edit would mistake the first
+            // value (or a converted one) for the user's when the choice sets its own default in the same update.
+            if bound == nil { inputValues[fieldId] = newValue }
+        }
+        // The choice picked another unit: convert, and store the number with the unit it is now shown in.
+        .onChange(of: boundUnit?.id) { newId in
+            guard let bound, let u = bound.units.first(where: { $0.id == newId }) else { return }
+            value = bound.shown(base, u)
+            UnitBinding.store(value, unit: u, fieldId: fieldId, into: &inputValues)
         }
         .onAppear {
             sliderHaptic.prepare()
-            if let saved = inputValues[fieldId] as? Double { value = saved }
+            if let bound, let u = boundUnit {
+                base = bound.initialBase(saved: inputValues[fieldId], savedUnit: inputValues["\(fieldId)_unit"],
+                                         defaultValue: block.default_picker_value ?? cfgDouble(block.field_config?["default_value"]))
+                value = bound.shown(base, u)
+                UnitBinding.store(value, unit: u, fieldId: fieldId, into: &inputValues)
+            } else if let saved = inputValues[fieldId] as? Double { value = saved }
             else { value = block.default_picker_value ?? cfgDouble(block.field_config?["default_value"]) ?? minVal; inputValues[fieldId] = value }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -3050,33 +3077,55 @@ struct FormInputStepperBlock: View {
     @Binding var inputValues: [String: Any]
 
     @State private var value: Int = 0
+    @State private var base: Double = 0
 
     var body: some View {
         let fieldId = block.field_id ?? block.id
         // Editor authors min/max/step into field_config for the stepper
         // (StepContentEditor :5388/:5392/:5396); top-level keys are never populated.
-        let rawMin = Int(block.min_value ?? cfgDouble(block.field_config?["min_value"]) ?? 0)
-        let rawMax = Int(block.max_value_picker ?? cfgDouble(block.field_config?["max_value"]) ?? 100)
-        let rawStep = Int(block.step_value ?? cfgDouble(block.field_config?["step"]) ?? 1)
+        let bound = UnitBinding.of(block)
+        let boundUnit = bound.map { $0.selected(inputValues[$0.fieldId]) }
+        let rawMin = Int(boundUnit?.min ?? block.min_value ?? cfgDouble(block.field_config?["min_value"]) ?? 0)
+        let rawMax = Int(boundUnit?.max ?? block.max_value_picker ?? cfgDouble(block.field_config?["max_value"]) ?? 100)
+        let rawStep = Int(boundUnit?.step ?? block.step_value ?? cfgDouble(block.field_config?["step"]) ?? 1)
         // Clamp the now-authorable range (min<max, step>0) to guard the ClosedRange.
         let stepVal = rawStep > 0 ? rawStep : 1
         let minVal = min(rawMin, rawMax)
         let maxVal = max(rawMax, minVal + stepVal)
-        let unitStr = block.unit ?? ""
+        let unitStr = boundUnit.map { " \($0.label)" } ?? block.unit ?? ""
+
+        let userValue = Binding<Int>(get: { value }, set: { v in
+            value = v
+            if let bound {
+                let u = bound.selected(inputValues[bound.fieldId])
+                base = measurementToBase(Double(v), u)
+                UnitBinding.store(Double(v), unit: u, fieldId: fieldId, into: &inputValues)
+            }
+        })
 
         VStack(alignment: .leading, spacing: 6) {
             formFieldLabel(block)
 
-            Stepper(value: $value, in: minVal...maxVal, step: stepVal) {
+            Stepper(value: userValue, in: minVal...maxVal, step: stepVal) {
                 Text("\(value)\(unitStr)")
                     .font(.body.weight(.medium))
             }
             .onChange(of: value) { newValue in
-                inputValues[fieldId] = newValue
+                if bound == nil { inputValues[fieldId] = newValue }
             }
         }
+        .onChange(of: boundUnit?.id) { newId in
+            guard let bound, let u = bound.units.first(where: { $0.id == newId }) else { return }
+            value = Int(bound.shown(base, u))
+            UnitBinding.store(Double(value), unit: u, fieldId: fieldId, into: &inputValues)
+        }
         .onAppear {
-            if let saved = inputValues[fieldId] as? Int { value = saved }
+            if let bound, let u = boundUnit {
+                base = bound.initialBase(saved: inputValues[fieldId], savedUnit: inputValues["\(fieldId)_unit"],
+                                         defaultValue: block.default_picker_value ?? cfgDouble(block.field_config?["default_value"]))
+                value = Int(bound.shown(base, u))
+                UnitBinding.store(Double(value), unit: u, fieldId: fieldId, into: &inputValues)
+            } else if let saved = inputValues[fieldId] as? Int { value = saved }
             else { value = Int(block.default_picker_value ?? cfgDouble(block.field_config?["default_value"]) ?? Double(minVal)); inputValues[fieldId] = value }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -4432,5 +4481,81 @@ struct ConsentLabelTap: ViewModifier {
                     linkTapped = false
                 }
             })
+    }
+}
+
+/// An `input_number` bound to a unit choice (`UnitBinding`): the ordinary field over a proxy of its own answer, with the
+/// unit beside it. The field is rebuilt when the unit changes, so it shows the converted number.
+/// A number input: linked to a unit choice (`field_config.unit_binding`) it converts with the unit, else a plain number field.
+struct FormInputNumberBlock: View {
+    let block: ContentBlock
+    @Binding var inputValues: [String: Any]
+    var loc: ((String, String) -> String)? = nil
+
+    var body: some View {
+        if let bound = UnitBinding.of(block) {
+            BoundNumberInputBlock(block: block, bound: bound, inputValues: $inputValues, loc: loc)
+        } else {
+            FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .numberPad, loc: loc)
+        }
+    }
+}
+
+struct BoundNumberInputBlock: View {
+    let block: ContentBlock
+    let bound: UnitBinding
+    @Binding var inputValues: [String: Any]
+    var loc: ((String, String) -> String)? = nil
+
+    /// The typed value in the base unit; nil = the field is empty.
+    @State private var base: Double? = nil
+    @State private var text: String = ""
+    @State private var loaded = false
+
+    var body: some View {
+        let fieldId = block.field_id ?? block.id
+        let unit = bound.selected(inputValues[bound.fieldId])
+        let proxy = Binding<[String: Any]>(
+            get: { var v = inputValues; v[fieldId] = text; return v },
+            set: { next in
+                guard let t = next[fieldId] as? String, t != text else { return }
+                text = t
+                let u = bound.selected(inputValues[bound.fieldId])
+                base = UnitBinding.number(t).map { measurementToBase($0, u) }
+                write(UnitBinding.number(t), u, fieldId)
+            }
+        )
+        HStack(alignment: .bottom, spacing: 8) {
+            if loaded {
+                FormInputTextBlock(block: block, inputValues: proxy, keyboardType: .decimalPad, loc: loc).id(unit.id)
+            }
+            Text(unit.label).font(.body.weight(.medium)).padding(.bottom, 12).accessibilityIdentifier("unit_binding.unit")
+        }
+        .onChange(of: unit.id) { newId in
+            guard let u = bound.units.first(where: { $0.id == newId }) else { return }
+            show(u, fieldId)
+        }
+        .onAppear {
+            guard !loaded else { return }
+            let saved = inputValues[fieldId], dflt = cfgDouble(block.field_config?["default_value"])
+            if UnitBinding.number(saved) != nil || dflt != nil {
+                base = bound.initialBase(saved: saved, savedUnit: inputValues["\(fieldId)_unit"], defaultValue: dflt)
+            }
+            show(unit, fieldId)
+            loaded = true
+        }
+    }
+
+    private func show(_ u: MeasurementUnit, _ fieldId: String) {
+        let v = base.map { bound.shown($0, u) }
+        text = v.map { "\(measurementScalar($0))" } ?? ""
+        write(v, u, fieldId)
+    }
+
+    private func write(_ v: Double?, _ u: MeasurementUnit, _ fieldId: String) {
+        if let v { UnitBinding.store(v, unit: u, fieldId: fieldId, into: &inputValues) } else {
+            inputValues[fieldId] = nil
+            inputValues["\(fieldId)_unit"] = nil
+        }
     }
 }

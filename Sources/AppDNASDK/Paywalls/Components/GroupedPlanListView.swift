@@ -73,12 +73,73 @@ struct GroupedPlanListView: View {
         .accessibilityIdentifier("paywall.plans.grouped_list")
     }
 
+    private var look: (priceFirst: Bool, check: Bool) {
+        PaywallVariantLooks.planRow(rowStyle: cardStyle.rowStyle, indicator: cardStyle.selectionIndicator)
+    }
+
+    /// `row_style: price_first`: the price (and its period) as the row's title, the label / description under it, and
+    /// nothing at the right but the indicator.
+    private func priceFirstColumn(_ plan: PaywallPlan, _ index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(loc("plan.\(index).price", plan.displayPrice)).font(.body.weight(.semibold)).foregroundColor(ink)
+                if let period = plan.displayPeriod {
+                    Text(period).font(.caption).foregroundColor(ink.opacity(0.65))
+                }
+                if let badge = PaywallPlanBadge.text(plan.badge) {
+                    Text(loc("plan.\(index).badge", badge))
+                        .font(.caption2.bold())
+                        .foregroundColor(Color(hex: cardStyle.badgeTextColor ?? "#FFFFFF"))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(PaywallBadgeFill.view(cardStyle))
+                        .clipShape(Capsule())
+                }
+            }
+            Text(loc("plan.\(index).name", plan.displayName)).font(.footnote).foregroundColor(ink.opacity(0.65))
+            if let desc = plan.description, !desc.isEmpty {
+                Text(loc("plan.\(index).description", desc)).font(.footnote).foregroundColor(ink.opacity(0.65))
+            }
+        }
+    }
+
+    /// The row's indicator: the section's circle (`circle`, honouring `radio_*`), or `selection_indicator: check`: a bare
+    /// check on the selected row and nothing on the others.
+    @ViewBuilder
+    private func indicator(_ selected: Bool) -> some View {
+        if look.check {
+            Image(systemName: "checkmark")
+                .font(.body.weight(.semibold))
+                .foregroundColor(accent)
+                .opacity(selected ? 1 : 0)
+                .accessibilityHidden(true)
+        } else {
+            circle(selected)
+        }
+    }
+
     private func row(_ plan: PaywallPlan, _ index: Int) -> some View {
         let selected = selectedPlanId == plan.id
-        return Button { selectPlan(plan.id) } label: {
+        if look.priceFirst {
+            return AnyView(Button { selectPlan(plan.id) } label: {
+                HStack(alignment: .center, spacing: 12) {
+                    priceFirstColumn(plan, index)
+                    Spacer(minLength: 8)
+                    // `radio_position: none` hides the circle here too; a check-only row always shows its check.
+                    if look.check || radioPositionValue != "none" { indicator(selected) }
+                }
+                .padding(.horizontal, cardStyle.cardPadding ?? 16)
+                .padding(.vertical, 14)
+                .background(selected ? accent.opacity(0.08) : Color.clear)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("paywall.plans.grouped_row.price_first")
+            .accessibilityAddTraits(selected ? [.isSelected] : []))
+        }
+        return AnyView(Button { selectPlan(plan.id) } label: {
             HStack(alignment: .center, spacing: 12) {
                 // `radio_position: leading`: the circle before the row's text (Android / console same).
-                if radioPositionValue == "leading" {
+                if !look.check && radioPositionValue == "leading" {
                     circle(selected).accessibilityIdentifier("paywall.plans.grouped_circle_leading")
                 }
                 VStack(alignment: .leading, spacing: 2) {
@@ -125,7 +186,10 @@ struct GroupedPlanListView: View {
                         Text(line).font(.caption).foregroundColor(ink.opacity(0.65))
                     }
                 }
-                if radioPositionValue == "trailing" {
+                // `selection_indicator: check` puts a bare check at the end of the selected row instead of the circle.
+                if look.check {
+                    indicator(selected)
+                } else if radioPositionValue == "trailing" {
                     circle(selected).accessibilityIdentifier("paywall.plans.grouped_circle")
                 }
             }
@@ -135,6 +199,6 @@ struct GroupedPlanListView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityAddTraits(selected ? [.isSelected] : []))
     }
 }

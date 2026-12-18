@@ -848,6 +848,14 @@ struct PaywallSectionData: Codable {
     let buttonFontWeight: String?
     /// `before_subtitle`: a stacked card's struck original price leads its subtitle line; unset = with the price.
     let strikethroughPosition: String?
+    /// `grouped_list` rows: `price_first` leads with the price; `selection_indicator: check` marks only the selected
+    /// row (`PaywallVariantLooks.planRow`).
+    let rowStyle: String?
+    let selectionIndicator: String?
+    /// collapse the section to one plan under a link with this label (`PaywallMorePlans`). Blank = every plan.
+    let morePlansLabel: String?
+    /// `app_rating`: the caption `below` the stars instead of above (`PaywallVariantLooks.rating`, with `star_color`).
+    let captionPosition: String?
 
     enum CodingKeys: String, CodingKey {
         case title, subtitle, features, plans, cta, rating, testimonial, text, quote, height
@@ -861,6 +869,10 @@ struct PaywallSectionData: Codable {
         case buttonTextColor = "button_text_color"
         case buttonFontSize = "button_font_size"
         case buttonFontWeight = "button_font_weight"
+        case rowStyle = "row_style"
+        case selectionIndicator = "selection_indicator"
+        case morePlansLabel = "more_plans_label"
+        case captionPosition = "caption_position"
         case restoreText = "restore_text"
         case showRestore = "show_restore"
         case restorePosition = "restore_position"
@@ -1622,6 +1634,9 @@ struct PaywallDismiss: Codable {
     @LenientScalar var insetSide: CGFloat? = nil
     @LenientScalar var tileSize: CGFloat? = nil
 
+    /// A title centred in the row of the back / close controls (`PaywallVariantLooks.navTitle`).
+    let navTitle: PaywallNavTitle?
+
     /// "top_left" | "top_right" (default).
     var position: String { _position ?? "top_right" }
 
@@ -1640,6 +1655,7 @@ struct PaywallDismiss: Codable {
         case glyphBackground = "glyph_background"
         case glyphCornerRadius = "glyph_corner_radius"
         case glyphBgColor = "glyph_bg_color"
+        case navTitle = "nav_title"
         case _style = "style"
         case _position = "position"
         case _type = "type"

@@ -314,10 +314,21 @@ struct SurveyContainerView: View {
         VStack(spacing: 16) {
             // Question-level image (above the question; `trailing` draws it beside the title instead)
             if let imageUrl = question.image_url, question.imagePosition == .top, !question.isInfo {  // an info item draws its own image
+                if question.imageStyle == .avatar {
+                    // `image_style: avatar`: a small circle at the leading edge, above the question.
+                    MediaImageView(url: imageUrl, maxHeight: SurveyQuestionImageStyle.avatarSize, cornerRadius: SurveyQuestionImageStyle.avatarSize / 2)
+                        .frame(width: SurveyQuestionImageStyle.avatarSize, height: SurveyQuestionImageStyle.avatarSize)
+                        .clipShape(Circle())
+                        .authoredImageAccessibility(nil)
+                        .accessibilityIdentifier("survey.question.avatar")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                } else {
                 MediaImageView(url: imageUrl, maxHeight: 140, cornerRadius: 8)
                     .padding(.horizontal)
                     // No description can be authored for this image, so it is decorative: VoiceOver skips it (AuthoredImageAccessibility).
                     .authoredImageAccessibility(nil)
+                }
             }
 
             // The question: apply style engine + theme font. Honor theme.text_align.
@@ -756,7 +767,8 @@ struct SurveyContainerView: View {
             selection_caption: question.choice_config?.selection_caption.map { e.interpolate($0, context: ctx) },
             icon: question.icon,
             // where the image sits rides on the copy too, or a thumbnail beside the title would draw above it.
-            image_position: question.image_position
+            image_position: question.image_position,
+            image_style: question.image_style
         )
     }
 

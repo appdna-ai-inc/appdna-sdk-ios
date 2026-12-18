@@ -1,0 +1,259 @@
+{
+ "paywalls": {
+  "P1": {
+   "id": "P1",
+   "name": "Walk P1 credits",
+   "version": 1,
+   "placement": "walk_p1",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#F2F2F6"
+    },
+    "sections": [
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "grouped_list",
+       "row_style": "price_first",
+       "selection_indicator": "check",
+       "selected_border_color": "#111111",
+       "unselected_bg_color": "#FFFFFF"
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "config": {},
+      "zone": "bottom"
+     },
+     {
+      "id": "lg",
+      "type": "legal",
+      "config": {
+       "text": "Cancel anytime.",
+       "alignment": "center"
+      },
+      "zone": "bottom"
+     }
+    ]
+   },
+   "plans": [
+    {
+     "product_id": "walk.credits.small",
+     "label": "500 credits",
+     "price_display": "$10.00",
+     "is_default": false,
+     "sort_order": 0
+    },
+    {
+     "product_id": "walk.credits.medium",
+     "label": "2,000 credits",
+     "price_display": "$25.00",
+     "is_default": true,
+     "sort_order": 1
+    },
+    {
+     "product_id": "walk.credits.large",
+     "label": "5,000 credits",
+     "price_display": "$50.00",
+     "is_default": false,
+     "sort_order": 2
+    }
+   ],
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#1F1D24",
+     "text_color": "#FFFFFF",
+     "corner_radius": 24
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "position": "top_right",
+    "nav_title": {
+     "text": "Buy more credits",
+     "font_size": 17,
+     "font_weight": 600
+    }
+   },
+   "default_locale": "en"
+  },
+  "P2": {
+   "id": "P2",
+   "name": "Walk P2 proof",
+   "version": 1,
+   "placement": "walk_p2",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#F2F2F6"
+    },
+    "sections": [
+     {
+      "id": "sp",
+      "type": "social_proof",
+      "config": {
+       "sub_type": "app_rating",
+       "rating": 5,
+       "text": "Loved by our readers",
+       "star_color": "#111111",
+       "caption_position": "below"
+      }
+     },
+     {
+      "id": "tm",
+      "type": "testimonial",
+      "config": {
+       "layout": "avatar_leading",
+       "quote": "A synthetic quote about how the app helped.",
+       "author_name": "Sam Tester"
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "single_hero",
+       "more_plans_label": "Show other plans"
+      },
+      "zone": "bottom"
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "config": {},
+      "zone": "bottom"
+     },
+     {
+      "id": "lg",
+      "type": "legal",
+      "config": {
+       "text": "Cancel anytime.",
+       "alignment": "center"
+      },
+      "zone": "bottom"
+     }
+    ]
+   },
+   "plans": [
+    {
+     "product_id": "walk.annual",
+     "label": "Annual plan",
+     "price_display": "$49.99",
+     "period": "year",
+     "description": "Best value",
+     "is_default": true,
+     "sort_order": 0
+    },
+    {
+     "product_id": "walk.monthly",
+     "label": "Monthly plan",
+     "price_display": "$9.99",
+     "period": "month",
+     "description": "Cancel anytime",
+     "is_default": false,
+     "sort_order": 1
+    }
+   ],
+   "cta": {
+    "text": "Start now",
+    "style": {
+     "bg_color": "#1F1D24",
+     "text_color": "#FFFFFF",
+     "corner_radius": 24
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button"
+   },
+   "default_locale": "en"
+  },
+  "P3": {
+   "id": "P3",
+   "name": "Walk P3 single hero",
+   "version": 1,
+   "placement": "walk_p3",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#F2F2F6"
+    },
+    "sections": [
+     {
+      "id": "hd",
+      "type": "header",
+      "config": {
+       "title": "Pick a plan"
+      }
+     },
+     {
+      "id": "pl",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "single_hero"
+      }
+     },
+     {
+      "id": "cta",
+      "type": "cta",
+      "config": {},
+      "zone": "bottom"
+     },
+     {
+      "id": "lg",
+      "type": "legal",
+      "config": {
+       "text": "Cancel anytime.",
+       "alignment": "center"
+      },
+      "zone": "bottom"
+     }
+    ]
+   },
+   "plans": [
+    {
+     "product_id": "walk.annual",
+     "label": "Annual plan",
+     "price_display": "$49.99",
+     "is_default": false,
+     "sort_order": 0
+    },
+    {
+     "product_id": "walk.monthly",
+     "label": "Monthly plan",
+     "price_display": "$9.99",
+     "is_default": true,
+     "sort_order": 1
+    },
+    {
+     "product_id": "walk.weekly",
+     "label": "Weekly plan",
+     "price_display": "$2.99",
+     "is_default": false,
+     "sort_order": 2
+    }
+   ],
+   "cta": {
+    "text": "Subscribe",
+    "style": {
+     "bg_color": "#1F1D24",
+     "text_color": "#FFFFFF",
+     "corner_radius": 24
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button"
+   },
+   "default_locale": "en"
+  }
+ }
+}

@@ -1,0 +1,94 @@
+{
+ "flows": {
+  "O1": {
+   "id": "O1",
+   "version": 1,
+   "name": "Walk O1 unit",
+   "status": "active",
+   "steps": [
+    {
+     "id": "weight",
+     "type": "form",
+     "name": "Weight",
+     "layout": {
+      "content_blocks": [
+       {
+        "id": "h",
+        "type": "heading",
+        "text": "What is your weight?",
+        "style": {
+         "font_size": 28,
+         "font_weight": 700,
+         "color": "#111111"
+        }
+       },
+       {
+        "id": "u",
+        "type": "input_segmented",
+        "field_id": "unit",
+        "field_label": "Unit",
+        "field_options": [
+         {
+          "id": "kg",
+          "label": "kg"
+         },
+         {
+          "id": "lbs",
+          "label": "lbs"
+         }
+        ]
+       },
+       {
+        "id": "w",
+        "type": "input_slider",
+        "field_id": "weight",
+        "field_label": "Weight",
+        "field_config": {
+         "min_value": 30,
+         "max_value": 200,
+         "step": 1,
+         "default_value": 70,
+         "unit_binding": {
+          "field_id": "unit",
+          "units": [
+           {
+            "id": "kg",
+            "label": "kg",
+            "min": 30,
+            "max": 200,
+            "step": 0.5,
+            "factor": 1,
+            "offset": 0
+           },
+           {
+            "id": "lbs",
+            "label": "lbs",
+            "min": 66,
+            "max": 441,
+            "step": 1,
+            "factor": 2.20462,
+            "offset": 0
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": "go",
+        "type": "button",
+        "text": "Continue",
+        "action": "next",
+        "zone": "bottom"
+       }
+      ]
+     }
+    }
+   ],
+   "settings": {
+    "show_progress": false,
+    "allow_back": true,
+    "completion_event": "onboarding_completed"
+   }
+  }
+ }
+}
