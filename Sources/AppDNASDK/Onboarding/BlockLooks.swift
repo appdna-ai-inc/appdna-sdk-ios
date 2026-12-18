@@ -818,6 +818,37 @@ enum TimelineLook {
     }
 }
 
+/// what a card-layout timeline item draws in its disc, in order: a completed item's check; else its `image_url` (any
+/// non-blank value, trimmed) filling the disc, clipped to the circle; else its `icon` text; else the current item's
+/// white dot; else nothing. Android `TimelineItemMarker`, console `resolveTimelineItemMarker`; shared fixture
+/// `dto_parsing/block_look_timeline_marker`.
+enum TimelineItemMarker: Equatable {
+    case check
+    case image(String)
+    case icon(String)
+    case dot
+    case none
+
+    static func resolve(status: String?, imageURL: String?, icon: String?) -> TimelineItemMarker {
+        if status == "completed" { return .check }
+        if let u = imageURL?.trimmingCharacters(in: .whitespacesAndNewlines), !u.isEmpty { return .image(u) }
+        if let i = icon, !i.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .icon(i) }
+        if status == "current" { return .dot }
+        return .none
+    }
+
+    /// The fixture's spelling: `check`, `image:<url>`, `icon:<text>`, `dot`, `none`.
+    var summary: String {
+        switch self {
+        case .check: return "check"
+        case .image(let u): return "image:\(u)"
+        case .icon(let i): return "icon:\(i)"
+        case .dot: return "dot"
+        case .none: return "none"
+        }
+    }
+}
+
 /// where one child of a `stack` sits: `field_config.stack_align` on the CHILD, one of nine places in the
 /// spellings the stack's own `alignment` takes. It wins over the stack's alignment for that child only (a badge
 /// top-left, a caption bottom-left and a lock glyph in the centre of one card). Unset or unknown: nil, and the child

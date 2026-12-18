@@ -59,6 +59,13 @@ the project uses [Semantic Versioning](https://semver.org/).
   `"action": "restore"` does (any case, and `appdna://restore/` too). It opened as an address, which restored nothing.
   Every other link opens as before. No API change.
 
+## [Unreleased]
+
+### Added
+- A card-layout `timeline` item can draw an image in its disc: `timeline_items[].image_url` fills the 28-point circle,
+  clipped to it, in place of the item's `icon` until the item is completed (a blank value counts as unset). The console's
+  per-item **Marker image** field sets it.
+
 ## [1.0.95] — 2026-12-15
 
 ### Changed (source-breaking)

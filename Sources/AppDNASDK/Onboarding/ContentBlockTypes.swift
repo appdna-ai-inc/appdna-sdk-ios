@@ -1523,6 +1523,8 @@ public struct TimelineItemConfig: Codable, Identifiable {
     public let subtitle: String?
     public let icon: String?
     public let status: String?  // completed | current | upcoming
+    /// An image drawn in the item's disc on the card layout, in place of `icon` (see `TimelineItemMarker`).
+    public let image_url: String?
 }
 
 /// A social login provider entry for the `social_login` block.
