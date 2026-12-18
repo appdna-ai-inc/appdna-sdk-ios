@@ -39,6 +39,8 @@ final class StoreKitSessionTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
+        // Inside the host app, the app's own SDK owns the store and would finish the transactions these observers watch.
+        AppDNA.shutdown()
         guard let url = Bundle.module.url(forResource: "AppDNATestProducts", withExtension: "storekit") else {
             throw XCTSkip("AppDNATestProducts.storekit is not in the test bundle")
         }
@@ -81,22 +83,24 @@ final class StoreKitSessionTests: XCTestCase {
 
     private func probePurchasesWork() throws {
         if Self.purchaseProbe == nil {
-            let semaphore = DispatchSemaphore(value: 0)
+            // The main run loop keeps running while the probe waits: in an app, `purchase()` needs the main actor, and a
+            // blocked main thread made every probe time out there.
+            let finished = XCTestExpectation(description: "purchase probe")
             var failure: String?
             Task.detached {
                 do {
                     guard let coins = try await Product.products(for: ["ai.appdna.test.coins"]).first else {
                         failure = "the .storekit products did not load"
-                        semaphore.signal(); return
+                        finished.fulfill(); return
                     }
                     let result = try await coins.purchase()
                     if case .success(.verified(let t)) = result { await t.finish() } else { failure = "purchase result \(result)" }
                 } catch {
                     failure = "Product.purchase() threw \(error)"
                 }
-                semaphore.signal()
+                finished.fulfill()
             }
-            if semaphore.wait(timeout: .now() + 20) == .timedOut { failure = "purchase probe timed out" }
+            if XCTWaiter().wait(for: [finished], timeout: 20) != .completed { failure = "purchase probe timed out" }
             Self.purchaseProbe = .some(failure)
             session.clearTransactions()
         }
@@ -242,6 +246,107 @@ final class StoreKitSessionTests: XCTestCase {
         XCTAssertFalse(first.alreadyOwned)
         let second = try await bridge.purchase(productId: "ai.appdna.test.lifetime", appAccountToken: nil)
         XCTAssertTrue(second.alreadyOwned, "a re-buy of an owned non-consumable is flagged")
+    }
+
+    // MARK: - During the observer's first pass
+
+    /// The real first pass, `seconds` slower.
+    private func slowPassObserver(_ seconds: Double) -> SubscriptionStatusObserver {
+        SubscriptionStatusObserver(eventTracker: tracker, defaults: defaults, mode: .storeKitOwned, emitsLifecycleEvents: true,
+                                   loadCurrent: { [weak self] in
+                                       if self?.takeFirstPass() == true { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
+                                       return await SubscriptionStatusObserver.storeKitSnapshot()
+                                   }, deliveryQueue: queue)
+    }
+    private let passLock = NSLock()
+    private var firstPassTaken = false
+    private func takeFirstPass() -> Bool { passLock.lock(); defer { firstPassTaken = true; passLock.unlock() }; return !firstPassTaken }
+
+    private func askToBuy(_ productId: String) async throws -> UInt {
+        session.askToBuyEnabled = true
+        let products = try await Product.products(for: [productId])
+        _ = try await XCTUnwrap(products.first).purchase()
+        session.askToBuyEnabled = false
+        return try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == productId && $0.pendingAskToBuyConfirmation }).identifier
+    }
+
+    private func count(_ name: String) -> Int { events.filter { $0.event_name == name }.count }
+
+    /// A purchase approved while the first pass runs is reported once and finished, and the subscription is in the
+    /// snapshot: the same as when it is approved after that pass.
+    func testAnApprovalDuringTheFirstPassEndsLikeOneAfterIt() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        var ends: [[String]] = []
+        for slow in [3.0, 0.0] {
+            session.clearTransactions(); events = []; firstPassTaken = false
+            defaults.removePersistentDomain(forName: suiteName)
+            queue = PurchaseDeliveryQueue(environment: .init(defaults: defaults, now: Date.init, currentToken: { nil }, firstIdentifiedToken: { nil },
+                                                             deliveringDelegate: { nil }, tracker: { [weak self] in self?.tracker }))
+            let id = try await askToBuy(monthly)
+            let obs = slowPassObserver(slow)
+            observer = obs
+            obs.start()
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            try session.approveAskToBuyTransaction(identifier: id)
+            let reported = await waitUntil(12) { self.count("purchase_completed") >= 1 && obs.loadSnapshot()[monthly] != nil }
+            XCTAssertTrue(reported, "first pass \(slow) s: \(events.map(\.event_name)), snapshot \(obs.loadSnapshot().keys)")
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            let unfinished = await unfinishedIds(productId: monthly)
+            XCTAssertTrue(unfinished.isEmpty, "first pass \(slow) s: finished")
+            ends.append(events.map(\.event_name).sorted() + obs.loadSnapshot().keys.sorted())
+            obs.stop()
+        }
+        XCTAssertEqual(ends[0], ends[1])
+        XCTAssertEqual(ends[0].filter { $0 == "purchase_completed" }.count, 1, "once: \(ends[0])")
+    }
+
+    func testARenewalDuringTheFirstPassIsNotAPurchase() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        let bought = try await buyWithoutFinishing(monthly)
+        await bought.finish()
+        let obs = slowPassObserver(3)
+        observer = obs
+        obs.start()
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try session.forceRenewalOfSubscription(productIdentifier: monthly)
+        let renewed = await waitUntil(5) { self.session.allTransactions().filter { $0.productIdentifier == monthly }.count >= 2 }
+        XCTAssertTrue(renewed, "control: there is a renewal")
+        try await Task.sleep(nanoseconds: 4_000_000_000)
+        XCTAssertEqual(count("purchase_completed"), 0, "\(events.map(\.event_name))")
+        let unfinished = await unfinishedIds(productId: monthly)
+        XCTAssertTrue(unfinished.isEmpty, "the renewal is finished")
+    }
+
+    /// A subscriber from before the SDK: bought and finished without it. The renewal, with the app open, is no new purchase.
+    func testAnOldSubscriberWhoRenewsIsNotANewPurchase() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        let bought = try await buyWithoutFinishing(monthly)
+        await bought.finish()
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        let obs = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = obs
+        obs.start()
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        try session.forceRenewalOfSubscription(productIdentifier: monthly)
+        try await Task.sleep(nanoseconds: 4_000_000_000)
+        XCTAssertEqual(session.allTransactions().filter { $0.productIdentifier == monthly }.count, 2, "control: renewed")
+        XCTAssertEqual(count("purchase_completed"), 0, "\(events.map(\.event_name))")
+        XCTAssertEqual(count("subscription_started"), 0)
+    }
+
+    /// A real approval that renews at once (a sandbox month is minutes long) is still a purchase, once.
+    func testAnApprovalThatRenewsAtOnceIsReportedOnce() async throws {
+        let monthly = "ai.appdna.test.monthly"
+        let id = try await askToBuy(monthly)
+        let obs = makeObserver(mode: .storeKitOwned, emits: true)
+        observer = obs
+        obs.start()
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        try session.approveAskToBuyTransaction(identifier: id)
+        try session.forceRenewalOfSubscription(productIdentifier: monthly)
+        _ = await waitUntil(10) { self.count("purchase_completed") >= 1 }
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        XCTAssertEqual(count("purchase_completed"), 1, "\(events.map(\.event_name))")
     }
 
     // MARK: - Late purchase (interrupted)

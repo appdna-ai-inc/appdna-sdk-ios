@@ -82,7 +82,9 @@ open class NotificationService: UNNotificationServiceExtension {
         // iOS displays buttons only for a category that is already registered, and this extension is the
         // one place that runs before display while the app is not running. The server marks every push
         // `mutable-content`, so this runs for every AppDNA push.
-        Self.registerActionCategory(from: userInfo, slot: SystemNotificationCenterSlot()) {
+        // `[self]`: the strong capture was already there, implicitly; Xcode 27 warns (#ImplicitStrongCapture) when an inner
+        // closure's `[weak self]` differs from it, and that warning fails `pod lib lint`.
+        Self.registerActionCategory(from: userInfo, slot: SystemNotificationCenterSlot()) { [self] in
             if let category = PushActionCategories.category(from: userInfo) {
                 self.updateBestAttempt { $0.categoryIdentifier = category.identifier }
             }

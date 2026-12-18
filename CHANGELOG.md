@@ -32,7 +32,13 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.95] — 2026-12-15
+
 ### Changed (source-breaking)
+- CocoaPods on Xcode 27: an app did not build, because Xcode 27 refuses a pod target below iOS 15.0 ("The iOS
+  Simulator deployment target 'IPHONEOS_DEPLOYMENT_TARGET' is set to 11.0, but the range of supported deployment target
+  versions is 15.0 to 27.2.x") and some of the SDK's dependencies declare 9.0 to 14.0. The installation page has the
+  `post_install` snippet that raises them. Swift Package Manager apps are not affected. No code change.
 - **The paywall's Back button (`dismiss.back`) is its own action, not the close.** A Back tap emits `paywall_back`
   (no `paywall_close`), calls the new `AppDNAPaywallDelegate.onPaywallBack(paywallId:)` before `onPaywallDismissed`, and
   VoiceOver announces the chevron and arrow as "Back"; a text link is announced by its visible text. Shown on its own the paywall still closes; shown from an onboarding flow it returns
@@ -318,10 +324,17 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A sign-in or account press no longer advances when the onboarding delegate does not implement `onBeforeStepAdvance`.
   The step stays and shows "Sign-in isn't available right now. Please try again later." Other steps advance as before.
 - `tap_anywhere_advances` and `auto_advance_seconds` no longer move the flow past a step with a sign-in action.
-- A survey's response is sent, `survey_completed` is tracked and `onSurveyCompleted` is called at Submit, while the
-  thank-you is on screen, once. With a thank-you animation the released SDKs did this 2.5 s later, and leaving in between
+- A survey's response is sent and `survey_completed` is tracked at Submit, while the thank-you is on screen, once.
+  `onSurveyCompleted` is called once the survey has left the screen, so a screen you present from it stays up. With a
+  thank-you animation the released SDKs sent the response 2.5 s later, and leaving in between
   could lose the response when the app was killed. Closing the thank-you early is never reported as a dismissal. A review
   prompt or a feedback form waits until the thank-you has closed, and so do in-app message triggers.
+- A subscription bought before your app had the AppDNA SDK could be reported as a NEW purchase (`purchase_completed`
+  with its price, `subscription_started`, `onPurchaseCompleted`) when it renewed while the app was open. It no longer is.
+  Released versions do this once per subscriber; purchases reported earlier are not corrected by the update.
+- An Ask to Buy or interrupted purchase that is approved while the SDK is starting is now reported
+  (`purchase_completed`, `onPurchaseCompleted`): the SDK listens to StoreKit from the start instead of after its first
+  subscription check. A transaction StoreKit cannot verify is still skipped, and now logs a warning.
 - A survey swiped away before Submit is reported (`survey_dismissed`, `onSurveyDismissed`) and no longer stops every
   later survey from showing until the app is relaunched.
 - A paywall's `carousel_cards` plans page from a horizontal drag across a card. The pager was a `TabView`, which on a

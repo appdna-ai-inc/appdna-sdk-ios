@@ -53,6 +53,8 @@ public extension AppDNAInAppMessageDelegate {
 /// Delegate for survey events.
 public protocol AppDNASurveyDelegate: AnyObject {
     func onSurveyPresented(surveyId: String)
+    /// Submitted, and the survey has left the screen: a screen of your own can be presented from here. The response is
+    /// sent, and `survey_completed` tracked, before this, at Submit.
     func onSurveyCompleted(surveyId: String, responses: [SurveyResponse])
     func onSurveyDismissed(surveyId: String)
 }

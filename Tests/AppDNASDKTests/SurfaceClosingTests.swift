@@ -98,8 +98,18 @@ final class SurfaceClosingTests: XCTestCase {
         return page.presentingViewController != nil && page.viewIfLoaded?.window != nil
     }
 
-    func testTheHostsScreenStaysWhenTheLinkWaits() throws { XCTAssertTrue(try hostScreenSurvives(linkAfterDismissal: true, animated: true)) }
-    func testTheHostsScreenStaysWithAnimationsOff() throws { XCTAssertTrue(try hostScreenSurvives(linkAfterDismissal: true, animated: false)) }
+    // Read first, asserted after: a skip thrown inside an assertion counts as a failure.
+    func testTheHostsScreenStaysWhenTheLinkWaits() throws {
+        let stays = try hostScreenSurvives(linkAfterDismissal: true, animated: true)
+        XCTAssertTrue(stays)
+    }
+    func testTheHostsScreenStaysWithAnimationsOff() throws {
+        let stays = try hostScreenSurvives(linkAfterDismissal: true, animated: false)
+        XCTAssertTrue(stays)
+    }
     /// The harness sees the loss the rule exists for.
-    func testControlTheOldOrderLosesTheHostsScreen() throws { XCTAssertFalse(try hostScreenSurvives(linkAfterDismissal: false, animated: true)) }
+    func testControlTheOldOrderLosesTheHostsScreen() throws {
+        let stays = try hostScreenSurvives(linkAfterDismissal: false, animated: true)
+        XCTAssertFalse(stays)
+    }
 }

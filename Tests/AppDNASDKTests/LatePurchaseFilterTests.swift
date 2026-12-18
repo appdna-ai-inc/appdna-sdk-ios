@@ -62,6 +62,18 @@ final class LatePurchaseFilterTests: XCTestCase {
         XCTAssertEqual(LatePurchaseFilter.decide(facts(reason: nil, productType: "consumable", id: "7", originalID: "3")), .report)
     }
 
+    /// StoreKit delivers a subscription's first transaction again with a renewal: an old subscriber is no new purchase.
+    func testAFinishedPurchaseThatHasRenewedIsNotNew() {
+        var old = facts(productType: "autoRenewable")
+        XCTAssertEqual(LatePurchaseFilter.decide(old), .report, "control: without a renewal it is a purchase")
+        old.isFinishedAndRenewed = true
+        XCTAssertEqual(LatePurchaseFilter.decide(old), .finishSilently)
+        var othersOld = facts(productType: "autoRenewable", token: tokenB, owner: "user_b")
+        XCTAssertEqual(LatePurchaseFilter.decide(othersOld), .deferToOwner, "control")
+        othersOld.isFinishedAndRenewed = true
+        XCTAssertEqual(LatePurchaseFilter.decide(othersOld), .finishSilently, "and not queued for another user either")
+    }
+
     func testOwnership() {
         // nil token → report, untagged.
         let untagged = facts(token: nil)

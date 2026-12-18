@@ -1,4 +1,5 @@
 import XCTest
+import StoreKit
 @testable import AppDNASDK
 
 /// 🔴 `SubscriptionStatusObserver.reconcile()` could DOUBLE-EMIT `subscription_renewed` — an MTPU
@@ -158,6 +159,66 @@ final class SubscriptionObserverConcurrencyTests: XCTestCase {
         observer.reconcileNow()
         await observer.reconcile()
         XCTAssertEqual(names(), ["subscription_renewed"])
+    }
+
+    // MARK: - Listening and the first pass
+
+    /// Counts the listeners that are open, as StoreKit would see them.
+    private final class Listeners: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _open = 0, _opened = 0
+        var open: Int { lock.lock(); defer { lock.unlock() }; return _open }
+        var opened: Int { lock.lock(); defer { lock.unlock() }; return _opened }
+        func source() -> AsyncStream<VerificationResult<Transaction>> {
+            AsyncStream { continuation in
+                lock.lock(); _open += 1; _opened += 1; lock.unlock()
+                continuation.onTermination = { _ in self.lock.lock(); self._open -= 1; self.lock.unlock() }
+            }
+        }
+    }
+
+    /// A first pass that ends when the test says so.
+    private actor Gate {
+        private var isOpen = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        func pass() async { if !isOpen { await withCheckedContinuation { waiting.append($0) } } }
+        func open() { isOpen = true; waiting.forEach { $0.resume() }; waiting = [] }
+    }
+
+    private func slowObserver(_ listeners: Listeners, _ gate: Gate) -> SubscriptionStatusObserver {
+        SubscriptionStatusObserver(eventTracker: tracker, defaults: defaults, mode: .storeKitOwned,
+                                   loadCurrent: { await gate.pass(); return [:] }, updatesSource: { listeners.source() })
+    }
+
+    /// A purchase approved during a slow first pass reaches only a listener that is there already.
+    func testListeningStartsBeforeTheFirstPassEnds() async throws {
+        let listeners = Listeners(), gate = Gate()
+        let observer = slowObserver(listeners, gate)
+        observer.start()
+        XCTAssertEqual(listeners.open, 1, "the first pass is still running")
+        await gate.open()
+        await observer.reconcile()
+        XCTAssertEqual(listeners.opened, 1, "and the end of the pass opens no second one")
+        observer.stop()
+        try await waitFor { listeners.open == 0 }
+    }
+
+    /// `shutdown()` during the first pass, then `configure()`: one listener, not two.
+    func testStoppedDuringTheFirstPassItLeavesNoListener() async throws {
+        let listeners = Listeners(), gate = Gate()
+        let first = slowObserver(listeners, gate)
+        first.start()
+        first.stop()
+        try await waitFor { listeners.open == 0 }
+        let second = slowObserver(listeners, gate)
+        second.start()
+        await gate.open()
+        await second.reconcile()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(listeners.open, 1, "only the second one's")
+        XCTAssertEqual(listeners.opened, 2)
+        second.stop()
+        try await waitFor { listeners.open == 0 }
     }
 
     /// Poll rather than sleep: `start()` reconciles inside a detached Task, and a fixed sleep either

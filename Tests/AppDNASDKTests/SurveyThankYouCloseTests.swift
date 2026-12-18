@@ -92,6 +92,14 @@ final class SurveyThankYouCloseTests: XCTestCase {
         XCTAssertEqual(r.closed, ["message:survey_completed", "message:survey_followup_winback", "delegate:completed"])
     }
 
+    /// What ships: the answers at Submit, the host's callback once the survey is gone (a screen it presents stays up).
+    func testTheShippedTiming() throws {
+        let r = try drive(atSubmit: SurveyLifecycle.completedCallbackAtSubmit)
+        XCTAssertTrue(r.submitted.contains("survey_completed"), "\(r.submitted)")
+        XCTAssertFalse(r.submitted.contains("delegate:completed"), "not while the thank-you is up: \(r.submitted)")
+        XCTAssertEqual(r.closed.filter { $0 == "delegate:completed" }.count, 1, "once, after it: \(r.closed)")
+    }
+
     func testASurveyAskedForFromTheCallbackIsShownAfterTheFirst() throws {
         let m = makeManager()
         m.present(surveyId: "fx_a")

@@ -14,8 +14,11 @@ import Foundation
  */
 final class SurveyLifecycle {
     /// When the host's `onSurveyCompleted` is called: at Submit (true), or once the thank-you has closed (false).
-    /// The answers are sent, and `survey_completed` tracked, at Submit either way. The same value on Android.
-    static let completedCallbackAtSubmit = true
+    /// The answers are sent, and `survey_completed` tracked, at Submit either way. At the close on iOS: the survey
+    /// is presented over the host's root, so a screen the host presented at Submit was refused, or taken down with the
+    /// survey (`SurveyHostPresentsFromCallbackTests`). Android calls it at Submit: there the host's own screen is an
+    /// activity, or part of one, and stays.
+    static let completedCallbackAtSubmit = false
 
     private enum State { case open, submitted, ended }
     private var state = State.open

@@ -34,6 +34,8 @@ struct TransactionFacts: Equatable {
     let currentUserId: String?
     /// The id is already in the reported set (the purchase path reported it).
     let alreadyReported: Bool
+    /// StoreKit delivers a subscription's first transaction again when it renews. Finished long ago, it is no purchase.
+    var isFinishedAndRenewed: Bool = false
     let purchaseDate: Date
     /// The StoreKit environment (`StoreKitEnvironment.name`), carried to the delegate's
     /// `TransactionInfo.environment`. Nil (fixtures) reports `"production"`.
@@ -66,7 +68,7 @@ enum LatePurchaseFilter {
         } else {
             guard f.productType != "autoRenewable" || f.id == f.originalID else { return .finishSilently }
         }
-        guard !f.alreadyReported else { return .finishSilently }
+        guard !f.alreadyReported, !f.isFinishedAndRenewed else { return .finishSilently }
 
         // Whose purchase is it? nil token, the current user's token, or a (custom) token the owner
         // map attributes to the current user → report. A token the owner map attributes to ANOTHER user →
@@ -204,6 +206,8 @@ struct OwnedTransactionUpdate {
     let facts: (_ ownerUserId: String?, _ currentToken: UUID?, _ currentUserId: String?, _ alreadyReported: Bool) -> TransactionFacts
     let envelope: (TransactionFacts) async -> LateEnvelope
     let finish: () async -> Void
+    /// `TransactionFacts.isFinishedAndRenewed`, read when the update is handled.
+    var isFinishedAndRenewed: () async -> Bool = { false }
     /// The signed transaction (`VerificationResult.jwsRepresentation`) — what `/billing/verify` takes. Nil
     /// in fixtures: nothing is then sent for verification.
     var signedTransaction: String? = nil
@@ -228,8 +232,19 @@ extension OwnedTransactionUpdate {
             envelope: { facts in await OwnedTransactionUpdate.lateEnvelope(for: transaction, facts: facts) },
             // Called only by `SubscriptionStatusObserver.handleOwnedUpdate`, behind its
             // `mode ==.storeKitOwned` guard.
-            finish: { await transaction.finish() }
+            finish: { await transaction.finish() },
+            isFinishedAndRenewed: { await OwnedTransactionUpdate.isFinishedAndRenewed(transaction) }
         )
+    }
+
+    static func isFinishedAndRenewed(_ transaction: Transaction) async -> Bool {
+        guard transaction.productType == .autoRenewable,
+              case .verified(let latest)? = await Transaction.latest(for: transaction.productID),
+              latest.originalID == transaction.originalID, latest.purchaseDate > transaction.purchaseDate else { return false }
+        for await result in Transaction.unfinished {
+            if case .verified(let open) = result, open.id == transaction.id { return false }
+        }
+        return true
     }
 
     /// The late path's envelope: the CHARGED price (`transaction.price` / `currency`, the product's only

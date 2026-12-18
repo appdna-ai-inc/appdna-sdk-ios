@@ -174,16 +174,26 @@ final class SubscriptionStatusObserver {
 
         switch mode {
         case .storeKitOwned:
+            // Renewals that happened while the app was dead do not necessarily arrive as an update —
+            // reconcile once at launch so they are still caught. Same reason Android reconciles on
+            // every foreground entry rather than trusting its purchase listener.
+            let firstPass = enqueueReconcile()
+            // Listening starts WITH that pass, not after it: StoreKit gives an approved purchase to the listeners
+            // there are. One that was approved during a slow pass stayed unfinished and unreported. What arrives
+            // is still handled after the pass.
+            let updates = updatesSource()
             updatesTask = Task { [weak self] in
-                // Renewals that happened while the app was dead do not necessarily arrive as an update —
-                // reconcile once at launch so they are still caught. Same reason Android reconciles on
-                // every foreground entry rather than trusting its purchase listener.
-                await self?.reconcile()
-
-                guard let source = self?.updatesSource else { return }
-                for await result in source() {
+                for await result in updates {
+                    await firstPass.value
                     guard let self else { return }
-                    guard case .verified(let transaction) = result else { continue }
+                    guard case .verified(let transaction) = result else {
+                        if case .unverified(let skipped, let error) = result {
+                            // The customer may have paid. Say what helps, or nobody can tell why nothing arrived.
+                            Log.warning("StoreKit could not verify a transaction of \(skipped.productID) (\(error)), so it was not reported and not finished. "
+                                + "If a customer paid and has no access: let them restore purchases; if that finds nothing, call AppStore.sync() from a button.")
+                        }
+                        continue
+                    }
                     // Apple redelivers an unfinished transaction on every launch forever. StoreKit2Bridge
                     // finishes the ones it purchases; renewals, interrupted / Ask-to-Buy purchases and
                     // offer codes arrive here and nothing else would.
@@ -269,12 +279,13 @@ final class SubscriptionStatusObserver {
         // reports and finishes it. Re-check once that purchase has ended.
         await deliveryQueue.waitForPurchaseToEnd(productId: update.productId)
 
-        let facts = update.facts(
+        var facts = update.facts(
             PurchaseOwnerMap.owner(of: update.appAccountToken),
             AppAccountTokenResolver.tokenForCurrentUser(),
             AppDNA.identityManagerRef?.currentIdentity.userId,
             await deliveryQueue.isReported(transactionId)
         )
+        facts.isFinishedAndRenewed = await update.isFinishedAndRenewed()
         let decision = await LatePurchaseProcessor.process(
             facts: facts,
             queue: deliveryQueue,
@@ -345,7 +356,7 @@ final class SubscriptionStatusObserver {
 
     /// The StoreKit half of a pass: build the current snapshot from `Transaction.currentEntitlements`.
     /// Static, because it holds no observer state — only StoreKit's.
-    private static func storeKitSnapshot() async -> [String: SubSnapshot] {
+    static func storeKitSnapshot() async -> [String: SubSnapshot] {
         // Cross-account-leak guard, resolved ONCE per pass so the decision matrix sees a stable value
         // even if the host identifies a different user mid-iteration (same as `StoreKit2Bridge.restore`).
         let expectedToken = AppAccountTokenResolver.tokenForCurrentUser()
