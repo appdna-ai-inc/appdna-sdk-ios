@@ -43,10 +43,14 @@ struct SocialProof: View {
 
             if let rating = data?.rating {
                 HStack(spacing: 4) {
+                    // `star_size` / `star_style: outline` (`reviewStarLook`), and the section's `star_color`,
+                    // which the console has always offered and this view drew as a fixed amber.
                     ForEach(0..<5, id: \.self) { index in
-                        Image(systemName: starName(for: index, rating: rating))
-                            .foregroundColor(Color(hex: "#FBBF24"))
-                            .font(.body)
+                        Image(systemName: PaywallPurchaseElements.reviewStarLook(data).outline ? "star" : starName(for: index, rating: rating))
+                            .foregroundColor(Color(hex: data?.starColor ?? "#FBBF24"))
+                            .opacity(PaywallPurchaseElements.reviewStarLook(data).outline && Double(index) + 0.5 > rating ? 0.6 : 1)
+                            .font(PaywallPurchaseElements.reviewStarLook(data).size.map { .system(size: $0) } ?? .body)
+                            .accessibilityIdentifier("paywall.social_proof.star")
                     }
 
                     if let count = data?.reviewCount {

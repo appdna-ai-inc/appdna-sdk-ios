@@ -2910,6 +2910,8 @@ struct PaywallRenderer: View {
                 autoScrollIntervalMs: data?.autoScrollIntervalMs ?? 4000,
                 showRatingStars: data?.showRatingStars ?? true,
                 starColor: data?.starColor ?? "#FBBF24",
+                starSize: PaywallPurchaseElements.reviewStarLook(data).size,
+                starOutline: PaywallPurchaseElements.reviewStarLook(data).outline,
                 textStyle: style?.elements?["text"]?.textStyle,
                 authorStyle: style?.elements?["author"]?.textStyle,
                 // `elements[…]` is a SectionElementConfig now; the card wants the

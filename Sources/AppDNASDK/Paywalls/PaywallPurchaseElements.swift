@@ -261,13 +261,38 @@ enum PaywallPurchaseElements {
         return (h, f)
     }
 
+    /// the plan NAME's type for a selection state, from the plans section: `selected_name_color` /
+    /// `selected_name_font_size` on the selected plan, `unselected_name_color` / `unselected_name_font_size` on the
+    /// others (colour trimmed, non-blank; size clamped 8-48). Nil each when unset (today's name). A plan's own
+    /// `label_color` / `label_font_size` still wins (`planLabelLook`). Android / console same; pinned by
+    /// `paywall_purchase_elements` (`plan_name_state`).
+    static func planNameState(_ d: PaywallSectionData?, selected: Bool) -> (color: String?, size: CGFloat?) {
+        let raw = selected ? d?.selectedNameColor : d?.unselectedNameColor
+        let color = raw.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
+        let s = selected ? d?.selectedNameFontSize : d?.unselectedNameFontSize
+        let size = s.flatMap { $0.isFinite ? min(max($0, 8), 48) : nil }
+        return (color, size)
+    }
+
+    /// the review stars' look on a `social_proof` (app rating) or `reviews_carousel` section: `star_size`
+    /// clamped 8-40 (nil = each surface's own size) and `star_style` `outline` (trimmed, any case) drawing every earned
+    /// star as an outline in the star colour; anything else = today's filled stars. Android / console same; pinned by
+    /// `paywall_purchase_elements` (`review_stars`).
+    static func reviewStarLook(_ d: PaywallSectionData?) -> (size: CGFloat?, outline: Bool) {
+        let size = d?.starSize.flatMap { $0.isFinite ? min(max($0, 8), 40) : nil }
+        let outline = d?.starStyle?.trimmingCharacters(in: .whitespaces).lowercased() == "outline"
+        return (size, outline)
+    }
+
     /// a plan's own name type on its card: `label_color` (trimmed, non-blank), `label_font_size` (8-48) and
     /// `label_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600, `bold` 700, any case; anything else is
     /// ignored). Each wins over the section's `elements.label` style and the selected / unselected text colour. Nil when
     /// none resolves (today's name). Android / console same; pinned by `paywall_purchase_elements` (`plan_label`).
-    static func planLabelLook(_ p: PaywallPlan?) -> (color: String?, size: CGFloat?, weight: Int?)? {
-        let color = p?.label_color.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
-        let size = p?.label_font_size.flatMap { $0.isFinite ? CGFloat(min(max($0, 8), 48)) : nil }
+    /// `state` is the section's name type for the plan's selection state (`planNameState`); the plan's own
+    /// colour and size win over it.
+    static func planLabelLook(_ p: PaywallPlan?, state: (color: String?, size: CGFloat?)? = nil) -> (color: String?, size: CGFloat?, weight: Int?)? {
+        let color = p?.label_color.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 } ?? state?.color
+        let size = p?.label_font_size.flatMap { $0.isFinite ? CGFloat(min(max($0, 8), 48)) : nil } ?? state?.size
         let w = paywallFontWeightValue(p?.label_font_weight, default: 0)
         let weight: Int? = w > 0 ? w : nil
         if color == nil && size == nil && weight == nil { return nil }

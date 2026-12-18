@@ -572,6 +572,9 @@ struct ReviewsCarouselView: View {
     let autoScrollIntervalMs: Int
     let showRatingStars: Bool
     let starColor: String
+    /// the stars' size (nil = `.caption`) and whether earned stars are outlines (`reviewStarLook`).
+    var starSize: CGFloat? = nil
+    var starOutline: Bool = false
     let textStyle: TextStyleConfig?
     let authorStyle: TextStyleConfig?
     let cardStyle: ElementStyleConfig?
@@ -602,10 +605,14 @@ struct ReviewsCarouselView: View {
             // Star rating
             if showRatingStars, let rating = review.rating {
                 HStack(spacing: 2) {
+                    // `star_size` / `star_style: outline` (`reviewStarLook`): an earned star drawn as an outline.
                     ForEach(0..<5, id: \.self) { star in
-                        Image(systemName: Double(star) < rating ? "star.fill" : "star")
-                            .font(.caption)
+                        Image(systemName: Double(star) < rating && !starOutline ? "star.fill" : "star")
+                            .font(starSize.map { .system(size: $0) } ?? .caption)
                             .foregroundColor(Color(hex: starColor))
+                            // an outline row tells earned from unearned by strength (unearned faded).
+                            .opacity(starOutline && !(Double(star) < rating) ? 0.4 : 1)
+                            .accessibilityIdentifier("paywall.review.star")
                     }
                 }
             }
