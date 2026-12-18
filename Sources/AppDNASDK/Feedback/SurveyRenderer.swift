@@ -27,7 +27,13 @@ final class SurveyRenderer {
     /// The controller a survey is presented in, wired to its lifecycle.
     static func makeController(config: SurveyConfig, onQuestionAnswered: ((String, SurveyQuestion, SurveyAnswer) -> Void)? = nil,
                                lifecycle: SurveyLifecycle) -> SurveyHostingController {
-            var view = SurveyContainerView(config: config, completion: { lifecycle.report($0) })
+            // `dismiss_allowed: false` locks the survey until Submit: the sheet refuses a swipe (`isModalInPresentation`),
+            // as an in-app message does (`MessageHosting`). The thank-you after Submit closes as before.
+            let lock = SurveyDismissLock(dismissAllowed: config.appearance?.dismiss_allowed)
+            var view = SurveyContainerView(config: config, completion: { result in
+                if case .completed = result { lock.submitted() }
+                lifecycle.report(result)
+            })
             view.onQuestionAnswered = onQuestionAnswered
             view.onAnsweredCount = { lifecycle.answeredCount = $0 }
             let closer = SurveyCloser()
@@ -63,6 +69,7 @@ final class SurveyRenderer {
                 }
             }
 
+            lock.controller = hostingVC
             hostingVC.view.backgroundColor = .clear
             return hostingVC
     }
@@ -79,6 +86,25 @@ final class SurveyHostingController: UIHostingController<SurveyContainerView> {
     }
 
     deinit { onGone?() }
+}
+
+/// Whether the OS may take a survey off the screen (an iOS sheet swipe; on Android, Back on the first screen).
+/// `dismiss_allowed: false` refuses it until Submit; after Submit the thank-you closes as before. Absent means allowed.
+/// Android: `SurveyDismissLock.kt`, the same rule. Shared fixture `survey_dismiss_lock`.
+final class SurveyDismissLock {
+    let dismissAllowed: Bool
+    private(set) var isSubmitted = false
+    weak var controller: UIViewController? { didSet { apply() } }
+
+    init(dismissAllowed: Bool?) { self.dismissAllowed = dismissAllowed ?? true }
+
+    static func locked(dismissAllowed: Bool?, submitted: Bool) -> Bool { !(dismissAllowed ?? true) && !submitted }
+
+    var locked: Bool { Self.locked(dismissAllowed: dismissAllowed, submitted: isSubmitted) }
+
+    func submitted() { isSubmitted = true; apply() }
+
+    private func apply() { controller?.isModalInPresentation = locked }
 }
 
 /// Takes a survey off the screen once its thank-you has been read.

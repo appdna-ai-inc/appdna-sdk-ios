@@ -38,6 +38,7 @@ extension SharedFixtureTests {
         case "hold_config_messages": await runHoldConfigMessages(f, h)
         case "callbacks_after_surface_closed": await runCallbacksAfterSurfaceClosed(f, h)
         case "resolve_message_dismiss": runResolveMessageDismiss(f, h)
+        case "resolve_survey_dismiss_lock": runResolveSurveyDismissLock(f, h)
         // a flow's and a paywall's dark appearance (SharedFixtureDrivers+DarkVariant.swift).
         case "resolve_dark_variant": runResolveDarkVariant(f, h)
         case "resolve_dark_page": runResolveDarkPage(f, h)
@@ -253,6 +254,33 @@ extension SharedFixtureTests {
                 "dismissable": at.map { policy.userMayDismiss(afterSeconds: $0) },
                 "unlock_after": policy.unlockAfterSeconds.map { $0 as Any } ?? NSNull(),
             ] as [String: Any]
+        }
+    }
+
+    // MARK: resolve_survey_dismiss_lock
+
+    /// Whether the OS may take a survey off the screen: the REAL `SurveyConfig` decode, then the REAL `SurveyDismissLock`,
+    /// the rule `SurveyRenderer.makeController` sets `isModalInPresentation` from.
+    private func runResolveSurveyDismissLock(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_survey_dismiss_lock needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let obj = c.objectValue ?? [:]
+            let name = obj["name"]?.stringValue ?? "?"
+            var survey: [String: Any] = ["id": name, "name": name, "survey_type": "custom",
+                                         "questions": [["id": "q1", "type": "nps", "text": "?"]],
+                                         "trigger_rules": ["event": "e", "frequency": "every_time"]]
+            if let appearance = obj["appearance"]?.foundation { survey["appearance"] = appearance }
+            guard let data = try? JSONSerialization.data(withJSONObject: survey),
+                  let decoded = try? JSONDecoder().decode(SurveyConfig.self, from: data) else {
+                XCTFail("[\(f.id)] case \(name): the survey did not decode")
+                return NSNull()
+            }
+            let lock = SurveyDismissLock(dismissAllowed: decoded.appearance?.dismiss_allowed)
+            if obj["submitted"]?.boolValue == true { lock.submitted() }
+            return lock.locked
         }
     }
 }
