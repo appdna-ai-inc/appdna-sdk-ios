@@ -471,14 +471,15 @@ struct PaywallRenderer: View {
     // paywall overflowed it. Each piece is built in its own function and type-erased, so only one piece's
     // temporaries are on the stack at a time. Release (-O) builds were never affected.
     private func pinnedCtaSection(_ ctaSec: PaywallSection) -> AnyView {
+        let sd = ctaSec.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
         let topLevelText = config.cta?.text
-        let sectionText = ctaSec.data?.ctaText ?? ctaSec.data?.text
+        let sectionText = sd?.ctaText ?? sd?.text
         // One resolution for all three CTA sites: the plan's own label,
         // else the authored text, else the authored text naming the plan.
         let ctaText = ctaLabel(topLevelText ?? sectionText)
         // `top_right` and `footer_row` draw Restore elsewhere (the top corner, the footer row).
-        let restorePlacement = PaywallPurchaseElements.restorePlacement(ctaSec.data)
-        let showRestore = (ctaSec.data?.showRestore ?? false) && (restorePlacement == "above" || restorePlacement == "below")
+        let restorePlacement = PaywallPurchaseElements.restorePlacement(sd)
+        let showRestore = (sd?.showRestore ?? false) && (restorePlacement == "above" || restorePlacement == "below")
         let restorePosition = restorePlacement
         // Restore button rendered OUTSIDE `.applyContainerStyle`
         // so the CTA section's container bg/shadow doesn't extend
@@ -487,10 +488,10 @@ struct PaywallRenderer: View {
         // regardless of what container styling the subscribe
         // button has.
         let restoreView = RestoreLinkView(
-            text: ctaSec.data?.restoreText,
+            text: sd?.restoreText,
             show: showRestore,
-            textColor: ctaSec.data?.restoreTextColor,
-            fontSize: ctaSec.data?.restoreFontSize.map { CGFloat($0) },
+            textColor: sd?.restoreTextColor,
+            fontSize: sd?.restoreFontSize.map { CGFloat($0) },
             // above / below the CTA: 12 unauthored, as the console's line (owner decision 10 Dec).
             defaultSize: PaywallPurchaseElements.restoreLineDefaultSize,
             style: ctaSec.style?.elements?["restore_text"]?.textStyle,
@@ -498,39 +499,41 @@ struct PaywallRenderer: View {
             elementStyle: ctaSec.style?.elements?["restore_text"]?.container,
             backgroundHex: pageBackgroundHex,
             // Restore's own fill + radius.
-            bgColor: ctaSec.data?.restoreBgColor,
-            cornerRadius: ctaSec.data?.restoreCornerRadius.map { CGFloat($0) },
+            bgColor: sd?.restoreBgColor,
+            cornerRadius: sd?.restoreCornerRadius.map { CGFloat($0) },
             // The restore link's action is authorable too; unset restores.
-            onRestore: { performButtonAction(ctaSec.data?.restoreAction, url: ctaSec.data?.restoreUrl, default: "restore") }
+            onRestore: { performButtonAction(sd?.restoreAction, url: sd?.restoreUrl, default: "restore") }
         )
         // The CTA↔Restore gap on the path where the restore link is
         // rendered OUTSIDE the CTA button. Hoisted into a typed local: inlining
-        // `ctaSec.data?.restoreGap ?? 8` here made the whole `body` exceed Swift's type-check
+        // `sd?.restoreGap ?? 8` here made the whole `body` exceed Swift's type-check
         // budget ("unable to type-check this expression in reasonable time"), which is the same
         // reason this file already type-erases its 45-case section switch with AnyView.
-        let restoreGapOuter: CGFloat = ctaSec.data?.restoreGap ?? 8
-        let consentLine = PaywallPurchaseElements.consentText(ctaSec.data)
+        let restoreGapOuter: CGFloat = sd?.restoreGap ?? 8
+        let consentLine = PaywallPurchaseElements.consentText(sd)
         // An authored `consent_gap` replaces the group's spacing under the consent row (typed local: see above).
-        let consentPad: CGFloat = (PaywallPurchaseElements.consentGap(ctaSec.data) ?? restoreGapOuter) - restoreGapOuter
+        let consentPad: CGFloat = (PaywallPurchaseElements.consentGap(sd) ?? restoreGapOuter) - restoreGapOuter
+        // Built before the VStack, not inside its builder, so its frame is gone when the builder runs (#3540).
+        let ctaButton = pinnedCtaButton(ctaSec, ctaText: ctaText, consentLine: consentLine)
         return AnyView(
             VStack(spacing: restoreGapOuter) {
                 if showRestore && restorePosition == "above" {
                     restoreView
                 }
                 if let consentLine {
-                    consentRow(consentLine, data: ctaSec.data)
+                    consentRow(consentLine, data: sd)
                         .padding(.bottom, consentPad)
                 }
-                pinnedCtaButton(ctaSec, ctaText: ctaText, consentLine: consentLine)
+                ctaButton
                 // Extra buttons sit between the CTA and the restore link.
-                if let extras = ctaSec.data?.extraButtons, !extras.isEmpty {
+                if let extras = sd?.extraButtons, !extras.isEmpty {
                     extraButtonsView(extras)
                 }
                 if showRestore && restorePosition != "above" {
                     restoreView
                 }
-                if PaywallPurchaseElements.hasFooterRow(ctaSec.data) {
-                    footerRow(ctaSec.data, restore: restoreLink(ctaSec.data))
+                if PaywallPurchaseElements.hasFooterRow(sd) {
+                    footerRow(sd, restore: restoreLink(sd))
                 }
             }
             // The cta section's own box, as everywhere else: 16 above it, also when it is the first pinned
@@ -541,6 +544,7 @@ struct PaywallRenderer: View {
     }
 
     private func pinnedCtaButton(_ ctaSec: PaywallSection, ctaText: String?, consentLine: String?) -> AnyView {
+        let sd = ctaSec.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
         return AnyView(CTAButton(
             cta: config.cta,
             isPurchasing: isPurchasing,
@@ -552,35 +556,35 @@ struct PaywallRenderer: View {
                 isPurchasing: false, hasPlan: selectedPlanId != nil,
                 consentRequired: consentLine != nil, consentGiven: consentGiven),
             // The CTA's action is authorable; unset still purchases.
-            onTap: { performButtonAction(ctaSec.data?.ctaAction, url: ctaSec.data?.ctaUrl, default: "purchase") },
+            onTap: { performButtonAction(sd?.ctaAction, url: sd?.ctaUrl, default: "purchase") },
             loc: loc,
             sectionStyle: ctaSec.style,
-            ctaGradient: ctaSec.data?.ctaGradient,
+            ctaGradient: sd?.ctaGradient,
             textOverride: ctaText,
             planNameSuffix: planNameSuffix,
             planNameFormat: planNameFormat,
             selectedPrice: selectedPlan?.displayPrice,
-            ctaFontSize: ctaSec.data?.ctaFontSize,
-            ctaFontWeight: ctaSec.data?.ctaFontWeight,
+            ctaFontSize: sd?.ctaFontSize,
+            ctaFontWeight: sd?.ctaFontWeight,
             restoreText: nil,          // rendered outside
             showRestore: false,        // rendered outside
             onRestore: nil,
-            subtitle: ctaSubtitleText(ctaSec.data, locKey: "cta.subtitle"),
-            subtitleColor: ctaSec.data?.ctaSubtitleColor,
-            subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(ctaSec.data),
-            subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(ctaSec.data),
-            bottomEdgeWidth: ctaSec.data?.borderBottomWidth,
-            bottomEdgeColor: ctaSec.data?.borderBottomColor,
-            faceHeight: PaywallPurchaseElements.ctaHeight(ctaSec.data),
+            subtitle: ctaSubtitleText(sd, locKey: "cta.subtitle"),
+            subtitleColor: sd?.ctaSubtitleColor,
+            subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(sd),
+            subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(sd),
+            bottomEdgeWidth: sd?.borderBottomWidth,
+            bottomEdgeColor: sd?.borderBottomColor,
+            faceHeight: PaywallPurchaseElements.ctaHeight(sd),
             // unfaded only when the unticked consent is the one thing gating it.
             dimsWhenDisabled: !(consentLine != nil && !consentGiven && selectedPlanId != nil
-                                && !PaywallPurchaseElements.consentDimsCta(ctaSec.data)),
+                                && !PaywallPurchaseElements.consentDimsCta(sd)),
             // the authored gated colours, while the unticked consent is what gates it.
             disabledLook: consentLine != nil && !consentGiven && selectedPlanId != nil
-                ? PaywallPurchaseElements.ctaDisabledLook(ctaSec.data) : nil,
-            shape: PaywallPurchaseElements.ctaShape(ctaSec.data),
-            pointCornerRadius: PaywallPurchaseElements.ctaPointCornerRadius(ctaSec.data),
-            shadow: PaywallPurchaseElements.ctaShadow(ctaSec.data)
+                ? PaywallPurchaseElements.ctaDisabledLook(sd) : nil,
+            shape: PaywallPurchaseElements.ctaShape(sd),
+            pointCornerRadius: PaywallPurchaseElements.ctaPointCornerRadius(sd),
+            shadow: PaywallPurchaseElements.ctaShadow(sd)
         )
         .ctaAnimation(config.animation?.cta_animation)
         .applyContainerStyle(ctaSec.style?.container)
@@ -1696,61 +1700,64 @@ struct PaywallRenderer: View {
     // (see the pinned CTA pieces above `content`).
 
     private func sectionContentHeader(_ section: PaywallSection) -> AnyView {
-        return AnyView(HeaderSection(data: section.data, loc: loc, sectionStyle: section.style,
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        return AnyView(HeaderSection(data: sd, loc: loc, sectionStyle: section.style,
                                      closeInset: headerCloseInset(for: section),
-                                     topInset: PaywallHeaderInset.topInset(authored: section.data?.topInset)))
+                                     topInset: PaywallHeaderInset.topInset(authored: sd?.topInset)))
     }
 
     private func sectionContentFeatures(_ section: PaywallSection) -> AnyView {
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
         // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
         let planBound = PaywallPurchaseElements.planFeatureRows(
-            features: section.data?.features ?? [], items: section.data?.items,
-            filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
+            features: sd?.features ?? [], items: sd?.items,
+            filter: sd?.planFilter, planFeatures: selectedPlan?.features)
         // A plan-bound list the selected plan leaves empty draws nothing at all, its heading included.
-        if section.data?.planFilter != nil, planBound.features.isEmpty, (planBound.items ?? []).isEmpty {
+        if sd?.planFilter != nil, planBound.features.isEmpty, (planBound.items ?? []).isEmpty {
             return AnyView(EmptyView())
         }
         // A features section may carry a `title` above its rows, and `layout_type: chips` draws the rows as pills.
-        let featureTitle = PaywallPurchaseElements.featuresTitle(section.data).map { loc("features.title", $0) }
-        if PaywallPurchaseElements.isChipsLayout(section.data) {
+        let featureTitle = PaywallPurchaseElements.featuresTitle(sd).map { loc("features.title", $0) }
+        if PaywallPurchaseElements.isChipsLayout(sd) {
             let chipTexts = (planBound.features + (planBound.items ?? []).compactMap(\.displayText)).enumerated().map { i, f in loc("feature.\(i)", f) }
-            return AnyView(PaywallFeatureChips(title: featureTitle, chips: chipTexts, data: section.data, titleStyle: section.data?.title_style,
+            return AnyView(PaywallFeatureChips(title: featureTitle, chips: chipTexts, data: sd, titleStyle: sd?.title_style,
                                                pageBackgroundHex: pageBackgroundHex))
         }
         // `layout_type: centered`: every row centred in the section, its text centre-aligned.
-        let featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
+        let featuresCentered = PaywallPurchaseElements.featuresListLayout(sd) == "centered"
         return AnyView(VStack(alignment: featuresCentered ? .center : .leading, spacing: 12) {
           if let featureTitle {
-              PaywallFeaturesTitle(text: featureTitle, style: section.data?.title_style, pageBackgroundHex: pageBackgroundHex)
+              PaywallFeaturesTitle(text: featureTitle, style: sd?.title_style, pageBackgroundHex: pageBackgroundHex)
           }
           FeatureList(
             features: planBound.features.enumerated().map { i, f in loc("feature.\(i)", f) },
             // A feature row now reports that the user tapped it.
             onFeatureSelected: { onAction?(.featureSelected) },
             richItems: planBound.items,
-            columns: PaywallFeatureLayout.resolve(section.data).columns,
-            gap: PaywallFeatureLayout.resolve(section.data).gap,
+            columns: PaywallFeatureLayout.resolve(sd).columns,
+            gap: PaywallFeatureLayout.resolve(sd).gap,
             sectionStyle: section.style,
-            iconColorOverride: section.data?.iconColor,
-            itemTextColorOverride: section.data?.itemTextColor,
-            itemFontSizeOverride: section.data?.itemFontSize.map { Double($0) },
-            itemFontWeightOverride: section.data?.itemFontWeight,
-            iconWeight: section.data?.iconWeight,
-            subtitleColorOverride: section.data?.itemSubtitleColor,
-            subtitleFontSize: section.data?.itemSubtitleFontSize,
-            itemImageShape: section.data?.itemImageShape,
-            itemExcludedColor: section.data?.itemExcludedColor,
-            iconBgColor: section.data?.iconBgColor,
-            iconBgOpacity: section.data?.iconBgOpacity ?? 0.15,
-            iconBgSize: section.data?.iconBgSize ?? 32,
+            iconColorOverride: sd?.iconColor,
+            itemTextColorOverride: sd?.itemTextColor,
+            itemFontSizeOverride: sd?.itemFontSize.map { Double($0) },
+            itemFontWeightOverride: sd?.itemFontWeight,
+            iconWeight: sd?.iconWeight,
+            subtitleColorOverride: sd?.itemSubtitleColor,
+            subtitleFontSize: sd?.itemSubtitleFontSize,
+            itemImageShape: sd?.itemImageShape,
+            itemExcludedColor: sd?.itemExcludedColor,
+            iconBgColor: sd?.iconBgColor,
+            iconBgOpacity: sd?.iconBgOpacity ?? 0.15,
+            iconBgSize: sd?.iconBgSize ?? 32,
             centered: featuresCentered)
         }
             .frame(maxWidth: featuresCentered ? .infinity : nil))
     }
 
     private func sectionContentPlans(_ section: PaywallSection) -> AnyView {
-        // Plans can be in section.data.plans OR top-level config.plans
-        let sectionPlans = section.data?.plans ?? []
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        // Plans can be in sd.plans OR top-level config.plans
+        let sectionPlans = sd?.plans ?? []
         /*
          * 🔴 THE SORT BELONGS HERE, because this is the only site that DRAWS.
          *
@@ -1772,6 +1779,7 @@ struct PaywallRenderer: View {
     }
 
     private func sectionContentCta(_ section: PaywallSection) -> AnyView {
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
         /*
          * CTA section: top-level cta.text takes priority, then section config text.
          *
@@ -1782,13 +1790,13 @@ struct PaywallRenderer: View {
          * one. The `ctaLabel(` count is pinned by a test so a fifth cannot appear quietly.
          */
         let topLevelText = config.cta?.text
-        let sectionText = section.data?.ctaText ?? section.data?.text
+        let sectionText = sd?.ctaText ?? sd?.text
         let ctaText = ctaLabel(topLevelText ?? sectionText)
-        let consentLine = PaywallPurchaseElements.consentText(section.data)
+        let consentLine = PaywallPurchaseElements.consentText(sd)
         return AnyView(VStack(spacing: 8) {
           if let consentLine {
-              consentRow(consentLine, data: section.data)
-                  .padding(.bottom, (PaywallPurchaseElements.consentGap(section.data) ?? 8) - 8)
+              consentRow(consentLine, data: sd)
+                  .padding(.bottom, (PaywallPurchaseElements.consentGap(sd) ?? 8) - 8)
           }
           CTAButton(
             cta: config.cta,
@@ -1798,60 +1806,62 @@ struct PaywallRenderer: View {
             onTap: handleCTATap,
             loc: loc,
             sectionStyle: section.style,
-            ctaGradient: section.data?.ctaGradient,
+            ctaGradient: sd?.ctaGradient,
             textOverride: ctaText,
             planNameSuffix: planNameSuffix,
             planNameFormat: planNameFormat,
             selectedPrice: selectedPlan?.displayPrice,
-            ctaFontSize: section.data?.ctaFontSize,
-            ctaFontWeight: section.data?.ctaFontWeight,
-            restoreText: section.data?.restoreText,
-            showRestore: (section.data?.showRestore ?? false)
-                && ["above", "below"].contains(PaywallPurchaseElements.restorePlacement(section.data)),
-            restorePosition: section.data?.restorePosition ?? "below",
-            restoreTextColor: section.data?.restoreTextColor,
-            restoreFontSize: section.data?.restoreFontSize.map { CGFloat($0) },
-            restoreGap: section.data?.restoreGap,
+            ctaFontSize: sd?.ctaFontSize,
+            ctaFontWeight: sd?.ctaFontWeight,
+            restoreText: sd?.restoreText,
+            showRestore: (sd?.showRestore ?? false)
+                && ["above", "below"].contains(PaywallPurchaseElements.restorePlacement(sd)),
+            restorePosition: sd?.restorePosition ?? "below",
+            restoreTextColor: sd?.restoreTextColor,
+            restoreFontSize: sd?.restoreFontSize.map { CGFloat($0) },
+            restoreGap: sd?.restoreGap,
             // The other CTA path (a paywall whose restore link is drawn INSIDE the CTA
             // component) has to honour the same pair, or the control would work on one layout
             // and silently do nothing on the other.
-            restoreBgColor: section.data?.restoreBgColor,
-            restoreCornerRadius: section.data?.restoreCornerRadius.map { CGFloat($0) },
-            subtitle: ctaSubtitleText(section.data, locKey: "cta.subtitle"),
-            subtitleColor: section.data?.ctaSubtitleColor,
-            subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
-            subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(section.data),
-            bottomEdgeWidth: section.data?.borderBottomWidth,
-            bottomEdgeColor: section.data?.borderBottomColor,
-            faceHeight: PaywallPurchaseElements.ctaHeight(section.data),
-            shape: PaywallPurchaseElements.ctaShape(section.data),
-            pointCornerRadius: PaywallPurchaseElements.ctaPointCornerRadius(section.data),
-            shadow: PaywallPurchaseElements.ctaShadow(section.data)
+            restoreBgColor: sd?.restoreBgColor,
+            restoreCornerRadius: sd?.restoreCornerRadius.map { CGFloat($0) },
+            subtitle: ctaSubtitleText(sd, locKey: "cta.subtitle"),
+            subtitleColor: sd?.ctaSubtitleColor,
+            subtitleFontSize: PaywallPurchaseElements.ctaSubtitleFontSize(sd),
+            subtitlePosition: PaywallPurchaseElements.ctaSubtitlePosition(sd),
+            bottomEdgeWidth: sd?.borderBottomWidth,
+            bottomEdgeColor: sd?.borderBottomColor,
+            faceHeight: PaywallPurchaseElements.ctaHeight(sd),
+            shape: PaywallPurchaseElements.ctaShape(sd),
+            pointCornerRadius: PaywallPurchaseElements.ctaPointCornerRadius(sd),
+            shadow: PaywallPurchaseElements.ctaShadow(sd)
           )
           .ctaAnimation(config.animation?.cta_animation)
           .applyContainerStyle(section.style?.container)
-          if PaywallPurchaseElements.hasFooterRow(section.data) {
-              footerRow(section.data, restore: restoreLink(section.data))
+          if PaywallPurchaseElements.hasFooterRow(sd) {
+              footerRow(sd, restore: restoreLink(sd))
           }
         })
     }
 
     private func sectionContentFaq(_ section: PaywallSection) -> AnyView {
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
         // question rows that expand to their answer (PaywallFaqSection.swift).
         return AnyView(PaywallFaqSection(
-            title: section.data?.title.map { loc("faq.title", $0) },
-            items: PaywallFaqSection.items(section.data).enumerated().map { i, item in
+            title: sd?.title.map { loc("faq.title", $0) },
+            items: PaywallFaqSection.items(sd).enumerated().map { i, item in
                 (loc("faq.\(i).question", item.0), loc("faq.\(i).answer", item.1))
             },
-            expandFirst: section.data?.expandFirst ?? false,
-            questionColor: Color(hex: section.data?.questionColor ?? PaywallTextDefaults.readableHex(on: pageBackgroundHex)),
-            answerColor: section.data?.answerColor.map { Color(hex: $0) },
-            dividerColor: section.data?.dividerColor.map { Color(hex: $0) }
+            expandFirst: sd?.expandFirst ?? false,
+            questionColor: Color(hex: sd?.questionColor ?? PaywallTextDefaults.readableHex(on: pageBackgroundHex)),
+            answerColor: sd?.answerColor.map { Color(hex: $0) },
+            dividerColor: sd?.dividerColor.map { Color(hex: $0) }
         )
         .applyContainerStyle(section.style?.container))
     }
 
     private func sectionContentChart(_ section: PaywallSection) -> AnyView {
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
         // a line or bar graph, or the before/after pair; nothing to draw draws nothing.
         if let pair = StackedPairModel.from(section.chartConfig) {
             return AnyView(StackedPairView(model: pair)
