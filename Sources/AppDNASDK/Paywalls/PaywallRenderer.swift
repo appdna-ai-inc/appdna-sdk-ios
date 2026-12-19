@@ -471,7 +471,7 @@ struct PaywallRenderer: View {
     // paywall overflowed it. Each piece is built in its own function and type-erased, so only one piece's
     // temporaries are on the stack at a time. Release (-O) builds were never affected.
     private func pinnedCtaSection(_ ctaSec: PaywallSection) -> AnyView {
-        let sd = ctaSec.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        let sd = ctaSec.data   // read once: `data` is computed and the struct is large, so each read is a full copy
         let topLevelText = config.cta?.text
         let sectionText = sd?.ctaText ?? sd?.text
         // One resolution for all three CTA sites: the plan's own label,
@@ -513,7 +513,7 @@ struct PaywallRenderer: View {
         let consentLine = PaywallPurchaseElements.consentText(sd)
         // An authored `consent_gap` replaces the group's spacing under the consent row (typed local: see above).
         let consentPad: CGFloat = (PaywallPurchaseElements.consentGap(sd) ?? restoreGapOuter) - restoreGapOuter
-        // Built before the VStack, not inside its builder, so its frame is gone when the builder runs (#3540).
+        // Built before the VStack, not inside its builder, so its frame is gone when the builder runs
         let ctaButton = pinnedCtaButton(ctaSec, ctaText: ctaText, consentLine: consentLine)
         return AnyView(
             VStack(spacing: restoreGapOuter) {
@@ -544,7 +544,7 @@ struct PaywallRenderer: View {
     }
 
     private func pinnedCtaButton(_ ctaSec: PaywallSection, ctaText: String?, consentLine: String?) -> AnyView {
-        let sd = ctaSec.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        let sd = ctaSec.data   // read once: `data` is computed and the struct is large, so each read is a full copy
         return AnyView(CTAButton(
             cta: config.cta,
             isPurchasing: isPurchasing,
@@ -1443,7 +1443,7 @@ struct PaywallRenderer: View {
     /// right under another text-bearing section is lowered just enough that its text never draws on the text above
     /// (`PaywallHeaderInset.stackLift`); a negative margin still pulls content over an image or other media.
     private func sectionView(for section: PaywallSection, after previous: PaywallSection? = nil, gapAbove: CGFloat = 0) -> some View {
-        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug (#3540)
+        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug
         let staggerDelay = config.animation?.section_stagger_delay_ms ?? 0
         let m = sectionMargins(section)
         let box = boxPadding(section)
@@ -1482,7 +1482,7 @@ struct PaywallRenderer: View {
      is added on that side; where it ADDS (chips, banner / boxed countdown, guarantee), the box is added outside.
      */
     private func boxPadding(_ section: PaywallSection) -> (top: CGFloat, bottom: CGFloat) {
-        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug (#3540)
+        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug
         let heroTop = section.type == "image" && sectionData?.bleedTop == true && isFirstBodySection(section)
         guard let p = PaywallSectionBox.parts(section, layoutSpacing: CGFloat(config.layout?.spacing ?? 16), heroTop: heroTop) else { return (0, 0) }
         switch section.type {
@@ -1637,7 +1637,7 @@ struct PaywallRenderer: View {
     }
 
     private func sectionContent(for section: PaywallSection) -> AnyView {
-        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug (#3540)
+        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug
         switch section.type {
         case "header":
             return sectionContentHeader(section)
@@ -1703,14 +1703,14 @@ struct PaywallRenderer: View {
     // (see the pinned CTA pieces above `content`).
 
     private func sectionContentHeader(_ section: PaywallSection) -> AnyView {
-        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy
         return AnyView(HeaderSection(data: sd, loc: loc, sectionStyle: section.style,
                                      closeInset: headerCloseInset(for: section),
                                      topInset: PaywallHeaderInset.topInset(authored: sd?.topInset)))
     }
 
     private func sectionContentFeatures(_ section: PaywallSection) -> AnyView {
-        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy
         // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
         let planBound = PaywallPurchaseElements.planFeatureRows(
             features: sd?.features ?? [], items: sd?.items,
@@ -1758,7 +1758,7 @@ struct PaywallRenderer: View {
     }
 
     private func sectionContentPlans(_ section: PaywallSection) -> AnyView {
-        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy
         // Plans can be in sd.plans OR top-level config.plans
         let sectionPlans = sd?.plans ?? []
         /*
@@ -1782,7 +1782,7 @@ struct PaywallRenderer: View {
     }
 
     private func sectionContentCta(_ section: PaywallSection) -> AnyView {
-        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy
         /*
          * CTA section: top-level cta.text takes priority, then section config text.
          *
@@ -1848,7 +1848,7 @@ struct PaywallRenderer: View {
     }
 
     private func sectionContentFaq(_ section: PaywallSection) -> AnyView {
-        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy
         // question rows that expand to their answer (PaywallFaqSection.swift).
         return AnyView(PaywallFaqSection(
             title: sd?.title.map { loc("faq.title", $0) },
@@ -1864,7 +1864,7 @@ struct PaywallRenderer: View {
     }
 
     private func sectionContentChart(_ section: PaywallSection) -> AnyView {
-        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy (#3540)
+        let sd = section.data   // read once: `data` is computed and the struct is large, so each read is a full copy
         // a line or bar graph, or the before/after pair; nothing to draw draws nothing.
         if let pair = StackedPairModel.from(section.chartConfig) {
             return AnyView(StackedPairView(model: pair)
@@ -3170,7 +3170,7 @@ struct PaywallRenderer: View {
     }
 
     private func planLayoutView(plans: [PaywallPlan], displayStyle: String, style: SectionStyleConfig?, cardStyle: PlanCardStyle) -> AnyView {
-        // the plans section's data, read once: each lookup copied the section and its large data struct in Debug (#3540)
+        // the plans section's data, read once: each lookup copied the section and its large data struct in Debug
         let plansSecData = config.sections.first(where: { $0.type == "plans" })?.data
         switch displayStyle {
 
