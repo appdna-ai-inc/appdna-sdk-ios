@@ -3170,6 +3170,8 @@ struct PaywallRenderer: View {
     }
 
     private func planLayoutView(plans: [PaywallPlan], displayStyle: String, style: SectionStyleConfig?, cardStyle: PlanCardStyle) -> AnyView {
+        // the plans section's data, read once: each lookup copied the section and its large data struct in Debug (#3540)
+        let plansSecData = config.sections.first(where: { $0.type == "plans" })?.data
         switch displayStyle {
 
         // Grid: side-by-side plans, strictly equal widths, no overflow.
@@ -3309,7 +3311,7 @@ struct PaywallRenderer: View {
                     }
                 }
                 // `segment_contents: full`: a card per segment with its price, trial and savings (`PaywallSegmentContents`).
-                let segData = config.sections.first(where: { $0.type == "plans" })?.data
+                let segData = plansSecData
                 if PaywallSegmentContents.isFull(segData) {
                     PaywallSegmentedFullRow(plans: plans, selectedPlanId: selectedPlanId ?? plans.first?.id,
                                             select: { selectPlan($0) }, data: segData, loc: loc,
@@ -3318,20 +3320,20 @@ struct PaywallRenderer: View {
                 } else {
                 // The section's selected / unselected colour keys draw a custom capsule control (Android honours the
                 // same keys); with none set, the native segmented picker exactly as before.
-                let segLook = PaywallSegmentedLook.resolve(config.sections.first(where: { $0.type == "plans" })?.data,
+                let segLook = PaywallSegmentedLook.resolve(plansSecData,
                                                            accent: AppDNA.brandAccentHex ?? "#6366F1")
                 // `segmented_width: hug` sizes the control to its names; the VStack centres it. `fill` spans the row.
-                let segHug = PaywallPurchaseElements.segmentedWidth(config.sections.first(where: { $0.type == "plans" })?.data) == "hug"
+                let segHug = PaywallPurchaseElements.segmentedWidth(plansSecData) == "hug"
                 if segLook.custom {
                     PaywallSegmentedControl(plans: plans, selectedPlanId: selectedPlanId ?? plans.first?.id,
                                             select: { selectPlan($0) },
                                             label: { i, p in loc("plan.\(i).name", p.displayName) },
                                             look: segLook, pageBackgroundHex: pageBackgroundHex,
                                             hug: segHug,
-                                            height: PaywallPurchaseElements.segmentedSize(config.sections.first(where: { $0.type == "plans" })?.data).height,
-                                            fontSize: PaywallPurchaseElements.segmentedSize(config.sections.first(where: { $0.type == "plans" })?.data).fontSize,
-                                            segmentPadding: PaywallPurchaseElements.segmentedPadding(config.sections.first(where: { $0.type == "plans" })?.data),
-                                            nameWeight: PaywallPurchaseElements.segmentedFontWeight(config.sections.first(where: { $0.type == "plans" })?.data))
+                                            height: PaywallPurchaseElements.segmentedSize(plansSecData).height,
+                                            fontSize: PaywallPurchaseElements.segmentedSize(plansSecData).fontSize,
+                                            segmentPadding: PaywallPurchaseElements.segmentedPadding(plansSecData),
+                                            nameWeight: PaywallPurchaseElements.segmentedFontWeight(plansSecData))
                 } else {
                 Picker("Plan", selection: Binding(
                     get: { selectedPlanId ?? plans.first?.id ?? "" },
@@ -3350,8 +3352,8 @@ struct PaywallRenderer: View {
                 }
 
                 // Show price for selected plan (`show_selected_price: false` leaves it to the page's own text)
-                if !PaywallSegmentContents.isFull(config.sections.first(where: { $0.type == "plans" })?.data),
-                   config.sections.first(where: { $0.type == "plans" })?.data?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
+                if !PaywallSegmentContents.isFull(plansSecData),
+                   plansSecData?.showSelectedPrice != false, let (idx, selected) = plans.enumerated().first(where: { $0.element.id == selectedPlanId }) {
                     // The section's authored price colour (`style.elements.price.text_style.color`), else the ink readable on
                     // the page (not the phone's appearance), as Android and the console draw it (`PaywallSegmentedPriceInk`).
                     let priceInk = Color(hex: PaywallSegmentedPriceInk.hex(sectionStyle: style, pageBackgroundHex: pageBackgroundHex))
@@ -3529,7 +3531,7 @@ struct PaywallRenderer: View {
 
         // Comparison table: feature rows with check/cross per plan
         case "comparison_table", "comparison_cards", "feature_matrix", "pricing_table":
-            let sectionData = config.sections.first(where: { $0.type == "plans" })?.data
+            let sectionData = plansSecData
             let compFeatures = sectionData?.features ?? []
             return AnyView(VStack(spacing: 0) {
                 // Header row: plan names
