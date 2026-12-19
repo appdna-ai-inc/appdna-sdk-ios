@@ -4,6 +4,17 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- On an onboarding flow published under `settings.placement_rules: 4` (set by the console on every publish from now on), a block
+  inside a `row`, `stack`, `carousel` page, `multi_buttons` group or `section_background` follows its own `visibility_condition`,
+  judged against the same answers as a block on the step (completed steps, hook data and the open step's live inputs). A `row`,
+  `stack`, `carousel` or `multi_buttons` group whose every child is hidden takes no space and no gap, and a hidden carousel page has
+  no dot. Before, every child of a container was drawn whatever its condition, while the console preview showed one. A flow
+  published under rules 1 to 3 draws exactly as before until it is published again. See
+  [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
 ## [1.0.96] — 2026-12-18
 
 ### Added

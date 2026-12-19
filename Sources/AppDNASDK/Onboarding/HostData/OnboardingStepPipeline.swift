@@ -465,10 +465,42 @@ enum OnboardingStepPipeline {
     /// hid (`empty_state.mode == hidden`). ONE rule for every container; Android's
     /// `visibleUnderHostData(ids)` is the same, and
     /// `packages/sdk-shared-fixtures/dto_parsing/container_children_hidden_by_host_data.fixture.json` pins both.
-    static func visibleChildren(of block: ContentBlock, isRawResolved: (ContentBlock) -> Bool) -> [ContentBlock] {
-        (block.children ?? block.stack_children ?? []).filter {
+    ///
+    /// under placement rules 4 (`PlacementRules.nestedVisibility`) a child is also drawn only when its
+    /// `visibility_condition` holds, judged by the same evaluator and answers as a block on the step (`visibility`), and a
+    /// row / stack / carousel / multi-buttons child whose every child is hidden is dropped (`isEmptiedContainer`). Below 4,
+    /// or with no `visibility`, every child is drawn, as every SDK before this change drew it.
+    /// `dto_parsing/container_children_nested_visibility.fixture.json` pins both rules.
+    static func visibleChildren(
+        of block: ContentBlock,
+        isRawResolved: (ContentBlock) -> Bool,
+        rules: Int = PlacementRules.legacy,
+        visibility: NestedVisibility? = nil
+    ) -> [ContentBlock] {
+        let children = (block.children ?? block.stack_children ?? []).filter {
             !isHiddenByEmptyState($0, rawResolved: isRawResolved(block) || isRawResolved($0))
         }
+        guard PlacementRules.nestedVisibility(rules), let visibility else { return children }
+        return children.filter { child in
+            visibility.shows(child) && !isEmptiedContainer(child, isRawResolved: isRawResolved, rules: rules, visibility: visibility)
+        }
+    }
+
+    /// The containers that take no space once every child is hidden (rules 4). A section background is not one: it paints its zones.
+    static let collapsingContainers: Set<String> = ["row", "stack", "carousel", "multi_buttons"]
+
+    /// Rules 4 — a row, stack, carousel or multi-buttons group that has children and draws none of them. It takes no space
+    /// and no gap, on the step and inside another container. Always false below rules 4.
+    static func isEmptiedContainer(
+        _ block: ContentBlock,
+        isRawResolved: (ContentBlock) -> Bool,
+        rules: Int,
+        visibility: NestedVisibility?
+    ) -> Bool {
+        guard PlacementRules.nestedVisibility(rules), visibility != nil,
+              collapsingContainers.contains(block.type.rawValue),
+              !(block.children ?? block.stack_children ?? []).isEmpty else { return false }
+        return visibleChildren(of: block, isRawResolved: isRawResolved, rules: rules, visibility: visibility).isEmpty
     }
 
     // MARK: - selection clearing
@@ -868,5 +900,19 @@ final class OnboardingStepPipelineMemo {
             }),
         ])
         return try? encoder.encode(key)
+    }
+}
+
+/// what a nested `visibility_condition` is judged against: exactly what the step's own block list is judged against
+/// (`ContentBlockRendererView.body`), so a block means the same thing on the step and inside a row.
+struct NestedVisibility {
+    let responses: [String: Any]
+    let hookData: [String: Any]?
+    let stepId: String?
+    let stepInputs: [String: Any]?
+
+    func shows(_ block: ContentBlock) -> Bool {
+        evaluateVisibilityCondition(block.visibility_condition, responses: responses, hookData: hookData,
+                                    stepId: stepId, stepInputs: stepInputs)
     }
 }

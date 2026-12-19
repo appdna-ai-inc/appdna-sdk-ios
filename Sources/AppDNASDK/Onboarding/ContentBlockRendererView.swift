@@ -421,8 +421,17 @@ struct ContentBlockRendererView: View {
     /// `empty_state.mode == hidden`. The top-level list filters in `body`; containers render
     /// their children with `renderBlock(child)` directly, which skipped the filter, so a nested
     /// `hide_when_empty` Select still drew.
+    ///
+    /// under placement rules 4 a child's `visibility_condition` applies too, against the same answers as the step's
+    /// own blocks (`nestedVisibility`). Below 4 every child is drawn, as before.
     private func containerChildren(_ block: ContentBlock) -> [ContentBlock] {
-        OnboardingStepPipeline.visibleChildren(of: block, isRawResolved: isRawResolved)
+        OnboardingStepPipeline.visibleChildren(of: block, isRawResolved: isRawResolved,
+                                               rules: placementRules, visibility: nestedVisibility)
+    }
+
+    /// the answers a nested condition is judged by: the ones `body` judges this renderer's own blocks by.
+    private var nestedVisibility: NestedVisibility {
+        NestedVisibility(responses: responses, hookData: hookData, stepId: stepId, stepInputs: inputValues)
     }
 
     var body: some View {
@@ -436,6 +445,9 @@ struct ContentBlockRendererView: View {
             )
             // `empty_state.mode == hidden` hides the whole block (raw-pass blocks only).
             && !OnboardingStepPipeline.isHiddenByEmptyState(block, rawResolved: isRawResolved(block))
+            // Rules 4: a row / stack / carousel / multi-buttons group left with no child takes no space or gap.
+            && !OnboardingStepPipeline.isEmptiedContainer(block, isRawResolved: isRawResolved,
+                                                          rules: placementRules, visibility: nestedVisibility)
         }
         // Entrance animation cap: max 10 animated blocks per step
         let animatedBlockIds: Set<String> = {
@@ -692,7 +704,9 @@ struct ContentBlockRendererView: View {
         case .carousel: return AnyView(CarouselBlockView(block: block, onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
                                                          // Onboarding passes the step's layered list; Screens pass nil, so a page
                                                          // keeps gating on itself as before (Screens unchanged in P1).
-                                                         gateBlocks: gateBlocks, rawResolvedIds: rawResolvedIds))
+                                                         gateBlocks: gateBlocks, rawResolvedIds: rawResolvedIds,
+                                                         // Rules 4: a page follows its condition against the step's answers.
+                                                         responses: responses, hookData: hookData, stepId: stepId))
         case .otp_input: return AnyView(OTPInputBlockView(block: block, inputValues: $inputValues, onInteract: onInteract))
         case .warning_banner: return AnyView(warningBannerBlock(block))
         case .comparison_table:
