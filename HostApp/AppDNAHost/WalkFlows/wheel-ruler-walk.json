@@ -1,0 +1,190 @@
+{
+ "flows": {
+  "wheel_ruler_walk_flow": {
+   "id": "wheel_ruler_walk_flow",
+   "name": "Wheel and ruler walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "date",
+     "name": "Date",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "d_head",
+        "type": "heading",
+        "text": "Pick a date"
+       },
+       {
+        "id": "d_wheel",
+        "type": "date_wheel_picker",
+        "field_id": "born",
+        "picker_mode": "date",
+        "default_date_value": "2000-01-01",
+        "highlight_color": "#111111",
+        "font_size": 19,
+        "wheel_height": 240,
+        "field_config": {
+         "picker_variant": "wheel",
+         "wheel_column_order": "dmy",
+         "wheel_month_format": "full",
+         "wheel_band_shape": "capsule",
+         "wheel_column_layout": "packed",
+         "wheel_column_gap": 24,
+         "wheel_band_color": "#FFC0FF",
+         "wheel_row_height": 33,
+         "wheel_row_angle": 20
+        }
+       },
+       {
+        "id": "d_next",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "ruler",
+     "name": "Ruler",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "r_head",
+        "type": "heading",
+        "text": "Pick a weight"
+       },
+       {
+        "id": "r_ruler",
+        "type": "wheel_picker",
+        "field_id": "weight",
+        "highlight_color": "#111111",
+        "field_config": {
+         "measurement_type": "weight",
+         "measurement_style": "ruler",
+         "measurement_default": 77,
+         "unit_default": "kg",
+         "units": [
+          {
+           "id": "kg",
+           "label": "kg",
+           "min": 30,
+           "max": 200,
+           "step": 0.5,
+           "decimals": 1,
+           "factor": 1,
+           "offset": 0
+          },
+          {
+           "id": "lbs",
+           "label": "lbs",
+           "min": 66,
+           "max": 441,
+           "step": 1,
+           "decimals": 0,
+           "factor": 2.20462,
+           "offset": 0
+          }
+         ],
+         "ruler_fill_color": "#C8F0D2",
+         "tick_color": "#7D7D7D",
+         "major_tick_color": "#FF00FF",
+         "major_tick_interval": 10,
+         "tick_width": 1,
+         "tick_height": 22,
+         "major_tick_height": 48,
+         "tick_spacing": 10,
+         "unit_font_weight": 800,
+         "needle_color": "#0000FF",
+         "needle_width": 3,
+         "needle_height": 70
+        }
+       },
+       {
+        "id": "r_next",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "pick",
+     "name": "Pick",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "p_head",
+        "type": "heading",
+        "text": "Pick a remedy"
+       },
+       {
+        "id": "p_sel",
+        "type": "input_select",
+        "field_id": "remedy",
+        "field_placeholder": "Select",
+        "field_options": [
+         {
+          "id": "none",
+          "label": "None"
+         },
+         {
+          "id": "pill",
+          "label": "A daily pill"
+         },
+         {
+          "id": "ring",
+          "label": "A ring"
+         },
+         {
+          "id": "patch",
+          "label": "A patch"
+         }
+        ],
+        "field_config": {
+         "display_style": "wheel"
+        }
+       },
+       {
+        "id": "p_next",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "done_h",
+        "type": "heading",
+        "text": "Walk finished"
+       },
+       {
+        "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

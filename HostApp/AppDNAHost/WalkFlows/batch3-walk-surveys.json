@@ -1,0 +1,145 @@
+{
+ "surveys": {
+  "p3_sv_sheet": {
+   "id": "p3_sv_sheet",
+   "name": "p3_sv_sheet",
+   "survey_type": "custom",
+   "questions": [
+    {
+     "id": "q_feel",
+     "type": "emoji_scale",
+     "text": "How does the synthetic app feel?",
+     "required": true,
+     "subtitle": "Tap the face that fits",
+     "emoji_config": {
+      "emojis": [
+       "\ud83d\ude15",
+       "\ud83d\ude10",
+       "\ud83d\ude42",
+       "\ud83d\ude0a",
+       "\ud83e\udd29"
+      ],
+      "low_label": "Rough",
+      "high_label": "Great"
+     }
+    },
+    {
+     "id": "q_part",
+     "type": "single_choice",
+     "text": "Which part do you open most?",
+     "required": true,
+     "subtitle": "Choose one",
+     "choice_config": {
+      "options": [
+       {
+        "id": "a",
+        "label": "Option alpha"
+       },
+       {
+        "id": "b",
+        "label": "Option bravo"
+       },
+       {
+        "id": "c",
+        "label": "Option charlie"
+       },
+       {
+        "id": "d",
+        "label": "Option delta"
+       }
+      ]
+     }
+    },
+    {
+     "id": "q_nps",
+     "type": "nps",
+     "text": "How likely are you to recommend it?",
+     "required": true
+    },
+    {
+     "id": "q_next",
+     "type": "single_choice",
+     "text": "What should come next?",
+     "required": false,
+     "choice_config": {
+      "options": [
+       {
+        "id": "e",
+        "label": "Choice echo"
+       },
+       {
+        "id": "f",
+        "label": "Choice foxtrot"
+       },
+       {
+        "id": "g",
+        "label": "Choice golf"
+       },
+       {
+        "id": "h",
+        "label": "Choice hotel"
+       },
+       {
+        "id": "i",
+        "label": "Choice india"
+       }
+      ]
+     }
+    }
+   ],
+   "trigger_rules": {
+    "event": "p3_sv_sheet",
+    "frequency": "every_time"
+   },
+   "appearance": {
+    "presentation": "bottom_sheet",
+    "show_progress": true,
+    "dismiss_allowed": true,
+    "theme": {
+     "background_color": "#0B1026",
+     "text_color": "#F4EFE6",
+     "accent_color": "#C9A35B",
+     "button_color": "#C9A35B",
+     "button_text_color": "#0B1026",
+     "question_font_size": 22,
+     "subtitle_color": "#AEACAC"
+    }
+   },
+   "follow_up_actions": {
+    "on_positive": {
+     "action": "show_message",
+     "message": "Thanks, that helps."
+    }
+   }
+  },
+  "p3_sv_light": {
+   "id": "p3_sv_light",
+   "name": "p3_sv_light",
+   "survey_type": "custom",
+   "questions": [
+    {
+     "id": "q_nps",
+     "type": "nps",
+     "text": "Would you recommend the synthetic app?",
+     "required": true
+    }
+   ],
+   "trigger_rules": {
+    "event": "p3_sv_light",
+    "frequency": "every_time"
+   },
+   "appearance": {
+    "presentation": "bottom_sheet",
+    "dismiss_allowed": true,
+    "theme": {
+     "background_color": "#FFFFFF",
+     "text_color": "#10231B",
+     "accent_color": "#10231B",
+     "button_color": "#10231B",
+     "button_text_color": "#FFFFFF"
+    }
+   },
+   "thank_you_text": "Thank you!"
+  }
+ }
+}

@@ -1,0 +1,834 @@
+{
+ "flows": {
+  "rr_walk_flow": {
+   "id": "rr_walk_flow",
+   "name": "rr_walk_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true,
+    "nav_accessory": {
+     "type": "icon",
+     "text": "\u22ef",
+     "text_color": "#111111",
+     "border_color": "#FF6600",
+     "action": "next",
+     "button_size": 22,
+     "border_width": 3
+    }
+   },
+   "steps": [
+    {
+     "id": "nav",
+     "name": "Nav",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "nav_h",
+        "type": "heading",
+        "text": "Nav icon walk"
+       },
+       {
+        "id": "nav_t",
+        "type": "text",
+        "text": "Tap the round menu button at the top right."
+       }
+      ]
+     }
+    },
+    {
+     "id": "car",
+     "name": "Carousel",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "car_h",
+        "type": "heading",
+        "text": "Carousel walk"
+       },
+       {
+        "id": "car_c",
+        "type": "carousel",
+        "height": 160,
+        "field_config": {
+         "peek": 40,
+         "spacing": 10
+        },
+        "children": [
+         {
+          "id": "p1",
+          "type": "stack",
+          "height": 160,
+          "element_width": "100%",
+          "block_style": {
+           "background_color": "#FF00FF",
+           "border_radius": 12
+          },
+          "children": [
+           {
+            "id": "p1_t",
+            "type": "text",
+            "text": "Card one",
+            "style": {
+             "font_size": 22,
+             "color": "#111111"
+            }
+           }
+          ]
+         },
+         {
+          "id": "p2",
+          "type": "stack",
+          "height": 160,
+          "element_width": "100%",
+          "block_style": {
+           "background_color": "#00FFFF",
+           "border_radius": 12
+          },
+          "children": [
+           {
+            "id": "p2_t",
+            "type": "text",
+            "text": "Card two",
+            "style": {
+             "font_size": 22,
+             "color": "#111111"
+            }
+           }
+          ]
+         },
+         {
+          "id": "p3",
+          "type": "stack",
+          "height": 160,
+          "element_width": "100%",
+          "block_style": {
+           "background_color": "#FFFF00",
+           "border_radius": 12
+          },
+          "children": [
+           {
+            "id": "p3_t",
+            "type": "text",
+            "text": "Card three",
+            "style": {
+             "font_size": 22,
+             "color": "#111111"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "car_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "tl",
+     "name": "Timeline",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "tl_h",
+        "type": "heading",
+        "text": "Timeline walk"
+       },
+       {
+        "id": "tl_l",
+        "type": "timeline",
+        "completed_color": "#00AA55",
+        "line_color": "#000000",
+        "field_config": {
+         "item_card_color": "#E0D0FF",
+         "current_card_border_color": "#0000FF",
+         "line_width": 6
+        },
+        "timeline_items": [
+         {
+          "id": "a",
+          "title": "Step one",
+          "status": "completed"
+         },
+         {
+          "id": "b",
+          "title": "Step two",
+          "status": "current",
+          "icon": "2"
+         },
+         {
+          "id": "c",
+          "title": "Step three",
+          "status": "upcoming",
+          "icon": "3"
+         }
+        ]
+       },
+       {
+        "id": "tl_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "tilt",
+     "name": "Tilt",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "tilt_h",
+        "type": "heading",
+        "text": "Tilted card walk"
+       },
+       {
+        "id": "tilt_sp",
+        "type": "spacer",
+        "spacer_height": 40
+       },
+       {
+        "id": "tilt_s",
+        "type": "stack",
+        "height": 120,
+        "element_width": "220px",
+        "alignment": "top_left",
+        "block_style": {
+         "background_color": "#FF00FF"
+        },
+        "field_config": {
+         "rotation": 8
+        },
+        "children": [
+         {
+          "id": "face",
+          "type": "text",
+          "text": "Face",
+          "field_config": {
+           "stack_align": "top_right",
+           "stack_offset_x": 16,
+           "stack_offset_y": -30,
+           "rotation": 8
+          },
+          "block_style": {
+           "background_color": "#00FFFF",
+           "padding_top": 8,
+           "padding_bottom": 8,
+           "padding_left": 8,
+           "padding_right": 8
+          }
+         }
+        ]
+       },
+       {
+        "id": "tilt_sp2",
+        "type": "spacer",
+        "spacer_height": 40
+       },
+       {
+        "id": "tilt_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "rate",
+     "name": "Rating",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "rate_h",
+        "type": "heading",
+        "text": "Rating walk"
+       },
+       {
+        "id": "rt",
+        "type": "rating",
+        "field_id": "stars",
+        "max_stars": 5,
+        "star_size": 32,
+        "filled_color": "#FFD000",
+        "empty_color": "#00C0C0",
+        "rating_label": "Rate this walk",
+        "horizontal_align": "left"
+       },
+       {
+        "id": "rate_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "load",
+     "name": "Loader",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "load_h",
+        "type": "heading",
+        "text": "Loader walk"
+       },
+       {
+        "id": "load_o",
+        "type": "animated_loading",
+        "loading_variant": "orbiting_icons",
+        "text": "Working on it",
+        "auto_advance": true,
+        "total_duration_ms": 9000,
+        "progress_color": "#00FF00",
+        "loading_items": [
+         {
+          "label": "Working",
+          "icon_bg_color": "#FFFF00",
+          "icon_size": 30,
+          "icon_orbit_angle": 0,
+          "duration_ms": 9000
+         }
+        ],
+        "field_config": {
+         "size": 200,
+         "orbit_radius": 80,
+         "central_size": 24,
+         "central_bg_color": "#0000FF",
+         "ring_color": "#FF00FF",
+         "ring_opacity": 0,
+         "show_progress_line": true,
+         "orbit_duration_ms": 0,
+         "progress_line_gap": 58
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "done_h",
+        "type": "heading",
+        "text": "Walk finished"
+       },
+       {
+        "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "rr_ctrl_flow": {
+   "id": "rr_ctrl_flow",
+   "name": "rr_ctrl_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true,
+    "nav_accessory": {
+     "type": "icon",
+     "text": "\u22ef",
+     "text_color": "#111111",
+     "border_color": "#FF6600",
+     "action": "next"
+    }
+   },
+   "steps": [
+    {
+     "id": "nav",
+     "name": "Nav",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "nav_h",
+        "type": "heading",
+        "text": "Nav icon walk"
+       },
+       {
+        "id": "nav_t",
+        "type": "text",
+        "text": "Tap the round menu button at the top right."
+       }
+      ]
+     }
+    },
+    {
+     "id": "car",
+     "name": "Carousel",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "car_h",
+        "type": "heading",
+        "text": "Carousel walk"
+       },
+       {
+        "id": "car_c",
+        "type": "carousel",
+        "height": 160,
+        "field_config": {},
+        "children": [
+         {
+          "id": "p1",
+          "type": "stack",
+          "height": 160,
+          "element_width": "100%",
+          "block_style": {
+           "background_color": "#FF00FF",
+           "border_radius": 12
+          },
+          "children": [
+           {
+            "id": "p1_t",
+            "type": "text",
+            "text": "Card one",
+            "style": {
+             "font_size": 22,
+             "color": "#111111"
+            }
+           }
+          ]
+         },
+         {
+          "id": "p2",
+          "type": "stack",
+          "height": 160,
+          "element_width": "100%",
+          "block_style": {
+           "background_color": "#00FFFF",
+           "border_radius": 12
+          },
+          "children": [
+           {
+            "id": "p2_t",
+            "type": "text",
+            "text": "Card two",
+            "style": {
+             "font_size": 22,
+             "color": "#111111"
+            }
+           }
+          ]
+         },
+         {
+          "id": "p3",
+          "type": "stack",
+          "height": 160,
+          "element_width": "100%",
+          "block_style": {
+           "background_color": "#FFFF00",
+           "border_radius": 12
+          },
+          "children": [
+           {
+            "id": "p3_t",
+            "type": "text",
+            "text": "Card three",
+            "style": {
+             "font_size": 22,
+             "color": "#111111"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "car_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "tl",
+     "name": "Timeline",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "tl_h",
+        "type": "heading",
+        "text": "Timeline walk"
+       },
+       {
+        "id": "tl_l",
+        "type": "timeline",
+        "completed_color": "#00AA55",
+        "line_color": "#000000",
+        "field_config": {},
+        "timeline_items": [
+         {
+          "id": "a",
+          "title": "Step one",
+          "status": "completed"
+         },
+         {
+          "id": "b",
+          "title": "Step two",
+          "status": "current",
+          "icon": "2"
+         },
+         {
+          "id": "c",
+          "title": "Step three",
+          "status": "upcoming",
+          "icon": "3"
+         }
+        ]
+       },
+       {
+        "id": "tl_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "tilt",
+     "name": "Tilt",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "tilt_h",
+        "type": "heading",
+        "text": "Tilted card walk"
+       },
+       {
+        "id": "tilt_sp",
+        "type": "spacer",
+        "spacer_height": 40
+       },
+       {
+        "id": "tilt_s",
+        "type": "stack",
+        "height": 120,
+        "element_width": "220px",
+        "alignment": "top_left",
+        "block_style": {
+         "background_color": "#FF00FF"
+        },
+        "field_config": {},
+        "children": [
+         {
+          "id": "face",
+          "type": "text",
+          "text": "Face",
+          "field_config": {
+           "stack_align": "top_right"
+          },
+          "block_style": {
+           "background_color": "#00FFFF",
+           "padding_top": 8,
+           "padding_bottom": 8,
+           "padding_left": 8,
+           "padding_right": 8
+          }
+         }
+        ]
+       },
+       {
+        "id": "tilt_sp2",
+        "type": "spacer",
+        "spacer_height": 40
+       },
+       {
+        "id": "tilt_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "rate",
+     "name": "Rating",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "rate_h",
+        "type": "heading",
+        "text": "Rating walk"
+       },
+       {
+        "id": "rt",
+        "type": "rating",
+        "field_id": "stars",
+        "max_stars": 5,
+        "star_size": 32,
+        "filled_color": "#FFD000",
+        "empty_color": "#00C0C0",
+        "rating_label": "Rate this walk"
+       },
+       {
+        "id": "rate_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "load",
+     "name": "Loader",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "load_h",
+        "type": "heading",
+        "text": "Loader walk"
+       },
+       {
+        "id": "load_o",
+        "type": "animated_loading",
+        "loading_variant": "orbiting_icons",
+        "text": "Working on it",
+        "auto_advance": true,
+        "total_duration_ms": 9000,
+        "progress_color": "#00FF00",
+        "loading_items": [
+         {
+          "label": "Working",
+          "icon_bg_color": "#FFFF00",
+          "icon_size": 30,
+          "icon_orbit_angle": 0,
+          "duration_ms": 9000
+         }
+        ],
+        "field_config": {
+         "size": 200,
+         "orbit_radius": 80,
+         "central_size": 24,
+         "central_bg_color": "#0000FF",
+         "ring_color": "#FF00FF",
+         "ring_opacity": 0,
+         "show_progress_line": true,
+         "orbit_duration_ms": 0
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "done_h",
+        "type": "heading",
+        "text": "Walk finished"
+       },
+       {
+        "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "rr_ruler_flow": {
+   "id": "rr_ruler_flow",
+   "name": "rr_ruler_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "w70",
+     "name": "w70",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "w70_h",
+        "type": "heading",
+        "text": "Ruler long needle"
+       },
+       {
+        "id": "w70_r",
+        "type": "wheel_picker",
+        "field_id": "w70",
+        "highlight_color": "#111111",
+        "field_config": {
+         "measurement_type": "weight",
+         "measurement_style": "ruler",
+         "measurement_default": 77,
+         "unit_default": "kg",
+         "units": [
+          {
+           "id": "kg",
+           "label": "kg",
+           "min": 30,
+           "max": 200,
+           "step": 0.5,
+           "decimals": 1,
+           "factor": 1,
+           "offset": 0
+          },
+          {
+           "id": "lbs",
+           "label": "lbs",
+           "min": 66,
+           "max": 441,
+           "step": 1,
+           "decimals": 0,
+           "factor": 2.20462,
+           "offset": 0
+          }
+         ],
+         "ruler_fill_color": "#C8F0D2",
+         "tick_color": "#7D7D7D",
+         "major_tick_color": "#FF00FF",
+         "major_tick_interval": 10,
+         "tick_width": 1,
+         "tick_height": 22,
+         "major_tick_height": 48,
+         "tick_spacing": 10,
+         "unit_font_weight": 800,
+         "needle_color": "#0000FF",
+         "needle_width": 3,
+         "needle_height": 70
+        }
+       },
+       {
+        "id": "w70_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "w46",
+     "name": "w46",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "w46_h",
+        "type": "heading",
+        "text": "Ruler default needle"
+       },
+       {
+        "id": "w46_r",
+        "type": "wheel_picker",
+        "field_id": "w46",
+        "highlight_color": "#111111",
+        "field_config": {
+         "measurement_type": "weight",
+         "measurement_style": "ruler",
+         "measurement_default": 77,
+         "unit_default": "kg",
+         "units": [
+          {
+           "id": "kg",
+           "label": "kg",
+           "min": 30,
+           "max": 200,
+           "step": 0.5,
+           "decimals": 1,
+           "factor": 1,
+           "offset": 0
+          },
+          {
+           "id": "lbs",
+           "label": "lbs",
+           "min": 66,
+           "max": 441,
+           "step": 1,
+           "decimals": 0,
+           "factor": 2.20462,
+           "offset": 0
+          }
+         ],
+         "ruler_fill_color": "#C8F0D2",
+         "tick_color": "#7D7D7D",
+         "major_tick_color": "#FF00FF",
+         "major_tick_interval": 10,
+         "tick_width": 1,
+         "tick_height": 22,
+         "major_tick_height": 48,
+         "tick_spacing": 10,
+         "unit_font_weight": 800,
+         "needle_color": "#0000FF"
+        }
+       },
+       {
+        "id": "w46_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "done_h",
+        "type": "heading",
+        "text": "Walk finished"
+       },
+       {
+        "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
