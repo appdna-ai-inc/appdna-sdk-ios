@@ -2116,7 +2116,7 @@ public struct ContentBlock: Codable, Identifiable {
         self.type = try c.decodeIfPresent(ContentBlockType.self, forKey: .type) ?? .unknown
         // All remaining fields are optional — decode normally
         self.text = c.lenient(String.self, .text)
-        // A wrong-shaped object field drops the FIELD, not the block (#3534; Android `objMap`).
+        // A wrong-shaped object field drops the FIELD, not the block (as Android `objMap` does).
         self.style = c.lenientObject(TextStyleConfig.self, .style, in: "block.style")
         self.level = c.lenient(Int.self, .level)
         self.image_url = c.lenient(String.self, .image_url)

@@ -230,7 +230,7 @@ extension KeyedDecodingContainer {
     }
 
     /// An OBJECT field that is present in the wrong shape is ignored (nil), as Android's `objMap` ignores it, instead of
-    /// throwing out of the enclosing `init(from:)`. #3534: a generated text button carried `"style": "text"` beside
+    /// throwing out of the enclosing `init(from:)`. Example: a generated text button carried `"style": "text"` beside
     /// `"variant": "text"`; `style` is the button's Typography object, so the string threw, the row's lenient `children`
     /// dropped the whole button, and iOS drew one button where Android drew two. Logged, unlike `lenient`, because a
     /// wrong-shaped object is a document defect worth a line, not an unauthored field.

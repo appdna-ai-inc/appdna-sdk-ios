@@ -4,7 +4,7 @@ import UIKit
 @testable import AppDNASDK
 
 /*
- #3534 — A ROW OF A FILLED BUTTON + A TEXT BUTTON DRAWS BOTH, AND BOTH WORK.
+ A ROW OF A FILLED BUTTON + A TEXT BUTTON DRAWS BOTH, AND BOTH WORK.
 
  The generator writes a text button with `"style": "text"` beside `"variant": "text"`. `style` is a button's
  Typography OBJECT, so the string failed `TextStyleConfig` and threw out of `ContentBlock.init(from:)`; the row's
@@ -51,7 +51,7 @@ final class MessageButtonRowRenderTests: XCTestCase {
         // CONTROL: without the stray key the row has both buttons.
         XCTAssertEqual(rowChildren(try message(textButtonStyle: "")), ["btn_primary", "btn_later"])
         XCTAssertEqual(rowChildren(try message(textButtonStyle: #""style": "text","#)), ["btn_primary", "btn_later"],
-                       "a string `style` dropped the button from its row (#3534)")
+                       "a string `style` dropped the button from its row")
         // A Typography object still decodes as one.
         let styled = try message(textButtonStyle: #""style": {"font_size": 15},"#)
         let later = styled.content?.content_blocks?.first { $0.id == "row_1" }?.children?.last
@@ -75,7 +75,7 @@ final class MessageButtonRowRenderTests: XCTestCase {
             hosted.elements().first { $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button) }
         }
         let p = try XCTUnwrap(button(primary), "control: the filled button is a button: \(hosted.labels())")
-        let l = try XCTUnwrap(button(later), "the text button has no accessibility node (#3534): \(hosted.labels())")
+        let l = try XCTUnwrap(button(later), "the text button has no accessibility node: \(hosted.labels())")
         NSLog("[3534] primary=\(p.accessibilityFrame) later=\(l.accessibilityFrame)")
         XCTAssertGreaterThan(p.accessibilityFrame.width, 40, "control: the filled button has a width")
         XCTAssertGreaterThan(l.accessibilityFrame.width, 40, "the text button is drawn with a width")
