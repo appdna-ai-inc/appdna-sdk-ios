@@ -1443,6 +1443,7 @@ struct PaywallRenderer: View {
     /// right under another text-bearing section is lowered just enough that its text never draws on the text above
     /// (`PaywallHeaderInset.stackLift`); a negative margin still pulls content over an image or other media.
     private func sectionView(for section: PaywallSection, after previous: PaywallSection? = nil, gapAbove: CGFloat = 0) -> some View {
+        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug (#3540)
         let staggerDelay = config.animation?.section_stagger_delay_ms ?? 0
         let m = sectionMargins(section)
         let box = boxPadding(section)
@@ -1451,7 +1452,7 @@ struct PaywallRenderer: View {
             top += PaywallHeaderInset.stackLift(previousType: previous.type, type: section.type,
                                                 previousBottom: sectionMargins(previous).bottom + boxPadding(previous).bottom,
                                                 gapBetween: gapAbove, top: m.top,
-                                                inset: section.type == "header" ? PaywallHeaderInset.topInset(authored: section.data?.topInset) : 0)
+                                                inset: section.type == "header" ? PaywallHeaderInset.topInset(authored: sectionData?.topInset) : 0)
         }
         // the section's container (background, border, shadow, padding) covers its whole box, as the
         // console draws box padding and container on one element; the margin stays outside. Types whose view applies
@@ -1460,8 +1461,8 @@ struct PaywallRenderer: View {
         // An image's bleed reaches past the column (and up through the top padding for a bleed_top hero) AFTER its
         // container, so the authored container bleeds with the picture.
         let isImage = section.type == "image"
-        let sideOutdent: CGFloat = isImage ? CGFloat(PaywallImageBleed.resolve(bleed: section.data?.bleed, fadeBottom: section.data?.fadeBottom,
-                                                                                cornerRadius: section.data?.cornerRadius.map(Double.init),
+        let sideOutdent: CGFloat = isImage ? CGFloat(PaywallImageBleed.resolve(bleed: sectionData?.bleed, fadeBottom: sectionData?.fadeBottom,
+                                                                                cornerRadius: sectionData?.cornerRadius.map(Double.init),
                                                                                 layoutPadding: Double(pagePadding)).outdent) : 0
         let topOut: CGFloat = isImage ? CGFloat(imageTopOutdent(section)) : 0
         return sectionContent(for: section)
@@ -1481,7 +1482,8 @@ struct PaywallRenderer: View {
      is added on that side; where it ADDS (chips, banner / boxed countdown, guarantee), the box is added outside.
      */
     private func boxPadding(_ section: PaywallSection) -> (top: CGFloat, bottom: CGFloat) {
-        let heroTop = section.type == "image" && section.data?.bleedTop == true && isFirstBodySection(section)
+        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug (#3540)
+        let heroTop = section.type == "image" && sectionData?.bleedTop == true && isFirstBodySection(section)
         guard let p = PaywallSectionBox.parts(section, layoutSpacing: CGFloat(config.layout?.spacing ?? 16), heroTop: heroTop) else { return (0, 0) }
         switch section.type {
         case "divider", "chart", "spacer": return (0, 0)
@@ -1489,15 +1491,15 @@ struct PaywallRenderer: View {
         }
         // A plan-bound features list the selected plan leaves empty draws nothing, so it keeps no box either (the console
         // returns null for it: no wrapper at all).
-        if section.type == "features", section.data?.planFilter != nil {
-            let rows = PaywallPurchaseElements.planFeatureRows(features: section.data?.features ?? [], items: section.data?.items,
-                                                               filter: section.data?.planFilter, planFeatures: selectedPlan?.features)
+        if section.type == "features", sectionData?.planFilter != nil {
+            let rows = PaywallPurchaseElements.planFeatureRows(features: sectionData?.features ?? [], items: sectionData?.items,
+                                                               filter: sectionData?.planFilter, planFeatures: selectedPlan?.features)
             if rows.features.isEmpty && (rows.items ?? []).isEmpty { return (0, 0) }
         }
         let pad = section.style?.container?.padding
         let adds = ["guarantee"].contains(section.type)
-            || (section.type == "features" && section.data?.layoutType == "chips")
-            || (section.type == "countdown" && (section.data?.layout == "banner" || section.data?.layout == "boxed"))
+            || (section.type == "features" && sectionData?.layoutType == "chips")
+            || (section.type == "countdown" && (sectionData?.layout == "banner" || sectionData?.layout == "boxed"))
         // the outer side without the container (adds) or nothing (replaces), plus the layout's inner room.
         var top = (pad?.top != nil && !adds) ? 0 : (adds ? p.outer.top - CGFloat(pad?.top ?? 0) : p.outer.top)
         var bottom = (pad?.bottom != nil && !adds) ? 0 : (adds ? p.outer.bottom - CGFloat(pad?.bottom ?? 0) : p.outer.bottom)
@@ -1635,6 +1637,7 @@ struct PaywallRenderer: View {
     }
 
     private func sectionContent(for section: PaywallSection) -> AnyView {
+        let sectionData = section.data   // read once: `data` is computed and large, a copy per read in Debug (#3540)
         switch section.type {
         case "header":
             return sectionContentHeader(section)
@@ -1645,47 +1648,47 @@ struct PaywallRenderer: View {
         case "cta":
             return sectionContentCta(section)
         case "social_proof":
-            return AnyView(socialProofSection(data: section.data, style: section.style))
+            return AnyView(socialProofSection(data: sectionData, style: section.style))
         case "guarantee":
-            return AnyView(guaranteeSectionView(data: section.data, style: section.style))
+            return AnyView(guaranteeSectionView(data: sectionData, style: section.style))
         case "image":
             // `bleed_top` on the first body section: up through the page's top padding and the status bar.
-            return AnyView(imageSectionView(data: section.data, style: section.style?.withoutContainer,
+            return AnyView(imageSectionView(data: sectionData, style: section.style?.withoutContainer,
                                             topOutdent: imageTopOutdent(section), appliesOutdent: false))
         case "spacer":
-            return AnyView(Spacer().frame(height: PaywallSpacerHeight.resolve(section.data)))
+            return AnyView(Spacer().frame(height: PaywallSpacerHeight.resolve(sectionData)))
         case "testimonial":
-            return AnyView(testimonialSectionView(data: section.data, style: section.style?.withoutContainer))
+            return AnyView(testimonialSectionView(data: sectionData, style: section.style?.withoutContainer))
         case "lottie":
-            return AnyView(lottieSectionView(data: section.data, style: section.style))
+            return AnyView(lottieSectionView(data: sectionData, style: section.style))
         case "video", "video_background":
-            return AnyView(videoSectionView(data: section.data, style: section.style))
+            return AnyView(videoSectionView(data: sectionData, style: section.style))
         case "rive":
-            return AnyView(riveSectionView(data: section.data, style: section.style))
+            return AnyView(riveSectionView(data: sectionData, style: section.style))
         case "countdown":
-            return AnyView(countdownSectionView(data: section.data, style: section.style))
+            return AnyView(countdownSectionView(data: sectionData, style: section.style))
         case "legal":
-            return AnyView(legalSectionView(data: section.data, style: section.style))
+            return AnyView(legalSectionView(data: sectionData, style: section.style))
         case "divider":
-            return AnyView(dividerSectionView(data: section.data, style: section.style))
+            return AnyView(dividerSectionView(data: sectionData, style: section.style))
         case "sticky_footer":
             return AnyView(EmptyView()) // Rendered outside ScrollView
         case "card":
-            return AnyView(cardSectionView(data: section.data, style: section.style?.withoutContainer))
+            return AnyView(cardSectionView(data: sectionData, style: section.style?.withoutContainer))
         case "carousel":
-            return AnyView(carouselSectionView(data: section.data, style: section.style))
+            return AnyView(carouselSectionView(data: sectionData, style: section.style))
         case "timeline":
-            return AnyView(timelineSectionView(data: section.data, style: section.style))
+            return AnyView(timelineSectionView(data: sectionData, style: section.style))
         case "icon_grid":
-            return AnyView(iconGridSectionView(data: section.data, style: section.style))
+            return AnyView(iconGridSectionView(data: sectionData, style: section.style))
         case "comparison_table":
-            return AnyView(comparisonTableSectionView(data: section.data, style: section.style))
+            return AnyView(comparisonTableSectionView(data: sectionData, style: section.style))
         case "promo_input":
-            return AnyView(promoInputSectionView(data: section.data, style: section.style))
+            return AnyView(promoInputSectionView(data: sectionData, style: section.style))
         case "toggle":
-            return AnyView(toggleSectionView(data: section.data, style: section.style))
+            return AnyView(toggleSectionView(data: sectionData, style: section.style))
         case "reviews_carousel":
-            return AnyView(reviewsCarouselSectionView(data: section.data, style: section.style))
+            return AnyView(reviewsCarouselSectionView(data: sectionData, style: section.style))
         case "faq":
             return sectionContentFaq(section)
         case "chart":
