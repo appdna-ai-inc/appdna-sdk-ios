@@ -705,6 +705,9 @@ final class BillingEntitlementAndVerificationTests: XCTestCase {
 
     /// NEGATIVE CONTROL: one `<key>.corrupt` slot, so a second unreadable payload overwrote the first.
     func testCorruptCopiesAreTimestampedAndCappedAtThree() {
+        // The store's own logic, on a store that reads back its last write at once: a fresh UserDefaults(suiteName:)
+        // returned a removed copy again on the self-hosted Mac (the preferences daemon, as InMemoryUserDefaults explains).
+        let defaults = InMemoryUserDefaults()
         let key = "ai.appdna.test.store"
         struct Bad: Error {}
         for i in 0..<5 {
@@ -1395,6 +1398,7 @@ final class BillingEntitlementAndVerificationTests: XCTestCase {
     /// An older SDK kept ONE `<key>.corrupt` copy. NEGATIVE CONTROL: it was outside the index, so it was never
     /// listed and never pruned — a fourth copy beside the cap of three.
     func testLegacyCorruptCopyIsFoldedIntoTheIndexAndPruned() {
+        let defaults = InMemoryUserDefaults() // see testCorruptCopiesAreTimestampedAndCappedAtThree
         let key = "ai.appdna.test.legacy"
         struct Bad: Error {}
         defaults.set(Data("legacy".utf8), forKey: "\(key).corrupt")
