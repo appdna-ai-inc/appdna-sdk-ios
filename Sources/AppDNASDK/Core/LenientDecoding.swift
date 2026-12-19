@@ -229,6 +229,21 @@ extension KeyedDecodingContainer {
         (try? decodeIfPresent(T.self, forKey: key)) ?? nil
     }
 
+    /// An OBJECT field that is present in the wrong shape is ignored (nil), as Android's `objMap` ignores it, instead of
+    /// throwing out of the enclosing `init(from:)`. #3534: a generated text button carried `"style": "text"` beside
+    /// `"variant": "text"`; `style` is the button's Typography object, so the string threw, the row's lenient `children`
+    /// dropped the whole button, and iOS drew one button where Android drew two. Logged, unlike `lenient`, because a
+    /// wrong-shaped object is a document defect worth a line, not an unauthored field.
+    func lenientObject<T: Decodable>(_ type: T.Type, _ key: Key, in context: @autoclosure () -> String) -> T? {
+        guard contains(key), (try? decodeNil(forKey: key)) != true else { return nil }
+        do {
+            return try decode(T.self, forKey: key)
+        } catch {
+            Log.error("[Decode] \(context()).\(key.stringValue) is not a \(T.self) — the field is ignored, as Android ignores it.")
+            return nil
+        }
+    }
+
     /// A size (`element_width`, `element_height`) as its string spelling: a string as written, or a JSON number as
     /// its digits (`120` → `"120"`, `12.5` → `"12.5"`). The size grammar (`SizeValue.parse`) reads a bare number as
     /// points, and the console preview draws one; reading only strings dropped a number, so the block filled its row.

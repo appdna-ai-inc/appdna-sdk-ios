@@ -65,6 +65,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A block whose object field arrives in the wrong shape (for example a button's `style` written as the string `"text"` instead of a Typography object) is drawn with that field ignored, as Android draws it. The block used to be dropped, so in a row of a filled button and a text button only the first button was drawn, and the second could not be seen or tapped. Applies to `style`, `base_style`, `title_style`, `subtitle_style`, `block_style`, `pressed_style`, `icon_ref`, `labels`, `entrance_animation` and `visibility_condition`, in onboarding steps, screens and in-app messages. (#3534)
 - A paywall `single_hero` plans section heroes the `is_default` plan (else the first) and offers a "More options" link to the other plans, as Android has since 1.0.67. iOS offered no way to the other plans.
 - **An Ask-to-Buy purchase started from a paywall keeps its paywall when it is approved.** The approval arrives later
   through `Transaction.updates`, after the paywall's purchase call has returned, and was reported with
