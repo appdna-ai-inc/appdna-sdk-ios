@@ -190,7 +190,7 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         guard let pill = box(renderPNG(centredStyledHeaderConfig()), colour: ink) else {
             return XCTFail("badge_text drew no badge")
         }
-        XCTAssertEqual(pill.maxX, size.width - 24, accuracy: 3, "the badge's right edge is the column's, inside the 24 page padding (#2850) (\(pill))")
+        XCTAssertEqual(pill.maxX, size.width - 24, accuracy: 3, "the badge's right edge is the column's, inside the 24 page padding (\(pill))")
         XCTAssertGreaterThan(pill.minX, size.width / 2 + 40, "the badge is not centred (\(pill))")
     }
 
