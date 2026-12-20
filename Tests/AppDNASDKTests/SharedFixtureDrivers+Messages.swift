@@ -88,6 +88,8 @@ extension SharedFixtureTests {
         case "resolve_paywall_plan_row_alignment": runPlanRowAlignment(f, h)
         case "resolve_paywall_timeline_pitch": runTimelinePitch(f, h)
         case "resolve_paywall_grab_handle": runGrabHandle(f, h)
+        // A sheet / card paywall's sheet fill (SharedFixtureDrivers+PaywallSheetFill.swift).
+        case "resolve_paywall_sheet_fill": runPaywallSheetFill(f, h)
         // A vertical number wheel's authored drum and row pitch (SharedFixtureDrivers+NumberWheelRows.swift).
         case "resolve_number_wheel_rows": runNumberWheelRows(f, h)
         case "resolve_container_children": runContainerChildren(f, h)
