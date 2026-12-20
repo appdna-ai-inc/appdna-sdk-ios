@@ -1231,7 +1231,10 @@ final class BillingEntitlementAndVerificationTests: XCTestCase {
     /// was reported as the signed-out state.
     func testSignOutQueuesNoRefreshUnderAProvider() async {
         for provider in [BillingProvider.revenueCat, .adapty(apiKey: "k")] {
-            defaults.removePersistentDomain(forName: suite)   // each provider starts from no last-known state
+            // Each provider starts from no last-known state, on a store of its own. Removing the suite's persistent
+            // domain was not enough on the self-hosted Mac: the preferences daemon handed the first provider's saved
+            // fingerprint back, so the second provider's first pass was "unchanged" and reported nothing.
+            defaults = InMemoryUserDefaults()
             let bridge = FakeBridge(); let world = World(); let spy = Spy()
             world.userId = "user-1"
             bridge.ids = ["rc_monthly"]
@@ -1285,7 +1288,10 @@ final class BillingEntitlementAndVerificationTests: XCTestCase {
     /// `bridge.reads` stayed 1 and nothing reported the sign-out until the next foreground or purchase.
     func testSignOutRefreshesUnderAnUnlinkedProvider() async {
         for provider in [BillingProvider.revenueCat, .adapty(apiKey: "k")] {
-            defaults.removePersistentDomain(forName: suite)   // each provider starts from no last-known state
+            // Each provider starts from no last-known state, on a store of its own. Removing the suite's persistent
+            // domain was not enough on the self-hosted Mac: the preferences daemon handed the first provider's saved
+            // fingerprint back, so the second provider's first pass was "unchanged" and reported nothing.
+            defaults = InMemoryUserDefaults()
             let bridge = FakeBridge(); let world = World(); let spy = Spy()
             world.userId = "user-1"
             bridge.ids = ["monthly"]
