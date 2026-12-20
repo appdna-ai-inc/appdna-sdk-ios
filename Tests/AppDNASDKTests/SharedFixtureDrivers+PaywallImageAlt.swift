@@ -830,7 +830,16 @@ extension SharedFixtureTests {
             }
             marked.children = mark(block.children)
             marked.stack_children = mark(block.stack_children)
-            return OnboardingStepPipeline.visibleChildren(of: marked, isRawResolved: { ids.contains($0.id) }).map(\.id)
+            // the flow's stamp and the answers a nested condition is judged by (none given = legacy, every child drawn).
+            let rules = PlacementRules.of(obj["placement_rules"].flatMap { ($0.foundation as? NSNumber)?.intValue })
+            let visibility = NestedVisibility(
+                responses: (obj["responses"]?.foundation as? [String: Any]) ?? [:],
+                hookData: obj["hook_data"]?.foundation as? [String: Any],
+                stepId: obj["step_id"]?.stringValue ?? "",
+                stepInputs: (obj["step_inputs"]?.foundation as? [String: Any]) ?? [:]
+            )
+            return OnboardingStepPipeline.visibleChildren(of: marked, isRawResolved: { ids.contains($0.id) },
+                                                          rules: rules, visibility: visibility).map(\.id)
         }
     }
 

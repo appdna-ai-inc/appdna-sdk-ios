@@ -71,6 +71,10 @@ struct ThreeZoneStepLayout: View {
                                         stepId: stepId, stepInputs: inputValues)
                 // `empty_state.mode == hidden` hides the block (raw-pass blocks only).
                 && !OnboardingStepPipeline.isHiddenByEmptyState($0, rawResolved: rawResolvedIds.contains($0.id))
+                // Rules 4: a container left with no child takes no zone slot.
+                && !OnboardingStepPipeline.isEmptiedContainer($0, isRawResolved: { b in rawResolvedIds.contains(b.id) }, rules: placementRules,
+                                                              visibility: NestedVisibility(responses: responses, hookData: hookData,
+                                                                                           stepId: stepId, stepInputs: inputValues))
         }
         let (topAll, centerAll, bottomBlocks) = Self.partitionBlocks(visible)
         // Decided on the step as authored, so the scroll shape below does not change when a split
