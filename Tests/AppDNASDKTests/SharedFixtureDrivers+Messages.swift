@@ -85,6 +85,7 @@ extension SharedFixtureTests {
         case "resolve_paywall_check_weight": runPaywallCheckWeight(f, h)
         case "resolve_laurel_size": runLaurelSize(f, h)
         case "resolve_paywall_carousel": runPaywallCarousel(f, h)
+        case "resolve_paywall_carousel_rest": runPaywallCarouselRest(f, h)
         case "resolve_paywall_plan_row_alignment": runPlanRowAlignment(f, h)
         case "resolve_paywall_timeline_pitch": runTimelinePitch(f, h)
         case "resolve_paywall_grab_handle": runGrabHandle(f, h)
