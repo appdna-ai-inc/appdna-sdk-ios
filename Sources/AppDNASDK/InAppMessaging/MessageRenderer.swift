@@ -16,66 +16,117 @@ struct MessageRenderer: View {
     /// Preserves the `dark` override object so `resolved(for:)` can use
     /// it downstream.
     private var interpolatedContent: MessageContent {
+        // Unwrap `config.content` ONCE. In a Debug (-Onone) build every `config.content?.x` (and `c?.x` on an optional
+        // local) made its own full copy of the content in this frame: ~160 KB for this getter, on the device's 1 MB
+        // main-thread stack. No content: every field is nil, as each `?.` gave before.
+        guard let c = config.content else {
+            return MessageContent(
+                title: nil,
+                body: nil,
+                image_url: nil,
+                cta_text: nil,
+                cta_action: nil,
+                dismiss_text: nil,
+                background_color: nil,
+                banner_position: nil,
+                auto_dismiss_seconds: nil,
+                text_color: nil,
+                button_color: nil,
+                button_text_color: nil,
+                button_corner_radius: nil,
+                corner_radius: nil,
+                secondary_cta_text: nil,
+                font_family: nil,
+                title_font_size: nil,
+                body_font_size: nil,
+                lottie_url: nil,
+                rive_url: nil,
+                rive_state_machine: nil,
+                video_url: nil,
+                video_thumbnail_url: nil,
+                cta_icon: nil,
+                secondary_cta_icon: nil,
+                haptic: nil,
+                particle_effect: nil,
+                blur_backdrop: nil,
+                dismiss_allowed: nil,
+                dismiss_delay: nil,
+                dark: nil,
+                cta_height: nil,
+                close_button_style: nil,
+                close_button_position: nil,
+                presentation: nil,
+                content_blocks: nil,
+                content_blocks_dark: nil,
+                text_wrap: nil
+            )
+        }
         let ctx = TemplateEngine.shared.buildContext(surface: .other)
         let e = TemplateEngine.shared
         return MessageContent(
-            title: config.content?.title.map { e.interpolate($0, context: ctx) },
-            body: config.content?.body.map { e.interpolate($0, context: ctx) },
-            image_url: config.content?.image_url,
-            cta_text: config.content?.cta_text.map { e.interpolate($0, context: ctx) },
-            cta_action: config.content?.cta_action,
-            dismiss_text: config.content?.dismiss_text.map { e.interpolate($0, context: ctx) },
-            background_color: config.content?.background_color,
-            banner_position: config.content?.banner_position,
-            auto_dismiss_seconds: config.content?.auto_dismiss_seconds,
-            text_color: config.content?.text_color,
-            button_color: config.content?.button_color,
-            button_text_color: config.content?.button_text_color,
-            button_corner_radius: config.content?.button_corner_radius,
-            corner_radius: config.content?.corner_radius,
-            secondary_cta_text: config.content?.secondary_cta_text.map { e.interpolate($0, context: ctx) },
-            font_family: config.content?.font_family,
-            title_font_size: config.content?.title_font_size,
-            body_font_size: config.content?.body_font_size,
-            lottie_url: config.content?.lottie_url,
-            rive_url: config.content?.rive_url,
-            rive_state_machine: config.content?.rive_state_machine,
-            video_url: config.content?.video_url,
-            video_thumbnail_url: config.content?.video_thumbnail_url,
-            cta_icon: config.content?.cta_icon,
-            secondary_cta_icon: config.content?.secondary_cta_icon,
-            haptic: config.content?.haptic,
-            particle_effect: config.content?.particle_effect,
-            blur_backdrop: config.content?.blur_backdrop,
+            title: c.title.map { e.interpolate($0, context: ctx) },
+            body: c.body.map { e.interpolate($0, context: ctx) },
+            image_url: c.image_url,
+            cta_text: c.cta_text.map { e.interpolate($0, context: ctx) },
+            cta_action: c.cta_action,
+            dismiss_text: c.dismiss_text.map { e.interpolate($0, context: ctx) },
+            background_color: c.background_color,
+            banner_position: c.banner_position,
+            auto_dismiss_seconds: c.auto_dismiss_seconds,
+            text_color: c.text_color,
+            button_color: c.button_color,
+            button_text_color: c.button_text_color,
+            button_corner_radius: c.button_corner_radius,
+            corner_radius: c.corner_radius,
+            secondary_cta_text: c.secondary_cta_text.map { e.interpolate($0, context: ctx) },
+            font_family: c.font_family,
+            title_font_size: c.title_font_size,
+            body_font_size: c.body_font_size,
+            lottie_url: c.lottie_url,
+            rive_url: c.rive_url,
+            rive_state_machine: c.rive_state_machine,
+            video_url: c.video_url,
+            video_thumbnail_url: c.video_thumbnail_url,
+            cta_icon: c.cta_icon,
+            secondary_cta_icon: c.secondary_cta_icon,
+            haptic: c.haptic,
+            particle_effect: c.particle_effect,
+            blur_backdrop: c.blur_backdrop,
             // a field not copied here never reaches a view (the typography above was lost the same way).
-            dismiss_allowed: config.content?.dismiss_allowed,
-            dismiss_delay: config.content?.dismiss_delay,
-            dark: config.content?.dark,
-            cta_height: config.content?.cta_height,
-            close_button_style: config.content?.close_button_style,
-            close_button_position: config.content?.close_button_position,
-            presentation: config.content?.presentation,
-            content_blocks: config.content?.content_blocks,
-            content_blocks_dark: config.content?.content_blocks_dark,
-            text_wrap: config.content?.text_wrap
+            dismiss_allowed: c.dismiss_allowed,
+            dismiss_delay: c.dismiss_delay,
+            dark: c.dark,
+            cta_height: c.cta_height,
+            close_button_style: c.close_button_style,
+            close_button_position: c.close_button_position,
+            presentation: c.presentation,
+            content_blocks: c.content_blocks,
+            content_blocks_dark: c.content_blocks_dark,
+            text_wrap: c.text_wrap
         )
     }
 
     var body: some View {
         // Apply dark overrides before rendering so sub-views
         // see the final resolved colors/images for the current scheme.
-        let content = interpolatedContent.resolved(for: colorScheme)
+        messageView(interpolatedContent.resolved(for: colorScheme))
+    }
+
+    /// Each message type is built in its own frame (`erasedInOwnFrame`): as one `@ViewBuilder` switch holding a copy
+    /// of the content per arm, `body`'s Debug (-Onone) frame was ~67 KB. A message's type is fixed, so `AnyView` gives
+    /// it the same identity the branch did.
+    private func messageView(_ content: MessageContent) -> AnyView {
         switch config.message_type {
         case .banner:
-            BannerView(content: content, onCTATap: onCTATap, onDismiss: onDismiss)
+            return erasedInOwnFrame { BannerView(content: content, onCTATap: onCTATap, onDismiss: onDismiss) }
         case .modal:
-            ModalView(content: content, onCTATap: onCTATap, onDismiss: onDismiss)
+            return erasedInOwnFrame { ModalView(content: content, onCTATap: onCTATap, onDismiss: onDismiss) }
         case .fullscreen:
-            FullscreenView(content: content, onCTATap: onCTATap, onDismiss: onDismiss)
+            return erasedInOwnFrame { FullscreenView(content: content, onCTATap: onCTATap, onDismiss: onDismiss) }
         case .tooltip:
-            TooltipView(content: content, onCTATap: onCTATap, onDismiss: onDismiss)
+            return erasedInOwnFrame { TooltipView(content: content, onCTATap: onCTATap, onDismiss: onDismiss) }
         case .unknown, .none:
-            EmptyView()
+            return AnyView(EmptyView())
         }
     }
 }

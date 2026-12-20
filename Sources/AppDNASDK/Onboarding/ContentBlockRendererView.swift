@@ -691,101 +691,103 @@ struct ContentBlockRendererView: View {
 
     /// Uses AnyView type erasure to avoid exponential Swift type-checking
     /// on the 45-case switch statement (was causing 30+ min compile times).
+    /// Each arm is built in its own frame (`erasedInOwnFrame`): with all ~80 arms' views in this one function its
+    /// Debug frame was ~376 KB, paid again at every container level (a stack inside a row inside a stack).
     private func renderBlockContent(_ block: ContentBlock) -> AnyView {
         switch block.type {
-        case .heading: return AnyView(headingBlock(block))
-        case .text: return AnyView(textBlock(block))
-        case .image: return AnyView(imageBlock(block))
-        case .media_gallery: return AnyView(mediaGalleryBlock(block))
-        case .animated_image: return AnyView(AnimatedImageBlockView(block: block))
-        case .social_proof: return AnyView(socialProofBlock(block))
-        case .chart: return AnyView(ChartBlockView(block: block))
-        case .section_background: return AnyView(sectionBackgroundBlock(block))
-        case .carousel: return AnyView(CarouselBlockView(block: block, onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
+        case .heading: return erasedInOwnFrame { headingBlock(block) }
+        case .text: return erasedInOwnFrame { textBlock(block) }
+        case .image: return erasedInOwnFrame { imageBlock(block) }
+        case .media_gallery: return erasedInOwnFrame { mediaGalleryBlock(block) }
+        case .animated_image: return erasedInOwnFrame { AnimatedImageBlockView(block: block) }
+        case .social_proof: return erasedInOwnFrame { socialProofBlock(block) }
+        case .chart: return erasedInOwnFrame { ChartBlockView(block: block) }
+        case .section_background: return erasedInOwnFrame { sectionBackgroundBlock(block) }
+        case .carousel: return erasedInOwnFrame { CarouselBlockView(block: block, onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
                                                          // Onboarding passes the step's layered list; Screens pass nil, so a page
                                                          // keeps gating on itself as before (Screens unchanged in P1).
                                                          gateBlocks: gateBlocks, rawResolvedIds: rawResolvedIds,
                                                          // Rules 4: a page follows its condition against the step's answers.
-                                                         responses: responses, hookData: hookData, stepId: stepId))
-        case .otp_input: return AnyView(OTPInputBlockView(block: block, inputValues: $inputValues, onInteract: onInteract))
-        case .warning_banner: return AnyView(warningBannerBlock(block))
+                                                         responses: responses, hookData: hookData, stepId: stepId) }
+        case .otp_input: return erasedInOwnFrame { OTPInputBlockView(block: block, inputValues: $inputValues, onInteract: onInteract) }
+        case .warning_banner: return erasedInOwnFrame { warningBannerBlock(block) }
         case .comparison_table:
             // the paywall's comparison table, from the same keys under `field_config` (`table_columns`, `rows`,
             // `check_color`, …), drawn by the shared `ComparisonTableView` against the step's page colour.
-            return AnyView(ComparisonTableView(data: ComparisonTableBlock.data(block), pageBackgroundHex: ComparisonTableBlock.pageHex(inkBackdrop, dark: inkScheme == .dark))
-                .accessibilityIdentifier("block.comparison_table.\(block.id)"))
-        case .password_strength: return AnyView(passwordStrengthBlock(block))
-        case .speech_bubble: return AnyView(speechBubbleBlock(block))
-        case .feedback_panel: return AnyView(feedbackPanelBlock(block))
-        case .summary_screen: return AnyView(summaryScreenBlock(block))
-        case .press_hold_confirm: return AnyView(PressHoldConfirmBlockView(block: block, inputValues: $inputValues, onInteract: onInteract))
-        case .health_connect: return AnyView(healthConnectBlock(block))
-        case .settings_footer: return AnyView(settingsFooterBlock(block))
-        case .memory_match: return AnyView(MemoryMatchBlockView(block: block, onInteract: onInteract))
-        case .calendar_month: return AnyView(CalendarMonthBlockView(block: block, inputValues: $inputValues, onInteract: onInteract))
-        case .button: return AnyView(buttonBlock(block))
+            return erasedInOwnFrame { ComparisonTableView(data: ComparisonTableBlock.data(block), pageBackgroundHex: ComparisonTableBlock.pageHex(inkBackdrop, dark: inkScheme == .dark))
+                .accessibilityIdentifier("block.comparison_table.\(block.id)") }
+        case .password_strength: return erasedInOwnFrame { passwordStrengthBlock(block) }
+        case .speech_bubble: return erasedInOwnFrame { speechBubbleBlock(block) }
+        case .feedback_panel: return erasedInOwnFrame { feedbackPanelBlock(block) }
+        case .summary_screen: return erasedInOwnFrame { summaryScreenBlock(block) }
+        case .press_hold_confirm: return erasedInOwnFrame { PressHoldConfirmBlockView(block: block, inputValues: $inputValues, onInteract: onInteract) }
+        case .health_connect: return erasedInOwnFrame { healthConnectBlock(block) }
+        case .settings_footer: return erasedInOwnFrame { settingsFooterBlock(block) }
+        case .memory_match: return erasedInOwnFrame { MemoryMatchBlockView(block: block, onInteract: onInteract) }
+        case .calendar_month: return erasedInOwnFrame { CalendarMonthBlockView(block: block, inputValues: $inputValues, onInteract: onInteract) }
+        case .button: return erasedInOwnFrame { buttonBlock(block) }
         // Device QA (s20/s22) — CTA-style button that plays `audio_url` on tap.
-        case .sound_button: return AnyView(soundButtonBlock(block))
+        case .sound_button: return erasedInOwnFrame { soundButtonBlock(block) }
         case .spacer:
             // Unset default 24 to match editor+preview (was 16)
             let spacerHeight = CGFloat(block.spacer_height ?? 24)
             // A `Spacer` in a column has no width, so a `block_style` fill or border on it had no box to draw. One that
             // paints is as wide as its slot, as Android's is; a plain spacer is unchanged.
             if Self.styledSpacerPaints(block.block_style) {
-                return AnyView(Color.clear.frame(maxWidth: .infinity).frame(height: spacerHeight).accessibilityHidden(true))
+                return erasedInOwnFrame { Color.clear.frame(maxWidth: .infinity).frame(height: spacerHeight).accessibilityHidden(true) }
             }
-            return AnyView(Spacer().frame(height: spacerHeight))
-        case .list: return AnyView(listBlock(block))
-        case .divider: return AnyView(dividerBlock(block))
-        case .badge: return AnyView(badgeBlock(block))
-        case .icon: return AnyView(iconBlock(block))
-        case .toggle: return AnyView(toggleBlock(block))
-        case .video: return AnyView(videoBlock(block))
-        case .lottie: return AnyView(lottieBlock(block))
-        case .rive: return AnyView(riveBlock(block))
-        case .page_indicator: return AnyView(pageIndicatorBlock(block))
-        case .wheel_picker: return AnyView(WheelPickerBlockView(block: block, inputValues: $inputValues, onInteract: onInteract))
-        case .pulsing_avatar: return AnyView(PulsingAvatarBlockView(block: block))
-        case .social_login: return AnyView(socialLoginBlock(block))
-        case .timeline: return AnyView(timelineBlock(block))
-        case .animated_loading: return AnyView(AnimatedLoadingBlockView(block: block, onAction: onAction))
-        case .star_background: return AnyView(StarBackgroundBlockView(block: block))
-        case .countdown_timer: return AnyView(CountdownTimerBlockView(block: block, onAction: onAction))
-        case .rating: return AnyView(RatingBlockView(block: block, onAction: onAction, inputValues: $inputValues))
-        case .rich_text: return AnyView(richTextBlock(block))
-        case .progress_bar: return AnyView(progressBarBlock(block))
-        case .stack: return AnyView(stackBlock(block))
-        case .custom_view: return AnyView(customViewBlock(block))
-        case .map: return AnyView(mapBlock(block))
-        case .date_wheel_picker: return AnyView(DateWheelPickerBlockView(block: block, inputValues: $inputValues))
-        case .circular_gauge: return AnyView(CircularGaugeBlockView(block: block))
-        case .row: return AnyView(rowBlock(block))
-        case .multi_buttons: return AnyView(multiButtonsBlock(block))
-        case .pricing_card: return AnyView(PricingCardBlockView(block: block, onAction: onAction, inputValues: $inputValues))
-        case .input_text: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .default, loc: loc, onAction: onAction))
-        case .input_textarea: return AnyView(FormInputTextAreaBlock(block: block, inputValues: $inputValues))
-        case .input_number: return AnyView(FormInputNumberBlock(block: block, inputValues: $inputValues, loc: loc))
-        case .input_email: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .emailAddress, loc: loc))
-        case .input_phone: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .phonePad, loc: loc))
-        case .input_url: return AnyView(FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .URL, loc: loc))
-        case .input_password: return AnyView(FormInputPasswordBlock(block: block, inputValues: $inputValues))
-        case .input_date: return AnyView(FormInputDateBlock(block: block, inputValues: $inputValues, components: .date))
-        case .input_time: return AnyView(FormInputDateBlock(block: block, inputValues: $inputValues, components: .hourAndMinute))
-        case .input_datetime: return AnyView(FormInputDateBlock(block: block, inputValues: $inputValues, components: [.date, .hourAndMinute]))
-        case .input_select: return AnyView(FormInputSelectBlock(block: block, inputValues: $inputValues, onAdvance: { onAction("next", nil) }))
-        case .input_slider: return AnyView(FormInputSliderBlock(block: block, inputValues: $inputValues))
-        case .input_toggle: return AnyView(FormInputToggleBlock(block: block, inputValues: $inputValues))
-        case .input_stepper: return AnyView(FormInputStepperBlock(block: block, inputValues: $inputValues))
-        case .input_segmented: return AnyView(FormInputSegmentedBlock(block: block, inputValues: $inputValues))
-        case .input_rating: return AnyView(FormInputRatingBlock(block: block, inputValues: $inputValues))
-        case .input_range_slider: return AnyView(FormInputRangeSliderBlock(block: block, inputValues: $inputValues))
-        case .input_chips: return AnyView(FormInputChipsBlock(block: block, inputValues: $inputValues))
-        case .input_location: return AnyView(FormInputLocationPlaceholderBlock(block: block, inputValues: $inputValues))
-        case .input_image_picker: return AnyView(FormInputImagePickerPlaceholderBlock(block: block, inputValues: $inputValues))
-        case .input_color: return AnyView(FormInputColorBlock(block: block, inputValues: $inputValues))
-        case .input_signature: return AnyView(FormInputSignatureBlock(block: block, inputValues: $inputValues))
+            return erasedInOwnFrame { Spacer().frame(height: spacerHeight) }
+        case .list: return erasedInOwnFrame { listBlock(block) }
+        case .divider: return erasedInOwnFrame { dividerBlock(block) }
+        case .badge: return erasedInOwnFrame { badgeBlock(block) }
+        case .icon: return erasedInOwnFrame { iconBlock(block) }
+        case .toggle: return erasedInOwnFrame { toggleBlock(block) }
+        case .video: return erasedInOwnFrame { videoBlock(block) }
+        case .lottie: return erasedInOwnFrame { lottieBlock(block) }
+        case .rive: return erasedInOwnFrame { riveBlock(block) }
+        case .page_indicator: return erasedInOwnFrame { pageIndicatorBlock(block) }
+        case .wheel_picker: return erasedInOwnFrame { WheelPickerBlockView(block: block, inputValues: $inputValues, onInteract: onInteract) }
+        case .pulsing_avatar: return erasedInOwnFrame { PulsingAvatarBlockView(block: block) }
+        case .social_login: return erasedInOwnFrame { socialLoginBlock(block) }
+        case .timeline: return erasedInOwnFrame { timelineBlock(block) }
+        case .animated_loading: return erasedInOwnFrame { AnimatedLoadingBlockView(block: block, onAction: onAction) }
+        case .star_background: return erasedInOwnFrame { StarBackgroundBlockView(block: block) }
+        case .countdown_timer: return erasedInOwnFrame { CountdownTimerBlockView(block: block, onAction: onAction) }
+        case .rating: return erasedInOwnFrame { RatingBlockView(block: block, onAction: onAction, inputValues: $inputValues) }
+        case .rich_text: return erasedInOwnFrame { richTextBlock(block) }
+        case .progress_bar: return erasedInOwnFrame { progressBarBlock(block) }
+        case .stack: return erasedInOwnFrame { stackBlock(block) }
+        case .custom_view: return erasedInOwnFrame { customViewBlock(block) }
+        case .map: return erasedInOwnFrame { mapBlock(block) }
+        case .date_wheel_picker: return erasedInOwnFrame { DateWheelPickerBlockView(block: block, inputValues: $inputValues) }
+        case .circular_gauge: return erasedInOwnFrame { CircularGaugeBlockView(block: block) }
+        case .row: return erasedInOwnFrame { rowBlock(block) }
+        case .multi_buttons: return erasedInOwnFrame { multiButtonsBlock(block) }
+        case .pricing_card: return erasedInOwnFrame { PricingCardBlockView(block: block, onAction: onAction, inputValues: $inputValues) }
+        case .input_text: return erasedInOwnFrame { FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .default, loc: loc, onAction: onAction) }
+        case .input_textarea: return erasedInOwnFrame { FormInputTextAreaBlock(block: block, inputValues: $inputValues) }
+        case .input_number: return erasedInOwnFrame { FormInputNumberBlock(block: block, inputValues: $inputValues, loc: loc) }
+        case .input_email: return erasedInOwnFrame { FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .emailAddress, loc: loc) }
+        case .input_phone: return erasedInOwnFrame { FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .phonePad, loc: loc) }
+        case .input_url: return erasedInOwnFrame { FormInputTextBlock(block: block, inputValues: $inputValues, keyboardType: .URL, loc: loc) }
+        case .input_password: return erasedInOwnFrame { FormInputPasswordBlock(block: block, inputValues: $inputValues) }
+        case .input_date: return erasedInOwnFrame { FormInputDateBlock(block: block, inputValues: $inputValues, components: .date) }
+        case .input_time: return erasedInOwnFrame { FormInputDateBlock(block: block, inputValues: $inputValues, components: .hourAndMinute) }
+        case .input_datetime: return erasedInOwnFrame { FormInputDateBlock(block: block, inputValues: $inputValues, components: [.date, .hourAndMinute]) }
+        case .input_select: return erasedInOwnFrame { FormInputSelectBlock(block: block, inputValues: $inputValues, onAdvance: { onAction("next", nil) }) }
+        case .input_slider: return erasedInOwnFrame { FormInputSliderBlock(block: block, inputValues: $inputValues) }
+        case .input_toggle: return erasedInOwnFrame { FormInputToggleBlock(block: block, inputValues: $inputValues) }
+        case .input_stepper: return erasedInOwnFrame { FormInputStepperBlock(block: block, inputValues: $inputValues) }
+        case .input_segmented: return erasedInOwnFrame { FormInputSegmentedBlock(block: block, inputValues: $inputValues) }
+        case .input_rating: return erasedInOwnFrame { FormInputRatingBlock(block: block, inputValues: $inputValues) }
+        case .input_range_slider: return erasedInOwnFrame { FormInputRangeSliderBlock(block: block, inputValues: $inputValues) }
+        case .input_chips: return erasedInOwnFrame { FormInputChipsBlock(block: block, inputValues: $inputValues) }
+        case .input_location: return erasedInOwnFrame { FormInputLocationPlaceholderBlock(block: block, inputValues: $inputValues) }
+        case .input_image_picker: return erasedInOwnFrame { FormInputImagePickerPlaceholderBlock(block: block, inputValues: $inputValues) }
+        case .input_color: return erasedInOwnFrame { FormInputColorBlock(block: block, inputValues: $inputValues) }
+        case .input_signature: return erasedInOwnFrame { FormInputSignatureBlock(block: block, inputValues: $inputValues) }
         // Device QA (2026-08-04, s1) — standalone consent/agreement (checkbox + rich links → Bool).
-        case .agreement: return AnyView(AgreementBlock(block: block, inputValues: $inputValues))
+        case .agreement: return erasedInOwnFrame { AgreementBlock(block: block, inputValues: $inputValues) }
         // A block type this SDK version does not know. It still renders as nothing in RELEASE — a
         // customer must never see SDK diagnostics on their onboarding — but a DEBUG build draws a
         // marker, because "the console preview shows a card stack and the device shows a gap" is
@@ -793,9 +795,9 @@ struct ContentBlockRendererView: View {
         // side of the log line: `AppDNAInitError.unsupportedBlockType`, reported at decode.
         case .unknown:
             #if DEBUG
-            return AnyView(UnsupportedBlockPlaceholder(blockId: block.id))
+            return erasedInOwnFrame { UnsupportedBlockPlaceholder(blockId: block.id) }
             #else
-            return AnyView(EmptyView())
+            return erasedInOwnFrame { EmptyView() }
             #endif
         }
     }

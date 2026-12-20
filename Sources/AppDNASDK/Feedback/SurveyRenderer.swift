@@ -688,8 +688,10 @@ struct SurveyContainerView: View {
 
     // MARK: - Question routing
 
-    @ViewBuilder
-    func questionView(for question: SurveyQuestion) -> some View {
+    /// Each arm is built in its own frame (`erasedInOwnFrame`): as one `@ViewBuilder` switch its Debug (-Onone) frame
+    /// was ~166 KB of the device's 1 MB main-thread stack. A question's type is fixed, so `AnyView` gives it the same
+    /// identity the `@ViewBuilder` branch did.
+    func questionView(for question: SurveyQuestion) -> AnyView {
         let binding = answerBinding(for: question)
         // Interpolate question text, option text, and NPS labels
         let q = interpolatedQuestion(question)
@@ -697,28 +699,28 @@ struct SurveyContainerView: View {
         switch q.type ?? "" {
         case "nps":
             // Thread the resolved theme colors so the selected score honors accent_color.
-            NPSQuestionView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor)
+            return erasedInOwnFrame { NPSQuestionView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor) }
         case "csat":
-            CSATQuestionView(question: q, answer: binding)
+            return erasedInOwnFrame { CSATQuestionView(question: q, answer: binding) }
         case "rating":
             // Thread the resolved accent so filled rating icons honor accent_color.
-            RatingQuestionView(question: q, answer: binding, accentColor: accentColor)
+            return erasedInOwnFrame { RatingQuestionView(question: q, answer: binding, accentColor: accentColor) }
         case "single_choice":
             // Gap #19 — pass option_style from appearance to option card views
             // Thread the resolved theme accent/text colors so the selected radio +
             // option label honor SurveyTheme.accent_color / text_color (console parity).
-            SingleChoiceView(question: q, answer: binding, optionStyle: config.appearance?.option_style, accentColor: accentColor, textColor: textColor, checkColor: buttonTextColor)
+            return erasedInOwnFrame { SingleChoiceView(question: q, answer: binding, optionStyle: config.appearance?.option_style, accentColor: accentColor, textColor: textColor, checkColor: buttonTextColor) }
         case "multi_choice":
             // Gap #19 — pass option_style from appearance to option card views
             // Thread the resolved theme accent/text colors (console parity).
-            MultiChoiceView(question: q, answer: binding, optionStyle: config.appearance?.option_style, accentColor: accentColor, textColor: textColor, checkColor: buttonTextColor)
+            return erasedInOwnFrame { MultiChoiceView(question: q, answer: binding, optionStyle: config.appearance?.option_style, accentColor: accentColor, textColor: textColor, checkColor: buttonTextColor) }
         case "free_text":
-            FreeTextView(question: q, answer: binding)
+            return erasedInOwnFrame { FreeTextView(question: q, answer: binding) }
         case "yes_no":
             // Thread the resolved theme colors so the selected button honors accent_color.
-            YesNoView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor)
+            return erasedInOwnFrame { YesNoView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor) }
         case "emoji_scale":
-            EmojiScaleView(question: q, answer: binding)
+            return erasedInOwnFrame { EmojiScaleView(question: q, answer: binding) }
         /*
          `scale` is accepted beside `likert` because Android accepts both and a stored
          question may carry either. A type this switch does not name falls to `default:` and draws
@@ -726,11 +728,11 @@ struct SurveyContainerView: View {
         */
         case "info":
             // static content on the screen: no answer.
-            SurveyInfoItemView(question: q)
+            return erasedInOwnFrame { SurveyInfoItemView(question: q) }
         case "likert", "scale":
-            LikertQuestionView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor)
+            return erasedInOwnFrame { LikertQuestionView(question: q, answer: binding, accentColor: accentColor, buttonTextColor: buttonTextColor, textColor: textColor) }
         default:
-            EmptyView()
+            return AnyView(EmptyView())
         }
     }
 

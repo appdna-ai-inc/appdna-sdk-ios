@@ -23,6 +23,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 - An onboarding measurement picker (`wheel_picker` with a measurement type) can draw a unit as two columns, feet and inches: `parts` on the unit, on the `wheel` and `dial` styles. Its unit can follow another answer on the step (`field_config.unit_source`), so one switch drives several pickers; switching converts and the stored base value does not change. `field_config.show_value: false` hides the value above the picker. An `input_toggle` with `field_config.label_off` draws a centred two-sided switch, the side not selected in `inactive_label_color`. Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 
+### Fixed
+
+- A server-driven screen, an onboarding step with blocks inside containers, a survey or an in-app message opened from a **Debug** build on a real iPhone no longer risks crashing with "Thread stack size exceeded". Their renderers' Debug stack use is now a fraction of a device's 1 MB main thread (a screen's paywall sections alone needed more than that). Release (App Store) builds were never affected, and nothing changes in how any of them looks or behaves.
+
 ## [1.0.96] — 2026-12-18
 
 ### Added

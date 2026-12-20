@@ -388,19 +388,15 @@ struct PaywallRenderer: View {
         return SurfaceLayout.paywallSplit(types: sections.map(\.type), pinned: pinned)
     }
 
+    /// The sections with `vertical_align: top` first and `bottom` last, each group in authored order. Three filters
+    /// rather than one loop with three buckets: the loop kept a copy of a whole section per temporary, a ~74 KB Debug
+    /// (-Onone) frame on the device's 1 MB main-thread stack, where each filter's closure has a frame of its own.
     private var orderedSections: [PaywallSection] {
-        var topBucket: [PaywallSection] = []
-        var midBucket: [PaywallSection] = []
-        var bottomBucket: [PaywallSection] = []
-        for section in config.sections {
-            let va = section.style?.position?.vertical_align
-            switch va {
-            case "top":    topBucket.append(section)
-            case "bottom": bottomBucket.append(section)
-            default:       midBucket.append(section)
-            }
-        }
-        return topBucket + midBucket + bottomBucket
+        let sections = config.sections
+        let top = sections.filter { $0.style?.position?.vertical_align == "top" }
+        let mid = sections.filter { let va = $0.style?.position?.vertical_align; return va != "top" && va != "bottom" }
+        let bottom = sections.filter { $0.style?.position?.vertical_align == "bottom" }
+        return top + mid + bottom
     }
 
     // Toggle state for toggle sections
@@ -487,7 +483,60 @@ struct PaywallRenderer: View {
         // should always show through to the page background,
         // regardless of what container styling the subscribe
         // button has.
-        let restoreView = RestoreLinkView(
+        // The CTA↔Restore gap on the path where the restore link is
+        // rendered OUTSIDE the CTA button. Hoisted into a typed local: inlining
+        // `sd?.restoreGap ?? 8` here made the whole `body` exceed Swift's type-check
+        // budget ("unable to type-check this expression in reasonable time"), which is the same
+        // reason this file already type-erases its 45-case section switch with AnyView.
+        let restoreGapOuter: CGFloat = sd?.restoreGap ?? 8
+        let consentLine = PaywallPurchaseElements.consentText(sd)
+        // An authored `consent_gap` replaces the group's spacing under the consent row (typed local: see above).
+        let consentPad: CGFloat = (PaywallPurchaseElements.consentGap(sd) ?? restoreGapOuter) - restoreGapOuter
+        // Built before the VStack, not inside its builder, so its frame is gone when the builder runs
+        let ctaButton = pinnedCtaButton(ctaSec, ctaText: ctaText, consentLine: consentLine)
+        // The other pieces too, each in its own frame (`erasedInOwnFrame`): the VStack's builder closure holding them
+        // and their copies of the section data was ~70 KB in a Debug build.
+        let restoreView = erasedInOwnFrame { pinnedRestoreView(ctaSec, show: showRestore) }
+        let consentView: AnyView? = consentLine.map { line in
+            erasedInOwnFrame { consentRow(line, data: sd).padding(.bottom, consentPad) }
+        }
+        let extrasView: AnyView? = {
+            if let extras = sd?.extraButtons, !extras.isEmpty { return erasedInOwnFrame { extraButtonsView(extras) } }
+            return nil
+        }()
+        let footerView: AnyView? = PaywallPurchaseElements.hasFooterRow(sd)
+            ? erasedInOwnFrame { footerRow(sd, restore: restoreLink(sd)) } : nil
+        return AnyView(
+            VStack(spacing: restoreGapOuter) {
+                if showRestore && restorePosition == "above" {
+                    restoreView
+                }
+                if let consentView {
+                    consentView
+                }
+                ctaButton
+                // Extra buttons sit between the CTA and the restore link.
+                if let extrasView {
+                    extrasView
+                }
+                if showRestore && restorePosition != "above" {
+                    restoreView
+                }
+                if let footerView {
+                    footerView
+                }
+            }
+            // The cta section's own box, as everywhere else: 16 above it, also when it is the first pinned
+            // section (on top of an authored `pinned_panel_top_inset`). Below, 8 here and the footer's 8.
+            .padding(.top, PaywallSectionBox.pinnedCtaTop)
+            .padding(.bottom, 8)
+        )
+    }
+
+    /// The pinned CTA's restore link, in its own frame (`pinnedCtaSection` stayed ~70 KB in a Debug build with it inline).
+    private func pinnedRestoreView(_ ctaSec: PaywallSection, show showRestore: Bool) -> RestoreLinkView {
+        let sd = ctaSec.data   // read once: `data` is computed and the struct is large, so each read is a full copy
+        return RestoreLinkView(
             text: sd?.restoreText,
             show: showRestore,
             textColor: sd?.restoreTextColor,
@@ -503,43 +552,6 @@ struct PaywallRenderer: View {
             cornerRadius: sd?.restoreCornerRadius.map { CGFloat($0) },
             // The restore link's action is authorable too; unset restores.
             onRestore: { performButtonAction(sd?.restoreAction, url: sd?.restoreUrl, default: "restore") }
-        )
-        // The CTA↔Restore gap on the path where the restore link is
-        // rendered OUTSIDE the CTA button. Hoisted into a typed local: inlining
-        // `sd?.restoreGap ?? 8` here made the whole `body` exceed Swift's type-check
-        // budget ("unable to type-check this expression in reasonable time"), which is the same
-        // reason this file already type-erases its 45-case section switch with AnyView.
-        let restoreGapOuter: CGFloat = sd?.restoreGap ?? 8
-        let consentLine = PaywallPurchaseElements.consentText(sd)
-        // An authored `consent_gap` replaces the group's spacing under the consent row (typed local: see above).
-        let consentPad: CGFloat = (PaywallPurchaseElements.consentGap(sd) ?? restoreGapOuter) - restoreGapOuter
-        // Built before the VStack, not inside its builder, so its frame is gone when the builder runs
-        let ctaButton = pinnedCtaButton(ctaSec, ctaText: ctaText, consentLine: consentLine)
-        return AnyView(
-            VStack(spacing: restoreGapOuter) {
-                if showRestore && restorePosition == "above" {
-                    restoreView
-                }
-                if let consentLine {
-                    consentRow(consentLine, data: sd)
-                        .padding(.bottom, consentPad)
-                }
-                ctaButton
-                // Extra buttons sit between the CTA and the restore link.
-                if let extras = sd?.extraButtons, !extras.isEmpty {
-                    extraButtonsView(extras)
-                }
-                if showRestore && restorePosition != "above" {
-                    restoreView
-                }
-                if PaywallPurchaseElements.hasFooterRow(sd) {
-                    footerRow(sd, restore: restoreLink(sd))
-                }
-            }
-            // The cta section's own box, as everywhere else: 16 above it, also when it is the first pinned
-            // section (on top of an authored `pinned_panel_top_inset`). Below, 8 here and the footer's 8.
-            .padding(.top, PaywallSectionBox.pinnedCtaTop)
-            .padding(.bottom, 8)
         )
     }
 
