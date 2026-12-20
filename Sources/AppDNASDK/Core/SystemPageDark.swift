@@ -8,7 +8,9 @@ import Foundation
  fails against the system page it is drawn on (the in-app message rule):
 
      text    below 4.5:1      → lifted, its hue kept (`MessageDarkBlocks.darkText`)
-     button  within 1.5:1     → the dark ink, and its label re-derived (3:1 on the new fill)
+     button  within 1.5:1     → the dark ink, and its label re-derived (3:1 on the new fill); an UNSET label is
+                                written too (`text_color` = the readable ink), as every renderer's default label is
+                                white. An `outline` / `text` button's label sits on the page and is judged as text.
      stroke  within 1.5:1     → the dark stroke
 
  A colour drawn on its OWN fill (a card, a tile, a field, a painted section, a badge) is kept: it was authored against
@@ -64,6 +66,24 @@ enum SystemPageDark {
         return ["\(prefix)_bg_color", "\(prefix)_background_color", "\(prefix)_color"].first { $0 != key && hexOf(o[$0]) != nil }
     }
 
+    /// The prefix a button fill key shares with its label (`cta_bg_color` → `cta`; `bg_color` → none).
+    private static func buttonPrefix(_ fill: String) -> String {
+        let p = fill.lowercased().replacingOccurrences(of: "(_bg|_background)?_colou?r$", with: "", options: .regularExpression)
+        return p == "bg" || p == "background" ? "" : p
+    }
+
+    /// The label key the renderers read beside a button fill: `text_color` beside `bg_color`, `cta_text_color` beside `cta_bg_color`.
+    static func buttonLabelKey(_ fill: String) -> String {
+        let p = buttonPrefix(fill)
+        return p.isEmpty ? "text_color" : "\(p)_text_color"
+    }
+
+    /// Any authored label key for that fill (`text_color` / `label_color`, with the fill's prefix).
+    private static func labelPattern(_ fill: String) -> String {
+        let p = buttonPrefix(fill)
+        return p.isEmpty ? "^(text|label)_colou?r$" : "^\(p)_(text|label)_colou?r$"
+    }
+
     static func walk(_ v: Any, inButton inButton0: Bool) -> Any {
         if let a = v as? [Any] { return a.map { walk($0, inButton: inButton0) } }
         guard let o = v as? [String: Any] else { return v }
@@ -78,16 +98,20 @@ enum SystemPageDark {
         func current(_ k: String) -> String? { hexOf(own[k]) ?? add[k].flatMap { hexOf($0) } ?? hexOf(o[k]) }
         let buttonFillKey = o.keys.sorted().first { kind($0, inButton: inButton) == "button" && current($0) != nil }
         let buttonFill = buttonFillKey.flatMap { current($0) }
+        // An `outline` or `text` button draws no fill: its "fill" colour is its outline and default label, both on the
+        // page, so its label is judged on the page like any text, never on the fill.
+        let variant = o["variant"] as? String
+        let labelsOnPage = inButton && (variant == "outline" || variant == "text")
         for k in keys {
             let hex = hexOf(o[k])!
             switch kind(k, inButton: inButton) {
             case "text":
-                if let pair = pairedFill(o, k) {
+                if !labelsOnPage, let pair = pairedFill(o, k) {
                     // Re-derived only when THIS walk moved that fill; an author's own fill keeps the author's label.
                     if kind(pair, inButton: inButton) == "button", add[pair] != nil, let fill = current(pair), MessageDarkDefault.contrast(hex, fill) < 3 {
                         add[k] = MessageDarkDefault.readableInk(on: fill)
                     }
-                } else if let fill = buttonFill, matches(k.lowercased(), "^(cta_|button_)?(text|label)_colou?r$") {
+                } else if !labelsOnPage, let fill = buttonFill, matches(k.lowercased(), "^(cta_|button_)?(text|label)_colou?r$") {
                     if let bk = buttonFillKey, add[bk] != nil, MessageDarkDefault.contrast(hex, fill) < 3 { add[k] = MessageDarkDefault.readableInk(on: fill) }
                 } else if MessageDarkDefault.contrast(hex, ref) < 4.5 {
                     add[k] = MessageDarkBlocks.darkText(hex, ref)
@@ -95,6 +119,17 @@ enum SystemPageDark {
             case "stroke":
                 if MessageDarkDefault.contrast(hex, page) < 1.5 { add[k] = MessageDarkBlocks.stroke }
             default: break
+            }
+        }
+        // A fill this walk moved whose label is NOT authored: the renderer would draw its default label (white) on the
+        // new light ink, where it cannot be read. Write the label it will draw: the readable ink on the new fill.
+        if !labelsOnPage {
+            for f in add.keys.filter({ kind($0, inButton: inButton) == "button" }).sorted() {
+                let label = buttonLabelKey(f)
+                let pattern = labelPattern(f)
+                let authored = o.keys.contains { matches($0.lowercased(), pattern) && hexOf(o[$0]) != nil }
+                    || own.keys.contains { matches($0.lowercased(), pattern) && own[$0] != nil && !(own[$0] is NSNull) }
+                if !authored, add[label] == nil, let fill = hexOf(add[f]) { add[label] = MessageDarkDefault.readableInk(on: fill) }
             }
         }
         var out: [String: Any] = [:]

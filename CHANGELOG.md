@@ -27,6 +27,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 - A server-driven screen, an onboarding step with blocks inside containers, a survey or an in-app message opened from a **Debug** build on a real iPhone no longer risks crashing with "Thread stack size exceeded". Their renderers' Debug stack use is now a fraction of a device's 1 MB main thread (a screen's paywall sections alone needed more than that). Release (App Store) builds were never affected, and nothing changes in how any of them looks or behaves.
 
+### Fixed
+
+- In dark appearance, a paywall CTA or an onboarding button on the system page whose dark fill is turned into a light button now gets a readable label when no label colour is set. The label was drawn in the default white on the new light fill and could not be read. An `outline` or `text` button keeps its own colour for its label, judged against the page. Light appearance is unchanged. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall) and [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
 ## [1.0.96] — 2026-12-18
 
 ### Added
