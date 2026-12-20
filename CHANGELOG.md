@@ -6,6 +6,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- In dark appearance, a paywall CTA or an onboarding button on the system page whose dark fill is turned into a light button now gets a readable label when no label colour is set. The label was drawn in the default white on the new light fill and could not be read. An `outline` or `text` button keeps its own colour for its label, judged against the page. Light appearance is unchanged. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall) and [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
 ## [1.0.96] — 2026-12-18
 
 ### Added
