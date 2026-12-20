@@ -53,81 +53,124 @@ extension SharedFixtureTests {
         }
         // rules 3 places a block as rules 2 does: run wherever a rule 2 value is asserted for a case iOS changed, and for the controls
         let hasThird: Bool = (f.action.raw["rules"]?.arrayValue ?? []).contains { $0.doubleValue == 3 }
+        // One render per (case, rules), in fixture order. Each render needs its window to sit in the run loop for a while
+        // before it is read: 250 ms, or 1 s when it loads from the loopback server. ~2,460 renders one after another spent
+        // ~20 min of CI waiting (run 50478161592: block_placement=1194.6 s of the suite's 1250 s), so the renders are
+        // hosted in BATCHES: every window of a batch is on screen at once, the batch waits ONCE for the longest wait any
+        // of its renders needs, and each render is then read in order. Every window still gets at least the wait it had
+        // when it was alone, and every case is measured, classified, printed and asserted exactly as before.
+        struct Job {
+            let o: [String: AnyJSON]
+            let rules: Int
+            let name: String
+            let nudge: CGFloat
+            let size: CGSize
+            let host: UIViewController?   // the UIHostingController, kept as its view controller (no AnyView wrapper)
+            let window: UIWindow?
+            let loads: Bool
+        }
+        func check(_ o: [String: AnyJSON], _ rules: Int, _ name: String, _ result: String, _ detail: String) {
+            if let want = expected(o, rules) {
+                asserted += 1
+                if want != result { failures.append("r\(rules) \(name) expected=\(want) got=\(result) \(detail)") }
+            }
+        }
+        var pending: [(o: [String: AnyJSON], rules: Int)] = []
         for c in cases { for rules in [1, 2, 3] {
             let o = c.objectValue ?? [:]
             if rules == 3 {
                 let differs: Bool = expected(o, 1) != expected(o, 2)
                 if !hasThird || !(differs || o["control"]?.stringValue != nil) { continue }
             }
-            let name = o["name"]?.stringValue ?? "?"
-            let nudge = CGFloat(o["nudge"]?.doubleValue ?? 0)
-            func check(_ result: String, _ detail: String) {
-                if let want = expected(o, rules) {
-                    asserted += 1
-                    if want != result { failures.append("r\(rules) \(name) expected=\(want) got=\(result) \(detail)") }
-                }
-            }
-            guard let raw = o["content_blocks"]?.foundation,
-                  let data = try? JSONSerialization.data(withJSONObject: ["content_blocks": failingLoads(raw)]),
-                  let blocks = (try? JSONDecoder().decode(Holder.self, from: data))?.content_blocks, !blocks.isEmpty else {
-                NSLog("[block-placement] r\(rules) \(name) undecodable")
-                check("undecodable", "")
-                results.append(["name": name, "rules": rules, "result": "undecodable"])
-                continue
-            }
-            let size = CGSize(width: width, height: 600)
-            let view = ContentBlockRendererView(blocks: blocks, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
-                .environment(\.appdnaPlacementRules, rules)
-                .frame(width: size.width, height: size.height, alignment: .top)
-                .background(Color.white)
-                .transaction { $0.animation = nil; $0.disablesAnimations = true }
-            let host = UIHostingController(rootView: view)
-            let window = UIWindow(frame: CGRect(origin: .zero, size: size))
-            window.overrideUserInterfaceStyle = .light
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            host.view.layoutIfNeeded()
-            // A case that loads from the loopback server waits for that load to END (measured 0.14 s; slack for a busy host).
-            let loads = (try? JSONSerialization.data(withJSONObject: failingLoads(raw))).flatMap { String(data: $0, encoding: .utf8) }?
-                .contains("127.0.0.1") == true
-            try? await Task.sleep(nanoseconds: loads ? 1_000_000_000 : 250_000_000)
-            host.view.layoutIfNeeded()
-            let image = UIGraphicsImageRenderer(size: size).image { ctx in host.view.layer.render(in: ctx.cgContext) }
-            window.isHidden = true
-            guard let cg = image.cgImage else { check("unmeasured", ""); results.append(["name": name, "rules": rules, "result": "unmeasured"]); continue }
-            var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-            _ = px.withUnsafeMutableBytes { buf in
-                CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
-                    .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-            }
-            var minX = Int.max, maxX = -1
-            for y in 0..<cg.height { for x in 0..<cg.width {
-                let i = y * cg.width * 4 + x * 4
-                if px[i] > 240, px[i + 1] < 20, px[i + 2] > 240 { minX = min(minX, x); maxX = max(maxX, x) }
-            } }
-            let result: String
-            var detail = ""
-            if maxX < 0 {
-                result = "unmeasured"
-            } else {
-                let scale = CGFloat(cg.width) / size.width
-                let left = CGFloat(minX) / scale, right = size.width - CGFloat(maxX + 1) / scale, w = CGFloat(maxX - minX + 1) / scale
-                detail = String(format: "left=%.1f right=%.1f width=%.1f column=%.1f", left, right, w, size.width)
-                result = placementClass(left: left, right: right, width: w, column: size.width, nudge: nudge)
-            }
-            NSLog("[block-placement] r\(rules) \(name) \(result) \(detail)")
-            check(result, detail)
-            if let control = o["control"]?.stringValue {
-                if o["control_strict"]?.boolValue == true, result != "unmeasured" {
-                    controlsSeen += 1
-                    XCTAssertEqual(result, control, "[\(f.id)] control \(name) (rules \(rules)): an authored alignment must read \(control)")
-                } else if result != control {
-                    NSLog("[block-placement] CONTROL-MISMATCH r\(rules) \(name) expected=\(control) got=\(result)")
-                }
-            }
-            results.append(["name": name, "rules": rules, "result": result])
+            pending.append((o, rules))
         } }
+        let batchSize = 16
+        var next = 0
+        while next < pending.count {
+            let slice = pending[next..<min(next + batchSize, pending.count)]
+            next += slice.count
+            var jobs: [Job] = []
+            for (o, rules) in slice {
+                let name = o["name"]?.stringValue ?? "?"
+                let nudge = CGFloat(o["nudge"]?.doubleValue ?? 0)
+                let size = CGSize(width: width, height: 600)
+                guard let raw = o["content_blocks"]?.foundation,
+                      let data = try? JSONSerialization.data(withJSONObject: ["content_blocks": failingLoads(raw)]),
+                      let blocks = (try? JSONDecoder().decode(Holder.self, from: data))?.content_blocks, !blocks.isEmpty else {
+                    jobs.append(Job(o: o, rules: rules, name: name, nudge: nudge, size: size, host: nil, window: nil, loads: false))
+                    continue
+                }
+                let view = ContentBlockRendererView(blocks: blocks, onAction: { _, _ in }, toggleValues: .constant([:]), inputValues: .constant([:]))
+                    .environment(\.appdnaPlacementRules, rules)
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .background(Color.white)
+                    .transaction { $0.animation = nil; $0.disablesAnimations = true }
+                let host: UIViewController = UIHostingController(rootView: view)
+                let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+                window.overrideUserInterfaceStyle = .light
+                window.rootViewController = host
+                window.makeKeyAndVisible()
+                host.view.layoutIfNeeded()
+                // A case that loads from the loopback server waits for that load to END (measured 0.14 s; slack for a busy host).
+                let loads = (try? JSONSerialization.data(withJSONObject: failingLoads(raw))).flatMap { String(data: $0, encoding: .utf8) }?
+                    .contains("127.0.0.1") == true
+                jobs.append(Job(o: o, rules: rules, name: name, nudge: nudge, size: size, host: host, window: window, loads: loads))
+            }
+            // The longest wait any render of this batch needs, once, for all of them at the same time.
+            if jobs.contains(where: { $0.host != nil }) {
+                try? await Task.sleep(nanoseconds: jobs.contains(where: \.loads) ? 1_000_000_000 : 250_000_000)
+            }
+            for job in jobs {
+                let o = job.o, rules = job.rules, name = job.name, size = job.size
+                guard let host = job.host, let window = job.window else {
+                    NSLog("[block-placement] r\(rules) \(name) undecodable")
+                    check(o, rules, name, "undecodable", "")
+                    results.append(["name": name, "rules": rules, "result": "undecodable"])
+                    continue
+                }
+                host.view.layoutIfNeeded()
+                let image = UIGraphicsImageRenderer(size: size).image { ctx in host.view.layer.render(in: ctx.cgContext) }
+                window.isHidden = true
+                guard let cg = image.cgImage else { check(o, rules, name, "unmeasured", ""); results.append(["name": name, "rules": rules, "result": "unmeasured"]); continue }
+                var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+                _ = px.withUnsafeMutableBytes { buf in
+                    CGContext(data: buf.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                        .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+                }
+                // The same test on every pixel, read through a buffer pointer: an Array subscript in a Debug test build
+                // costs a uniqueness and bounds check per byte, ~2 M pixels a render.
+                var minX = Int.max, maxX = -1
+                px.withUnsafeBufferPointer { p in
+                    let w = cg.width
+                    for y in 0..<cg.height { for x in 0..<w {
+                        let i = y * w * 4 + x * 4
+                        if p[i] > 240, p[i + 1] < 20, p[i + 2] > 240 { minX = min(minX, x); maxX = max(maxX, x) }
+                    } }
+                }
+                let result: String
+                var detail = ""
+                if maxX < 0 {
+                    result = "unmeasured"
+                } else {
+                    let scale = CGFloat(cg.width) / size.width
+                    let left = CGFloat(minX) / scale, right = size.width - CGFloat(maxX + 1) / scale, w = CGFloat(maxX - minX + 1) / scale
+                    detail = String(format: "left=%.1f right=%.1f width=%.1f column=%.1f", left, right, w, size.width)
+                    result = placementClass(left: left, right: right, width: w, column: size.width, nudge: job.nudge)
+                }
+                NSLog("[block-placement] r\(rules) \(name) \(result) \(detail)")
+                check(o, rules, name, result, detail)
+                if let control = o["control"]?.stringValue {
+                    if o["control_strict"]?.boolValue == true, result != "unmeasured" {
+                        controlsSeen += 1
+                        XCTAssertEqual(result, control, "[\(f.id)] control \(name) (rules \(rules)): an authored alignment must read \(control)")
+                    } else if result != control {
+                        NSLog("[block-placement] CONTROL-MISMATCH r\(rules) \(name) expected=\(control) got=\(result)")
+                    }
+                }
+                results.append(["name": name, "rules": rules, "result": result])
+            }
+        }
         for f in failures { NSLog("[block-placement] FAIL \(f)") }
         NSLog("[block-placement] SUMMARY ios asserted=\(asserted) failures=\(failures.count) controls=\(controlsSeen)")
         XCTAssertTrue(failures.isEmpty, "[\(f.id)] \(failures.count) case(s) placed differently from the fixture: \(failures.prefix(12))")

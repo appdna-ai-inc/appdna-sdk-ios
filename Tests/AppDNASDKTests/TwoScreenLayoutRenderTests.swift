@@ -127,9 +127,18 @@ final class TwoScreenLayoutRenderTests: XCTestCase {
         /// Waits until two reads of the published tree, 50 ms apart, put every labelled element in the same place —
         /// so a render read on a loaded machine, where the tree publishes late, is the settled layout and not one
         /// caught on the way to it. Capped at 2 s; the assertions judge whatever the last read was.
+        ///
+        /// Each read here is a NO-WAIT read of the tree (`A11yTree.raw`, the switch re-asserted first). `elements()` waits
+        /// up to 6 s for a tree with no label, so on a step that draws no label at all (an image-only step) each of these
+        /// reads cost 6 s and one settle cost ~12 s instead of its 2 s cap: 441 s of run 50478161592, all of it
+        /// `A11Y-NOT-READY ... recovered=false`. A lookup that expects an element still waits for it (`eventually`, and
+        /// `elements()` itself).
         func settle() {
             func layout() -> [String] {
-                elements().compactMap { e in e.accessibilityLabel.map { "\($0)@\(frame(e).integral)" } }
+                if A11yAutomation.isOn == false { A11yAutomation.timesFoundOff += 1 }   // counted as `A11yTree.read` counts it
+                A11yAutomation.ensure()
+                let roots: [NSObject] = [host.view] + [host.presentedViewController?.view].compactMap { $0 }
+                return A11yTree.raw(roots).compactMap { e in e.accessibilityLabel.map { "\($0)@\(frame(e).integral)" } }
             }
             var last = layout()
             let end = Date().addingTimeInterval(2)

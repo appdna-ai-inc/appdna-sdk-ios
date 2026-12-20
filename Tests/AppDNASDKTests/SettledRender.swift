@@ -27,11 +27,21 @@ enum SettledRender {
         while Date() < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.3))
             let next = draw(view, size)
-            unchanged = next.pngData() == previous.pngData() ? unchanged + 1 : 0
+            unchanged = sameBytes(next, previous) ? unchanged + 1 : 0
             previous = next
             if unchanged >= 2 { return next }
         }
         return previous
+    }
+
+    /// Byte-identical frames: the same test the PNG comparison made (PNG is lossless, so two frames encode to the same
+    /// bytes exactly when their pixels are the same), without encoding two full-screen PNGs at 3x every 0.3 s.
+    static func sameBytes(_ a: UIImage, _ b: UIImage) -> Bool {
+        guard let ca = a.cgImage, let cb = b.cgImage else { return a.pngData() == b.pngData() }
+        guard ca.width == cb.width, ca.height == cb.height, ca.bitsPerPixel == cb.bitsPerPixel,
+              ca.bytesPerRow == cb.bytesPerRow, ca.bitmapInfo == cb.bitmapInfo,
+              let da = ca.dataProvider?.data, let db = cb.dataProvider?.data else { return a.pngData() == b.pngData() }
+        return (da as Data) == (db as Data)
     }
 
     private static func draw(_ view: UIView, _ size: CGSize) -> UIImage {
