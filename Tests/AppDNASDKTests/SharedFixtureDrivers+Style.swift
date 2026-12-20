@@ -83,6 +83,8 @@ extension SharedFixtureTests {
         case "resolve_measurement_ruler_labels": runMeasurementRulerLabels(f, h)
         case "resolve_measurement_ruler_ticks": runMeasurementRulerTicks(f, h)
         case "resolve_measurement_ruler_needle": runMeasurementRulerNeedle(f, h)
+        case "resolve_measurement_compound": runMeasurementCompound(f, h)
+        case "resolve_toggle_side_labels": runToggleSideLabels(f, h)
         case "resolve_measurement_ruler_major_tick_color": runMeasurementRulerMajorTickColor(f, h)
         case "resolve_chart": runChart(f, h)
         case "resolve_chart_extras": runChartExtras(f, h)
@@ -2741,6 +2743,85 @@ extension SharedFixtureTests {
                 XCTFail("[\(f.id)] measurement mode did not resolve"); return ""
             }
             return mc.rulerMajorTickColor ?? "none"
+        }
+    }
+
+    // MARK: resolve_measurement_compound
+
+    /// A compound unit and a unit that follows another answer, through the REAL `ContentBlock` decode and
+    /// `parseMeasurementConfig`, replayed with the production arithmetic the wheel calls (`measurementSourcedUnitIndex`,
+    /// `measurementCompoundSplit` / `Compose`, `measurementToBase` / `FromBase` / `Snap`).
+    private func runMeasurementCompound(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_measurement_compound needs action.cases")
+            return
+        }
+        func fmt(_ v: Double, _ decimals: Int) -> String { String(format: "%.\(decimals)f", v) }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let fc = o["field_config"] as? [String: Any],
+                  let steps = o["steps"] as? [[String: Any]] else {
+                XCTFail("[\(f.id)] a case has no field_config / steps"); return ""
+            }
+            let json: [String: Any] = ["id": "wp", "type": "wheel_picker", "field_id": "w", "field_config": fc]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            guard let cfg = parseMeasurementConfig(block) else { return "unusable" }
+            let units = cfg.units
+            var idx = cfg.initialUnitIndex
+            var base = cfg.defaultBase
+            func follow(_ answer: Any?) {
+                guard let s = cfg.unitSource, let i = measurementSourcedUnitIndex(s, answer: answer, units: units) else { return }
+                idx = i
+            }
+            func display() -> Double { let u = units[idx]; return measurementSnap(measurementFromBase(base, u), u) }
+            func line() -> String {
+                let u = units[idx]
+                let d = display()
+                let parts = u.compound.map { measurementCompoundSplit(d, $0) }
+                let stored = measurementSnap(base, units[0])
+                return "\(u.id):\(fmt(d, u.decimals))\(parts.map { "=\($0.major)+\($0.minor)" } ?? "")|\(fmt(stored, units[0].decimals))"
+            }
+            follow(o["answer"])
+            var out = [line()]
+            for st in steps {
+                let u = units[idx]
+                let d = display()
+                if st.keys.contains("answer") {
+                    follow(st["answer"])
+                } else if let p = st["pick"] as? NSNumber {
+                    base = measurementToBase(p.doubleValue, u)
+                } else if let c = u.compound, let m = st["major"] as? NSNumber {
+                    base = measurementToBase(measurementCompoundCompose(major: m.intValue, minor: measurementCompoundSplit(d, c).minor, c, u), u)
+                } else if let c = u.compound, let n = st["minor"] as? NSNumber {
+                    base = measurementToBase(measurementCompoundCompose(major: measurementCompoundSplit(d, c).major, minor: n.intValue, c, u), u)
+                }
+                out.append(line())
+            }
+            return (cfg.showValue ? "" : "hidden ") + out.joined(separator: " ")
+        }
+    }
+
+    // MARK: resolve_toggle_side_labels
+
+    /// The input_toggle's two-sided labels through the REAL `ContentBlock` decode and `ToggleSideLabels`.
+    private func runToggleSideLabels(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_toggle_side_labels needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            guard let o = c.foundation as? [String: Any], let extra = o["extra"] as? [String: Any] else {
+                XCTFail("[\(f.id)] a case has no extra"); return ""
+            }
+            let json: [String: Any] = ["id": "t", "type": "input_toggle", "field_id": "metric", "field_label": "Metric", "field_config": extra]
+            guard let data = try? JSONSerialization.data(withJSONObject: json),
+                  let block = try? JSONDecoder().decode(ContentBlock.self, from: data) else {
+                XCTFail("[\(f.id)] the block did not decode"); return ""
+            }
+            guard let s = ToggleSideLabels(block.field_config?.mapValues { $0.value }) else { return "none" }
+            return "\(s.offLabel)|\(s.inactiveColor)"
         }
     }
 
