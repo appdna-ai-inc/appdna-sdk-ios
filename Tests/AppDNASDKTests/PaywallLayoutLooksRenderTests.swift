@@ -162,6 +162,38 @@ final class PaywallLayoutLooksRenderTests: XCTestCase {
         XCTAssertGreaterThan(pill.width, 30, "a pill around the words (\(pill))")
     }
 
+    /// A centred, styled header (title and subtitle styles, `alignment: center`, a gradient italic badge): the badge
+    /// still sits at the column's right edge. A header authored this way drew its `top_right` badge centred above the
+    /// title, while the console and Android drew it at the right.
+    private func centredStyledHeaderConfig() -> PaywallConfig {
+        decode("""
+        {
+          "id": "render_header_badge_centred",
+          "dismiss": { "allowed": true, "style": "text_link" },
+          "layout": {
+            "type": "stack",
+            "background": { "type": "color", "value": "#FFFFFF" },
+            "sections": [
+              { "type": "header", "config": {
+                  "badge_text": "PRO", "badge_position": "top_right", "badge_italic": true, "badge_bg_color": "\(ink)",
+                  "title": "Short title", "subtitle": "A subtitle under it", "alignment": "center",
+                  "title_style": { "font_size": 28, "font_weight": 700, "alignment": "center", "color": "#111111" },
+                  "subtitle_style": { "font_size": 15, "alignment": "center", "color": "#555555" } } },
+              { "type": "cta", "config": { "cta": { "text": "Continue" } } }
+            ]
+          }
+        }
+        """)
+    }
+
+    func testHeaderBadgeDrawsAtTheTopRightOfACentredStyledHeader() {
+        guard let pill = box(renderPNG(centredStyledHeaderConfig()), colour: ink) else {
+            return XCTFail("badge_text drew no badge")
+        }
+        XCTAssertEqual(pill.maxX, size.width - 24, accuracy: 3, "the badge's right edge is the column's, inside the 24 page padding (\(pill))")
+        XCTAssertGreaterThan(pill.minX, size.width / 2 + 40, "the badge is not centred (\(pill))")
+    }
+
     // MARK: image bleed_top
 
     /// The image URL does not load in a test, so the section's container fill (#FF00AA) marks the image's box.

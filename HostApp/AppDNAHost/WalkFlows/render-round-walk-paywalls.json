@@ -1,0 +1,144 @@
+{
+ "paywalls": {
+  "rr_walk_pw": {
+   "id": "rr_walk_pw",
+   "name": "rr_walk_pw",
+   "placement": "rr_walk_pw",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Plan type walk"
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "y",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true,
+         "label_color": "#7C3C70",
+         "label_font_size": 30,
+         "label_font_weight": "bold"
+        },
+        {
+         "id": "m",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "text_link",
+    "text": "NO THANKS",
+    "color": "#FF00FF",
+    "font_weight": "bold"
+   }
+  },
+  "rr_ctrl_pw": {
+   "id": "rr_ctrl_pw",
+   "name": "rr_ctrl_pw",
+   "placement": "rr_ctrl_pw",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Plan type walk"
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "y",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "m",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "text_link",
+    "text": "NO THANKS",
+    "color": "#FF00FF"
+   }
+  }
+ }
+}

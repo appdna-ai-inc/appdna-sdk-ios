@@ -1,0 +1,1144 @@
+{
+ "flows": {
+  "p3_onb_walk": {
+   "id": "p3_onb_walk",
+   "name": "p3_onb_walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true,
+    "status_bar_scrim": false
+   },
+   "steps": [
+    {
+     "id": "dark",
+     "name": "Dark",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#1E3A8A"
+      },
+      "content_blocks": [
+       {
+        "id": "dark_h",
+        "type": "heading",
+        "text": "Scrim walk",
+        "style": {
+         "color": "#FFFFFF"
+        }
+       },
+       {
+        "id": "dark_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "list",
+     "name": "List",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "list_h",
+        "type": "heading",
+        "text": "List walk"
+       },
+       {
+        "id": "list_l",
+        "type": "list",
+        "list_style": "numbered",
+        "items": [
+         "Alpha item",
+         "Bravo item",
+         "Charlie item"
+        ],
+        "style": {
+         "color": "#0B3D91",
+         "font_size": 18
+        }
+       },
+       {
+        "id": "list_in",
+        "type": "input_text",
+        "field_id": "nick",
+        "field_placeholder": "Type a nickname"
+       },
+       {
+        "id": "list_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "margin",
+     "name": "Margin",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "margin_h",
+        "type": "heading",
+        "text": "Margin walk"
+       },
+       {
+        "id": "m_above",
+        "type": "text",
+        "text": "Above block",
+        "block_style": {
+         "background_color": "#20C020",
+         "padding_top": 16,
+         "padding_bottom": 16
+        }
+       },
+       {
+        "id": "m_pulled",
+        "type": "text",
+        "text": "Pulled block",
+        "block_style": {
+         "background_color": "#FF00FF",
+         "padding_top": 10,
+         "padding_bottom": 10,
+         "margin_top": 0,
+         "margin_bottom": 16,
+         "signed_margin_top": -24
+        }
+       },
+       {
+        "id": "m_below",
+        "type": "text",
+        "text": "Below block",
+        "block_style": {
+         "background_color": "#00C0FF",
+         "padding_top": 16,
+         "padding_bottom": 16
+        }
+       },
+       {
+        "id": "margin_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "loading",
+     "name": "Loading",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 6,
+      "content_blocks": [
+       {
+        "id": "load_h",
+        "type": "heading",
+        "text": "Loading walk"
+       },
+       {
+        "id": "load_a",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Reading answers",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Matching plan",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Finishing touches",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "result",
+     "name": "Result",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "result_h",
+        "type": "heading",
+        "text": "Result screen"
+       },
+       {
+        "id": "result_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "consent",
+     "name": "Consent",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "consent_h",
+        "type": "heading",
+        "text": "Consent walk"
+       },
+       {
+        "id": "agree3",
+        "type": "agreement",
+        "field_id": "consents",
+        "field_config": {
+         "consents": [
+          {
+           "id": "tos",
+           "text": "I accept the terms."
+          },
+          {
+           "id": "pp",
+           "text": "I have read the privacy notice."
+          },
+          {
+           "id": "health",
+           "text": "Process the data I log."
+          }
+         ]
+        }
+       },
+       {
+        "id": "consent_n",
+        "type": "button",
+        "text": "Agree and continue",
+        "action": "next",
+        "field_config": {
+         "cta_dependencies": [
+          {
+           "block_id": "agree3",
+           "condition": "all_selected"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "done_h",
+        "type": "heading",
+        "text": "Walk finished"
+       },
+       {
+        "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "p3_onb_ctrl": {
+   "id": "p3_onb_ctrl",
+   "name": "p3_onb_ctrl",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "dark",
+     "name": "Dark",
+     "type": "custom",
+     "config": {
+      "background": {
+       "type": "color",
+       "color": "#1E3A8A"
+      },
+      "content_blocks": [
+       {
+        "id": "dark_h",
+        "type": "heading",
+        "text": "Scrim walk",
+        "style": {
+         "color": "#FFFFFF"
+        }
+       },
+       {
+        "id": "dark_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "list",
+     "name": "List",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "list_h",
+        "type": "heading",
+        "text": "List walk"
+       },
+       {
+        "id": "list_l",
+        "type": "list",
+        "list_style": "numbered",
+        "items": [
+         "Alpha item",
+         "Bravo item",
+         "Charlie item"
+        ],
+        "style": {
+         "color": "#0B3D91",
+         "font_size": 18
+        }
+       },
+       {
+        "id": "list_in",
+        "type": "input_text",
+        "field_id": "nick",
+        "field_placeholder": "Type a nickname"
+       },
+       {
+        "id": "list_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "margin",
+     "name": "Margin",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "margin_h",
+        "type": "heading",
+        "text": "Margin walk"
+       },
+       {
+        "id": "m_above",
+        "type": "text",
+        "text": "Above block",
+        "block_style": {
+         "background_color": "#20C020",
+         "padding_top": 16,
+         "padding_bottom": 16
+        }
+       },
+       {
+        "id": "m_pulled",
+        "type": "text",
+        "text": "Pulled block",
+        "block_style": {
+         "background_color": "#FF00FF",
+         "padding_top": 10,
+         "padding_bottom": 10,
+         "margin_top": 0,
+         "margin_bottom": 16
+        }
+       },
+       {
+        "id": "m_below",
+        "type": "text",
+        "text": "Below block",
+        "block_style": {
+         "background_color": "#00C0FF",
+         "padding_top": 16,
+         "padding_bottom": 16
+        }
+       },
+       {
+        "id": "margin_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "loading",
+     "name": "Loading",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 6,
+      "content_blocks": [
+       {
+        "id": "load_h",
+        "type": "heading",
+        "text": "Loading walk"
+       },
+       {
+        "id": "load_a",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Reading answers",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Matching plan",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Finishing touches",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "result",
+     "name": "Result",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "result_h",
+        "type": "heading",
+        "text": "Result screen"
+       },
+       {
+        "id": "result_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "consent",
+     "name": "Consent",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "consent_h",
+        "type": "heading",
+        "text": "Consent walk"
+       },
+       {
+        "id": "agree3",
+        "type": "agreement",
+        "field_id": "consents",
+        "field_config": {
+         "consents": [
+          {
+           "id": "tos",
+           "text": "I accept the terms."
+          },
+          {
+           "id": "pp",
+           "text": "I have read the privacy notice."
+          },
+          {
+           "id": "health",
+           "text": "Process the data I log."
+          }
+         ]
+        }
+       },
+       {
+        "id": "consent_n",
+        "type": "button",
+        "text": "Agree and continue",
+        "action": "next",
+        "field_config": {
+         "cta_dependencies": [
+          {
+           "block_id": "agree3",
+           "condition": "all_selected"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "done_h",
+        "type": "heading",
+        "text": "Walk finished"
+       },
+       {
+        "id": "done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "p3_race_flow": {
+   "id": "p3_race_flow",
+   "name": "p3_race_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "race_3_9",
+     "name": "Race 3.9",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 3.9,
+      "content_blocks": [
+       {
+        "id": "race_h_3_9",
+        "type": "heading",
+        "text": "Race 3.9"
+       },
+       {
+        "id": "race_l_3_9",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_3_9",
+     "name": "Result 3.9",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_3_9",
+        "type": "heading",
+        "text": "Result 3.9"
+       },
+       {
+        "id": "res_n_3_9",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_1",
+     "name": "Race 4.1",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.1,
+      "content_blocks": [
+       {
+        "id": "race_h_4_1",
+        "type": "heading",
+        "text": "Race 4.1"
+       },
+       {
+        "id": "race_l_4_1",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_1",
+     "name": "Result 4.1",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_1",
+        "type": "heading",
+        "text": "Result 4.1"
+       },
+       {
+        "id": "res_n_4_1",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_3",
+     "name": "Race 4.3",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.3,
+      "content_blocks": [
+       {
+        "id": "race_h_4_3",
+        "type": "heading",
+        "text": "Race 4.3"
+       },
+       {
+        "id": "race_l_4_3",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_3",
+     "name": "Result 4.3",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_3",
+        "type": "heading",
+        "text": "Result 4.3"
+       },
+       {
+        "id": "res_n_4_3",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_5",
+     "name": "Race 4.5",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.5,
+      "content_blocks": [
+       {
+        "id": "race_h_4_5",
+        "type": "heading",
+        "text": "Race 4.5"
+       },
+       {
+        "id": "race_l_4_5",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_5",
+     "name": "Result 4.5",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_5",
+        "type": "heading",
+        "text": "Result 4.5"
+       },
+       {
+        "id": "res_n_4_5",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_7",
+     "name": "Race 4.7",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.7,
+      "content_blocks": [
+       {
+        "id": "race_h_4_7",
+        "type": "heading",
+        "text": "Race 4.7"
+       },
+       {
+        "id": "race_l_4_7",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_7",
+     "name": "Result 4.7",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_7",
+        "type": "heading",
+        "text": "Result 4.7"
+       },
+       {
+        "id": "res_n_4_7",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_4_9",
+     "name": "Race 4.9",
+     "type": "custom",
+     "config": {
+      "auto_advance_seconds": 4.9,
+      "content_blocks": [
+       {
+        "id": "race_h_4_9",
+        "type": "heading",
+        "text": "Race 4.9"
+       },
+       {
+        "id": "race_l_4_9",
+        "type": "animated_loading",
+        "loading_variant": "checklist",
+        "auto_advance": true,
+        "total_duration_ms": 3600,
+        "loading_items": [
+         {
+          "label": "Step one",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step two",
+          "duration_ms": 1200
+         },
+         {
+          "label": "Step three",
+          "duration_ms": 1200
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "res_4_9",
+     "name": "Result 4.9",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "res_h_4_9",
+        "type": "heading",
+        "text": "Result 4.9"
+       },
+       {
+        "id": "res_n_4_9",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "race_done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "race_done_h",
+        "type": "heading",
+        "text": "Race finished"
+       },
+       {
+        "id": "race_done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "p3_row_flow": {
+   "id": "p3_row_flow",
+   "name": "p3_row_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "row",
+     "name": "Row",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "row_h",
+        "type": "heading",
+        "text": "Row walk"
+       },
+       {
+        "id": "row_r",
+        "type": "row",
+        "row_distribution": "center",
+        "row_child_fill": false,
+        "spacing": 6,
+        "children": [
+         {
+          "id": "row_t",
+          "type": "text",
+          "text": "Already a member?",
+          "style": {
+           "font_size": 16,
+           "color": "#0B3D91"
+          }
+         },
+         {
+          "id": "row_b",
+          "type": "button",
+          "text": "Skip",
+          "variant": "text",
+          "element_width": "auto",
+          "action": "next",
+          "text_color": "#C0006A",
+          "style": {
+           "font_size": 16,
+           "color": "#C0006A"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "row_done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "row_done_h",
+        "type": "heading",
+        "text": "Row walk finished"
+       },
+       {
+        "id": "row_done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "p3_agree_flow": {
+   "id": "p3_agree_flow",
+   "name": "p3_agree_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "agree",
+     "name": "Agree",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "agree_h",
+        "type": "heading",
+        "text": "Checkbox walk"
+       },
+       {
+        "id": "ag_big",
+        "type": "agreement",
+        "field_id": "ag_big",
+        "field_config": {
+         "consents": [
+          {
+           "id": "big",
+           "text": "Big box consent"
+          }
+         ],
+         "checkbox_border_color": "#FF00FF",
+         "checkbox_color": "#111111",
+         "text_color": "#333333",
+         "checkbox_size": 32
+        }
+       },
+       {
+        "id": "ag_small",
+        "type": "agreement",
+        "field_id": "ag_small",
+        "field_config": {
+         "consents": [
+          {
+           "id": "small",
+           "text": "Small box consent"
+          }
+         ],
+         "checkbox_border_color": "#00C0FF",
+         "checkbox_color": "#111111",
+         "text_color": "#333333"
+        }
+       },
+       {
+        "id": "agree_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "agree_done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "agree_done_h",
+        "type": "heading",
+        "text": "Checkbox walk finished"
+       },
+       {
+        "id": "agree_done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "p3_tl_flow": {
+   "id": "p3_tl_flow",
+   "name": "p3_tl_flow",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false,
+    "dismiss_allowed": true
+   },
+   "steps": [
+    {
+     "id": "tl",
+     "name": "Timeline",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "tl_h",
+        "type": "heading",
+        "text": "Timeline walk"
+       },
+       {
+        "id": "tl_b",
+        "type": "timeline",
+        "timeline_items": [
+         {
+          "id": "t1",
+          "title": "Timeline done item",
+          "status": "completed",
+          "image_url": "https://dummyimage.com/96x96/ff00ff/ff00ff.png"
+         },
+         {
+          "id": "t2",
+          "title": "Timeline current item",
+          "status": "current",
+          "image_url": "https://dummyimage.com/96x96/ff00ff/ff00ff.png"
+         },
+         {
+          "id": "t3",
+          "title": "Timeline upcoming item",
+          "status": "upcoming",
+          "image_url": "https://dummyimage.com/96x96/ff00ff/ff00ff.png",
+          "icon": "X"
+         },
+         {
+          "id": "t4",
+          "title": "Timeline icon item",
+          "status": "upcoming",
+          "icon": "\ud83c\udfc6"
+         }
+        ],
+        "completed_color": "#00A000",
+        "current_color": "#0040FF",
+        "upcoming_color": "#B0B0B0",
+        "line_color": "#D0D0D0",
+        "field_config": {
+         "item_card_color": "#F2F2F7"
+        }
+       },
+       {
+        "id": "tl_n",
+        "type": "button",
+        "text": "Continue",
+        "action": "next"
+       }
+      ]
+     }
+    },
+    {
+     "id": "tl_done",
+     "name": "Done",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "tl_done_h",
+        "type": "heading",
+        "text": "Timeline walk finished"
+       },
+       {
+        "id": "tl_done_b",
+        "type": "button",
+        "text": "Finish",
+        "action": "next"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

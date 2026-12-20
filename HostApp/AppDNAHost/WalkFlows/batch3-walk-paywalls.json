@@ -1,0 +1,814 @@
+{
+ "paywalls": {
+  "p3_a_walk": {
+   "id": "p3_a_walk",
+   "name": "p3_a_walk",
+   "placement": "p3_a_walk",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Spacer walk"
+      }
+     },
+     {
+      "id": "sp",
+      "type": "spacer",
+      "config": {
+       "height": 120
+      }
+     },
+     {
+      "id": "t",
+      "type": "testimonial",
+      "config": {
+       "quote": "Quiet mornings work",
+       "author_name": "A. Reader",
+       "layout": "minimal",
+       "quote_style": {
+        "color": "#E01010",
+        "font_size": 22
+       },
+       "author_style": {
+        "color": "#1010E0",
+        "font_size": 18
+       }
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "color": "#FF00FF",
+    "glyph_background": "ring",
+    "glyph": "ellipsis"
+   }
+  },
+  "p3_a_none": {
+   "id": "p3_a_none",
+   "name": "p3_a_none",
+   "placement": "p3_a_none",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Spacer walk"
+      }
+     },
+     {
+      "id": "sp",
+      "type": "spacer",
+      "config": {
+       "height": 120
+      }
+     },
+     {
+      "id": "t",
+      "type": "testimonial",
+      "config": {
+       "quote": "Quiet mornings work",
+       "author_name": "A. Reader",
+       "layout": "minimal",
+       "quote_style": {
+        "color": "#E01010",
+        "font_size": 22
+       },
+       "author_style": {
+        "color": "#1010E0",
+        "font_size": 18
+       }
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "color": "#FF00FF",
+    "glyph_background": "none"
+   }
+  },
+  "p3_a_ctrl": {
+   "id": "p3_a_ctrl",
+   "name": "p3_a_ctrl",
+   "placement": "p3_a_ctrl",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Spacer walk"
+      }
+     },
+     {
+      "id": "sp",
+      "type": "spacer",
+      "config": {}
+     },
+     {
+      "id": "t",
+      "type": "testimonial",
+      "config": {
+       "quote": "Quiet mornings work",
+       "author_name": "A. Reader",
+       "layout": "minimal"
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "color": "#FF00FF"
+   }
+  },
+  "p3_b_walk": {
+   "id": "p3_b_walk",
+   "name": "p3_b_walk",
+   "placement": "p3_b_walk",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Grid walk"
+      }
+     },
+     {
+      "id": "g",
+      "type": "icon_grid",
+      "config": {
+       "columns": 2,
+       "icon_size": 32,
+       "icon_color": "#00A000",
+       "items": [
+        {
+         "icon": "zap",
+         "label": "Fast"
+        },
+        {
+         "icon": "check",
+         "label": "Sure"
+        },
+        {
+         "icon": "dollar-sign",
+         "label": "Fair"
+        },
+        {
+         "icon": "no-such-icon-name",
+         "label": "Blank"
+        }
+       ]
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "radio_list",
+       "show_savings": true,
+       "plans": [
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$40.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": false,
+         "trial": {
+          "duration_days": 7,
+          "label": "7-day free trial"
+         },
+         "savings_text": "Save 53%"
+        }
+       ],
+       "trial_text_color": "#E07000",
+       "savings_text_color": "#8000C0"
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "text_link",
+    "text": "Not now",
+    "color": "#666666"
+   }
+  },
+  "p3_b_ctrl": {
+   "id": "p3_b_ctrl",
+   "name": "p3_b_ctrl",
+   "placement": "p3_b_ctrl",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Grid walk"
+      }
+     },
+     {
+      "id": "g",
+      "type": "icon_grid",
+      "config": {
+       "columns": 2,
+       "icon_size": 32,
+       "icon_color": "#00A000",
+       "items": [
+        {
+         "icon": "zap",
+         "label": "Fast"
+        },
+        {
+         "icon": "check",
+         "label": "Sure"
+        },
+        {
+         "icon": "dollar-sign",
+         "label": "Fair"
+        },
+        {
+         "icon": "no-such-icon-name",
+         "label": "Blank"
+        }
+       ]
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "radio_list",
+       "show_savings": true,
+       "plans": [
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$40.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": false,
+         "trial": {
+          "duration_days": 7,
+          "label": "7-day free trial"
+         },
+         "savings_text": "Save 53%"
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "text_link",
+    "text": "Not now",
+    "color": "#666666"
+   }
+  },
+  "p3_c_walk": {
+   "id": "p3_c_walk",
+   "name": "p3_c_walk",
+   "placement": "p3_c_walk",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Card pager walk"
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "carousel_cards",
+       "plans": [
+        {
+         "id": "week",
+         "product_id": "app.synthetic.week",
+         "label": "Weekly",
+         "price_display": "$2.00",
+         "period": "week",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$6.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        },
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$30.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "text_link",
+    "text": "Not now",
+    "color": "#666666"
+   }
+  },
+  "p3_d_legal": {
+   "id": "p3_d_legal",
+   "name": "p3_d_legal",
+   "placement": "p3_d_legal",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Legal walk"
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     },
+     {
+      "id": "l",
+      "type": "legal",
+      "config": {
+       "text": "Already subscribed? [Restore](appdna://restore)",
+       "accent_color": "#C0006A",
+       "color": "#333333",
+       "alignment": "center"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "color": "#111111"
+   }
+  },
+  "p3_d_ctrl": {
+   "id": "p3_d_ctrl",
+   "name": "p3_d_ctrl",
+   "placement": "p3_d_ctrl",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#FFFFFF"
+    },
+    "sections": [
+     {
+      "id": "h",
+      "type": "header",
+      "data": {
+       "title": "Legal walk"
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     },
+     {
+      "id": "l",
+      "type": "legal",
+      "config": {
+       "text": "Already subscribed?",
+       "color": "#333333",
+       "accent_color": "#C0006A",
+       "alignment": "center",
+       "links": [
+        {
+         "label": "Restore",
+         "action": "restore"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#000000",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "color": "#111111"
+   }
+  },
+  "p3_e_badge": {
+   "id": "p3_e_badge",
+   "name": "p3_e_badge",
+   "placement": "p3_e_badge",
+   "layout": {
+    "type": "stack",
+    "background": {
+     "type": "color",
+     "value": "#0B1026"
+    },
+    "sections": [
+     {
+      "id": "hdr",
+      "type": "header",
+      "config": {
+       "title": "Go further with a [7-day free trial](color:58CC02) of the tier",
+       "alignment": "center",
+       "title_style": {
+        "font_size": 24,
+        "color": "#FFFFFF",
+        "font_weight": 700,
+        "alignment": "center"
+       },
+       "subtitle": "Every feature, no limits",
+       "subtitle_style": {
+        "alignment": "center",
+        "color": "#C3C0C4"
+       },
+       "badge_text": "PLUS",
+       "badge_position": "top_right",
+       "badge_italic": true,
+       "badge_font_size": 16,
+       "badge_text_color": "#FFFFFF",
+       "badge_gap": 80,
+       "badge_gradient": {
+        "type": "linear",
+        "angle": 90,
+        "stops": [
+         {
+          "color": "#2BE07A",
+          "position": 0
+         },
+         {
+          "color": "#3D8BFF",
+          "position": 60
+         },
+         {
+          "color": "#E85CF0",
+          "position": 100
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "p",
+      "type": "plans",
+      "config": {
+       "plan_display_style": "vertical_stack",
+       "plans": [
+        {
+         "id": "year",
+         "product_id": "app.synthetic.year",
+         "label": "Yearly",
+         "price_display": "$4.00",
+         "period": "year",
+         "use_store_price": false,
+         "is_default": true
+        },
+        {
+         "id": "month",
+         "product_id": "app.synthetic.month",
+         "label": "Monthly",
+         "price_display": "$9.00",
+         "period": "month",
+         "use_store_price": false,
+         "is_default": false
+        }
+       ]
+      }
+     },
+     {
+      "id": "c",
+      "type": "cta",
+      "config": {
+       "cta_action": "purchase"
+      }
+     }
+    ]
+   },
+   "cta": {
+    "text": "Continue",
+    "style": {
+     "bg_color": "#58CC02",
+     "text_color": "#FFFFFF"
+    }
+   },
+   "dismiss": {
+    "allowed": true,
+    "style": "x_button",
+    "color": "#FFFFFF"
+   }
+  }
+ }
+}
