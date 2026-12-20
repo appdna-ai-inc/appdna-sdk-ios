@@ -19,6 +19,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 - A bottom-sheet or centred-card paywall whose page background is set through `value` (`{ "type": "color", "value": "#0B1026" }`, as the console and the paywall generator write it) fills its sheet with that colour. It drew a white band with the grab handle above dark content, because the sheet was filled from `color` only. A gradient page fills it with its first stop. A background with `color` draws as before. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#bottom-sheet-and-centred-card).
 
+### Added
+
+- An onboarding measurement picker (`wheel_picker` with a measurement type) can draw a unit as two columns, feet and inches: `parts` on the unit, on the `wheel` and `dial` styles. Its unit can follow another answer on the step (`field_config.unit_source`), so one switch drives several pickers; switching converts and the stored base value does not change. `field_config.show_value: false` hides the value above the picker. An `input_toggle` with `field_config.label_off` draws a centred two-sided switch, the side not selected in `inactive_label_color`. Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
 ## [1.0.96] — 2026-12-18
 
 ### Added

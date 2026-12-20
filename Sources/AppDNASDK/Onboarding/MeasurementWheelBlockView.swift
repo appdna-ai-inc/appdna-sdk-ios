@@ -28,6 +28,8 @@ struct MeasurementUnit: Equatable {
     let decimals: Int
     let factor: Double
     let offset: Double
+    /// `units[].parts`: the unit drawn as two columns (feet + inches); nil = one column. `measurementCompound`.
+    var compound: MeasurementCompound? = nil
 }
 
 /// Pinned half-away-from-zero rounding: `sign(x) * floor(abs(x) + 0.5)`.
@@ -166,6 +168,12 @@ struct MeasurementConfig {
     /// `field_config.major_tick_color`: the major ticks' own colour; nil = `tick_color` (today's look).
     /// `measurementRulerMajorTickColor`, fixture `dto_parsing/measurement_ruler_major_tick_color`.
     var rulerMajorTickColor: String? = nil
+    /// `field_config.show_value`: false hides the value echoed above the picker, and the drum rows carry the unit
+    /// label instead. `measurementShowValue`, fixture `dto_parsing/measurement_compound`.
+    var showValue: Bool = true
+    /// `field_config.unit_source`: the unit follows another answer on the step (and the wheel draws no toggle of its
+    /// own). `measurementUnitSource`, fixture `dto_parsing/measurement_compound`.
+    var unitSource: MeasurementUnitSource? = nil
 }
 
 /// a measurement ruler's centre needle. Console / Android `measurementRulerNeedle`.
@@ -304,7 +312,8 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
         let offset = measurementNum(d["offset"]) ?? 0
         units.append(MeasurementUnit(
             id: id, label: label, min: mn, max: mx, step: st,
-            decimals: max(0, decimals), factor: fc, offset: offset
+            decimals: max(0, decimals), factor: fc, offset: offset,
+            compound: measurementCompound(d["parts"], step: st, decimals: max(0, decimals))
         ))
     }
     guard !units.isEmpty else { return nil }
@@ -342,7 +351,9 @@ func parseMeasurementConfig(_ block: ContentBlock) -> MeasurementConfig? {
         rulerFill: measurementRulerFill(cfg.mapValues { $0.value }),
         rulerTicks: measurementRulerTicks(cfg.mapValues { $0.value }),
         rulerNeedle: measurementRulerNeedle(cfg.mapValues { $0.value }),
-        rulerMajorTickColor: measurementRulerMajorTickColor(cfg.mapValues { $0.value })
+        rulerMajorTickColor: measurementRulerMajorTickColor(cfg.mapValues { $0.value }),
+        showValue: measurementShowValue(cfg.mapValues { $0.value }),
+        unitSource: measurementUnitSource(cfg.mapValues { $0.value })
     )
 }
 
@@ -522,11 +533,12 @@ struct MeasurementWheelBlockView: View {
                     linearVisual
                     valueDisplay.frame(maxWidth: .infinity)
                 }
-            } else {
+            } else if config.showValue {
                 valueDisplay
             }
 
-            if config.units.count > 1 {
+            // A wheel whose unit follows another answer (`unit_source`) draws no toggle of its own.
+            if config.units.count > 1 && config.unitSource == nil {
                 unitToggle
             }
 
@@ -536,6 +548,13 @@ struct MeasurementWheelBlockView: View {
         }
         .frame(maxWidth: .infinity)
         .onAppear { initializeIfNeeded() }
+        .onChange(of: sourcedUnitIndex) { idx in followSource(idx) }
+    }
+
+    /// The unit `unit_source`'s answer selects right now; nil = no source, or its answer names no unit.
+    private var sourcedUnitIndex: Int? {
+        guard let s = config.unitSource else { return nil }
+        return measurementSourcedUnitIndex(s, answer: inputValues[s.fieldId], units: config.units)
     }
 
     // MARK: Value + unit label
@@ -543,13 +562,21 @@ struct MeasurementWheelBlockView: View {
     private var valueDisplay: some View {
         // The numeric scale is LTR-locked; only the toggle row follows layout direction.
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(formattedDisplay(currentDisplay))
-                .font(.system(size: CGFloat(config.valueFontSize), weight: .bold, design: .rounded))
-                .foregroundColor(accentColor)          // value text = needle color
-                .monospacedDigit()
-            Text(currentUnit.label)
-                .font(.system(size: CGFloat(config.unitFontSize), weight: config.rulerTicks.unitFontWeight))
-                .foregroundColor(Color(hex: palette.unit))
+            if let c = currentUnit.compound {
+                // A compound unit reads as one value: "5 ft 11 in".
+                Text(measurementCompoundText(currentDisplay, c))
+                    .font(.system(size: CGFloat(config.valueFontSize), weight: .bold, design: .rounded))
+                    .foregroundColor(accentColor)
+                    .monospacedDigit()
+            } else {
+                Text(formattedDisplay(currentDisplay))
+                    .font(.system(size: CGFloat(config.valueFontSize), weight: .bold, design: .rounded))
+                    .foregroundColor(accentColor)          // value text = needle color
+                    .monospacedDigit()
+                Text(currentUnit.label)
+                    .font(.system(size: CGFloat(config.unitFontSize), weight: config.rulerTicks.unitFontWeight))
+                    .foregroundColor(Color(hex: palette.unit))
+            }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
@@ -749,6 +776,78 @@ struct MeasurementWheelBlockView: View {
     // rotary-perspective look; `wheel` is flat. Render-only — the wrapper persists.
     @ViewBuilder
     private func drumVisual(perspective: Bool) -> some View {
+        if let c = currentUnit.compound {
+            compoundDrum(c, perspective: perspective)
+        } else {
+            singleDrum(perspective: perspective)
+        }
+    }
+
+    /// A compound unit's drum: a major and a minor column side by side (feet, inches), each with its own chip. A pick
+    /// in either column keeps the other column's part and lands on the composed value, clamped to the unit's range.
+    @ViewBuilder
+    private func compoundDrum(_ c: MeasurementCompound, perspective: Bool) -> some View {
+        let parts = measurementCompoundSplit(currentDisplay, c)
+        let unit = currentUnit
+        HStack(spacing: 12) {
+            drumColumn(values: measurementCompoundMajors(unit, c), selected: parts.major, label: c.majorLabel,
+                       perspective: perspective, identifier: "measurement.compound.major") { m in
+                pick(measurementCompoundCompose(major: m, minor: parts.minor, c, unit))
+            }
+            drumColumn(values: measurementCompoundMinors(c), selected: parts.minor, label: c.minorLabel,
+                       perspective: perspective, identifier: "measurement.compound.minor") { n in
+                pick(measurementCompoundCompose(major: parts.major, minor: n, c, unit))
+            }
+        }
+    }
+
+    /// One column of the compound drum: five 40pt rows centred on `selected`, a chip behind the centre row, rows
+    /// written "N label" in the regular weight, tap a row or drag to pick.
+    private func drumColumn(values: [Int], selected: Int, label: String, perspective: Bool, identifier: String,
+                            onPick: @escaping (Int) -> Void) -> some View {
+        let sel = values.firstIndex(of: selected) ?? (selected < (values.first ?? 0) ? 0 : max(0, values.count - 1))
+        let rowH: CGFloat = 40
+        let half = 2
+        return ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(bandFill)
+                .frame(height: rowH)
+            VStack(spacing: 0) {
+                ForEach(-half...half, id: \.self) { off in
+                    let idx = sel + off
+                    let inRange = idx >= 0 && idx < values.count
+                    let scale = perspective ? max(0.62, 1 - Double(abs(off)) * 0.16) : 1.0
+                    Text(inRange ? "\(values[idx]) \(label)" : " ")
+                        .font(.system(size: off == 0 ? 20 : 17, weight: .regular))
+                        .foregroundColor(Color(hex: off == 0 ? palette.bandText : palette.rowText))
+                        .opacity(off == 0 ? 1 : max(0.18, 1 - Double(abs(off)) * 0.30))
+                        .scaleEffect(scale)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(height: rowH)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                        .onTapGesture { if inRange && off != 0 { onPick(values[idx]) } }
+                }
+            }
+        }
+        .frame(height: rowH * 5)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture().onEnded { g in
+                let steps = Int((-g.translation.height / rowH).rounded())
+                let ni = min(max(sel + steps, 0), values.count - 1)
+                if ni != sel { onPick(values[ni]) }
+            }
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder
+    private func singleDrum(perspective: Bool) -> some View {
         let vals = displayValues
         let sel = nearestIndex(to: currentDisplay, in: vals)
         let rowH: CGFloat = 40
@@ -765,7 +864,8 @@ struct MeasurementWheelBlockView: View {
                     // centered in the 40pt slot); `wheel` = flat (scale 1). Never a
                     // per-row rotation3DEffect — it collapses the VStack layout.
                     let scale = perspective ? max(0.62, 1 - Double(abs(off)) * 0.16) : 1.0
-                    Text(inRange ? formattedDisplay(vals[idx]) : " ")
+                    // With the echoed value hidden (`show_value: false`) each row carries its unit: "120 lb".
+                    Text(inRange ? (config.showValue ? formattedDisplay(vals[idx]) : "\(formattedDisplay(vals[idx])) \(currentUnit.label)") : " ")
                         .font(.system(size: off == 0 ? 24 : 18, weight: off == 0 ? .bold : .regular))
                         .foregroundColor(Color(hex: off == 0 ? palette.bandText : palette.rowText))
                         .opacity(off == 0 ? 1 : max(0.18, 1 - Double(abs(off)) * 0.30))
@@ -926,6 +1026,8 @@ struct MeasurementWheelBlockView: View {
         guard !didInit else { return }
         didInit = true
         unitIndex = config.initialUnitIndex
+        // A wheel that follows another answer starts in the unit that answer already selects.
+        defer { if let i = sourcedUnitIndex { followSource(i) } }
 
         // Restore a previously-persisted base scalar on re-entry.
         if let saved = doubleFromInput(inputValues[fieldId]) {
@@ -960,6 +1062,15 @@ struct MeasurementWheelBlockView: View {
         unitIndex = idx
         // Base held constant; display recomputes + re-clamps inside the snapshot.
         fireCommit(writeSnapshot())
+    }
+
+    /// The `unit_source` answer moved (the step's switch was flipped): show the unit it selects, with the base value
+    /// held, so the stored base does not change. The switch's own answer is the user's commit, so this does not fire
+    /// a second one; a required wheel the user has not touched still persists nothing (the required-field gate).
+    private func followSource(_ idx: Int?) {
+        guard let idx, idx != unitIndex, idx >= 0, idx < config.units.count else { return }
+        unitIndex = idx
+        if hasUserInteracted || block.field_required != true { writeSnapshot() }
     }
 
     /// Persist + return the snapshot so callers can fire the delegate. The `onAppear` seed calls this
