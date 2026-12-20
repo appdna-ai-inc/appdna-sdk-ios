@@ -347,7 +347,7 @@ final class PaywallManager {
             let presentation = ResolvedSurfacePresentation.resolve(config.layout?.presentation,
                                                                    dismissible: config.dismiss?.isAllowed ?? true)
             let rootView = PresentedSurface(presentation: presentation, greedy: true,
-                                            fill: Color(hex: config.layout?.background?.color ?? "#FFFFFF"),
+                                            fill: Color(hex: PaywallSheetFill.hex(for: config)),
                                             onDismiss: { [weak self] in
                 self?.eventTracker.track(event: "paywall_close", properties: ContentStamp.stamped([
                     "paywall_id": id,

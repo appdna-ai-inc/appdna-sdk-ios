@@ -15,6 +15,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   published under rules 1 to 3 draws exactly as before until it is published again. See
   [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 
+### Fixed
+
+- A bottom-sheet or centred-card paywall whose page background is set through `value` (`{ "type": "color", "value": "#0B1026" }`, as the console and the paywall generator write it) fills its sheet with that colour. It drew a white band with the grab handle above dark content, because the sheet was filled from `color` only. A gradient page fills it with its first stop. A background with `color` draws as before. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#bottom-sheet-and-centred-card).
+
 ## [1.0.96] — 2026-12-18
 
 ### Added
