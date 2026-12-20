@@ -15,6 +15,12 @@ the project uses [Semantic Versioning](https://semver.org/).
   published under rules 1 to 3 draws exactly as before until it is published again. See
   [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 
+### Fixed
+- On an onboarding flow published under `settings.placement_rules` 1 to 3, a `carousel` page whose own
+  `visibility_condition` needs an answer to hold (for example a `when_equals` on an earlier answer) is drawn, as every other container child is under
+  those rules and as Android draws it. Before, its page came out empty. Under rules 4 a page still follows its condition. See
+  [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
 ## [1.0.96] — 2026-12-18
 
 ### Added
