@@ -78,28 +78,28 @@ private struct SurveyQuestionView: View {
         )
 
         VStack(alignment: .leading, spacing: 12) {
-            switch question.type ?? "" {
-            case "nps":
-                NPSQuestionView(question: question, answer: binding)
-            case "csat":
-                CSATQuestionView(question: question, answer: binding)
-            case "rating":
-                RatingQuestionView(question: question, answer: binding)
-            case "single_choice":
-                SingleChoiceView(question: question, answer: binding)
-            case "multi_choice":
-                MultiChoiceView(question: question, answer: binding)
-            case "free_text":
-                FreeTextView(question: question, answer: binding)
-            case "yes_no":
-                YesNoView(question: question, answer: binding)
-            case "emoji_scale":
-                EmojiScaleView(question: question, answer: binding)
-            default:
-                if let text = question.text {
-                    Text(text).font(.body)
-                }
+            questionContent(question, binding)
+        }
+    }
+
+    /// Each arm is built in its own frame (`erasedInOwnFrame`): as one `@ViewBuilder` switch inside `body` its Debug
+    /// (-Onone) frame was ~141 KB of a device's 1 MB main-thread stack. A section's question type never changes, so
+    /// `AnyView` gives it the same identity.
+    private func questionContent(_ question: SurveyQuestion, _ binding: Binding<SurveyAnswer?>) -> AnyView {
+        switch question.type ?? "" {
+        case "nps": return erasedInOwnFrame { NPSQuestionView(question: question, answer: binding) }
+        case "csat": return erasedInOwnFrame { CSATQuestionView(question: question, answer: binding) }
+        case "rating": return erasedInOwnFrame { RatingQuestionView(question: question, answer: binding) }
+        case "single_choice": return erasedInOwnFrame { SingleChoiceView(question: question, answer: binding) }
+        case "multi_choice": return erasedInOwnFrame { MultiChoiceView(question: question, answer: binding) }
+        case "free_text": return erasedInOwnFrame { FreeTextView(question: question, answer: binding) }
+        case "yes_no": return erasedInOwnFrame { YesNoView(question: question, answer: binding) }
+        case "emoji_scale": return erasedInOwnFrame { EmojiScaleView(question: question, answer: binding) }
+        default:
+            if let text = question.text {
+                return erasedInOwnFrame { Text(text).font(.body) }
             }
+            return AnyView(EmptyView())
         }
     }
 

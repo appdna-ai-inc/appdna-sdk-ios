@@ -6,6 +6,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A server-driven screen, an onboarding step with blocks inside containers, a survey or an in-app message opened from a **Debug** build on a real iPhone no longer risks crashing with "Thread stack size exceeded". Their renderers' Debug stack use is now a fraction of a device's 1 MB main thread (a screen's paywall sections alone needed more than that). Release (App Store) builds were never affected, and nothing changes in how any of them looks or behaves.
+
 ## [1.0.96] — 2026-12-18
 
 ### Added

@@ -2705,24 +2705,7 @@ struct OnboardingStepRouter: View {
     @ViewBuilder
     private var legacyStepView: some View {
         VStack {
-            switch step.type {
-            case .welcome:
-                WelcomeStepView(config: effectiveConfig, onNext: { onNext(nil) })
-            case .question:
-                QuestionStepView(config: effectiveConfig, onNext: onNext, savedResponses: savedResponses)
-            case .value_prop:
-                ValuePropStepView(config: effectiveConfig, onNext: { onNext(nil) })
-            case .custom, .splash:
-                // The LEGACY path, taken only by a step with no `content_blocks` at all.
-                // A splash always carries content (that is what it is), so this branch is reached
-                // only by a malformed one — and a bare "continue" view is the right answer for it,
-                // exactly as it is for a custom step.
-                CustomStepView(config: effectiveConfig, onNext: { onNext(nil) })
-            case .form:
-                FormStepView(config: effectiveConfig, onNext: onNext, apiClient: AppDNA.geocodeClient, savedValues: savedResponses)
-            case .interactive_chat:
-                ChatStepView(step: step, flowId: flowId, contentStamp: contentStamp, onNext: { data in onNext(data) }, onSkip: onSkip, savedTranscript: savedResponses)
-            }
+            legacyStepContent()
 
             if step.config.skip_enabled == true {
                 Button("Skip") { onSkip() }
@@ -2731,6 +2714,30 @@ struct OnboardingStepRouter: View {
                         ? UnstyledInk.darkChrome : UnstyledInk.lightChrome)
                     .padding(.bottom, 16)
             }
+        }
+    }
+
+    /// The legacy step body, each type built in its own frame (`erasedInOwnFrame`): as one `@ViewBuilder` switch holding
+    /// every arm's view and its copy of `effectiveConfig` its Debug (-Onone) frame was ~72 KB. A step's type is fixed, so
+    /// `AnyView` gives it the same identity the branch did.
+    private func legacyStepContent() -> AnyView {
+        switch step.type {
+        case .welcome:
+            return erasedInOwnFrame { WelcomeStepView(config: effectiveConfig, onNext: { onNext(nil) }) }
+        case .question:
+            return erasedInOwnFrame { QuestionStepView(config: effectiveConfig, onNext: onNext, savedResponses: savedResponses) }
+        case .value_prop:
+            return erasedInOwnFrame { ValuePropStepView(config: effectiveConfig, onNext: { onNext(nil) }) }
+        case .custom, .splash:
+            // The LEGACY path, taken only by a step with no `content_blocks` at all.
+            // A splash always carries content (that is what it is), so this branch is reached
+            // only by a malformed one — and a bare "continue" view is the right answer for it,
+            // exactly as it is for a custom step.
+            return erasedInOwnFrame { CustomStepView(config: effectiveConfig, onNext: { onNext(nil) }) }
+        case .form:
+            return erasedInOwnFrame { FormStepView(config: effectiveConfig, onNext: onNext, apiClient: AppDNA.geocodeClient, savedValues: savedResponses) }
+        case .interactive_chat:
+            return erasedInOwnFrame { ChatStepView(step: step, flowId: flowId, contentStamp: contentStamp, onNext: { data in onNext(data) }, onSkip: onSkip, savedTranscript: savedResponses) }
         }
     }
 
@@ -3280,6 +3287,16 @@ enum RequiredFieldGate {
     private static func evaluateAuthored(
         blocks: [ContentBlock], inputValues: [String: Any], marker: (ContentBlock) -> String?
     ) -> (canAdvance: Bool, firstMissing: String?) {
+        // Each rule is its own function, in the same order: as one function holding every loop's block copies its
+        // Debug (-Onone) frame was ~70 KB, called from the step's body on the device's 1 MB main-thread stack.
+        if let missing = firstMissingSummaryStat(blocks: blocks, inputValues: inputValues, marker: marker) { return (false, missing) }
+        if let missing = firstMissingMinimumSelection(blocks: blocks, inputValues: inputValues, marker: marker) { return (false, missing) }
+        if let missing = firstMissingConsent(blocks: blocks, inputValues: inputValues, marker: marker) { return (false, missing) }
+        if let missing = firstMissingRequiredField(blocks: blocks, inputValues: inputValues, marker: marker) { return (false, missing) }
+        return (true, nil)
+    }
+
+    private static func firstMissingSummaryStat(blocks: [ContentBlock], inputValues: [String: Any], marker: (ContentBlock) -> String?) -> String? {
         // A Summary Screen can host inputs INSIDE its stats, so one block may carry
         // several field ids. This loop reads exactly one key per block (`field_id ?? id`), so
         // without this pass it sees none of them — and if an author set block-level
@@ -3307,11 +3324,14 @@ enum RequiredFieldGate {
                 // depend on view lifecycle to agree with what the screen will show.
                 if stat["default"] != nil { continue }
                 let value = inputValues[fieldId]
-                if value == nil { return (false, fieldId) }
-                if let s = value as? String, s.isEmpty { return (false, fieldId) }
+                if value == nil { return fieldId }
+                if let s = value as? String, s.isEmpty { return fieldId }
             }
         }
+        return nil
+    }
 
+    private static func firstMissingMinimumSelection(blocks: [ContentBlock], inputValues: [String: Any], marker: (ContentBlock) -> String?) -> String? {
         // A MINIMUM selection count gates the CTA.
         //
         // 🔴 `min_selections` has been in the Zod schema since an earlier fix, with a console control on
@@ -3339,9 +3359,12 @@ enum RequiredFieldGate {
             guard minimum > 0 else { continue }
             let fieldId = block.field_id ?? block.id
             let count = (inputValues[fieldId] as? [Any])?.count ?? 0
-            if count < minimum { return (false, fieldId) }
+            if count < minimum { return fieldId }
         }
+        return nil
+    }
 
+    private static func firstMissingConsent(blocks: [ContentBlock], inputValues: [String: Any], marker: (ContentBlock) -> String?) -> String? {
         // An Agreement holding several consents: each REQUIRED consent must be checked, under its own flat key
         // (`<field_id>.<consent_id>`). Its block-level `field_required` belongs to the single-consent shape, so
         // the loop below skips such a block — nothing is ever stored under the bare field id.
@@ -3349,10 +3372,13 @@ enum RequiredFieldGate {
             let consents = AgreementConsents.parse(block.field_config?["consents"]?.value)
             guard !consents.isEmpty else { continue }
             if let missing = AgreementConsents.firstMissing(fieldId: block.field_id ?? block.id, consents: consents, values: inputValues) {
-                return (false, missing)
+                return missing
             }
         }
+        return nil
+    }
 
+    private static func firstMissingRequiredField(blocks: [ContentBlock], inputValues: [String: Any], marker: (ContentBlock) -> String?) -> String? {
         for block in blocks where block.field_required == true {
             if block.type == .summary_screen { continue } // see above — per-stat, never block-level
             if block.type == .agreement, !AgreementConsents.parse(block.field_config?["consents"]?.value).isEmpty { continue }
@@ -3360,20 +3386,20 @@ enum RequiredFieldGate {
             if marker(block) == "empty_in_scope" { continue }
             let fieldId = block.field_id ?? block.id
             let value = inputValues[fieldId]
-            if value == nil { return (false, fieldId) }
-            if let str = value as? String, str.isEmpty { return (false, fieldId) }
-            if let dict = value as? [String: Any], dict.isEmpty { return (false, fieldId) }
+            if value == nil { return fieldId }
+            if let str = value as? String, str.isEmpty { return fieldId }
+            if let dict = value as? [String: Any], dict.isEmpty { return fieldId }
             // Multi-select / chips write `[selectedValues]`; select-then-deselect-all leaves `[]`, which
             // must NOT satisfy a required field. Android's ContentBlockRenderer already blocks empty lists;
             // iOS lacked this branch and advanced past a required question with zero selections.
-            if let arr = value as? [Any], arr.isEmpty { return (false, fieldId) }
+            if let arr = value as? [Any], arr.isEmpty { return fieldId }
             // Device QA (2026-08-04, s1) — a required `agreement`/consent checkbox is satisfied
             // ONLY when checked; an unchecked box reports a non-nil `false` that would otherwise slip
             // past the gate. Scoped to `.agreement` so pre-existing required `input_toggle`/`toggle`
             // fields keep their behavior. Parity with Android's `is Boolean` branch.
-            if block.type == .agreement, let b = value as? Bool, b == false { return (false, fieldId) }
+            if block.type == .agreement, let b = value as? Bool, b == false { return fieldId }
         }
-        return (true, nil)
+        return nil
     }
 }
 

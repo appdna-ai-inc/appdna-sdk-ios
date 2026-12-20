@@ -40,74 +40,71 @@ enum PaywallSectionWrapperImpl {
     /// Dispatch rendering for a paywall_* section type. All 24 types are
     /// handled; unknown variants fall through to EmptyView which matches
     /// the SectionRegistry contract.
-    @ViewBuilder
-    static func render(section: ScreenSection, context: SectionContext) -> some View {
+    ///
+    /// Each arm is its own small function returning `AnyView`. A Debug (-Onone) build keeps a stack slot for every
+    /// temporary for the whole call, so one 25-arm `@ViewBuilder` switch over views that each carry a full
+    /// `PaywallSectionData` had a ~1.9 MB frame — more than a device's whole 1 MB main-thread stack. Split, this
+    /// frame holds only the decoded data and an `AnyView` (`erasedInOwnFrame`). Callers already erased the result to
+    /// `AnyView`, and a section's type never changes, so its identity is the same.
+    static func render(section: ScreenSection, context: SectionContext) -> AnyView {
         let type = (section.type ?? "unknown").replacingOccurrences(of: "paywall_", with: "")
         let data = decodeData(section.data)
+        return renderArm(type, data: data, context: context)
+    }
 
+    private static func renderArm(_ type: String, data: PaywallSectionData?, context: SectionContext) -> AnyView {
         switch type {
-        case "header":
-            HeaderSection(data: data, loc: nil, sectionStyle: nil, closeInset: 16)  // the 16pt side margin this path always had
-        case "features":
-            FeatureList(
-                features: data?.features ?? [],
-                richItems: data?.items,
-                columns: Int(data?.featureColumns ?? 1),
-                gap: data?.featureGap ?? 12,
-                sectionStyle: nil,
-                iconColorOverride: data?.iconColor,
-                itemTextColorOverride: data?.itemTextColor,
-                iconBgColor: data?.iconBgColor,
-                iconBgOpacity: data?.iconBgOpacity ?? 0.15,
-                iconBgSize: data?.iconBgSize ?? 32
-            )
-        case "plans":
-            PlansSectionView(data: data, context: context)
-        case "cta":
-            CTASectionView(data: data, context: context)
-        case "social_proof":
-            SocialProofSectionView(data: data, context: context)
-        case "guarantee":
-            GuaranteeSectionView(data: data)
-        case "testimonial":
-            TestimonialSectionView(data: data)
-        case "countdown":
-            CountdownSectionView(data: data)
-        case "legal":
-            LegalSectionView(data: data, context: context)
-        case "comparison":
-            ComparisonTableSectionView(data: data)
-        case "promo":
-            PromoInputSectionView(data: data, context: context)
-        case "reviews":
-            ReviewsCarouselSectionView(data: data)
-        case "toggle":
-            ToggleSectionView(data: data)
-        case "icon_grid":
-            IconGridSectionView(data: data)
-        case "carousel":
-            CarouselSectionView(data: data, context: context)
-        case "card":
-            CardSectionView(data: data)
-        case "timeline":
-            TimelineSectionView(data: data)
-        case "image":
-            ImageSectionView(data: data)
-        case "video":
-            VideoSectionView(data: data)
-        case "lottie":
-            LottieSectionView(data: data)
-        case "rive":
-            RiveSectionView(data: data)
-        case "spacer":
-            Spacer().frame(height: data?.spacerHeight ?? 24)
-        case "divider":
-            DividerSectionView(data: data)
-        case "sticky_footer":
-            StickyFooterSectionView(data: data, context: context)
-        default:
-            EmptyView()
+        case "header": return header(data)
+        case "features": return features(data)
+        case "plans": return erasedInOwnFrame { PlansSectionView(data: data, context: context) }
+        case "cta": return erasedInOwnFrame { CTASectionView(data: data, context: context) }
+        case "social_proof": return erasedInOwnFrame { SocialProofSectionView(data: data, context: context) }
+        case "guarantee": return erasedInOwnFrame { GuaranteeSectionView(data: data) }
+        case "testimonial": return erasedInOwnFrame { TestimonialSectionView(data: data) }
+        case "countdown": return erasedInOwnFrame { CountdownSectionView(data: data) }
+        case "legal": return erasedInOwnFrame { LegalSectionView(data: data, context: context) }
+        case "comparison": return erasedInOwnFrame { ComparisonTableSectionView(data: data) }
+        case "promo": return erasedInOwnFrame { PromoInputSectionView(data: data, context: context) }
+        case "reviews": return erasedInOwnFrame { ReviewsCarouselSectionView(data: data) }
+        case "toggle": return erasedInOwnFrame { ToggleSectionView(data: data) }
+        case "icon_grid": return erasedInOwnFrame { IconGridSectionView(data: data) }
+        case "carousel": return erasedInOwnFrame { CarouselSectionView(data: data, context: context) }
+        case "card": return erasedInOwnFrame { CardSectionView(data: data) }
+        case "timeline": return erasedInOwnFrame { TimelineSectionView(data: data) }
+        case "image": return erasedInOwnFrame { ImageSectionView(data: data) }
+        case "video": return erasedInOwnFrame { VideoSectionView(data: data) }
+        case "lottie": return erasedInOwnFrame { LottieSectionView(data: data) }
+        case "rive": return erasedInOwnFrame { RiveSectionView(data: data) }
+        case "spacer": return erasedInOwnFrame { Spacer().frame(height: data?.spacerHeight ?? 24) }
+        case "divider": return erasedInOwnFrame { DividerSectionView(data: data) }
+        case "sticky_footer": return erasedInOwnFrame { StickyFooterSectionView(data: data, context: context) }
+        default: return AnyView(EmptyView())
         }
+    }
+
+    private static func header(_ data: PaywallSectionData?) -> AnyView {
+        AnyView(HeaderSection(data: data, loc: nil, sectionStyle: nil, closeInset: 16))  // the 16pt side margin this path always had
+    }
+
+    private static func features(_ data: PaywallSectionData?) -> AnyView {
+        // Read once: every `data?.x` on the optional copies the whole struct into this frame in a Debug build.
+        guard let d = data else {
+            return AnyView(FeatureList(features: [], richItems: nil, columns: 1, gap: 12, sectionStyle: nil,
+                                       iconColorOverride: nil, itemTextColorOverride: nil, iconBgColor: nil,
+                                       iconBgOpacity: 0.15, iconBgSize: 32))
+        }
+        return AnyView(FeatureList(
+            features: d.features ?? [],
+            richItems: d.items,
+            columns: Int(d.featureColumns ?? 1),
+            gap: d.featureGap ?? 12,
+            sectionStyle: nil,
+            iconColorOverride: d.iconColor,
+            itemTextColorOverride: d.itemTextColor,
+            iconBgColor: d.iconBgColor,
+            iconBgOpacity: d.iconBgOpacity ?? 0.15,
+            iconBgSize: d.iconBgSize ?? 32
+        ))
     }
 }
 
