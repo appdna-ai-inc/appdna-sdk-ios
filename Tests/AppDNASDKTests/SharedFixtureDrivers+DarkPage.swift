@@ -103,6 +103,13 @@ extension SharedFixtureTests {
                     case "bg_color": return SharedFixtureTests.orNull(block.bg_color)
                     case "text_color": return SharedFixtureTests.orNull(block.text_color)
                     case "button_corner_radius": return SharedFixtureTests.orNull(block.button_corner_radius.map { Int($0) })
+                    case let path where parts.count == 4 && parts[1] == "children":
+                        // a multi-buttons child button's own fill and label
+                        guard let i = Int(parts[2]), let kids = block.children ?? block.stack_children, i < kids.count else { return NSNull() }
+                        if parts[3] == "bg_color" { return SharedFixtureTests.orNull(kids[i].bg_color) }
+                        if parts[3] == "text_color" { return SharedFixtureTests.orNull(kids[i].text_color) }
+                        XCTFail("[\(f.id)] case \(name): the driver cannot read \(path)")
+                        return NSNull()
                     case let path where parts.count == 4 && parts[1] == "field_options":
                         guard let i = Int(parts[2]), let options = block.field_options, i < options.count else { return NSNull() }
                         if parts[3] == "bg_color" { return SharedFixtureTests.orNull(options[i].bg_color) }

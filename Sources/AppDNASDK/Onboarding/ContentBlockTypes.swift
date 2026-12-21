@@ -1270,7 +1270,7 @@ extension EnvironmentValues {
 }
 
 /// the placement rules of the flow being drawn (`OnboardingSettings.placement_rules`). 1 outside a flow. Rules 3 is drawn as
-/// rules 2 here: it only moves where Android starts a step's content, to where this SDK always did.
+/// rules 2 here: it only moves where Android starts a step's content, to where this SDK always did. Rules 4 adds nested visibility.
 enum PlacementRules {
     static let legacy = 1
     static let centred = 2
@@ -1283,6 +1283,11 @@ enum PlacementRules {
     /// From here on a back glyph drawn as a font character (a chevron) sits in the middle of its tile, not where the font puts it.
     static let backGlyphCentred = 3
     static func backGlyphCentred(_ rules: Int) -> Bool { rules >= backGlyphCentred }
+    /// from here on a block inside a container follows its `visibility_condition` (same evaluator, same answers as
+    /// on the step), and a row, stack, carousel or multi-buttons group whose every child is hidden takes no space. Below it
+    /// every child is drawn, as this SDK always drew it.
+    static let nestedVisibility = 4
+    static func nestedVisibility(_ rules: Int) -> Bool { rules >= nestedVisibility }
 }
 
 private struct PlacementRulesKey: EnvironmentKey {

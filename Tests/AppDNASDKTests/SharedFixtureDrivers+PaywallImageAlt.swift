@@ -514,6 +514,23 @@ extension SharedFixtureTests {
         }
     }
 
+    /// Where each carousel page's card rests once paged to, through the REAL rule the pager offsets its row by.
+    func runPaywallCarouselRest(_ f: Fixture, _ h: Harness) {
+        guard let cases = f.action.raw["cases"]?.arrayValue else {
+            XCTFail("[\(f.id)] resolve_paywall_carousel_rest needs action.cases")
+            return
+        }
+        h.state["results"] = cases.map { c -> Any in
+            let o = c.objectValue ?? [:]
+            let num = { (k: String) in (o[k]?.foundation as? NSNumber)?.doubleValue ?? 0 }
+            let width = CGFloat(num("column_width")), gap = PaywallCarouselLook.cardGap(o["card_gap"].map { _ in CGFloat(num("card_gap")) })
+            let count = Int(num("plan_count"))
+            return (0..<count).map { p in
+                Int(PaywallCarouselLook.restLeading(columnWidth: width, layout: o["carousel_card_layout"]?.stringValue, gap: gap, count: count, page: p).rounded())
+            } as [Any]
+        }
+    }
+
     /// A plan card row's alignment, through the REAL rule the card reads (`PaywallPurchaseElements.planRowAlignment`).
     func runPlanRowAlignment(_ f: Fixture, _ h: Harness) {
         guard let cases = f.action.raw["cases"]?.arrayValue else {
@@ -830,7 +847,16 @@ extension SharedFixtureTests {
             }
             marked.children = mark(block.children)
             marked.stack_children = mark(block.stack_children)
-            return OnboardingStepPipeline.visibleChildren(of: marked, isRawResolved: { ids.contains($0.id) }).map(\.id)
+            // the flow's stamp and the answers a nested condition is judged by (none given = legacy, every child drawn).
+            let rules = PlacementRules.of(obj["placement_rules"].flatMap { ($0.foundation as? NSNumber)?.intValue })
+            let visibility = NestedVisibility(
+                responses: (obj["responses"]?.foundation as? [String: Any]) ?? [:],
+                hookData: obj["hook_data"]?.foundation as? [String: Any],
+                stepId: obj["step_id"]?.stringValue ?? "",
+                stepInputs: (obj["step_inputs"]?.foundation as? [String: Any]) ?? [:]
+            )
+            return OnboardingStepPipeline.visibleChildren(of: marked, isRawResolved: { ids.contains($0.id) },
+                                                          rules: rules, visibility: visibility).map(\.id)
         }
     }
 

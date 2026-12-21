@@ -2899,27 +2899,46 @@ struct FormInputToggleBlock: View {
         let label = block.field_label ?? block.toggle_label ?? ""
 
         let labelStyle = ToggleLabelStyle(block.field_style)
+        let sides = ToggleSideLabels(block.field_config?.mapValues { $0.value })
 
-        HStack {
-            // flows10 — the label's authored size / weight / colour; unset is the shipped `.subheadline`.
-            if labelStyle.isAuthored {
-                Text(label)
-                    .font(.system(size: CGFloat(labelStyle.size), weight: labelStyle.fontWeight))
-                    .foregroundColor(labelStyle.color.map { Color(hex: $0) } ?? Color.primary)
+        let knob = ZStack(alignment: isOn ? .trailing : .leading) {
+            Capsule().fill(isOn ? onColor : offColor).frame(width: 51, height: 31)
+            Circle().fill(thumbColor).frame(width: 27, height: 27).padding(2)
+                .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
+        }
+        .animation(.spring(response: 0.2, dampingFraction: 0.75), value: isOn)
+        .contentShape(Rectangle())
+        .onTapGesture { isOn.toggle() }
+        .accessibilityRepresentation { Toggle(label, isOn: $isOn) }
+
+        Group {
+            if let offLabel = sides?.offLabel {
+                // `field_config.label_off`: a two-sided switch, "Imperial (o) Metric", centred. The side the switch
+                // selects is drawn in the label's colour and weight; the other side in `inactive_label_color`.
+                HStack(spacing: 12) {
+                    sideLabel(offLabel, active: !isOn, style: labelStyle, sides: sides)
+                        .onTapGesture { isOn = false }
+                    knob
+                    sideLabel(label, active: isOn, style: labelStyle, sides: sides)
+                        .onTapGesture { isOn = true }
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+                .accessibilityIdentifier("input_toggle.sides")
             } else {
-                Text(label)
-                    .font(.subheadline)
+                HStack {
+                    // flows10 — the label's authored size / weight / colour; unset is the shipped `.subheadline`.
+                    if labelStyle.isAuthored {
+                        Text(label)
+                            .font(.system(size: CGFloat(labelStyle.size), weight: labelStyle.fontWeight))
+                            .foregroundColor(labelStyle.color.map { Color(hex: $0) } ?? Color.primary)
+                    } else {
+                        Text(label)
+                            .font(.subheadline)
+                    }
+                    Spacer()
+                    knob
+                }
             }
-            Spacer()
-            ZStack(alignment: isOn ? .trailing : .leading) {
-                Capsule().fill(isOn ? onColor : offColor).frame(width: 51, height: 31)
-                Circle().fill(thumbColor).frame(width: 27, height: 27).padding(2)
-                    .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
-            }
-            .animation(.spring(response: 0.2, dampingFraction: 0.75), value: isOn)
-            .contentShape(Rectangle())
-            .onTapGesture { isOn.toggle() }
-            .accessibilityRepresentation { Toggle(label, isOn: $isOn) }
         }
         // Persist on ANY change to isOn — covers the visual tap AND the VoiceOver
         // accessibilityRepresentation Toggle (which flips $isOn without firing the
@@ -2934,6 +2953,36 @@ struct FormInputToggleBlock: View {
             else { isOn = (block.field_config?["default_value"]?.value as? Bool) ?? block.toggle_default ?? false; inputValues[fieldId] = isOn }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension FormInputToggleBlock {
+    /// One side of a two-sided switch: the label's size; the selected side in the label's weight (semibold unset) and
+    /// colour (the platform's text colour unset), the other side regular in `inactive_label_color`.
+    @ViewBuilder
+    func sideLabel(_ text: String, active: Bool, style: ToggleLabelStyle, sides: ToggleSideLabels?) -> some View {
+        Text(text)
+            .font(.system(size: CGFloat(style.size), weight: active ? (style.weight == nil ? .semibold : style.fontWeight) : .regular))
+            .foregroundColor(active ? (style.color.map { Color(hex: $0) } ?? Color.primary) : Color(hex: sides?.inactiveColor ?? ToggleSideLabels.defaultInactiveColor))
+    }
+}
+
+/// `field_config.label_off` on an `input_toggle`: the label drawn on the switch's OFF side, which turns the row into a
+/// centred two-sided switch ("Imperial (o) Metric"; `field_label` is the ON side). `inactive_label_color` colours the
+/// side not selected. Twins: Android `ToggleSideLabels`, console `toggleSideLabels`; fixture `dto_parsing/toggle_side_labels`.
+struct ToggleSideLabels: Equatable {
+    static let defaultInactiveColor = "#C7C7CC"
+    let offLabel: String
+    let inactiveColor: String
+
+    /// nil when `label_off` is absent, blank or not a string (the row keeps today's label-and-switch look).
+    init?(_ cfg: [String: Any]?) {
+        guard let raw = cfg?["label_off"] as? String else { return nil }
+        let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        offLabel = t
+        let c = (cfg?["inactive_label_color"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        inactiveColor = (c?.isEmpty ?? true) ? Self.defaultInactiveColor : c!
     }
 }
 

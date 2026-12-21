@@ -810,7 +810,7 @@ struct PaywallCardPager<Card: View>: View {
                 // Each card is 80% of the column (at least 200, never wider), so the next card peeks at the edge, as
                 // the console previews it; a stacked card is centred, a `name_row` card sits at the leading edge.
                 let look = PaywallCarouselLook.resolve(columnWidth: geo.size.width, layout: layout)
-                let lead = look.snap == "center" ? max(0, (geo.size.width - look.cardWidth) / 2) : 0
+                let lead = PaywallCarouselLook.restLeading(columnWidth: geo.size.width, layout: layout, gap: spacing, count: count, page: current)
                 HStack(spacing: spacing) {
                     ForEach(0..<count, id: \.self) { i in
                         card(i).frame(width: look.cardWidth, height: geo.size.height)
@@ -901,4 +901,13 @@ enum PaywallCarouselLook {
     static func cardGap(_ authored: CGFloat?) -> CGFloat { max(0, authored ?? 12) }
 
     static func showsDots(_ authored: Bool?) -> Bool { authored == true }
+
+    /// Where page `page`'s card rests, from the column's leading edge, once a row of `count` cards `gap` apart is paged to
+    /// it: every page, the last one included, at its snap position (a `name_row` card at the leading edge, a stacked card
+    /// in the middle). The pager offsets its row by this less the pages before it. Android `PaywallCarouselLook.restLeading`;
+    /// fixture `dto_parsing/paywall_carousel_last_page`.
+    static func restLeading(columnWidth: CGFloat, layout: String?, gap: CGFloat, count: Int, page: Int) -> CGFloat {
+        let look = resolve(columnWidth: columnWidth, layout: layout)
+        return look.snap == "center" ? max(0, (columnWidth - look.cardWidth) / 2) : 0
+    }
 }

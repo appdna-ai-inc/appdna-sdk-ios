@@ -141,85 +141,115 @@ enum OnboardingStepPipeline {
         var log: [String] = []
 
         if let raw = input.step.rawContentBlocks {
-            let ctx = hostDataContext(input)
-            let (results, localizations) = HostDataResolver.resolveRawBlocks(raw, ctx)
-            let authored = input.step.config.content_blocks ?? []
-            var typed: [ContentBlock] = []
-            for (i, r) in results.enumerated() {
-                log.append(contentsOf: r.log)
-                if r.skipped {
-                    // Decoded once at capture; keeps today's interpolating `loc()`.
-                    if results.count == authored.count { typed.append(authored[i]) }
-                    else if let b = try? decodeBlock(r.block) { typed.append(b) }
-                    continue
-                }
-                let outcome = decodeWithRevert(r, seam: input.decodeSeam)
-                reverted.append(contentsOf: outcome.reverted)
-                if !outcome.reverted.isEmpty {
-                    log.append("Host data decode revert \(outcome.blockId): \(outcome.reverted.map(\.keyPath).joined(separator: ", "))")
-                }
-                if var block = outcome.block {
-                    // Which option keys show a Google answer's content, for a later `selected` path —
-                    // on a Select at any depth.
-                    if !r.googleOptionKeys.isEmpty { block = stampGoogleKeys(block, r.googleOptionKeys) }
-                    typed.append(block)
-                    collectIds(block, into: &rawIds)
-                } else if results.count == authored.count {
-                    // Still failing after every revert → the raw authored block (today's behaviour).
-                    typed.append(authored[i])
-                } else if let b = try? decodeBlock(r.stampedAuthored) {
-                    typed.append(b)
-                }
-            }
-            config.content_blocks = typed
-            config.localizations = localizations
+            resolveRawPass(raw, input, config: &config, rawIds: &rawIds, reverted: &reverted, log: &log)
         }
 
         // StepConfigOverride typed merges — after resolve, never before.
         config = StepConfigOverrideMerger.apply(input.override, to: config)
         if var blocks = config.content_blocks {
-            var patchCtx: HostDataContext? = nil
-            for i in blocks.indices {
-                let id = blocks[i].id
-                // "single pass" — WHO resolves host-supplied text depends on who draws the block.
-                // A raw-resolved block skips the view-level pass, so its host / interaction option
-                // text is resolved HERE. Any other block (skip rule, or a step without raw capture)
-                // still goes through the view-level pass, which resolves option `label` / `subtitle` /
-                // `leading_text` and `field_config.summary_stats` itself — resolving them here too
-                // would re-scan substituted values.
-                let raw = rawIds.contains(id)
-                // Host `fieldOptions` are host data already: option sources + markers removed.
-                if input.override?.fieldOptions?[id] != nil {
-                    if raw { blocks[i].field_options = resolveOptionText(blocks[i].field_options ?? [], input) }
-                    blocks[i].field_config = stripHostKeys(blocks[i].field_config)
-                }
-                // ElementInteractionResult `field_config` patches — resolved by the STRUCTURAL walker
-                // (URL rule, excluded keys, key classes), marker / source keys dropped first.
-                if let patch = input.fieldConfigOverrides[id], !patch.isEmpty {
-                    var kept = patch.filter { !droppedPatchKeys.contains($0.key) }
-                    // The view-level pass owns `summary_stats` on a block it draws.
-                    let viewOwned: [String: Any] = raw ? [:] : kept.filter { $0.key == "summary_stats" }
-                    for k in viewOwned.keys { kept.removeValue(forKey: k) }
-                    if patchCtx == nil { patchCtx = hostDataContext(input) }
-                    let r = HostDataResolver.resolveFieldConfigPatch(
-                        kept, blockId: id, blockType: blocks[i].type.rawValue, patchCtx!
-                    )
-                    log.append(contentsOf: r.log)
-                    var fc = blocks[i].field_config ?? [:]
-                    for (k, v) in r.patch { fc[k] = AnyCodable(v) }
-                    for (k, v) in viewOwned { fc[k] = AnyCodable(v) }
-                    blocks[i].field_config = fc
-                }
-                // ElementInteractionResult options — replace, strip sources + markers.
-                if let options = input.fieldOptionsOverrides[id] {
-                    blocks[i].field_options = raw ? resolveOptionText(options, input) : options
-                    blocks[i].field_config = stripHostKeys(blocks[i].field_config)
-                }
-            }
+            applyBlockOverrides(&blocks, input, rawIds: rawIds, log: &log)
             config.content_blocks = blocks
         }
         return ResolvedOnboardingStep(config: config, rawResolvedIds: rawIds, revertedKeys: reverted, log: log)
     }
+
+    /// The raw host-data pass of `resolve`, in its own frame (code moved, unchanged): with both passes in one function
+    /// its Debug (-Onone) frame was ~117 KB, called from an onboarding step's body on the device's 1 MB main thread.
+    private static func resolveRawPass(
+        _ raw: [HostJSON], _ input: Input, config: inout StepConfig, rawIds: inout Set<String>,
+        reverted: inout [(blockId: String, keyPath: String)], log: inout [String]
+    ) {
+        let ctx = hostDataContext(input)
+        let (results, localizations) = HostDataResolver.resolveRawBlocks(raw, ctx)
+        let authored = input.step.config.content_blocks ?? []
+        var typed: [ContentBlock] = []
+        for (i, r) in results.enumerated() {
+            if let block = rawPassBlock(r, at: i, resultCount: results.count, authored: authored, input,
+                                        rawIds: &rawIds, reverted: &reverted, log: &log) {
+                typed.append(block)
+            }
+        }
+        config.content_blocks = typed
+        config.localizations = localizations
+    }
+
+    /// One result of the raw pass: the block it contributes, if any (each result contributes at most one). Its own
+    /// frame for the same reason as `resolveRawPass`.
+    private static func rawPassBlock(
+        _ r: HostDataResolveResult, at i: Int, resultCount: Int, authored: [ContentBlock], _ input: Input,
+        rawIds: inout Set<String>, reverted: inout [(blockId: String, keyPath: String)], log: inout [String]
+    ) -> ContentBlock? {
+        log.append(contentsOf: r.log)
+        if r.skipped {
+            // Decoded once at capture; keeps today's interpolating `loc()`.
+            if resultCount == authored.count { return authored[i] }
+            else if let b = try? decodeBlock(r.block) { return b }
+            return nil
+        }
+        let outcome = decodeWithRevert(r, seam: input.decodeSeam)
+        reverted.append(contentsOf: outcome.reverted)
+        if !outcome.reverted.isEmpty {
+            log.append("Host data decode revert \(outcome.blockId): \(outcome.reverted.map(\.keyPath).joined(separator: ", "))")
+        }
+        if var block = outcome.block {
+            // Which option keys show a Google answer's content, for a later `selected` path —
+            // on a Select at any depth.
+            if !r.googleOptionKeys.isEmpty { block = stampGoogleKeys(block, r.googleOptionKeys) }
+            collectIds(block, into: &rawIds)
+            return block
+        } else if resultCount == authored.count {
+            // Still failing after every revert → the raw authored block (today's behaviour).
+            return authored[i]
+        } else if let b = try? decodeBlock(r.stampedAuthored) {
+            return b
+        }
+        return nil
+    }
+
+    /// The override pass of `resolve`, in its own frame (code moved, unchanged; see `resolveRawPass`).
+    private static func applyBlockOverrides(
+        _ blocks: inout [ContentBlock], _ input: Input, rawIds: Set<String>, log: inout [String]
+    ) {
+        var patchCtx: HostDataContext? = nil
+        for i in blocks.indices {
+            let id = blocks[i].id
+            // "single pass" — WHO resolves host-supplied text depends on who draws the block.
+            // A raw-resolved block skips the view-level pass, so its host / interaction option
+            // text is resolved HERE. Any other block (skip rule, or a step without raw capture)
+            // still goes through the view-level pass, which resolves option `label` / `subtitle` /
+            // `leading_text` and `field_config.summary_stats` itself — resolving them here too
+            // would re-scan substituted values.
+            let raw = rawIds.contains(id)
+            // Host `fieldOptions` are host data already: option sources + markers removed.
+            if input.override?.fieldOptions?[id] != nil {
+                if raw { blocks[i].field_options = resolveOptionText(blocks[i].field_options ?? [], input) }
+                blocks[i].field_config = stripHostKeys(blocks[i].field_config)
+            }
+            // ElementInteractionResult `field_config` patches — resolved by the STRUCTURAL walker
+            // (URL rule, excluded keys, key classes), marker / source keys dropped first.
+            if let patch = input.fieldConfigOverrides[id], !patch.isEmpty {
+                var kept = patch.filter { !droppedPatchKeys.contains($0.key) }
+                // The view-level pass owns `summary_stats` on a block it draws.
+                let viewOwned: [String: Any] = raw ? [:] : kept.filter { $0.key == "summary_stats" }
+                for k in viewOwned.keys { kept.removeValue(forKey: k) }
+                if patchCtx == nil { patchCtx = hostDataContext(input) }
+                let r = HostDataResolver.resolveFieldConfigPatch(
+                    kept, blockId: id, blockType: blocks[i].type.rawValue, patchCtx!
+                )
+                log.append(contentsOf: r.log)
+                var fc = blocks[i].field_config ?? [:]
+                for (k, v) in r.patch { fc[k] = AnyCodable(v) }
+                for (k, v) in viewOwned { fc[k] = AnyCodable(v) }
+                blocks[i].field_config = fc
+            }
+            // ElementInteractionResult options — replace, strip sources + markers.
+            if let options = input.fieldOptionsOverrides[id] {
+                blocks[i].field_options = raw ? resolveOptionText(options, input) : options
+                blocks[i].field_config = stripHostKeys(blocks[i].field_config)
+            }
+        }
+    }
+
 
     private static func stripHostKeys(_ fc: [String: AnyCodable]?) -> [String: AnyCodable]? {
         guard var fc else { return nil }
@@ -465,10 +495,42 @@ enum OnboardingStepPipeline {
     /// hid (`empty_state.mode == hidden`). ONE rule for every container; Android's
     /// `visibleUnderHostData(ids)` is the same, and
     /// `packages/sdk-shared-fixtures/dto_parsing/container_children_hidden_by_host_data.fixture.json` pins both.
-    static func visibleChildren(of block: ContentBlock, isRawResolved: (ContentBlock) -> Bool) -> [ContentBlock] {
-        (block.children ?? block.stack_children ?? []).filter {
+    ///
+    /// under placement rules 4 (`PlacementRules.nestedVisibility`) a child is also drawn only when its
+    /// `visibility_condition` holds, judged by the same evaluator and answers as a block on the step (`visibility`), and a
+    /// row / stack / carousel / multi-buttons child whose every child is hidden is dropped (`isEmptiedContainer`). Below 4,
+    /// or with no `visibility`, every child is drawn, as every SDK before this change drew it.
+    /// `dto_parsing/container_children_nested_visibility.fixture.json` pins both rules.
+    static func visibleChildren(
+        of block: ContentBlock,
+        isRawResolved: (ContentBlock) -> Bool,
+        rules: Int = PlacementRules.legacy,
+        visibility: NestedVisibility? = nil
+    ) -> [ContentBlock] {
+        let children = (block.children ?? block.stack_children ?? []).filter {
             !isHiddenByEmptyState($0, rawResolved: isRawResolved(block) || isRawResolved($0))
         }
+        guard PlacementRules.nestedVisibility(rules), let visibility else { return children }
+        return children.filter { child in
+            visibility.shows(child) && !isEmptiedContainer(child, isRawResolved: isRawResolved, rules: rules, visibility: visibility)
+        }
+    }
+
+    /// The containers that take no space once every child is hidden (rules 4). A section background is not one: it paints its zones.
+    static let collapsingContainers: Set<String> = ["row", "stack", "carousel", "multi_buttons"]
+
+    /// Rules 4 — a row, stack, carousel or multi-buttons group that has children and draws none of them. It takes no space
+    /// and no gap, on the step and inside another container. Always false below rules 4.
+    static func isEmptiedContainer(
+        _ block: ContentBlock,
+        isRawResolved: (ContentBlock) -> Bool,
+        rules: Int,
+        visibility: NestedVisibility?
+    ) -> Bool {
+        guard PlacementRules.nestedVisibility(rules), visibility != nil,
+              collapsingContainers.contains(block.type.rawValue),
+              !(block.children ?? block.stack_children ?? []).isEmpty else { return false }
+        return visibleChildren(of: block, isRawResolved: isRawResolved, rules: rules, visibility: visibility).isEmpty
     }
 
     // MARK: - selection clearing
@@ -868,5 +930,19 @@ final class OnboardingStepPipelineMemo {
             }),
         ])
         return try? encoder.encode(key)
+    }
+}
+
+/// what a nested `visibility_condition` is judged against: exactly what the step's own block list is judged against
+/// (`ContentBlockRendererView.body`), so a block means the same thing on the step and inside a row.
+struct NestedVisibility {
+    let responses: [String: Any]
+    let hookData: [String: Any]?
+    let stepId: String?
+    let stepInputs: [String: Any]?
+
+    func shows(_ block: ContentBlock) -> Bool {
+        evaluateVisibilityCondition(block.visibility_condition, responses: responses, hookData: hookData,
+                                    stepId: stepId, stepInputs: stepInputs)
     }
 }

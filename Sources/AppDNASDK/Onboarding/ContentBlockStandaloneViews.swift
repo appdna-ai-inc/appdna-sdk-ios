@@ -2824,15 +2824,23 @@ struct CarouselBlockView: View {
     var gateBlocks: [ContentBlock]? = nil
     /// The parent renderer's raw-resolved ids (markers honoured by the gate).
     var rawResolvedIds: Set<String> = []
+    /// the step's answers, which a page's `visibility_condition` (and every condition inside it) is judged by under
+    /// placement rules 4. Below 4 they are not handed to the pages, which then draw exactly as before.
+    var responses: [String: Any] = [:]
+    var hookData: [String: Any]? = nil
+    var stepId: String = ""
     @State private var selection = 0
     /// Set by the parent renderer on a raw-resolved carousel.
     @SwiftUI.Environment(\.appdnaRawResolved) private var rawResolved: Bool
+    @SwiftUI.Environment(\.appdnaPlacementRules) private var placementRules: Int
 
     var body: some View {
-        // A page whose `empty_state.mode == hidden` is not a page (no blank slide, no dot).
-        let pages = (block.children ?? block.stack_children ?? []).filter {
-            !OnboardingStepPipeline.isHiddenByEmptyState($0, rawResolved: rawResolved)
-        }
+        // A page whose `empty_state.mode == hidden` is not a page (no blank slide, no dot). Rules 4: nor is a page
+        // whose condition is false, or a container page left with no child: the same rule as every other container.
+        let nested = PlacementRules.nestedVisibility(placementRules)
+        let visibility = NestedVisibility(responses: responses, hookData: hookData, stepId: stepId, stepInputs: inputValues)
+        let pages = OnboardingStepPipeline.visibleChildren(of: block, isRawResolved: { _ in rawResolved },
+                                                           rules: placementRules, visibility: visibility)
         // Empty carousel collapses to 0 (matches Android, which renders nothing) — was a 240pt blank box.
         let height = pages.isEmpty ? 0 : CGFloat(block.height ?? 240)
         let activeColor = (block.field_config?["indicator_active_color"]?.value as? String).map { Color(hex: $0) } ?? Color(hex: AppDNA.brandAccentHex ?? "#6366F1")
@@ -2849,8 +2857,13 @@ struct CarouselBlockView: View {
                         // No `onInteract` here, and none is needed for
                         // `refresh_step`: a page's buttons reach the step through the inherited
                         // `\.appdnaStepInteraction` environment (proof: device row D7 + review).
-                        ContentBlockRendererView(blocks: [page], onAction: onAction, toggleValues: $toggleValues, inputValues: $inputValues,
-                                                 rawResolvedIds: rawResolvedIds, gateBlocks: gateBlocks)
+                        ContentBlockRendererView(blocks: [page], onAction: onAction, toggleValues: $toggleValues,
+                                                 responses: nested ? responses : [:], hookData: nested ? hookData : nil,
+                                                 inputValues: $inputValues, stepId: nested ? stepId : "",
+                                                 rawResolvedIds: rawResolvedIds, gateBlocks: gateBlocks,
+                                                 // `pages` already holds exactly the pages to draw (every page below rules 4,
+                                                 // the ones whose condition holds from 4), so the page is not judged again.
+                                                 ownConditionsJudged: true)
                             .frame(width: pageW, height: geo.size.height, alignment: .topLeading)
                             .clipped()
                     }

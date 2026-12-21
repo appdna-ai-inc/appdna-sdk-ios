@@ -1,0 +1,248 @@
+{
+ "flows": {
+  "units_switch_walk_flow": {
+   "id": "units_switch_walk_flow",
+   "name": "Units switch walk",
+   "version": 1,
+   "status": "active",
+   "settings": {
+    "allow_skip": false,
+    "show_progress": false
+   },
+   "steps": [
+    {
+     "id": "hw",
+     "name": "Height and weight",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "h1",
+        "type": "heading",
+        "text": "Height and weight",
+        "style": {
+         "font_size": 30,
+         "font_weight": 700,
+         "color": "#111111",
+         "alignment": "left"
+        }
+       },
+       {
+        "id": "sw",
+        "type": "input_toggle",
+        "field_id": "metric",
+        "field_label": "Metric",
+        "field_config": {
+         "label_off": "Imperial",
+         "default_value": false
+        },
+        "field_style": {
+         "label_font_size": 17,
+         "label_color": "#111111",
+         "toggle_on_color": "#111111"
+        }
+       },
+       {
+        "id": "row",
+        "type": "row",
+        "row_direction": "horizontal",
+        "spacing": 16,
+        "children": [
+         {
+          "id": "col_h",
+          "type": "row",
+          "row_direction": "vertical",
+          "spacing": 8,
+          "children": [
+           {
+            "id": "cap_h",
+            "type": "text",
+            "text": "Height",
+            "style": {
+             "font_size": 17,
+             "color": "#111111",
+             "alignment": "center",
+             "font_weight": 600
+            }
+           },
+           {
+            "id": "wh",
+            "type": "wheel_picker",
+            "field_id": "height",
+            "highlight_color": "#111111",
+            "field_config": {
+             "measurement_type": "height",
+             "measurement_style": "wheel",
+             "measurement_default": 168,
+             "unit_default": "cm",
+             "units": [
+              {
+               "id": "cm",
+               "label": "cm",
+               "min": 120,
+               "max": 220,
+               "step": 1,
+               "decimals": 0,
+               "factor": 1,
+               "offset": 0
+              },
+              {
+               "id": "in",
+               "label": "in",
+               "min": 47,
+               "max": 87,
+               "step": 1,
+               "decimals": 0,
+               "factor": 0.393701,
+               "offset": 0,
+               "parts": [
+                {
+                 "label": "ft",
+                 "factor": 12
+                },
+                {
+                 "label": "in"
+                }
+               ]
+              }
+             ],
+             "unit_source": {
+              "field_id": "metric",
+              "on": "cm",
+              "off": "in"
+             },
+             "band_color": "#EFEFF3",
+             "band_text_color": "#111111",
+             "row_text_color": "#8E8E93",
+             "show_value": false
+            }
+           }
+          ]
+         },
+         {
+          "id": "col_w",
+          "type": "row",
+          "row_direction": "vertical",
+          "spacing": 8,
+          "children": [
+           {
+            "id": "cap_w",
+            "type": "text",
+            "text": "Weight",
+            "style": {
+             "font_size": 17,
+             "color": "#111111",
+             "alignment": "center",
+             "font_weight": 600
+            }
+           },
+           {
+            "id": "ww",
+            "type": "wheel_picker",
+            "field_id": "weight",
+            "highlight_color": "#111111",
+            "field_config": {
+             "measurement_type": "weight",
+             "measurement_style": "wheel",
+             "measurement_default": 70,
+             "unit_default": "kg",
+             "units": [
+              {
+               "id": "kg",
+               "label": "kg",
+               "min": 30,
+               "max": 200,
+               "step": 1,
+               "decimals": 0,
+               "factor": 1,
+               "offset": 0
+              },
+              {
+               "id": "lb",
+               "label": "lb",
+               "min": 66,
+               "max": 441,
+               "step": 1,
+               "decimals": 0,
+               "factor": 2.20462,
+               "offset": 0
+              }
+             ],
+             "unit_source": {
+              "field_id": "metric",
+              "on": "kg",
+              "off": "lb"
+             },
+             "band_color": "#EFEFF3",
+             "band_text_color": "#111111",
+             "row_text_color": "#8E8E93",
+             "show_value": false
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "probe",
+        "type": "text",
+        "text": "STORED h={{step.height}} hu={{step.height_display_unit}} hv={{step.height_display_value}} w={{step.weight}} wu={{step.weight_display_unit}} wv={{step.weight_display_value}} m={{step.metric}}",
+        "style": {
+         "font_size": 11,
+         "color": "#444444",
+         "alignment": "left"
+        }
+       },
+       {
+        "id": "next",
+        "type": "button",
+        "text": "Continue",
+        "action": "next",
+        "variant": "primary",
+        "bg_color": "#1C1B20",
+        "text_color": "#FFFFFF",
+        "zone": "bottom"
+       }
+      ]
+     }
+    },
+    {
+     "id": "saved",
+     "name": "Saved",
+     "type": "custom",
+     "config": {
+      "content_blocks": [
+       {
+        "id": "h2",
+        "type": "heading",
+        "text": "Walk finished",
+        "style": {
+         "font_size": 28,
+         "font_weight": 700,
+         "color": "#111111"
+        }
+       },
+       {
+        "id": "probe2",
+        "type": "text",
+        "text": "SAVED h={{responses.hw.height}} hu={{responses.hw.height_display_unit}} w={{responses.hw.weight}} wu={{responses.hw.weight_display_unit}} m={{responses.hw.metric}}",
+        "style": {
+         "font_size": 13,
+         "color": "#444444"
+        }
+       },
+       {
+        "id": "done",
+        "type": "button",
+        "text": "Finish",
+        "action": "next",
+        "variant": "primary",
+        "zone": "bottom"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
