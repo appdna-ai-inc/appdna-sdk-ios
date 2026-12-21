@@ -391,6 +391,11 @@ struct ContentBlockRendererView: View {
     /// The step's ONE layered block list, for the consent-CTA colour gate (a zone
     /// renderer only holds its own zone's blocks). Nil → this renderer's `blocks`.
     var gateBlocks: [ContentBlock]? = nil
+    /// True when the caller has already decided which of `blocks` are drawn (a carousel hands each page the result of
+    /// `OnboardingStepPipeline.visibleChildren`), so this renderer does not judge their own `visibility_condition` a second
+    /// time. Below placement rules 4 a carousel page is drawn whatever its condition (every child is, in every container);
+    /// judging it here, against answers the page is not handed, drew a blank page.
+    var ownConditionsJudged: Bool = false
     /// Set by a parent renderer on a raw-resolved block, so NESTED renderers (carousel
     /// pages, option sheets) never re-scan resolved strings either.
     @SwiftUI.Environment(\.appdnaRawResolved) private var envRawResolved: Bool
@@ -436,13 +441,13 @@ struct ContentBlockRendererView: View {
 
     var body: some View {
         let visibleBlocks = blocks.filter { block in
-            evaluateVisibilityCondition(
+            (ownConditionsJudged || evaluateVisibilityCondition(
                 block.visibility_condition,
                 responses: responses,
                 hookData: hookData,
                 stepId: stepId,
                 stepInputs: inputValues
-            )
+            ))
             // `empty_state.mode == hidden` hides the whole block (raw-pass blocks only).
             && !OnboardingStepPipeline.isHiddenByEmptyState(block, rawResolved: isRawResolved(block))
             // Rules 4: a row / stack / carousel / multi-buttons group left with no child takes no space or gap.

@@ -2860,7 +2860,10 @@ struct CarouselBlockView: View {
                         ContentBlockRendererView(blocks: [page], onAction: onAction, toggleValues: $toggleValues,
                                                  responses: nested ? responses : [:], hookData: nested ? hookData : nil,
                                                  inputValues: $inputValues, stepId: nested ? stepId : "",
-                                                 rawResolvedIds: rawResolvedIds, gateBlocks: gateBlocks)
+                                                 rawResolvedIds: rawResolvedIds, gateBlocks: gateBlocks,
+                                                 // `pages` already holds exactly the pages to draw (every page below rules 4,
+                                                 // the ones whose condition holds from 4), so the page is not judged again.
+                                                 ownConditionsJudged: true)
                             .frame(width: pageW, height: geo.size.height, alignment: .topLeading)
                             .clipped()
                     }

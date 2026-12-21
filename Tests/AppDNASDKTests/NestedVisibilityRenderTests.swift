@@ -28,12 +28,15 @@ final class NestedVisibilityRenderTests: XCTestCase {
             [badge("a", "#FF0000", eq("a")), badge("b", "#00FF00", eq("b")), badge("c", "#0000FF", eq("c")), badge("none", "#FF00FF", empty)].joined(separator: ",") + "]}]"
         return try! JSONDecoder().decode([ContentBlock].self, from: Data(json.utf8))
     }
-    /// A carousel whose pages are the same variants: only the first page drawn is on screen.
-    private var carousel: [ContentBlock] {
-        let json = #"[{"id":"car","type":"carousel","height":120,"children":["# +
-            [badge("a", "#FF0000", eq("a")), badge("b", "#00FF00", eq("b")), badge("none", "#FF00FF", empty)].joined(separator: ",") + "]}]"
+    /// A carousel whose pages are the same variants: only the first page drawn is on screen. `first` rotates the pages so
+    /// that each of them in turn is the page on screen (red a, green b, magenta none).
+    private func carousel(first: Int = 0) -> [ContentBlock] {
+        var pages = [badge("a", "#FF0000", eq("a")), badge("b", "#00FF00", eq("b")), badge("none", "#FF00FF", empty)]
+        pages = Array(pages[first...] + pages[..<first])
+        let json = #"[{"id":"car","type":"carousel","height":120,"children":["# + pages.joined(separator: ",") + "]}]"
         return try! JSONDecoder().decode([ContentBlock].self, from: Data(json.utf8))
     }
+    private var carousel: [ContentBlock] { carousel() }
 
     private func drawn(_ blocks: [ContentBlock], rules: Int, sign: String?) -> Set<String> {
         let responses: [String: Any] = sign.map { ["s_pick": ["sign": $0]] } ?? [:]
@@ -86,10 +89,28 @@ final class NestedVisibilityRenderTests: XCTestCase {
     }
 
     func testACarouselPageFollowsItsConditionUnderRules4() {
-        // Rules 3 keeps the pages it always had, so the answer's page is NOT moved to the front. (Below rules 4 a page's own renderer
-        // is handed no answers, so a `when_equals` page draws blank there, as it always has on this SDK: not asserted, not changed.)
-        XCTAssertFalse(drawn(carousel, rules: 3, sign: "b").contains("green"), "rules 3: the pages are not filtered, the first page stays first")
         XCTAssertEqual(drawn(carousel, rules: 4, sign: "b"), ["green"], "rules 4: the hidden first page is no page; the answer's page is first")
+        XCTAssertEqual(drawn(carousel, rules: 4, sign: "a"), ["red"], "rules 4, first answer: its page")
         XCTAssertEqual(drawn(carousel, rules: 4, sign: nil), ["magenta"], "rules 4, no answer: the when_empty page")
+        // Whatever page comes first, rules 4 shows the answer's page.
+        for first in 0..<3 {
+            XCTAssertEqual(drawn(carousel(first: first), rules: 4, sign: "b"), ["green"], "rules 4, pages rotated by \(first)")
+        }
+    }
+
+    /// Below rules 4 a carousel draws every page, whatever its condition, as every container does and as Android does. The
+    /// page on screen is the first one, so each rotation puts a different page there: every page must draw its own colour,
+    /// with or without an answer. (Before the fix the page's renderer judged the page's own condition against answers it was
+    /// not handed: the `when_equals` pages came out blank.)
+    func testACarouselDrawsEveryPageUnderRules3() {
+        let expected = ["red", "green", "magenta"]
+        for rules in [1, 2, 3] {
+            for first in 0..<3 {
+                for sign in ["b", nil] as [String?] {
+                    XCTAssertEqual(drawn(carousel(first: first), rules: rules, sign: sign), [expected[first]],
+                                   "rules \(rules), page \(first) first, answer \(sign ?? "none"): the page draws")
+                }
+            }
+        }
     }
 }
