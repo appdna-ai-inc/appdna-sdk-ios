@@ -120,7 +120,14 @@ final class DebugMainThreadStackTests: XCTestCase {
         }
         let (r0, g0, b0) = (px[0], px[1], px[2])
         var n = 0
-        for i in stride(from: 0, to: px.count, by: 4) where abs(Int(px[i]) - Int(r0)) + abs(Int(px[i + 1]) - Int(g0)) + abs(Int(px[i + 2]) - Int(b0)) > 60 { n += 1 }
+        // Typed steps, not one abs(…) + abs(…) + abs(…) expression: Xcode 16 times out type-checking that (#3668).
+        let (rr, gg, bb): (Int, Int, Int) = (Int(r0), Int(g0), Int(b0))
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let dr: Int = abs(Int(px[i]) - rr)
+            let dg: Int = abs(Int(px[i + 1]) - gg)
+            let db: Int = abs(Int(px[i + 2]) - bb)
+            if dr + dg + db > 60 { n += 1 }
+        }
         return Double(n) / Double(w * h)
     }
 

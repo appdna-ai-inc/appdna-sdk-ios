@@ -154,7 +154,9 @@ extension SharedFixtureTests {
                     result = "unmeasured"
                 } else {
                     let scale = CGFloat(cg.width) / size.width
-                    let left = CGFloat(minX) / scale, right = size.width - CGFloat(maxX + 1) / scale, w = CGFloat(maxX - minX + 1) / scale
+                    let left: CGFloat = CGFloat(minX) / scale
+                    let right: CGFloat = size.width - CGFloat(maxX + 1) / scale
+                    let w: CGFloat = CGFloat(maxX - minX + 1) / scale
                     detail = String(format: "left=%.1f right=%.1f width=%.1f column=%.1f", left, right, w, size.width)
                     result = placementClass(left: left, right: right, width: w, column: size.width, nudge: job.nudge)
                 }
