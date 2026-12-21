@@ -4,9 +4,10 @@ All notable changes to the AppDNA iOS SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.97] — 2026-12-22
 
 ### Changed
+
 - On an onboarding flow published under `settings.placement_rules: 4` (set by the console on every publish from now on), a block
   inside a `row`, `stack`, `carousel` page, `multi_buttons` group or `section_background` follows its own `visibility_condition`,
   judged against the same answers as a block on the step (completed steps, hook data and the open step's live inputs). A `row`,
@@ -19,23 +20,18 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 - A bottom-sheet or centred-card paywall whose page background is set through `value` (`{ "type": "color", "value": "#0B1026" }`, as the console and the paywall generator write it) fills its sheet with that colour. It drew a white band with the grab handle above dark content, because the sheet was filled from `color` only. A gradient page fills it with its first stop. A background with `color` draws as before. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall#bottom-sheet-and-centred-card).
 
-### Added
-
-- An onboarding measurement picker (`wheel_picker` with a measurement type) can draw a unit as two columns, feet and inches: `parts` on the unit, on the `wheel` and `dial` styles. Its unit can follow another answer on the step (`field_config.unit_source`), so one switch drives several pickers; switching converts and the stored base value does not change. `field_config.show_value: false` hides the value above the picker. An `input_toggle` with `field_config.label_off` draws a centred two-sided switch, the side not selected in `inactive_label_color`. Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
-
-### Fixed
-
 - A server-driven screen, an onboarding step with blocks inside containers, a survey or an in-app message opened from a **Debug** build on a real iPhone no longer risks crashing with "Thread stack size exceeded". Their renderers' Debug stack use is now a fraction of a device's 1 MB main thread (a screen's paywall sections alone needed more than that). Release (App Store) builds were never affected, and nothing changes in how any of them looks or behaves.
-
-### Fixed
 
 - In dark appearance, a paywall CTA or an onboarding button on the system page whose dark fill is turned into a light button now gets a readable label when no label colour is set. The label was drawn in the default white on the new light fill and could not be read. An `outline` or `text` button keeps its own colour for its label, judged against the page. Light appearance is unchanged. See [Paywalls](https://docs.appdna.ai/sdks/ios/paywall) and [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 
-### Fixed
 - On an onboarding flow published under `settings.placement_rules` 1 to 3, a `carousel` page whose own
   `visibility_condition` needs an answer to hold (for example a `when_equals` on an earlier answer) is drawn, as every other container child is under
   those rules and as Android draws it. Before, its page came out empty. Under rules 4 a page still follows its condition. See
   [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
+
+### Added
+
+- An onboarding measurement picker (`wheel_picker` with a measurement type) can draw a unit as two columns, feet and inches: `parts` on the unit, on the `wheel` and `dial` styles. Its unit can follow another answer on the step (`field_config.unit_source`), so one switch drives several pickers; switching converts and the stored base value does not change. `field_config.show_value: false` hides the value above the picker. An `input_toggle` with `field_config.label_off` draws a centred two-sided switch, the side not selected in `inactive_label_color`. Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/ios/onboarding).
 
 ## [1.0.96] — 2026-12-18
 
