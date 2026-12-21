@@ -42,11 +42,9 @@ final class TextInputAccessibilityNameTests: SurfaceInkTestCase {
     }
 
     func testALegacyFormStepNamesItsFields() throws {
-        let config = try JSONDecoder().decode(StepConfig.self, from: Data((#"{"fields":["#
-            + #"{"id":"f_name","type":"text","label":"Preferred name","required":false},"#
-            + #"{"id":"f_age","type":"number","label":"Age in years","required":false},"#
-            + #"{"id":"f_bio","type":"textarea","label":"A line about you","required":false}"#
-            + #"]}"#).utf8))
+        // One literal, not a `+` chain: Xcode 16.4 could not type-check the five-part concatenation in time.
+        let json: String = #"{"fields":[{"id":"f_name","type":"text","label":"Preferred name","required":false},{"id":"f_age","type":"number","label":"Age in years","required":false},{"id":"f_bio","type":"textarea","label":"A line about you","required":false}]}"#
+        let config = try JSONDecoder().decode(StepConfig.self, from: Data(json.utf8))
         let step = HostedStep(FormStepView(config: config, onNext: { _ in }, apiClient: nil, savedValues: nil))
         defer { step.close() }
         _ = step.wait { Self.inputNames([step.host.view]).count >= 3 }

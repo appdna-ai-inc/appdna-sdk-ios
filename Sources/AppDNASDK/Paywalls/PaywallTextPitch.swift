@@ -102,7 +102,11 @@ extension PaywallTextPitch {
                         authoredLineHeight: Double? = nil) -> (lineSpacing: CGFloat, halfLeading: CGFloat)? {
         if let a = authoredLineHeight, a > 0 { return nil }
         guard let pitch = lineHeight(role, fontSize: fontSize) else { return nil }
-        let size = fontSize.flatMap { $0 > 0 ? $0 : nil } ?? table[role]?.size ?? table[String(role.split(separator: "@").first ?? "")]?.size ?? 16
+        // Typed steps, not one `??` chain: the chain took ~0.8 s to type-check, close to Xcode 16's limit.
+        let authored: Double? = fontSize.flatMap { $0 > 0 ? $0 : nil }
+        let baseRole: String = String(role.split(separator: "@").first ?? "")
+        let fromTable: Double? = table[role]?.size ?? table[baseRole]?.size
+        let size: Double = authored ?? fromTable ?? 16
         let extra = CGFloat(pitch) - LineHeightPitch.natural(family: family, size: size, weight: weight)
         return (max(0, extra), extra / 2)
     }
