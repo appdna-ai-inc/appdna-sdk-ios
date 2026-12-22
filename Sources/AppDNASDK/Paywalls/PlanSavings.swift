@@ -142,7 +142,8 @@ enum PlanSavings {
               let anchor = known.compactMap({ $0.perMonth }).max() else { return plans.map { _ in nil } }
         return rows.map { row in
             guard let v = row.perMonth else { return nil }
-            let pct = Int(((1 - v / anchor) * 100 + 1e-6).rounded(.down))
+            let share: Double = 1 - v / anchor
+            let pct = Int((share * 100 + 1e-6).rounded(.down))
             return pct >= 1 ? pct : nil
         }
     }

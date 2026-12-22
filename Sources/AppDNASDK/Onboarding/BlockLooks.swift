@@ -117,7 +117,9 @@ enum ChunkyEdge {
         if h.count == 8 { h = String(h.prefix(6)) }
         let parsed: UInt32? = h.count == 6 ? UInt32(h, radix: 16) : nil
         return parsed.map { v in
-            let c = [(v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF].map { UInt32((Double($0) * 0.8).rounded()) }
+            // Typed steps: the one-line literal + map took ~1.5 s to type-check on Xcode 16.4.
+            let channels: [UInt32] = [(v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF]
+            let c: [UInt32] = channels.map { (x: UInt32) -> UInt32 in UInt32((Double(x) * 0.8).rounded()) }
             return String(format: "#%02X%02X%02X", c[0], c[1], c[2])
         } ?? "#374151"
     }

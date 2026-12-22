@@ -205,7 +205,14 @@ final class DebugMainThreadStackTests: XCTestCase {
         XCTAssertLessThan(r.peak, Self.budget,
                           "\(name) used \(r.peak / 1024) KB of main-thread stack in a Debug build; a device has 1024 KB "
                           + "and the budget is \(Self.budget / 1024) KB", file: file, line: line)
+        // The ceilings were measured with the CI toolchain (Swift 6.2+). An older compiler (the publish job's Xcode 16.4,
+        // Swift 6.1) lays out Debug frames differently (survey measured 260 KB there against a 257 KB ceiling), so it is
+        // held to the device budget only; the per-surface ratchet stays on the toolchain it was measured with.
+        #if compiler(>=6.2)
         let ceiling = Self.ceilings[name] ?? Self.budget
+        #else
+        let ceiling = Self.budget
+        #endif
         XCTAssertLessThanOrEqual(r.peak, ceiling,
                                  "\(name) used \(r.peak / 1024) KB of main-thread stack in a Debug build, past its ceiling of "
                                  + "\(ceiling / 1024) KB (what it measured when fixed, plus 10%)", file: file, line: line)
