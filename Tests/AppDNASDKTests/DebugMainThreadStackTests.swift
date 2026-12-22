@@ -120,7 +120,7 @@ final class DebugMainThreadStackTests: XCTestCase {
         }
         let (r0, g0, b0) = (px[0], px[1], px[2])
         var n = 0
-        // Typed steps, not one abs(…) + abs(…) + abs(…) expression: Xcode 16 times out type-checking that (#3668).
+        // Typed steps, not one abs(…) + abs(…) + abs(…) expression: Xcode 16 times out type-checking that.
         let (rr, gg, bb): (Int, Int, Int) = (Int(r0), Int(g0), Int(b0))
         for i in stride(from: 0, to: px.count, by: 4) {
             let dr: Int = abs(Int(px[i]) - rr)

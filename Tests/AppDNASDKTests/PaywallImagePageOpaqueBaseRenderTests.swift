@@ -51,7 +51,7 @@ final class PaywallImagePageOpaqueBaseRenderTests: XCTestCase {
                                   space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-        // Typed literal and steps (Xcode 16 type-check time, #3668).
+        // Typed literal and steps (Xcode 16 type-check time).
         let points: [(Double, Double)] = [(0.5, 0.5), (0.1, 0.3), (0.9, 0.7), (0.5, 0.95)]
         return points.map { (fx: Double, fy: Double) -> (Int, Int, Int) in
             let x: Int = Int(fx * Double(w - 1))
