@@ -6,7 +6,7 @@ Pod::Spec.new do |s|
 Native iOS SDK for AppDNA providing analytics, remote configuration, feature flags,
 experiments, paywalls, onboarding flows, surveys, web entitlements, and deferred deep links.
                        DESC
-  s.homepage         = 'https://appdna.ai'
+  s.homepage         = 'https://www.appdna.ai'
   s.license          = { :type => 'Proprietary', :file => 'LICENSE' }
   s.author           = { 'AppDNA' => 'hello@appdna.ai' }
   s.source           = { :git => 'https://github.com/appdna-ai-inc/appdna-sdk-ios.git', :tag => "v#{s.version}" }

@@ -7,7 +7,7 @@ The extension-safe part of the AppDNA iOS SDK for a Notification Service Extensi
 push's image and registers its action-button category before the notification is shown. No
 dependencies and application-extension-only API, so it links into the extension on its own.
                        DESC
-  s.homepage         = 'https://appdna.ai'
+  s.homepage         = 'https://www.appdna.ai'
   s.license          = { :type => 'Proprietary', :file => 'LICENSE' }
   s.author           = { 'AppDNA' => 'hello@appdna.ai' }
   s.source           = { :git => 'https://github.com/appdna-ai-inc/appdna-sdk-ios.git', :tag => "v#{s.version}" }
